@@ -29,6 +29,7 @@ const IN_THE_ARCHIVE: &str = if cfg!(target_os = "macos") { "Electron.app/" } el
 const CURL: &str = r#"#!/bin/sh
 at=${0%/*}/../curl
 echo "$*" >> "$at/asked"
+if [ -e "$at/once" ] && [ "$(wc -l < "$at/asked")" -gt 1 ]; then : > "$at/offline"; fi
 if [ -e "$at/offline" ]; then echo 'curl: (6) Could not resolve host: github.com' >&2; exit 6; fi
 follows= fails= from= to=
 while [ $# -gt 0 ]; do
@@ -125,6 +126,11 @@ impl Curl {
     #[track_caller]
     pub fn is_offline(&self) {
         fs::write(self.at.join("offline"), "").set_up("a computer with no network");
+    }
+
+    #[track_caller]
+    pub fn hands_the_archive_once(&self) {
+        fs::write(self.at.join("once"), "").set_up("a network that goes after the first");
     }
 
     #[track_caller]

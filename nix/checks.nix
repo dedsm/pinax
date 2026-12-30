@@ -303,6 +303,8 @@ in
       export PINAX_SYSTEMCTL=${pkgs.coreutils}/bin/true PINAX_LAUNCHCTL=${pkgs.coreutils}/bin/true
       pinax setup --yes >said
       ! grep '^app: ' said || { echo "setup offers the app where Nix installed Pinax" >&2; exit 1; }
+      ! pinax setup --yes --app 2>said || { echo "setup says it added the app where Nix installed Pinax" >&2; exit 1; }
+      grep -q '^pinax: app: not added: .*programs.pinax.app.enable' said || { cat said >&2; exit 1; }
       ${lib.concatStrings (
         lib.mapAttrsToList (path: file: ''
           mkdir -p "by-home-manager/$(dirname ${lib.escapeShellArg path})"

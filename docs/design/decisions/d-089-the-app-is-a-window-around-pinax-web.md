@@ -23,7 +23,7 @@ Tried that day on one Linux machine, over a throwaway store:
 1. **The app is Electron around `pinax web`**, and holds nothing of Pinax: it starts the program, shows what it serves and
    stops it. It is a part of its own in the declaration, that reads no context.
 2. **It is optional**, and what is installed without it is what was before. The Home Manager module has an option for it,
-   off; `pinax setup` asks, and says its size first. `--yes`, which is given where nobody can answer, does not add it, and
+   off; `pinax setup` asks, and says its size first. `--yes`, which is given where nobody can answer, does not add it unless `--app` is there too (2026-12-30), and
    keeps one that is there up to date.
 3. **It uses the programs that are installed**: `pinax`, git and git-crypt are not brought along.
 4. **Nothing of the store is kept on the disk by it.** A browser's cache would hold pages of an encrypted store in the clear.

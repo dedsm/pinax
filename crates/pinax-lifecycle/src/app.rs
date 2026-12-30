@@ -151,6 +151,16 @@ pub fn is_nix_s_to_add(installed: Installed, others: &[&dyn Part]) -> bool {
     installed == Installed::WithNix || others.iter().any(|part| part.is_home_manager_s())
 }
 
+pub fn why_it_is_not_added(is_nix_s: bool) -> Said {
+    let why = if is_nix_s {
+        "with Nix, Home Manager adds it, by `programs.pinax.app.enable = true` in its configuration. `pinax web` shows \
+         the same screens in a browser"
+    } else {
+        "there is no Pinax app for this system"
+    };
+    Said::LeftOut(format!("app: not added: {why}"))
+}
+
 struct Layout {
     place: RelPath,
     part: RelPath,
@@ -474,8 +484,8 @@ impl<'h> Plan<'h> {
 
     pub fn how_it_is_added(&self) -> String {
         format!(
-            "app: not added. `pinax setup`, in a terminal, asks whether to add the Pinax app to your menu: it downloads \
-             about {} MB",
+            "app: not added. `--app` adds the Pinax app to your menu, and `pinax setup`, in a terminal, asks whether to: \
+             it downloads about {} MB",
             self.system.megabytes()
         )
     }

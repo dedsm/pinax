@@ -472,9 +472,11 @@ Connect your agents to the store: the skill and the hook that tells a session of
 Usage: pinax setup [OPTIONS]
 
 Options:
-      --remove  Take away what `pinax setup` wrote, and nothing else
-      --yes     Do it without asking. It does not add the Pinax app, which `pinax setup` asks for in a terminal, since that downloads Electron; it brings one that is there up to date
-  -h, --help    Print help
+      --remove        Take away what `pinax setup` wrote, and nothing else
+      --yes           Do it without asking. It does not add the Pinax app unless `--app` says so, since that downloads Electron; it brings one that is there up to date
+      --app           Add the Pinax app to your menu, or bring it up to date, without asking about it. It downloads Electron from its makers. The rest is asked as ever, unless `--yes` is there too
+      --no-reminders  Leave the reminders as they are, without asking: they are neither started nor taken away
+  -h, --help          Print help
 
 === uninstall ===
 Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown, what its installer wrote in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes off only a Pinax the installer put there; no store is changed, and your local.toml stays

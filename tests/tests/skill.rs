@@ -115,6 +115,21 @@ fn ac195i_the_skill_and_the_manual_say_how_pinax_is_brought_up_to_date_with_nix_
 }
 
 #[test]
+fn ac257d_the_skill_and_the_manual_have_an_agent_ask_in_the_chat_and_give_setup_the_answers() {
+    for file in ["skills/pinax/SKILL.md", "crates/pinax-lifecycle/templates/.agents/rules/maintaining.md"] {
+        let text = std::fs::read_to_string(checkout().join(file)).expect("the document reads");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (_, setup) =
+            text.split_once("then `pinax setup").expect("how what connects the agents is brought up to date");
+        let setup = setup.split_once("`pinax hooks --install` (").expect("what comes after it").0;
+        for words in ["ask in the chat", "`--yes`", "`--no-reminders`", "`--app`", "125 MB"] {
+            assert!(setup.contains(words), "{file} says {words:?}: {setup}");
+        }
+        assert!(!setup.contains("terminal"), "{file} sends nobody to one: {setup}");
+    }
+}
+
+#[test]
 fn ac206e_the_skill_s_step_for_a_commit_names_the_two_flags_and_when_each_fits() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let step = skill.split("\n4. **Commit**").nth(1).and_then(|rest| rest.split("\n## ").next()).expect("its step");

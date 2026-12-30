@@ -5,7 +5,7 @@ use pinax_fs::home::DiskHome;
 use pinax_fs::machine::{config_folder, data_folder};
 use pinax_lifecycle::ports::{PersonHome, Timer};
 use pinax_lifecycle::reminders::{self, Service};
-use pinax_lifecycle::setup::{Act, NOTHING_THERE, Part, Said, is_yes};
+use pinax_lifecycle::setup::{Act, NOTHING_THERE, Part, Question, Said, is_yes};
 use pinax_lifecycle::{agents, app};
 use pinax_timer::launchd::Launchd;
 use pinax_timer::systemd::Systemd;
@@ -18,10 +18,29 @@ pub struct SetupArgs {
     /// Take away what `pinax setup` wrote, and nothing else.
     #[arg(long)]
     pub remove: bool,
-    /// Do it without asking. It does not add the Pinax app, which `pinax setup` asks for in a terminal, since that
-    /// downloads Electron; it brings one that is there up to date.
+    /// Do it without asking. It does not add the Pinax app unless `--app` says so, since that downloads Electron; it
+    /// brings one that is there up to date.
     #[arg(long)]
     pub yes: bool,
+    /// Add the Pinax app to your menu, or bring it up to date, without asking about it. It downloads Electron from its
+    /// makers. The rest is asked as ever, unless `--yes` is there too.
+    #[arg(long, conflicts_with = "remove")]
+    pub app: bool,
+    /// Leave the reminders as they are, without asking: they are neither started nor taken away.
+    #[arg(long, conflicts_with = "remove")]
+    pub no_reminders: bool,
+}
+
+impl SetupArgs {
+    fn without_asking(&self) -> String {
+        let given =
+            [("--remove", self.remove), ("--yes", true), ("--app", self.app), ("--no-reminders", self.no_reminders)];
+        given.into_iter().filter(|(_, is_given)| *is_given).map(|(option, _)| option).collect::<Vec<_>>().join(" ")
+    }
+
+    fn says_yes_to(&self, question: Question) -> bool {
+        self.yes || self.app && matches!(question, Question::AddTheApp | Question::UpdateTheApp)
+    }
 }
 
 pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
@@ -37,13 +56,22 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
     let is_nix_s = app::is_nix_s_to_add(cx.installed, &parts);
     let app = of_the_app.as_ref().map(|homes| homes.plan(act, cx, pinax)).filter(|_| args.remove || !is_nix_s);
+    if args.no_reminders {
+        parts.pop();
+    }
     parts.extend(app.as_ref().map(|app| app as &dyn Part));
     let mut is_whole = true;
     for part in &parts {
         is_whole &= say(&part.stands(), out, err)?;
     }
+    if args.no_reminders {
+        writeln!(out, "{}", reminders::LEFT_AS_THEY_ARE)?;
+    }
+    if args.app && app.is_none() {
+        is_whole &= say(&[app::why_it_is_not_added(is_nix_s)], out, err)?;
+    }
     let is_kept = parts.iter().any(|part| part.is_kept());
-    if let Some(app) = app.as_ref().filter(|app| app.is_offered() && (args.yes || !cx.stdin_tty)) {
+    if let Some(app) = app.as_ref().filter(|app| app.is_offered() && !args.app && (args.yes || !cx.stdin_tty)) {
         writeln!(out, "{}", app.how_it_is_added())?;
         parts.pop();
     }
@@ -51,17 +79,18 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     if args.remove && changing.is_empty() && !is_kept {
         writeln!(out, "{NOTHING_THERE}")?;
     }
-    if !(changing.is_empty() || args.yes || cx.stdin_tty) {
+    let is_all_answered = changing.iter().all(|part| args.says_yes_to(part.question()));
+    if !(is_all_answered || cx.stdin_tty) {
         for part in changing {
             propose(part, out)?;
         }
-        let flags = if args.remove { "--remove --yes" } else { "--yes" };
+        let flags = args.without_asking();
         let said = act.refused();
         writeln!(err, "pinax: {said}: there is no terminal to ask on. `pinax setup {flags}` does it without asking")?;
         return Ok(2);
     }
     for part in changing {
-        if args.yes || is_agreed(part, out)? {
+        if args.says_yes_to(part.question()) || is_agreed(part, out)? {
             if let Some(line) = part.begins() {
                 writeln!(out, "{line}")?;
                 out.flush()?;

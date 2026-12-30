@@ -21,13 +21,30 @@ Whoever has the store's key can read the store. Whoever loses it can never open 
 - **It is in files only in `~/pinax-key`,** a folder in the person's home that they alone can open, which you make when you need it and take away right after, or once the disk for the copy is there. When it is there before you
   made it, stop and ask: it may hold the only key of another store, and what you write there would replace it. Never write into it, and never delete it, until the person has said what it is.
 - **A password manager is used only through its own command,** after you read that command's own help. The person signs in, themselves, in a terminal of their own. Never ask for a master
-  password, a PIN or a session key, and never print one.
+  password, a PIN or a session key, and never print one. `gpg` and the command of a password manager ask for their password in the terminal they run in: in yours, what the person types would
+  pass through you. So these are the steps where the person opens a terminal.
 - **You open no window and no website to put the key away.** Where there is no command for it, the person does it, and you say where.
 - **The two files are deleted only when** you brought the copy back and it was the same, and the person said that the copy is off this computer.
 - **Never make a GPG key,** unless the person asks for one.
 - **Never replace, move or delete a store that is there.**
 
 If what is in the key was shown all the same, to you or anywhere, say so at once: anyone who saw it can open the store, and Pinax cannot change the key of a store.
+
+## The administrator's password: what always holds
+
+A few lines below have `sudo` in them: they change the system, and only its administrator may. You run them, and the person types the password in a window of their own system. Before each,
+say what it does and that such a window comes, and run it once the person has agreed.
+
+Look first whether sudo asks for a password: `sudo -n true` never waits for one. When it says nothing, run the line as it is. When you are root, which `id -u` says with a `0`, leave the word `sudo` out. When it says
+anything else, have the system's own window ask:
+
+- **On Linux,** put `pkexec --disable-internal-agent` in place of each `sudo`. A line with two of them opens the window twice. The command waits until the person has answered. When it ends with 126, the person closed the
+  window: ask whether to go on. When it ends with 127, no window came, as on a computer without a desktop or one you reach from another, or the password was not taken.
+- **On a Mac,** run `osascript -e 'do shell script "<the line, without sudo>" with administrator privileges'`, with the full path of each file in it. When it says that the user canceled, ask whether to go on.
+
+Only then, where no window comes, give the person the line as it is here, to run in a terminal of their own, and have them tell you what it printed.
+
+**Never ask for this password,** in the chat or anywhere else, never read one, and never pass one to a command: not on its input, not through a program that asks for it in place of the system.
 
 ## 1. Look, and change nothing
 
@@ -37,10 +54,10 @@ Find out what is there. These commands only read:
 uname -sm
 [ -r /etc/os-release ] && grep PRETTY_NAME /etc/os-release
 command -v ldd >/dev/null && ldd --version 2>&1 | head -n 1
-command -v sw_vers >/dev/null && sw_vers -productVersion
+command -v sw_vers >/dev/null && { sw_vers -productVersion; xcode-select -p; ls /opt/homebrew/bin/brew; }
 for each in "$HOME/.local/bin/pinax" git git-crypt curl nix gpg pinax; do command -v "$each" || echo "no $each"; done
 ls -d ~/pinax ~/pinax/.pinax-version ~/pinax-key 2>/dev/null
-git config --global --get-regexp '^user\.(name|email)$'
+{ ! command -v sw_vers || xcode-select -p; } >/dev/null 2>&1 && git config --global --get-regexp '^user\.(name|email)$'
 [ -d ~/.gnupg ] && gpg --list-secret-keys --keyid-format long
 for each in op bw rbw pass gopass keepassxc-cli lpass dcli; do command -v "$each"; done
 ls /usr/share/applications ~/.local/share/applications /var/lib/flatpak/exports/share/applications ~/.local/share/flatpak/exports/share/applications /var/lib/snapd/desktop/applications 2>/dev/null
@@ -49,7 +66,8 @@ ls /Applications ~/Applications /System/Applications 2>/dev/null
 
 - **The system.** The installer is for Linux on x86-64 or ARM64 with glibc 2.35 or later, which `ldd` says, and for a Mac with Apple silicon and macOS 15 or later. On an older Linux, Pinax
   is installed with Nix. On anything else, say that Pinax is not made for it, and stop.
-- **What Pinax needs:** `git` and `git-crypt`, and `curl` for the installer. Nix brings the first two.
+- **What Pinax needs:** `git` and `git-crypt`, and `curl` for the installer. Nix brings the first two. A Mac where
+  `xcode-select -p` finds nothing has no `git`, though it shows one: that one only opens a window that offers Apple's tools.
 - **A store.** When `~/pinax` is there, do not make another in its place. The end of step 3 has what to do.
 - **A GPG key** is one that `gpg` lists as `sec`, with a line that has `[E]` under it. A `#` after `sec` or `ssb` means that this part of the key is not on this computer.
 - **Password managers.** The line that begins with `for each in op` looks for the commands of some. Their programs are among the applications of this computer, which the last two lines list: on Linux in
@@ -69,19 +87,28 @@ In a few lines: the system and whether Pinax runs on it, what is there of what P
 With the installer, what is missing of `git`, `git-crypt` and `curl` comes first. When all three are there, go on to what the person agrees to. In the lines below, `<missing>` is the names of those that are missing, and
 no other.
 
-On Linux, look first whether sudo asks for a password: `sudo -n true` never waits for one. When it says nothing, you can run the lines that begin with `sudo`. When it says anything else, the person
-runs each of them in a terminal of their own, types the password there, and tells you what it printed. When you are root, which `id -u` says with a `0`, leave the word `sudo` out of them.
-
-Then see what comes with them, as GnuPG does with git-crypt on Ubuntu:
+See first what comes with them, as GnuPG does with git-crypt on Ubuntu. How a line with `sudo` is run is above, under "The administrator's password":
 
 - **On Debian or Ubuntu,** the list of packages may be missing or old. Say that you bring it up to date, which installs nothing: `sudo apt-get update`. Then `apt-get install -s <missing>`
   installs nothing either: each line that begins with `Inst` is a package that would come.
 - **On Fedora,** `sudo dnf install --assumeno <missing>` brings the list up to date itself, shows each package that would come, and stops before it installs.
 - **On a Mac with Homebrew,** `brew install --dry-run <missing>` shows them.
+- **On a Mac with no Homebrew,** that comes first. Homebrew is what brings such programs to a Mac: about 170 MB to download from its makers, and it goes in `/opt/homebrew`. git-crypt then brings OpenSSL with it.
 
 Tell the person what is missing, how many packages come with it and those they may know by name, then Pinax itself. Its installer also adds a line to the files a shell reads at its start, such as `~/.profile`, `~/.bashrc` and
 `~/.zshrc`, so that a new terminal finds `pinax`. Install once the person has agreed, and not before. What is missing comes with one line, which asks nothing more: `sudo apt-get install -y <missing>` on Debian or Ubuntu,
-`sudo dnf install -y <missing>` on Fedora, `brew install <missing>` on a Mac. Then:
+`sudo dnf install -y <missing>` on Fedora, `brew install <missing>` on a Mac.
+
+On a Mac with no Homebrew, fetch its installer and open it before that:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fLsS -o ~/Downloads/Homebrew.pkg https://github.com/Homebrew/brew/releases/latest/download/Homebrew.pkg && open ~/Downloads/Homebrew.pkg
+```
+
+The Mac's own Installer opens. Tell the person to go through it, and that it asks there for the password of the Mac, then wait until they say that it is done. Put `export PATH="/opt/homebrew/bin:$PATH"` before your commands from then
+on. With the person's leave, add the line that has a new terminal find it too, `eval "$(/opt/homebrew/bin/brew shellenv)"`, to `~/.zprofile`, unless it is there. Then delete `~/Downloads/Homebrew.pkg`.
+
+Then Pinax:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
@@ -90,8 +117,16 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/la
 It puts `pinax` in `~/.local/bin` and needs no password. A terminal opened before does not find it there: until you start a new one, put `export PATH="$HOME/.local/bin:$PATH"` before
 your commands.
 
-With Nix, which brings git and git-crypt too, the person agrees first as well. When Nix is not there, it comes first, once the person agreed to it by name: they run
-`curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon` in a terminal of their own, where it asks for their password, and open a new one after. Then:
+With Nix, which brings git and git-crypt too, the person agrees first as well. When Nix is not there, it comes first, once the person agreed to it by name. Say what it does: it makes the
+folder `/nix`, users of its own that build programs, and a service that runs in the background. Fetch its installer into a new folder, `<folder>`, which `mktemp -d` makes and names. The second line has it do all of that
+without asking more, and takes some minutes. It needs `curl` and `xz`:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fLsS -o <folder>/install https://nixos.org/nix/install
+sudo sh <folder>/install --daemon --yes
+```
+
+Then Pinax, with git and git-crypt:
 
 ```sh
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
@@ -101,7 +136,7 @@ When Nix is new here, your own terminal finds neither it nor what it installs: p
 
 Then `pinax --version` prints a version.
 
-Git writes a name and an address on each change. When step 1 showed none, ask the person for theirs, and set them with `git config --global user.name` and `git config --global user.email`.
+Git writes a name and an address on each change. When step 1 showed none, look again with its line, now that git is here. When there is none still, ask the person for theirs, and set them with `git config --global user.name` and `git config --global user.email`.
 
 **When a store is there already,** say so, make none, and look at how it is: `pinax encrypt --status`. When it says `locked`, it says why in brackets.
 
@@ -250,28 +285,45 @@ left out, and the rest is done. Do not run it when Home Manager installed Pinax:
 its module, which `programs.pinax.enable` turns on, does both. When the person does not want a part of it, say which line of their configuration leaves it out:
 `programs.pinax.claudeCode.enable = false` for Claude Code, `programs.pinax.antigravity.enable = false` for Antigravity, `programs.pinax.notify.enable = false` for the reminders.
 
+Look at what it would do. Without a terminal to ask on, this writes nothing, whatever it says at its end:
+
 ```sh
 pinax setup
 ```
 
-Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want all of it, `pinax setup --yes` does it. When it proposes the agents and the reminders and they want one of these alone, have them run
-`pinax setup` in a terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders. When it said that the reminders are left out, tell the person why, in its
-words: the store works without them, and `pinax setup` adds them on another day. The reminders look for git where the terminal that runs `pinax setup` finds it, so run it with the `PATH` the person's own terminal has.
+**Ask in the chat about each of these, one at a time,** and say first what it brings. At a terminal the command would ask `Write this?`, `Start the reminders?` and `Add the Pinax app to your menu?`. You ask in its place, and
+the options you give it carry the answers, so nobody opens a terminal for a yes or a no.
 
-**Ask whether they want the app too.** It is Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it. It
-brings a browser of its own, Electron: about 125 MB to download, and 300 MB on the disk. Say so, and take a no. On Ubuntu 23.10 or later, say this too before they choose: no window opens until the administrator gives the app's browser leave to make
-its sandbox, which keeps a page away from the rest of the computer. Never start the app without its sandbox, and never turn off what Ubuntu holds all programs to.
+- **The agents.** A folder for each agent that the look named, with a skill, which says how the store is used, and a hook, which tells a new session what the store needs. They are a few small files, and nothing is downloaded. Show the
+  person the folders. Whoever does not want this runs no `pinax setup` with you, since `--yes` writes these folders each time. Then you offer neither the reminders nor the app: `pinax web` shows the
+  same screens in a browser. Go on with step 10.
+- **The reminders.** Every 15 minutes a timer looks whether something in the store is due, and shows it on the desktop. It is one or two small files, and nothing is downloaded. When the look said that the reminders are left out, do not
+  ask: tell the person why, in its words, and that the store works without them, and `pinax setup --yes` adds them on another day.
+- **The app.** Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it. It brings a browser of its own, Electron, from its makers: about
+  125 MB to download, and 300 MB on the disk. It goes in their home, and needs no password. Do not ask when Nix installed Pinax: what is there for it is below. On Ubuntu 23.10 or later, say this too before they choose: no window opens until the administrator gives the
+  app's browser leave to make its sandbox, which keeps a page away from the rest of the computer. Never start the app without its sandbox, and never turn off what Ubuntu holds all programs to.
 
-- **With the installer,** `pinax setup --yes` does not add it, and says so. When they want it, have them run `pinax setup` in a terminal of their own and answer `y` to `Add the Pinax app to your menu?`. It fetches Electron from its makers, refuses
-  one that is not what this Pinax was made with, and puts the app in their home, with no password. Then they pick `Pinax` from the menu, or on a Mac from `Applications` in their home. When no window can open without leave, it says so before it asks, and prints the one command that
-  gives it once the app is there: they run that themselves, since it asks for their password. Before they run it, say what it does: it gives leave to
-  the program at the app's place in their home, where a harmful program that already runs as them could put itself and have the leave too. If they do not want that, they go on with `pinax web`.
-- **With Nix and no Home Manager,** Pinax does not offer it: they go on with `pinax web`.
-- **With Home Manager,** `programs.pinax.app.enable = true` in their configuration adds it, once they switch to it, and they pick `Pinax` from the menu. On an Ubuntu that needs leave, the command is the one below.
+Then run the line that says what they chose. The reminders look for git where the terminal that runs `pinax setup` finds it, so run it with the `PATH` the person's own terminal has:
 
-With Home Manager, say what this does: it gives leave to any program that Nix
-installs in a folder with Electron's name, so whoever can install programs with Nix on this computer could give another program that name. On a computer shared with people they do not trust, advise against it. When they want it,
-have them run it in a terminal of their own:
+- the agents and the reminders: `pinax setup --yes`
+- the agents alone: `pinax setup --yes --no-reminders`
+- the agents, the reminders and the app: `pinax setup --yes --app`
+- the agents and the app: `pinax setup --yes --app --no-reminders`
+
+With the app it can take some minutes. It refuses an Electron that is not what this Pinax was made with. When it is done, they pick `Pinax` from the menu, or on a Mac from `Applications` in their home. When you run it again on another day, as after an update,
+give it `--no-reminders` again if they wanted none: `--yes` alone starts them.
+
+When it says that it does not know `--app` or `--no-reminders`, this Pinax is older than they are, and nothing was written. When it was there before you came, offer to bring it up to date, by the line of step 3 that installs it, and run this again. When the newest one does not
+know them either, say that the next will. `pinax setup --yes` still does the agents and the reminders, for who wants both.
+
+**When the app needs leave on an Ubuntu,** `pinax setup` says so at its end, and prints the one line that gives it. Before you run it, say what it does: it gives leave to
+the program at the app's place in their home, where a harmful program that already runs as them could put itself and have the leave too. Once they agree, run it as "The administrator's password" says: it has two `sudo`, so the window comes twice.
+If they do not want that, they go on with `pinax web`.
+
+**When Nix installed Pinax and there is no Home Manager,** Pinax does not offer the app: they go on with `pinax web`.
+
+**With Home Manager,** `programs.pinax.app.enable = true` in their configuration adds it, once they switch to it, and they pick `Pinax` from the menu. On an Ubuntu that needs leave, the lines are the ones below. Say what they do: they give leave to any program that Nix
+installs in a folder with Electron's name, so whoever can install programs with Nix on this computer could give another program that name. On a computer shared with people they do not trust, advise against it. Once they agree, run them the same way:
 
 ```sh
 sudo tee /etc/apparmor.d/pinax-app >/dev/null <<'EOF'

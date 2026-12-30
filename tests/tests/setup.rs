@@ -1066,3 +1066,143 @@ fn ac225d_an_entry_or_a_folder_of_the_app_s_name_that_setup_did_not_write_is_lef
         assert_eq!((text(&file).as_str(), s.curl().asked()), ("of the person's own", vec![]));
     }
 }
+
+#[test]
+fn ac257a_yes_and_app_add_the_app_with_no_question_and_no_terminal_as_a_yes_to_its_question_does() {
+    let s = sandbox().with_curl();
+    let run = s.pinax(&["setup", "--yes", "--app"]).ok();
+    assert!(!run.stdout.contains(QUESTION), "{}", run.stdout);
+    is_connected(&s, CLAUDE);
+    assert!(s.timers().running().is_some());
+    let by_a_yes = sandbox().with_hc().with_curl();
+    by_a_yes.pinax_at_a_terminal(&["setup"], &["yes", "yes", "yes"]).ok();
+    assert!(at(&s, APP).join(PROGRAM).is_file(), "{}", run.stdout);
+    assert_eq!(of_the_app(&s), of_the_app(&by_a_yes));
+
+    let written = as_it_stands(&s);
+    let run = s.pinax(&["setup", "--yes", "--app"]).ok();
+    assert!(lines_of_the_app(&run.stdout).join("\n").contains("nothing to change"), "{}", run.stdout);
+    assert_eq!((as_it_stands(&s), s.curl().asked().len()), (written, 1));
+}
+
+#[test]
+fn ac257a_yes_without_app_leaves_it_out_and_names_the_option_that_adds_it() {
+    let s = sandbox().with_curl();
+    let run = s.pinax(&["setup", "--yes"]).ok();
+    let said = lines_of_the_app(&run.stdout);
+    assert!(said.len() == 1 && said[0].contains("not added") && said[0].contains("`--app`"), "{}", run.stdout);
+    assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]));
+}
+
+#[test]
+fn ac257a_with_no_terminal_and_no_yes_app_changes_nothing_and_what_would_do_it_is_said_whole() {
+    let s = sandbox().with_curl();
+    let before = s.files_of_home();
+    let run = s.pinax(&["setup", "--app", "--no-reminders"]).code(2);
+    assert!(lines_of_the_app(&run.stdout).iter().any(|line| line.contains("would be written")), "{}", run.stdout);
+    assert!(run.stderr.contains("`pinax setup --yes --app --no-reminders`"), "{}", run.stderr);
+    assert_eq!((s.files_of_home(), s.curl().asked()), (before, vec![]));
+
+    s.pinax(&["setup", "--yes"]).ok();
+    s.pinax(&["setup", "--app"]).ok();
+    assert!(
+        at(&s, APP).join(PROGRAM).is_file(),
+        "with its answer given and nothing else to ask, no terminal is needed"
+    );
+}
+
+#[test]
+fn ac257a_where_home_manager_has_it_in_hand_app_changes_nothing_and_says_what_does_it_there() {
+    let s = sandbox().with_curl();
+    by_home_manager(&s, CLAUDE);
+    let run = s.pinax(&["setup", "--yes", "--app"]).code(1);
+    let said = lines_of_the_app(&run.stderr).join("\n");
+    assert!(said.contains("Home Manager") && said.contains("`programs.pinax.app.enable = true`"), "{}", run.stderr);
+    assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]));
+    is_connected(&s, ANTIGRAVITY);
+
+    let s = sandbox().with_curl();
+    s.pinax(&["setup", "--yes"]).ok();
+    for file in reminders_files(&s) {
+        fs::write(&file, text(&file).replace("pinax setup", "Home Manager")).expect("Home Manager's unit");
+    }
+    let run = s.pinax(&["setup", "--yes", "--app", "--no-reminders"]).code(1);
+    assert!(run.stderr.contains("`programs.pinax.app.enable = true`"), "by its timer alone: {}", run.stderr);
+    assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]));
+}
+
+const LEAVES_THE_REMINDERS: &str = "reminders: left as they are";
+
+#[test]
+fn ac257b_no_reminders_leaves_them_as_they_are_says_so_and_does_the_rest() {
+    let s = sandbox();
+    let sets_up = || {
+        let run = s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
+        let said: Vec<_> = run.stdout.lines().filter(|line| line.starts_with("reminders: ")).collect();
+        assert!(said.len() == 1 && said[0].starts_with(LEAVES_THE_REMINDERS), "{}", run.stdout);
+        assert!(!run.stderr.contains("reminders"), "{}", run.stderr);
+    };
+    sets_up();
+    assert_eq!((are_written(&s), s.timers().running()), (vec![false], None), "not started");
+    is_connected(&s, CLAUDE);
+
+    s.pinax(&["setup", "--yes"]).ok();
+    let file = &reminders_files(&s)[0];
+    fs::write(file, text(file).replace("15", "20")).expect("what an older Pinax wrote");
+    fs::remove_dir_all(at(&s, CLAUDE)).expect("the agent's folder is gone");
+    let stands = || (reminders_files(&s).iter().map(|file| text(file)).collect::<Vec<_>>(), s.timers().running());
+    let before = stands();
+    assert!(before.1.is_some());
+    sets_up();
+    assert_eq!(stands(), before, "neither brought up to date nor taken away");
+    is_connected(&s, CLAUDE);
+
+    s.timers().is_silent();
+    sets_up();
+}
+
+#[test]
+fn ac257c_at_a_terminal_each_answers_its_own_question_and_the_others_are_asked() {
+    let (agents, reminders) = ("Write this?", "Start the reminders?");
+    let cases: [(&[&str], &[&str]); 3] = [
+        (&["setup", "--app"], &[agents, reminders]),
+        (&["setup", "--no-reminders"], &[agents, ADDS_THE_APP]),
+        (&["setup", "--app", "--no-reminders"], &[agents]),
+    ];
+    for (args, asked) in cases {
+        let s = sandbox().with_hc().with_curl();
+        let run = s.pinax_at_a_terminal(args, &vec!["yes"; asked.len()]).ok();
+        assert_eq!(run.stdout.matches(QUESTION).count(), asked.len(), "{args:?}: {}", run.stdout);
+        assert!(asked.iter().all(|question| run.stdout.contains(question)), "{args:?}: {}", run.stdout);
+        assert!(at(&s, APP).join(PROGRAM).is_file(), "{args:?}: by its question or by the option: {}", run.stdout);
+        let is_left = args.contains(&"--no-reminders");
+        assert_eq!(s.timers().running().is_none(), is_left, "{args:?}");
+        assert_eq!(run.stdout.contains(LEAVES_THE_REMINDERS), is_left, "{args:?}: {}", run.stdout);
+        is_connected(&s, CLAUDE);
+    }
+}
+
+#[test]
+fn ac257c_app_answers_whether_to_bring_it_up_to_date_too() {
+    let s = sandbox().with_hc().with_curl();
+    s.pinax(&["setup", "--yes", "--app"]).ok();
+    let file = at(&s, APP).join(RESOURCES).join("app/main.js");
+    let written = text(&file);
+    fs::write(&file, format!("{written} ")).expect("what an older Pinax wrote");
+    let run = s.pinax_at_a_terminal(&["setup", "--app"], &["no"]).ok();
+    assert!(!run.stdout.contains(QUESTION) && run.stdout.contains("brought up to date"), "{}", run.stdout);
+    assert_eq!(text(&file), written);
+}
+
+#[test]
+fn ac257c_with_remove_either_is_a_usage_error() {
+    let s = sandbox();
+    s.pinax(&["setup", "--yes"]).ok();
+    let before = (s.files_of_home(), s.timers().running());
+    for option in ["--app", "--no-reminders"] {
+        let run = s.pinax(&["setup", "--remove", "--yes", option]).code(2);
+        let says = |words: &str| run.stderr.contains(words);
+        assert!(says("cannot be used with") && says("--remove") && says(option), "{}", run.stderr);
+        assert_eq!((s.files_of_home(), s.timers().running()), before, "{option}");
+    }
+}

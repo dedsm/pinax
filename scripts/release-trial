@@ -3,8 +3,8 @@
 #     Whether a release installs, works and is taken off with nothing left (D-077): the release's files in <folder>, its install
 #     script among them, are tried in the home this runs in, as a person would. It makes a store, commits a page, finds it
 #     encrypted in git, connects the agents, starts the reminders, adds the app by its question, which fetches Electron, looks for
-#     it in its place and in the menu (these machines have no screen to start it on), takes Pinax off, and compares the home
-#     with what it was.
+#     it in its place and in the menu (these machines have no screen to start it on), takes all of that away and has it back with
+#     the app by `--yes --app` and no terminal, takes Pinax off, and compares the home with what it was.
 #     Run by .github/workflows/release-trial.yml on each system a release is for, and by tests/tests/install.rs. It writes in
 #     the home, so never run it in your own. It runs in the bash of a Mac, which is 3.2.
 set -euo pipefail
@@ -77,11 +77,21 @@ git -C "$store" cat-file blob HEAD:goals/trial.md > "$now/page"
 [ "$(head -c 9 "$now/page" | tr -d '\0')" = GITCRYPT ] || fail 'the page is not encrypted in git'
 
 # A container has no systemd to run a timer. There the agents are connected all the same, and the command says so.
-if ! "$pinax" setup --yes 2> "$now/setup"; then
-    cat "$now/setup" >&2
-    grep -q 'does not answer' "$now/setup" || fail 'pinax setup failed'
-fi
-[ -f "$HOME/.claude/skills/pinax/SKILL.md" ] || fail 'pinax setup connected no agent'
+sets_up_with() {
+    if ! "$pinax" setup "$@" 2> "$now/setup" < /dev/null; then
+        cat "$now/setup" >&2
+        grep -q 'does not answer' "$now/setup" || fail "pinax setup $* failed"
+    fi
+    [ -f "$HOME/.claude/skills/pinax/SKILL.md" ] || fail "pinax setup $* connected no agent"
+}
+
+# The app is where it belongs, as the way given put it there.
+has_the_app_by() {
+    [ -x "$program" ] || fail "$1 did not put the app in its place: no $program"
+    [ -f "$entry" ] || fail "the app has no entry in the menu by $1: no $entry"
+}
+
+sets_up_with --yes
 
 if [ "$(uname -s)" = Darwin ]; then
     app=$HOME/Applications/Pinax.app
@@ -96,8 +106,13 @@ fi
 # expect ends with 0 whatever setup ended with. The app is asked for last, after what is left of the other two.
 sets_up_with_a_yes | tee "$now/asked"
 if grep -q 'the app was not added' "$now/asked"; then fail 'pinax setup did not take the yes to its question of the app'; fi
-[ -x "$program" ] || fail "pinax setup did not put the app in its place: no $program"
-[ -f "$entry" ] || fail "the app has no entry in the menu: no $entry"
+has_the_app_by 'pinax setup'
+
+"$pinax" setup --remove --yes
+[ ! -e "$app" ] || fail "pinax setup --remove left the app: $app"
+echo 'release-trial: the app once more, with no terminal'
+sets_up_with --yes --app
+has_the_app_by 'pinax setup --yes --app'
 
 "$pinax" uninstall --yes
 home > "$now/after"

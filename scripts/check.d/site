@@ -122,7 +122,10 @@ const codeOf = (path) => {
   return held
 }
 const told = tellers.map(([by, paths]) => ({ by, paths, codes: paths.flatMap(codeOf) }))
-const isIn = (codes, choice) => codes.some((code) => new RegExp(`(^|\\s)${RegExp.escape(choice)}(?=\\s|$)`).test(code))
+// An option may stand after others of the same command.
+const setupOption = /^pinax setup (--\S+)$/
+const written = (choice) => (setupOption.test(choice) ? `pinax setup(\\s+--\\S+)*\\s+${RegExp.escape(setupOption.exec(choice)[1])}` : RegExp.escape(choice))
+const isIn = (codes, choice) => codes.some((code) => new RegExp(`(^|\\s)${written(choice)}(?=\\s|$)`).test(code))
 const silentOf = (choice) => told.filter(({ codes }) => !isIn(codes, choice))
 for (const choice of all.choice) if (!silentOf(choice).length) named.choice.set(choice, 'is named by both the install guides and the text an agent installs from')
 const byNoPage = () => ['is named by no page: name it in one, or say here which story will or why none needs to']
