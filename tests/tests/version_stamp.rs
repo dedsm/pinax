@@ -2,7 +2,7 @@ use pinax_spec::{Run, Sandbox, fm};
 
 const STAMP: &str = ".pinax-version";
 
-const SYNC: &str = "note: store is v22, CLI expects v23 — run `pinax sync`";
+const SYNC: &str = "note: store is v22, CLI expects v24 — run `pinax sync`";
 
 fn store(stamp: Option<&str>) -> Sandbox {
     let s = Sandbox::new();
@@ -29,9 +29,9 @@ fn a_store_behind_the_cli_gets_a_note_and_the_check_passes() {
 
 #[test]
 fn a_store_newer_than_the_cli_is_told_to_rebuild() {
-    for (stamp, seen) in [("24\n", "v24"), ("99999999999999999999\n", "v99999999999999999999")] {
+    for (stamp, seen) in [("25\n", "v25"), ("99999999999999999999\n", "v99999999999999999999")] {
         let run = check(&store(Some(stamp)), &[]).ok();
-        assert_eq!(run.said(), [format!("note: store is {seen}, CLI expects v23 — rebuild this machine")]);
+        assert_eq!(run.said(), [format!("note: store is {seen}, CLI expects v24 — rebuild this machine")]);
     }
 }
 
@@ -39,13 +39,13 @@ fn a_store_newer_than_the_cli_is_told_to_rebuild() {
 fn an_unstamped_store_gets_the_sync_note() {
     for stamp in [None, Some("garbage\n"), Some("")] {
         let run = check(&store(stamp), &[]).ok();
-        assert_eq!(run.said(), ["note: store is unstamped, CLI expects v23 — run `pinax sync`"], "{stamp:?}");
+        assert_eq!(run.said(), ["note: store is unstamped, CLI expects v24 — run `pinax sync`"], "{stamp:?}");
     }
 }
 
 #[test]
 fn a_store_at_the_clis_format_gets_no_note() {
-    let run = check(&store(Some("23\n")), &[]).ok();
+    let run = check(&store(Some("24\n")), &[]).ok();
     assert_eq!(run.said(), Vec::<&str>::new());
 }
 
@@ -88,11 +88,11 @@ fn a_locked_store_stops_the_check_before_any_note() {
 fn stamp_writes_the_clis_format_and_says_so() {
     let s = store(Some("22\n"));
     let run = s.pinax(&["version", "--stamp"]).ok();
-    assert_eq!(run.stdout, "stamped .pinax-version = v23\n");
+    assert_eq!(run.stdout, "stamped .pinax-version = v24\n");
     assert_eq!(run.said(), Vec::<&str>::new());
-    assert_eq!(s.read(STAMP), "23\n");
+    assert_eq!(s.read(STAMP), "24\n");
     let run = s.pinax(&["version"]).ok();
-    assert_eq!(run.stdout, "cli v23, store v23\n");
+    assert_eq!(run.stdout, "cli v24, store v24\n");
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn stamp_makes_a_missing_stamp_and_replaces_a_newer_or_a_broken_one() {
     for before in [None, Some("99\n"), Some("junk")] {
         let s = store(before);
         s.pinax(&["version", "--stamp"]).ok();
-        assert_eq!(s.read(STAMP), "23\n", "{before:?}");
+        assert_eq!(s.read(STAMP), "24\n", "{before:?}");
     }
 }
 
@@ -135,6 +135,17 @@ fn a_plain_store_refuses_stamp() {
         ["pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in"]
     );
     assert_eq!(s.read(STAMP), "22\n");
+}
+
+#[test]
+fn ac261d_a_stamp_by_hand_is_refused_while_tasks_wait_to_be_moved() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.keeps_on_the_branch(&[("open/aaaaaaaa-0000-4000-8000-000000000001.toml", Some("text = \"a\"\n"))]);
+    s.is_of_23();
+    let run = s.pinax(&["version", "--stamp"]).code(1);
+    assert!(run.stderr.contains("wait to be moved") && run.stderr.contains("`pinax sync`"), "{}", run.stderr);
+    assert_eq!(s.read(STAMP), "23\n");
 }
 
 #[test]

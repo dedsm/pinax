@@ -21,7 +21,7 @@ use pinax_web::shared::saving::Undone;
 use super::eyes::Own;
 use crate::cmd::check::judged;
 use crate::cmd::commit::may_commit;
-use crate::cmd::hook::{sends, sends_tasks, warm};
+use crate::cmd::hook::{sends_looked_at, warm};
 use crate::cmd::{Context, generated_files, unreadable};
 
 static WRITING: Mutex<()> = Mutex::new(());
@@ -135,35 +135,26 @@ pub fn written(
     match write(&store)? {
         Kept::InTheFile => Ok(None),
         Kept::Committed { past_the_index, push: owed } => {
-            push(owed, cx);
+            warm(cx);
+            push(owed, Ok(()), cx);
             Ok(past_the_index)
         }
     }
 }
 
-pub fn send_tasks(cx: &Context<'_>) {
-    let Some(git) = cx.tasks.repo() else { return };
-    let (look, hook_push) = (require(cx.git), cx.hook_push.map(str::to_owned));
-    std::thread::spawn(move || {
-        let _in_its_turn = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
-        sends_tasks(
-            &BesideTheChanges { git, whole: RefCell::default() },
-            look,
-            hook_push.as_deref(),
-            &mut io::stderr(),
-        );
-    });
+pub fn send_tasks(owed: PushOwed, cx: &Context<'_>) {
+    push(owed, require(cx.git), cx);
 }
 
-fn push(owed: PushOwed, cx: &Context<'_>) {
-    warm(cx);
+fn push(owed: PushOwed, look: Result<(), Refusal>, cx: &Context<'_>) {
     if !owed.is_due(cx.hook_push, cx.git) {
         return;
     }
     let (git, hook_push) = (cx.git.beside(), cx.hook_push.map(str::to_owned));
     std::thread::spawn(move || {
         let _in_its_turn = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
-        sends(&BesideTheChanges { git, whole: RefCell::default() }, hook_push.as_deref(), &mut io::stderr());
+        let beside = BesideTheChanges { git, whole: RefCell::default() };
+        sends_looked_at(&beside, look, hook_push.as_deref(), &mut io::stderr());
     });
 }
 
@@ -208,10 +199,6 @@ impl Remote for BesideTheChanges {
 
     fn counts(&self, branch: &str) -> Option<(u64, u64)> {
         self.git.counts(branch)
-    }
-
-    fn unsent(&self, branch: &str) -> u64 {
-        self.git.unsent(branch)
     }
 
     fn fetched(&self) -> Option<i64> {

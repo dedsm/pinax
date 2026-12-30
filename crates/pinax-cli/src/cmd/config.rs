@@ -161,7 +161,8 @@ mod tests {
     use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
     use pinax_git::repo::Repo;
-    use pinax_git::tasks::TaskBranch;
+    use pinax_git::tasks::StoreTasks;
+    use pinax_git::tasks_branch::OldTasks;
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
@@ -205,7 +206,8 @@ mod tests {
             repo: &repo,
             revisions: &revisions,
             git: &git,
-            tasks: &TaskBranch::new(&git, "", Box::new(|_| Ok(()))),
+            tasks: &StoreTasks { repo: &git, files: store, listed: &Vec::new },
+            old_tasks: &OldTasks::new(&git),
             gitcrypt: &MemoryGitCrypt::default(),
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
             sessions: &sessions,

@@ -10,13 +10,15 @@ use pinax_config::validate::BuiltinFields;
 use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
 use pinax_fs::store::is_dir;
+use pinax_fs::universe::under;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::notes::{news, untold};
 use pinax_lifecycle::ports::SyncRepo as _;
-use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
+use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, may_begin, sync};
 use pinax_lifecycle::sync_plan::{Codes, Plan, gap, refuse_newer};
-use pinax_lifecycle::version::store_version;
+use pinax_lifecycle::tasks_move::{self, takes_in_a_move_made_elsewhere};
+use pinax_lifecycle::version::{StoreVersion, store_version};
 use pinax_links::blanking::texts;
 use pinax_pages::milestones::coded;
 use pinax_pages::normalize::{Target, normalize};
@@ -54,11 +56,25 @@ impl PageUniverse for Listed {
 
 pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     cx.repository()?;
-    let gap = gap(&store_version(cx.files))?;
+    let mut version = store_version(cx.files);
+    gap(&version)?;
     refuse_newer(cx.files)?;
     let is_dir = |dir: &RelPath| is_dir(&cx.store.join(dir.as_str()));
-    let present = cx.universe.files();
-    let plan = Plan::make(gap, template()?, cx.files, &present, &is_dir).giving(codes(cx, &present)?);
+    let planned = |version: &StoreVersion, present: &[RelPath]| {
+        let moves = tasks_move::are_to_move(version, cx.old_tasks);
+        Ok::<_, Refusal>(Plan::make(gap(version)?, template()?, cx.files, present, &is_dir, moves))
+    };
+    let mut present = cx.universe.files();
+    let mut plan = planned(&version, &present)?;
+    if !args.dry_run && tasks_move::wait(&version, cx.old_tasks) {
+        may_begin(&plan, cx.git, &|| require(cx.git))?;
+        if takes_in_a_move_made_elsewhere(cx.old_tasks)? {
+            version = store_version(cx.files);
+            present = cx.universe.files();
+            plan = planned(&version, &present)?;
+        }
+    }
+    let plan = plan.giving(codes(cx, &present)?);
     let to_check = plan.to_check(cx.files, &present);
     let news = news(&untold(cx.files), cx.installed);
     if args.dry_run {
@@ -85,8 +101,14 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         sends: &|said| sends(cx.git, cx.hook_push, said),
         warm: &|| activity::warm(cx),
     };
-    let store = Store { files: cx.files, writer: cx.writer, clock: cx.clock, is_dir: &is_dir };
-    match sync(&plan, &store, cx.git, &owners, out, err) {
+    let store = Store {
+        files: cx.files,
+        writer: cx.writer,
+        clock: cx.clock,
+        is_dir: &is_dir,
+        under: &|folder| under(cx.store, folder),
+    };
+    match sync(&plan, &store, cx.git, cx.old_tasks, &owners, out, err) {
         Ok(synced) => {
             by_hand(cx, out)?;
             write!(out, "{to_check}{news}")?;

@@ -87,7 +87,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   by the fs adapter]
 - **context switch** — contexts.meetings / contexts.workspaces = auto|on|off; auto has meetings on, and workspaces on
   when the store has workspaces.md. [Configuration]
-- **promise / task / owed / waiting / person tag** — the person's tasks, kept in the store on a branch of their own (D-060); owed = you owe, waiting
+- **promise / task / owed / waiting / person tag** — the person's tasks, files of the store under `tasks/` (D-098); owed = you owe, waiting
   = owed to you; person tag links a task to a person page. A tag is matched in any case wherever a task is read
   (`tasks.owed_tag`, `tasks.waiting_tag`, `task_tag`, a page's stem), tags being kept in lower case. A task's **permanent id** is its UUID; its **reference**, in all
   Pinax writes, is `task:` and the id or its first eight characters. `dstask:<id>`, the old reference, names the same task wherever one is read: a
@@ -159,13 +159,13 @@ PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, C
 DirtyTree, ForeignStaged, NothingToCommit, RelatedUnchecked, FixedClockCommit, RealStoreGuard, GateFailed,
 MissingArgument, PortTaken.
 
-### Store format v23
+### Store format v24
 A store is a git repository whose every file but the three fixed ones and `.git-crypt/` is encrypted by git-crypt. It
 holds:
 
 | Path | What |
 |---|---|
-| `.pinax-version` | the stamp: `23` and a newline |
+| `.pinax-version` | the stamp: `24` and a newline |
 | `.pinax-synced` | which Pinax synced the store last, or made it, as TOML: `version`, its release, and `source`, when the source it was built from was last changed, a date and time in UTC (left out by a build that was given none); and `told`, the names of the notes of what is new that this store was told, sorted (none in a record of before it) (see Sync) |
 | `pinax.toml` | the store's configuration (see Configuration) |
 | `goals/`, `projects/`, `areas/`, `resources/`, `mocs/`, `archive/` | the buckets: pages, one markdown file each, named by its slug. A goal's bucket is `goals`, an initiative's and a project's `projects`, an area's `areas`, a resource's `resources`, a moc's `mocs`; a finished page of any kind may move to `archive` |
@@ -219,10 +219,12 @@ Python's bytecode, `tmp/` and `.playwright-mcp/`, each under a comment that says
 blob, so a store's history keeps passing.
 
 ### The tasks of a store
-The branch `pinax-tasks`, which shares no commit with the store's own, holds `.gitattributes`, as a store has it, and one file for each task: `open/<permanent id>.toml` while it is open, `done/<permanent id>.toml` once it is finished. It is checked out in
-`pinax/tasks` inside the repository's own directory (`.git/pinax/tasks`, one for all its checkouts), a linked worktree made when a task is first read or written in an unlocked store that has the branch, here or on `origin`, or when the first task is added; the store's key is put in its
-own git directory. Each file is encrypted as a page is. A file's name and a commit's message are not, so neither says a word of a task: the id is derived from the time and the ids there are, never from the text, and the message is `tasks: 1 file` or `tasks: <n> files`, a generated one.
-`pinax task`, `pinax mv` and the web app alone write there, one commit a change, on this branch alone.
+One file for each task: `tasks/open/<permanent id>.toml` while it is open, `tasks/done/<permanent id>.toml` once it is finished (D-098), each encrypted as a page is. `tasks` is no bucket and a task's file no page: no list of pages, no index, no search, no activity of a page and no `What changed` has one,
+and none makes a line of log.md. A file's name and a commit's message are not encrypted, so neither says a word of a task: the id is derived from the time and the ids there are, never from the text, and the message is `tasks: 1 file` or `tasks: <n> files`, a generated one, `<n>` the tasks.
+`pinax task`, `pinax mv` and the web app write there, each change one commit of those tasks' files alone, on the store's own branch: what else is changed or staged in the store stays as it was. One that `pinax commit` is given is a file of the store like any other.
+
+A store of format 23 had them on a branch of their own, `pinax-tasks`, which `pinax sync` moves here (Sync). Until it has, nothing reads the branch: what reads the tasks says `tasks unavailable: a Pinax of before kept them on a branch of their own, and they wait to be moved into the store`
+with the remedy `pinax sync`, and what changes them says so and changes nothing. In a store never stamped they wait too, while it has the branch and its history has no move.
 
 A task's file is TOML. Every key but `text` and `state` is left out when there is nothing to say, and one Pinax does not know makes the file unreadable:
 
@@ -260,7 +262,7 @@ A store of Pinax's own may hold a message nothing writes any more too: `pinax sy
 as the sync's others are.
 
 ### The manual
-The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) describes the whole of v23. Its tests check that it names
+The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) describes the whole of v24. Its tests check that it names
 every verb the CLI has, not the reverse. Its tables of what the CLI declares are generated, each a markdown table where
 its template's line `<!-- pinax:table <name> -->` stands: `statuses` in AGENTS.md (`| Field | Values |`, each choice
 field of the registry, `kind`, `status`, `attention`, `horizon`, its values as code, comma-separated), `fields` in
@@ -268,7 +270,7 @@ field of the registry, `kind`, `status`, `attention`, `horizon`, its values as c
 `.agents/rules/config.md` (`| Key | Default | What it sets |`, every key, `(also local.toml)` or `(local.toml only)`
 after a machine or local-only key's line) and `verbs` in `.agents/rules/tooling.md` (`| Verb | What it does |`, each
 verb as `` `pinax <verb>` `` with its help's first clause, up to its first `:` or `;`). Its version comment is `<!--
-pinax-template v23 — … -->`, the CLI's format. The scaffold beside it is what a new store starts with: the buckets, the
+pinax-template v24 — … -->`, the CLI's format. The scaffold beside it is what a new store starts with: the buckets, the
 maps, `index.md`, `workspaces.md`, PERSONAL.md, README.md, a log.md whose first entry is `- Store created by `pinax init`.`, a
 `pinax.toml` as `config --defaults` prints it, and the fixed files.
 
@@ -288,7 +290,7 @@ GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), no
 fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be
 written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init made: the directory, or what it holds
 when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch
-main, v23, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
+main, v24, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
 --cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a
 shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else local.toml's, else `~/pinax`),
 else `PINAX_DIR=<dest> pinax`. Then what opens the store: with `--no-gpg`, `The key is in this store alone: without a copy of it, nobody can
@@ -306,22 +308,22 @@ installed; locked). Next: run `<pinax> encrypt --unlock` (needs your GPG key)`, 
 it. Its class is none the table refuses, and it waits on no unlock before the clone.
 
 ### Version
-`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working stamp reads as a whole number (base 10:
+`pinax version` prints one line, `cli v24, store <shown>`: `vN` when the working stamp reads as a whole number (base 10:
 whitespace around it dropped, an optional sign, ASCII digits with single underscores between them, leading zeros
 allowed, any size), `unknown (locked)` when it is still git-crypt's ciphertext (it starts with `\0GITCRYPT\0`), and
 `unstamped` otherwise (no store, no stamp, a stamp that cannot be read, is not UTF-8 or is not a number). The working
-stamp is `.pinax-version` alone. It exits 0 only when the store's version is 23, and 1 otherwise (version skew,
+stamp is `.pinax-version` alone. It exits 0 only when the store's version is 24, and 1 otherwise (version skew,
 unstamped, locked). `pinax version --stamp` (a writer: a locked or plain store refuses it) writes `.pinax-version` as
-`23` and a newline and prints `stamped .pinax-version = v23`, exit 0; a stamp that cannot be written is `pinax:
+`24` and a newline and prints `stamped .pinax-version = v24`, exit 0; while the tasks of a store wait on their branch (The tasks of a store) it writes nothing, `pinax: the tasks wait to be moved into the store: run `pinax sync` first, which moves them` (VersionSkew), exit 1; a stamp that cannot be written is `pinax:
 .pinax-version: cannot be written (<why>)`, exit 1.
 
 ### Sync
 `pinax sync [--dry-run]` brings the store's mechanical files up to this CLI's templates (a writer; `--dry-run` a page
 reader). Without `--dry-run` the fixed clock (FixedClockCommit) and the table (a plain or locked store) refuse it first,
 as they refuse any writer. Then, in either form, exit 1 and nothing written: `pinax: <store> is not a git repository`
-(NotARepository); a stamp above 23, `pinax: store is v<N>, ahead of cli v23 — rebuild this machine first` (VersionSkew);
-a stamp below 23, before anything is planned, `pinax: store is v<N>, and pinax sync starts at v23` (VersionSkew): no
-format older than this CLI's is brought up to it; a store a newer Pinax synced, `pinax: the store was synced by a newer Pinax
+(NotARepository); a stamp above 24, `pinax: store is v<N>, ahead of cli v24 — rebuild this machine first` (VersionSkew);
+a stamp below 23, before anything is planned, `pinax: store is v<N>, and pinax sync starts at v23` (VersionSkew): a store of 23 is brought
+up to 24 (The move of the tasks, below), and none older is; a store a newer Pinax synced, `pinax: the store was synced by a newer Pinax
 — bring this machine up to date` (VersionSkew). Which Pinax synced it is `.pinax-synced` (a store with none, or with one that
 cannot be read, was synced by an older one): of two, the newer has the greater version by Semantic Versioning's order, and at
 one version the later source date; with a date missing neither is newer. The plan, in order: `fixed` for `.gitattributes` and `.gitignore` when
@@ -331,7 +333,7 @@ a file not there, and `replace <path>` for a manual file (AGENTS.md, CLAUDE.md, 
 then `remove <path>` for each file under `.agents/rules/` the template lacks; then `clear    pinax.toml (<names>, no
 setting)`, the names it holds of `ui` (D-039) and `tasks.timeout_seconds`: each table's header, everything down to its last key and the blank
 lines right after, or the line of a dotted name or a lone key alone, every other byte kept, in the sync's commit; a pinax.toml that is not
-TOML is left as it is. Everything else of the template (pinax.toml, PERSONAL.md, the scaffold's pages) is the owner's
+TOML is left as it is; then `move     pinax-tasks → tasks/` when the tasks wait on their branch, here or as last fetched, and, in a store of 23, `stamp    .pinax-version`. Everything else of the template (pinax.toml, PERSONAL.md, the scaffold's pages) is the owner's
 once there. local.toml is never written: for each cleared name this store's table in it holds, both forms end with a
 line `delete by hand: <path>: <what>` (after the run when the sync succeeds), `<what>` being `delete [stores."<store as
 written>".<name>] and the `<key>`, … under it` for a table under a header of its own (without the last part when empty),
@@ -346,7 +348,7 @@ who runs this Pinax: `Get it: `, or `Get it with Nix: ` when Nix built it and `G
 `told` (none, or one of an older Pinax) is told the notes of no release yet and those of the running version alone. Newest first: those of no
 release yet, then each release's, the greatest version first; within one, by the story's number, the greatest first, `new` before
 `changed`. The sync that tells them writes the names of every note this Pinax holds of the two kinds into `told`, in its
-commit; one that is refused, and `--dry-run`, write none. A new store has them all as told. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
+commit; one that is refused, and `--dry-run`, write none. A new store has them all as told. `--dry-run` prints `pinax sync (dry run, v<a> → v24):` (`v?` for a store never
 stamped), each step as `  <action padded to 8> <path or line>` or `  noop     template files all present and current`,
 then `  codes    <path> (<n> milestones)` for each page git tracks whose milestones have no code yet, or one that another on the page has too (Milestone), by bucket and path,
 then `  then: normalize, reindex, untrack newly-ignored, commit`, exit 0, and
@@ -363,19 +365,30 @@ rules now cover is untracked and left on disk as it is; the pages among what the
 outside `.agents/` are normalized and their empty `.gitkeep`s filled (found as `pinax normalize` finds a whole store's:
 none under `tmp/` or a hidden folder); what changed is staged and the generated files rebuilt from the staged tree (as
 `pinax reindex --staged`).
-When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23`
-goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, checked
+When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v24`
+goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v24)` with the mechanical trailer, checked
 before it is made and sent after (Hook protocol): `committed mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once
-each, the pages given codes among them, which are no template action; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
+each, the pages given codes among them, which are no template action, and neither the move nor the stamp one, then `moved <n> task(s) to tasks/` when it moved any; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
 changed: the index as it was before it, and each file it wrote or removed as it was (a file it created removed, with the
 folders made for it; one there before, tracked or not, its bytes back), an edit to anything else left; the line appended
 to `info/exclude` stays. A commit git does not record is `pinax: mechanical commit failed (pre-commit gate?), and the
 store is as it was; fix what it names, then run `pinax sync` again:` and what git said (GateFailed); any other failure
 is `pinax: sync stopped, and the store is as it was: <why>` under its own code; either `putting the store back failed
-too (<why>)` in place of `the store is as it was` when the put-back fails; exit 1. Then the stamp, last: `store already
-stamped v23`; a store never stamped is left so, `NOT stamped — check the store with `pinax check`, then stamp it with
+too (<why>)` in place of `the store is as it was` when the put-back fails; exit 1. Then the stamp, last: `store stamped v24` when the commit held it, else `store already
+stamped v24`; a store never stamped is left so, `NOT stamped — check the store with `pinax check`, then stamp it with
 `pinax version --stamp`:` and `the store has never been stamped — its schema state is unknown` on stderr, exit 1. Last,
 the activity cache is rebuilt whole, silently. Exit 0.
+
+*The move of the tasks* (D-098), from a store of 23, or from one never stamped that has the branch, is part of the sync's one commit, with the stamp `24` (a store never stamped is left so). `origin` is asked for its two branches first, and what is not here is fetched; one that does not answer is gone without. When `origin` has a move
+another computer made, a sync that would be let through (the gate installed, nothing uncommitted) takes it in first (`git pull --rebase`) and makes no second one. The tasks are what the branch here and `origin`'s hold together, joined as git joins two branches. They are written with the bytes they had, and before the commit each is read again
+from the index and from its file. The message gains a line after its trailer, `Pinax-Tasks-Moved: <commit>…`, the tips that were moved, `origin`'s last when it had the branch: a sync knows the move by it. What stops the move changes nothing, exit 1: `pinax: <why>`, then `Nothing is changed, and the tasks wait to be moved into the store.` `<why>` is
+`<folder> holds changes no command made, not committed: …` (DirtyTree), or, each BadValue, `` `pinax-tasks` here and on origin cannot be joined: <files> changed on both. `<command>` shows what each did: keep one of the two with git, then run `pinax sync` ``,
+`<path> is in the store already, where the tasks go: move it, then run `pinax sync``, `` `pinax-tasks` holds <file>, which is no task: … ``, `<id> is on `pinax-tasks` twice, open and done: take one away`, `<file> is still ciphertext on `pinax-tasks``, what git said, or `the tasks were moved on another computer, and what it sent cannot be taken in here (<why>): …`. A task that is not
+what it was, one that came meanwhile or a commit git refuses stops it as any sync is stopped (above): `<path> is not what it was on `pinax-tasks`: another program changed it, or took it away`.
+
+Once a store is of 24, each sync takes away what is left of the branch, in a clone moved elsewhere too: the folder `pinax/tasks` of the repository's own directory with its key, and the local branch. `origin`'s is deleted once `origin` has the move's commit, never before, and only as it was seen (`--force-with-lease`); a move not sent
+yet is sent first. An `origin` that cannot be reached is left to the next sync. A branch that holds what the move did not have is left, and stderr says ``pinax: `pinax-tasks`[ on origin] holds <n> change(s) of tasks that the move did not have, so it is left: `git -C <store> log -p …` shows them``; when `origin`'s tip that was moved is not here to compare it with, ``pinax: `pinax-tasks`[ on origin] is left: what was moved is not here, so what it holds beyond that cannot be told. `git -C <store> log -p …` shows it, and it may be tasks that were never moved. The next `pinax sync` looks again``, which counts nothing. A folder with changes no command
+made is left with its branch, and said: `That folder is left, and `pinax-tasks` with it.` Anything else that stops this is ``pinax: `pinax-tasks` is left as it is, and the next `pinax sync` looks again: <why>``. None of it changes the exit.
 
 ### Encryption state
 `pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name)
@@ -431,14 +444,14 @@ the table refuses it), `pinax: store is locked: unlocking it first (`pinax encry
 then `pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout
 counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused
 as the table refuses it. `pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its
-git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find), then the tasks' folder and its key are gone, and takes the database away once more after the lock, for what a search beside it wrote until then (none is left with words of the pages: see Find), and prints `locked: the working tree is
+git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find) is gone, and after it takes away the folder and the key of the branch the tasks were on, where a store of before still has them (Sync), and the database once more, for what a search beside it wrote until then (none is left with words of the pages: see Find), and prints `locked: the working tree is
 ciphertext and the key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax:
-nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a database or a tasks' folder left there taken away all the same), a repository where git
+nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a database or that folder left there taken away all the same), a repository where git
 reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs
 under refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset
 diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d refs/notes/textconv/git-crypt) first`, BadValue),
 a database that cannot be taken away (`pinax: words of the pages are still readable here, kept for a search: <file>: <why>`, BadValue; the first time nothing else is changed, and once more after the lock, the store is locked all the same),
-a tasks' folder with changes no command made (`pinax: <folder> holds changes no command made, not committed: …`, DirtyTree),
+a file under `tasks/` that git does not have (`pinax: <path> is not committed, and a lock would leave it readable: commit it (`pinax commit <path>`) or take it away first`, DirtyTree), the folder of the tasks' old branch with changes no command made (`pinax: <folder> holds changes no command made, not committed: …`, DirtyTree),
 git-crypt not found (as the unlock says it) and a lock git-crypt refuses, a working tree with changes among them
 (`pinax: git-crypt lock failed: <what git-crypt said>`, StoreLocked). `pinax encrypt --repoint`, in a checkout that
 holds its key, points the filter at git-crypt by its absolute path again and requires it, as the unlock sets it, and
@@ -625,7 +638,7 @@ first, before its destination is read, and, once the move is computed (its paths
 rewritten) and before anything is written, refuse it or give lines printed on stdout or stderr after reindex's (N2's
 commit order). The tasks of a renamed page: a page with frontmatter tagged `person` or `series`, with no `task_tag`,
 whose stem the move changes in more than its capitals, is known to the tasks by its stem in lower case, so once the move is written each open
-task that carries the old one gets the new one in its place, all in one commit of the tasks (Task), and `<n> task(s) now tagged
+task that carries the old one gets the new one in its place, all in one commit of those tasks (Task), and `<n> task(s) now tagged
 +<new>` is the last line on stdout. They come after the rest of the move and never undo it, and change nothing of its exit: what could not be done is one line on
 stderr, `note: <n> task(s) still tagged +<old> (<why>)`, none of them changed then, or `note: tasks tagged +<old> could not be read
 (<why>)` when the task read (under Tools) is unavailable, then ` — `pinax task list --tag <old>` names them; for each, `pinax task set <id> --untag
@@ -721,12 +734,12 @@ no page matching 'P'` (NotFound) or `pinax: ambiguous ref 'P': <paths, in the pa
 nothing on stdout. An absolute path outside the store is resolved by its stem, never read.
 
 ### Task
-`list` and `show` are page readers, the others writers (Encryption state), and none writes among the store's pages: a change is one commit on the tasks' branch (The tasks of a store), the store's files, its index and its own branch left as they were. A store that never had a task has none. An ID is the
+`list` and `show` are page readers, the others writers (Encryption state), and none writes a page: a change is one commit of the task's own files (The tasks of a store), every other file and what is staged left as they were. A store that never had a task has none. An ID is the
 task's permanent id or a start of it of eight characters or more, `task:` before it or not, looked up among the open and
 the finished tasks; printed, it is `task:` and the first eight. A refusal is `pinax: <message>` on stderr, exit 1: `no
 task <ID>` (NotFound), `ambiguous task <ID>: <whole ids>` (Ambiguous), `tasks off: local.toml — set tasks.enabled =
-true in local.toml` (ContextOff), `tasks unavailable: <file>: <why> — git -C <tasks' folder> checkout -- <file>` (BadValue; `<file>` as the branch names it, and the command puts it back as it was last committed). A change that cannot be committed changes nothing: `tasks not
-changed: <why>. Put that right, then try again.`, `<why>` the first error git said, or, when git's lock is taken there, `tasks not changed: another program is using git in this store: it holds `<lock>`. Let it finish, then try again. If none is running, remove that file.` Every other refusal here is BadValue
+true in local.toml` (ContextOff), `tasks unavailable: <file>: <why> — git -C <store> checkout -- tasks/<file>` (BadValue; `<file>` is `open/<id>.toml` or `done/<id>.toml`, and the command puts it back as it was last committed), or, in a store of 23, that they wait to be moved (The tasks of a store). A change that cannot be committed changes nothing: `tasks not
+changed: <why>. Put that right, then try again.`, `<why>` the first error git said, `tasks/<file> is staged, and not committed yet`, `store v<N> is newer than this CLI (v24): rebuild before committing`, or, when git's lock is taken there, `tasks not changed: another program is using git in this store: it holds `<lock>`. Let it finish, then try again. If none is running, remove that file.` Every other refusal here is BadValue
 unless it says otherwise. What follows a change is said under Hook protocol.
 
 `add TEXT` prints `added task:<id> <text>` and keeps the text as given. `--owed` and `--waiting` (one of them) put `tasks.owed_tag` or `tasks.waiting_tag` and need `--with`
@@ -987,7 +1000,7 @@ each refused with exit 1 and HEAD, the index and the working tree as they were: 
 (BadValue); a store whose hooks check fails (the hook protocol's), `pinax: commit gate not installed: run `pinax hooks
 --install`` then each problem on its own line, indented two spaces (GateFailed: the commit would skip its gate); a store
 newer than the CLI (the highest stamp of HEAD, the index and the working tree), `pinax: store v<N> is newer than this
-CLI (v23): rebuild before committing` (VersionSkew); `--paths-from-stdin` with nothing on stdin, `pinax: no paths on
+CLI (v24): rebuild before committing` (VersionSkew); `--paths-from-stdin` with nothing on stdin, `pinax: no paths on
 stdin` (MissingArgument). Each path is store-relative when bare, whatever the working directory, read from the working
 directory when it is `.`, `..` or starts `./` or `../`, absolute as given, its links followed: `pinax: <path> is outside
 <store, resolved>`, `pinax: <path> is the whole store — name the files to commit` (BadValue). Then, in order: `pinax:
@@ -1173,7 +1186,7 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked, a decision, notes and a meeting closed (A meeting, below), the first making the meeting's page when it has none and the last the next one's. A task added, finished, opened again, dated or put under a page (Settling a promise, and The tasks, below) is one commit on the tasks' branch, with none on the store's own. Beside them it writes what is noted of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked, a decision, notes and a meeting closed (A meeting, below), the first making the meeting's page when it has none and the last the next one's. A task added, finished, opened again, dated or put under a page (Settling a promise, and The tasks, below) is one commit of that task's files alone. Beside them it writes what is noted of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1469,7 +1482,7 @@ within a moment; on a list nothing is marked and no line is said.
 - Its sheet is `Notes`, read as a page's text is, or `Nothing is noted yet.`. Beside it `Details`: `Added`, the day; `From`, the page that mentioned it last, when it is not the one it is for; `For`, the page it is tied to. Then `Also between you and <first names>`, the
   other open tasks with any of its people, or, when it is with nobody, `Also for <page>`, those tied to the same page: the oldest first, each a link, with `Owed for`, `Waiting for` or `Open for <n> day(s)`.
 - A finished one says `Done <date>` where how long it is open stands, its date as text, and `Open it again` as its one button, which opens it as `pinax task reopen` does. When the tasks are off or cannot be read the screen is `This task cannot be read`, and why.
-- *Changing it.* Each change does what `pinax task set` or `pinax task add` does, one commit on the tasks' branch, with a green line and its `Undo`. Its date opens the box a project's date has (Changing the plan, below): `Moved to <date>`, `Due on <date>`, `It has no date any more`. `Put it under a page` asks `Under`, a menu of the open projects,
+- *Changing it.* Each change does what `pinax task set` or `pinax task add` does, one commit of that task's files, with a green line and its `Undo`. Its date opens the box a project's date has (Changing the plan, below): `Moved to <date>`, `Due on <date>`, `It has no date any more`. `Put it under a page` asks `Under`, a menu of the open projects,
   initiatives, goals and areas, with `Save` faded while none is picked: `“<text>” is now under “<page>”`. `Open it again`: `“<text>” is open again`. The green line of a finishing is that of a promise (below), and the screen stays, showing it finished.
 - `New task`, at the right of the list's title, opens `A new task`: `What is to be done?`, one line; `Under`, `Nothing` or a page as above; `Due`, a day, `Leave it empty if there is no hurry.`; `Cancel` and `Add`, faded while the first is empty. The green line, `Task added: <text>`, opens the new task's screen. What stops it is said in the box, `The task was not added`, which keeps what was written.
 - `Undo` puts back what the task was, or takes a new one away: `Undone: “<text>” is due on <date>|is without a date|is under no page|is done|is open|is taken away again`. When the task was changed since it takes nothing back and says `task:<id> changed since it was finished|changed|added|opened again`.
@@ -1491,7 +1504,7 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 
 **Settling a promise.** A task on the day, on the list of tasks and under a page's `Tasks`, and one under `Between you`, has a button at its row's end, always shown (D-055): `Sent`
 for what the person owes, one tagged as both among them, `Got it` for what they are owed, `Done` for any other. It is a tick everywhere but under `Between you`, where it is a button with its word. To a screen reader it
-is `<Sent|Got it|Done>: <text>`. It finishes the task as `pinax task done` does, writes nothing among the store's pages, and its commit is on the tasks' branch (Task). The screen
+is `<Sent|Got it|Done>: <text>`. It finishes the task as `pinax task done` does, writes no page, and its commit is of that task's files alone (Task). The screen
 is then read again, whatever came of it. A row that moves up, or that comes back, has no mark. The second press of a double click, and a key held
 down, press nothing. The focus goes to the next row, to the one before it from the last, to the list's heading when none is left, and to the page's when
 that heading left too.
@@ -1828,7 +1841,7 @@ read within `activity.budget_seconds`, except under `--notify`. Exit 1 when a to
 plain store: `store is not encrypted (plain)`; an unlocked one's findings joined by `; `, each remedy once, joined by `;
 `: an attribute source G5 refuses, its G5 message, remedy `remove the source (pinax check names it)`; `<file> is not the
 fixed bytes pinax writes` for .gitattributes and .gitignore, `run `pinax sync``; `<n> working file(s) still ciphertext:
-<first 3, joined by `, `>`, `run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v23 — run pinax
+<first 3, joined by `, `>`, `run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v24 — run pinax
 sync` (never for a plain store) · manual_behind `the store's manual is not this Pinax's — run pinax sync` (a file of the manual
 differs from this Pinax's or is missing, or one under `.agents/rules/` is not of it) or, in its place, pinax_behind `the store was
 synced by a newer Pinax — bring this machine up to date` (see Sync; neither for a plain store, nor beside version_drift) · news `<n> new in Pinax — run pinax sync`, `<n>` the notes a sync would tell (never for a
@@ -1846,8 +1859,7 @@ HTML comments and blank lines aside), `now.md is <n>d behind the log (see pinax 
 days before the newest log entry), or `now.md needs trimming and is <n>d stale (see pinax review)` · behind `<n>
 commit(s) behind remote — git -C <store> pull --rebase before writing`, its remedy the fix · ahead `<n> unpushed
 commit(s)`, remedy `push: git -C <store> push` (`<store>` the store's path, links resolved, quoted for a shell; both
-counted against `origin/<branch>` in one `git rev-list --left-right --count`), and `<n> unpushed task change(s)`, the commits of `pinax-tasks` that `origin` was not sent, remedy `git -C <store> push origin pinax-tasks`; with both, the details are joined by `, `, the
-remedies by ` && `, and the count is their sum · tasks `tasks unavailable: <file>:
+counted against `origin/<branch>` in one `git rev-list --left-right --count`), a task's among them · tasks `tasks unavailable: <file>:
 <why>` (unless both task tags are set empty) · tasks_unmatched `<n> open task(s) carry no person tag: <first 3 summaries>` · clock
 `activity clock degraded (<why>)`. The remote source: off with no repository or no `origin`, no branch or no
 `origin/<branch>` (`fetched_at`, `behind`, `ahead` null); else `behind` and `ahead`, and `fetched_at` the fetch head's
@@ -1865,7 +1877,7 @@ remembered, under `always` at best (a ledger it cannot use is passed over), unde
 `pinax health: internal error: <the ledger's error>`, exit 2, nothing printed. `--json`, pinax.health/2: `{schema, date,
 ok, tokens, issues, sources, hook}`, `ok` true with no token, `tokens` as day's, `issues` each `{key, detail}`,
 `sources` day's, `hook` the hook's text without the store line. A locked store reads nothing from the store: `store`
-`{path, version: null, cli_version: 23}`, `config` `{ok: null, errors: []}`, tasks skipped (`store locked`), the clock
+`{path, version: null, cli_version: 24}`, `config` `{ok: null, errors: []}`, tasks skipped (`store locked`), the clock
 off (`store locked`, `kind` null), encryption locked (`<detail> — <remedy>`), the remote off; the tokens hooks (when
 missing) and locked (`store is locked (git-crypt): pages are ciphertext here — run <the crypt message's command>`, or, when the program the store's filter names is gone, `git-crypt is not at <its path>, where the store looks for it — run <the same>`); the
 summary's line `store locked — pinax encrypt --unlock` (or `--repoint` when that is the remedy, or how to get a git that runs when none does). No store (the directory
@@ -2045,7 +2057,7 @@ code span or a generated region) not of the evidence form, `<path>:<line>: evide
 happened, impact>[ — [[page]]][ (from [[person]])]`: <line stripped, quoted>`, errors both. While the store's stamp is
 not the CLI's format, a `kind` or tracked-`progress` error is a warning, `<finding>  [deferred until the store is
 synced]`, after its page's warnings. Output, on stderr: each warning as `warning: …`, then each error as `error: …`,
-then one note at most: when the store's stamp is not the CLI's format, `note: store is <vN|unstamped>, CLI expects v23 —
+then one note at most: when the store's stamp is not the CLI's format, `note: store is <vN|unstamped>, CLI expects v24 —
 <remedy>`, the remedy `rebuild this machine` for a store newer than the CLI and ``run `pinax sync` `` otherwise; else, when
 health's manual_behind or pinax_behind holds, `note: <its detail>` (never
 an error, never counted by `--strict`, absent when a locked or plain store stops the check), then `pinax check: <n>
@@ -2074,7 +2086,7 @@ off; empty it (comments only)`, `attr.tree is set (<value>) — it makes git rea
 `cannot locate info/attributes: …`, `cannot tell whether attr.tree is set: …`. When G2 or G3 finds any, those
 errors and `pinax check: <n> error(s)` are all that is said (exit 1): the rules below would read ciphertext. Then, in
 order: the configuration's findings from the pinax.toml the index holds (none it does not hold, and no tracking
-warning); `store v<N> is newer than this CLI (v23): rebuild before committing` when the highest stamp of HEAD, the index
+warning); `store v<N> is newer than this CLI (v24): rebuild before committing` when the highest stamp of HEAD, the index
 and the working tree is newer than the CLI; `.pinax-version: the commit would drop the store's stamp (HEAD has v<N>):
 restore it (git -C <store> restore --staged --worktree .pinax-version)` when HEAD has a stamp and the index none it can
 read; then each page the commit adds, copies or modifies (a page it moves whole, which git pairs as a rename whatever
@@ -2241,7 +2253,7 @@ indented by two spaces, a space after each colon, and every character past ASCII
 pair past U+FFFF.
 Each document starts with its head: `schema` (`pinax.<view>/<major>`), `date` (today), `generated_at` (local time to the
 second with its UTC offset, `YYYY-MM-DDTHH:MM:SS±HH:MM`), `store` (the StoreHead: `path`, absolute with its links
-resolved; `version`, the stamp's number or null; `cli_version` 23; `state` unlocked, locked, plain or off; `interrupted`
+resolved; `version`, the stamp's number or null; `cli_version` 24; `state` unlocked, locked, plain or off; `interrupted`
 false; `remedy`). A store that is not there (no directory, or an empty one) is `off`, remedy “no pinax store at <path>:
 `pinax init` or `pinax clone <url>`”; a locked one has version null and its state's remedy; a plain one its refusal
 message (`this store is not encrypted: …`); an unlocked one, or a directory that is no git repository yet, remedy null.
@@ -2298,9 +2310,8 @@ whether what is stored is encrypted, whoever pushes. A page in the clear among i
 `pinax-gate: nothing was sent: from <commit> on, this computer alone keeps it, readable` and `pinax-gate: put the
 encryption right (`pinax encrypt --status` says what is wrong), take the commits back with `git -C <store> reset
 <commit>~1`, then make them again with `pinax commit <paths>`` (`update-ref -d HEAD` for `reset …` when `<commit>`, the
-first that holds one, is the store's first); `pinax check --pre-push` gives P1's lines alone. In the clear on the tasks' branch, the way back is `git -C <tasks' folder> reset --hard <commit>~1`, or, when `<commit>` is that branch's first, `git -C <the repository's own directory> worktree remove --force <tasks' folder> && git -C <the same> branch -D pinax-tasks`, and what is made again is made with `pinax task`: the
-store's own branch and files are left alone.
-What follows a commit of Pinax's (`pinax commit`, a change in the app, `pinax sync`), by Pinax itself and never in a hook,
+first that holds one, is the store's first). What is sent of another branch than the one checked out, whatever name it is sent to, names no command that would move this one: ``pinax-gate: these commits of <local ref> were for <remote ref>, and the branch checked out here is `<branch>`: send that one alone, with `git -C <store> push origin <branch>` ``, or `no branch is checked out here`; `pinax check --pre-push` gives P1's lines alone.
+What follows a commit of Pinax's (`pinax commit`, a change of a task, a change in the app, `pinax sync`), by Pinax itself and never in a hook,
 never fails the commit and never forces. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor
 without `origin`) with `git push --quiet origin <branch>`; its git runs see GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless
 set). On stderr (`pinax web`'s own for a change in the app, never on a screen): a push the pre-push gate refuses, its `pinax-gate:` lines then `pinax: not
@@ -2313,8 +2324,8 @@ pushed.`, or `pinax: rebased on the remote, but the push failed — push again l
 cannot merge encrypted files.\nThe rebase was taken back (`git rebase --abort`), and your commit is kept here: say which
 pages, and leave it to a person.`, or with none conflicted `pinax: not pushed — could not rebase on the remote
 (unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the conflict followed
-by what git said, each line indented two spaces. What follows a change of the tasks (`pinax task`, `pinax mv`, every change of a task in the app and its `Undo`) is its push, under the same PINAX_HOOK_PUSH and after the same pre-push gate: `git push --quiet origin pinax-tasks`, and, rejected with nothing uncommitted there, a `git pull --rebase` and another; the store's own branch is not
-sent. A command that changed no task sends nothing. While the look is not installed nothing is sent either, and the line below says `commit gate not installed: run `pinax hooks --install`` for `<why>`. One that goes through says nothing; one the gate refuses says what a commit's does; any other that fails, on stderr, `pinax: the change of the tasks is kept but not sent (<why>): the next change of a task sends it too`, and the exit is the change's. A commit then warms the activity cache per `hooks.warm`:
+by what git said, each line indented two spaces. A change of the tasks (`pinax task`, `pinax mv`, one in the app and its `Undo`) is
+sent in the same way. It needs no gate installed to be made, and is not sent while there is none: `pinax: not pushed — commit gate not installed: run `pinax hooks --install``. A command that changed no task sends nothing. A commit, but one of tasks alone, then warms the activity cache per `hooks.warm`:
 `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
 `inline` warms it before returning, `off` does nothing.
 Session protocol. An agent is connected by one folder in the person's home (D-078), its files named here from it:

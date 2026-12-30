@@ -5,7 +5,7 @@ use crate::changing::{FOCUSED, UNDO, answers, committed, tab_to};
 use crate::inbox::{FLEET, LOG, ROUTE, SAIL};
 use crate::waiting::{Part, focus_where, script};
 use crate::workload::page;
-use crate::{Asking, Client, Sandbox, Serving, TASKS_BRANCH, series_page};
+use crate::{Asking, Client, Sandbox, Serving, TASKS, series_page};
 use serde_json::{Value, json};
 
 pub const NOW: &str = "2026-01-05T09:00:00Z";
@@ -85,7 +85,7 @@ pub fn kept(s: &Sandbox, pages: &[(&str, String)]) {
     for (path, text) in pages {
         s.write(path, text);
     }
-    s.commit_all_past_the_gate("store: the pages");
+    s.commit_all_past_the_gate("store: 2 files");
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the pages are saved");
 }
 
@@ -245,7 +245,7 @@ pub fn promising(pages: &[(&str, String)]) -> Sandbox {
         for (path, text) in pages {
             s.write(path, text);
         }
-        s.commit_all_past_the_gate("store: more pages");
+        s.commit_all_past_the_gate("store: 1 file");
     }
     s
 }
@@ -255,7 +255,7 @@ pub fn finishes(s: &Sandbox, uuid: &str) {
 }
 
 pub fn task_history(s: &Sandbox) -> String {
-    s.git(&["log", "--format=%H %s", TASKS_BRANCH, "--"]).ok().stdout
+    s.git(&["log", "--format=%H %s", "--", TASKS]).ok().stdout
 }
 
 #[track_caller]
@@ -376,9 +376,9 @@ pub const NOTES: &str = "Write the notes";
 pub const NAMES: &str = "Two names";
 
 pub fn takes_out_the_task(s: &Sandbox, file: &str) {
-    let folder = s.tasks_folder();
-    s.git_in(&folder, &["rm", "-q", file]).ok();
-    s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file"]).ok();
+    let file = format!("{TASKS}/{file}");
+    s.git(&["rm", "-q", &file]).ok();
+    s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file", "--", &file]).ok();
 }
 
 pub const NOT_SAVED: &str = "Your tasks could not be saved.";

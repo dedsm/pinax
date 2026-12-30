@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use pinax_commits::ports::{
     HeldIndex, HoldError, HoldIndex, Holds, Index, IndexError, Judge, Judged, Recorded, Stands, Unfinished,
 };
+use pinax_encryption::ports::RepoProbe;
 use pinax_kernel::relpath::RelPath;
 use tempfile::TempPath;
 
@@ -93,7 +94,8 @@ impl HoldIndex for Repo {
             let same = before.over(&copy);
             commit.snapshot = Mutex::new(Some(Ok(Arc::new(same))));
         } else {
-            commit.staging(["read-tree", "--reset", "HEAD"], Vec::new()).map_err(git)?;
+            let last: &[&str] = if RepoProbe::has_head(self) { &["--reset", "HEAD"] } else { &["--empty"] };
+            commit.staging([&["read-tree"], last].concat(), Vec::new()).map_err(git)?;
         }
         commit.draft = Some(Draft::default());
         Ok(Box::new(Held { of: self, lock, index, real, commit, before, is_whole, copy }))

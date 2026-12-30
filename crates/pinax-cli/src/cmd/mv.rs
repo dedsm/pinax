@@ -9,10 +9,11 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::plan::Store;
 use pinax_pages::resolve::store_pages;
-use pinax_tasks::retag::Retag;
+use pinax_tasks::retag::{Retag, Retagged, Retagging};
 use pinax_workspaces::claims::claims_one;
 
 use super::hook::after_a_change_of_tasks;
+use super::tasks_kept::{TasksKept, keep_files, tasks_in};
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
 
 #[derive(Debug, clap::Args)]
@@ -124,12 +125,27 @@ fn retag(
     let Some(retag) = Retag::of(page, old, new) else { return Ok(()) };
     let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
     out.flush()?;
-    let retagged = retag.run(cx.keeper(&config));
+    let (retagged, kept) = match retag.planned(cx.keeper(&config)) {
+        Retagging::Nothing => return Ok(()),
+        Retagging::Unread(why) => (Retagged { out: None, err: Some(why) }, None),
+        Retagging::Files(files) => {
+            let tasks = tasks_in(&files);
+            match keep_files(files, cx) {
+                Ok(kept) => (retag.said(tasks, Ok(())), kept),
+                Err(why) => (retag.said(tasks, Err(why)), None),
+            }
+        }
+    };
     if let Some(line) = &retagged.err {
         writeln!(err, "{line}")?;
     }
     if let Some(line) = &retagged.out {
         writeln!(out, "{line}")?;
+    }
+    if let Some(TasksKept { left, push: _ }) = kept {
+        if let Some(left) = left {
+            writeln!(err, "pinax: {left}")?;
+        }
         after_a_change_of_tasks(cx, err);
     }
     Ok(())

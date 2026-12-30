@@ -45,3 +45,18 @@ a task. The history of the branch, which said when a file changed and never whic
 ## Reversal
 
 Tasks written so often that their commits hide the pages' in the history, or a second program that must write them.
+
+## Amended on 2026-12-30: what the build added
+
+The build chose what follows, where the decision above was silent, and the declaration says it.
+
+1. **A lock is refused while a task's file is not committed.** git-crypt turns back into ciphertext only what git has, so such a file would stay readable in a store that says it is
+   locked. While tasks were on a branch, the lock refused a change no command had made there, and this keeps that. Encryption owns the refusal, as it owns what a lock leaves readable.
+2. **The folder `tasks` is walked whole, with what git ignores.** A sync must not write over a file that is there, and a lock must not leave one readable, whether git ignores it or not. What else the
+   adapter of the file system lists of the store keeps to what git would take, so the declaration names this walk apart.
+3. **The commit of the move names the tips it moved**, in the trailer `Pinax-Tasks-Moved`. A clone tells by it what its own copy of the branch holds beyond the move. How the line is written, known and taken
+   apart is the Kernel's, with every other line of a commit's message; when it is written and what it means is Store lifecycle's. The git adapter finds the commits that have it.
+4. **The tasks of a store never stamped are moved too**, when it has the branch and its history has no move. Such a store is refreshed by a sync and left without a stamp, so the format alone would leave its
+   tasks where nothing reads them. It stays without a stamp, and a stamp by hand is refused until the tasks are moved.
+5. **A task's files are committed with no log entry, no generated file and no check of the pages**, since a task is no page and none of these says anything of one. A change is refused when one of its files is staged,
+   so what a person staged is never committed for them.

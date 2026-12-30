@@ -2,7 +2,8 @@ use std::io::Write;
 
 use pinax_encryption::refusal::CommandClass;
 use pinax_lifecycle::stamp;
-use pinax_lifecycle::version::{STAMP, VersionReport};
+use pinax_lifecycle::tasks_move::may_stamp;
+use pinax_lifecycle::version::{STAMP, VersionReport, store_version};
 
 use super::{Context, Ran, Stop};
 
@@ -21,6 +22,7 @@ impl VersionArgs {
 
 pub fn run(args: &VersionArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if args.stamp {
+        may_stamp(&store_version(cx.files), cx.old_tasks)?;
         stamp::write(cx.writer).map_err(|why| Stop::unwritten(STAMP, "written", &why))?;
         writeln!(out, "{}", stamp::stamped_line())?;
         return Ok(0);

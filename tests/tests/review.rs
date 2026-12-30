@@ -201,11 +201,19 @@ fn the_review_reports_unavailable_tasks() {
     assert_eq!(d["tasks"]["state"], "unavailable");
     assert_eq!(d["tasks_open"], 0);
     assert!(
-        text(&s, &[])
-            .lines()
-            .any(|l| l.starts_with("tasks unavailable: open/broken.toml: ")
-                && l.contains(" checkout -- open/broken.toml"))
+        text(&s, &[]).lines().any(|l| l.starts_with("tasks unavailable: open/broken.toml: ")
+            && l.contains(" checkout -- tasks/open/broken.toml"))
     );
+}
+
+#[test]
+fn ac261d_the_review_says_that_the_tasks_wait_to_be_moved() {
+    let s = store();
+    s.write(".pinax-version", "23\n");
+    assert_eq!(doc(&s, &[])["tasks"]["state"], "unavailable");
+    let said = text(&s, &[]);
+    let line = said.lines().find(|line| line.starts_with("tasks unavailable: ")).expect("a line of the tasks");
+    assert!(line.contains("wait to be moved") && line.contains("pinax sync"), "{line}");
 }
 
 #[test]

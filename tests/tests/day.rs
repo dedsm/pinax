@@ -424,7 +424,7 @@ fn the_day_document() {
     let doc = printed.json();
     assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/3"), &json!(DAY)));
     assert_eq!(doc["generated_at"], "2026-12-09T09:00:00+00:00");
-    assert_eq!(doc["store"], json!({"path": s.store().display().to_string(), "version": 23, "cli_version": 23}));
+    assert_eq!(doc["store"], json!({"path": s.store().display().to_string(), "version": 24, "cli_version": 24}));
     assert_eq!(doc["config"], json!({"ok": true, "errors": []}));
     let mut keys = None;
     let items = doc["sections"]
@@ -506,7 +506,7 @@ fn the_text_view_is_short_by_default_and_full_on_request() {
     assert_eq!(
         short.lines().collect::<Vec<_>>(),
         [
-            "pinax day — Wed 2026-12-09 · store v23 · tasks ok",
+            "pinax day — Wed 2026-12-09 · store v24 · tasks ok",
             "",
             "Pick",
             "  1. overdue     O1 · due 2026-12-05 (4d ago) → x",
@@ -521,7 +521,7 @@ fn the_text_view_is_short_by_default_and_full_on_request() {
         ]
     );
     let skipped = text(&s, &["--no-tasks"]);
-    assert_eq!(skipped.lines().next(), Some("pinax day — Wed 2026-12-09 · store v23 · tasks skipped"));
+    assert_eq!(skipped.lines().next(), Some("pinax day — Wed 2026-12-09 · store v24 · tasks skipped"));
     let full = text(&s, &["--full"]);
     for head in [
         "Overdue (1)",
@@ -547,7 +547,7 @@ fn an_empty_section_is_left_out_of_the_full_view_and_an_empty_pick_says_so() {
     assert_eq!(
         full.lines().collect::<Vec<_>>(),
         [
-            "pinax day — Wed 2026-12-09 · store v23 · tasks ok",
+            "pinax day — Wed 2026-12-09 · store v24 · tasks ok",
             "",
             "Pick",
             "  nothing to pick",

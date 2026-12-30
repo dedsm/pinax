@@ -33,6 +33,7 @@ pub mod setup;
 mod state;
 pub mod sync;
 pub mod task;
+mod tasks_kept;
 mod that_day;
 mod today;
 pub mod uninstall;
@@ -60,7 +61,6 @@ use pinax_encryption::unlock::Unlock;
 use pinax_exec::tool::Tool;
 use pinax_fs::store::store_key;
 use pinax_git::repo::Repo;
-use pinax_git::tasks::TaskBranch;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -68,9 +68,10 @@ use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteEr
 use pinax_lifecycle::app::System;
 use pinax_lifecycle::init::files;
 use pinax_lifecycle::notes::Installed;
-use pinax_lifecycle::ports::Electron;
+use pinax_lifecycle::ports::{Electron, TasksBranch};
 use pinax_lifecycle::reminders::Service;
-use pinax_lifecycle::version::{Behind, Build, behind};
+use pinax_lifecycle::tasks_move;
+use pinax_lifecycle::version::{Behind, Build, behind, store_version};
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
 use pinax_meetings::generated::MeetingsMoc;
@@ -79,6 +80,7 @@ use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
 use pinax_tasks::change::Keeper;
 use pinax_tasks::file::Stamp;
+use pinax_tasks::ports::Tasks;
 use pinax_tasks::read::{Settings, read};
 use pinax_tasks::task::TaskRead;
 use pinax_views::privacy::Veil;
@@ -111,7 +113,8 @@ pub struct Context<'a> {
     pub repo: &'a dyn RepoProbe,
     pub revisions: &'a dyn Revisions,
     pub git: &'a Repo,
-    pub tasks: &'a TaskBranch<'a>,
+    pub tasks: &'a dyn Tasks,
+    pub old_tasks: &'a dyn TasksBranch,
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub sessions: &'a Arc<dyn Sessions>,
@@ -205,7 +208,11 @@ impl Context<'_> {
 
     // D-076
     pub fn tasks_unless(&self, are_left: bool, config: &Resolved) -> TaskRead {
-        read(Settings::of(config), are_left || self.is_shared(), self.tasks)
+        read(self.task_settings(config), are_left || self.is_shared(), self.tasks)
+    }
+
+    pub fn task_settings(&self, config: &Resolved) -> Settings {
+        Settings::of(config, tasks_move::wait(&store_version(self.whole_files()), self.old_tasks))
     }
 
     // D-076
@@ -218,7 +225,11 @@ impl Context<'_> {
 
     pub fn keeper(&self, config: &Resolved) -> Keeper<'_> {
         let now = self.clock.now();
-        Keeper { settings: Settings::of(config), tasks: self.tasks, now: Stamp::at(now, self.clock.utc_offset(now)) }
+        Keeper {
+            settings: self.task_settings(config),
+            tasks: self.tasks,
+            now: Stamp::at(now, self.clock.utc_offset(now)),
+        }
     }
 
     pub fn crypt_state(&self) -> CryptState {

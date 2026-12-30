@@ -149,7 +149,7 @@ fn row<'a>(text: &'a str, cell: &str) -> Option<&'a str> {
 }
 
 fn the_manual_is_the_clis_version(s: &Sandbox) {
-    assert!(read(s, "AGENTS.md").contains("<!-- pinax-template v23 "), "AGENTS.md has no `pinax-template v23`");
+    assert!(read(s, "AGENTS.md").contains("<!-- pinax-template v24 "), "AGENTS.md has no `pinax-template v24`");
 }
 
 fn the_manual_names_every_verb(s: &Sandbox) {
@@ -292,7 +292,7 @@ fn what_each_file_says(s: &Sandbox) {
                 "`--log`",
                 "never `--no-verify`",
                 "only `pinax task` and the app change them",
-                "encrypted, on a branch of their own",
+                "store under `tasks/`, encrypted",
                 "never a judgment, nor a sensitive page's name",
                 "`pinax task show`",
                 "read-only until `pinax encrypt --unlock`",

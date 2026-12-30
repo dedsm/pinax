@@ -11,7 +11,7 @@ On your computer a page is a plain file, so that you, your editor and your agent
 [git-crypt](https://github.com/AGWA/git-crypt) encrypts it, and git keeps the encrypted text alone. A push sends what git keeps.
 When you bring the store to another computer and unlock it, git-crypt turns the text back into pages.
 
-Your tasks are kept the same way, on a branch of their own.
+Your tasks are kept the same way, in the folder `tasks`.
 
 The key is one file, made with the store. It lives inside the store's git folder, which git never sends. A store can also
 hold that key encrypted to your GPG key. Then whoever has your GPG key can open the store, and nobody else.

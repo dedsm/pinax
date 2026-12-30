@@ -5,7 +5,6 @@ use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::{Behind, CLI_VERSION, Untold};
-use pinax_tasks::task::TASKS_BRANCH;
 
 use crate::token::{Key, Token};
 
@@ -259,16 +258,10 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
             token.remedy = fix;
             tokens.push(token);
         }
-        let unsent = [
-            (remote.ahead, "unpushed commit(s)", format!("push: git -C {store} push")),
-            (remote.tasks, "unpushed task change(s)", format!("git -C {store} push origin {TASKS_BRANCH}")),
-        ];
-        let unsent: Vec<_> = unsent.into_iter().filter(|(n, ..)| *n > 0).collect();
-        if !unsent.is_empty() {
-            let details: Vec<String> = unsent.iter().map(|(n, what, _)| format!("{n} {what}")).collect();
-            let remedies: Vec<&str> = unsent.iter().map(|(.., remedy)| remedy.as_str()).collect();
-            let mut token = Token::new(Key::Ahead, count(remote.ahead + remote.tasks), details.join(", "));
-            token.remedy = remedies.join(" && ");
+        if remote.ahead > 0 {
+            let detail = format!("{} unpushed commit(s)", remote.ahead);
+            let mut token = Token::new(Key::Ahead, count(remote.ahead), detail);
+            token.remedy = format!("push: git -C {store} push");
             tokens.push(token);
         }
     }
@@ -309,19 +302,19 @@ mod tests {
     fn the_stamp_is_drift_unless_the_store_is_plain() {
         let old = Upkeep { version: Some(22), ..current() };
         let t = tokens(&old, &CryptState::Unlocked, d("2026-12-09"));
-        assert_eq!(t[0].detail, "store v22 < cli v23 — run pinax sync");
+        assert_eq!(t[0].detail, "store v22 < cli v24 — run pinax sync");
         assert_eq!(keys(&tokens(&old, &CryptState::Plain, d("2026-12-09"))), ["encryption"]);
         let none = Upkeep { version: None, ..current() };
         assert_eq!(
             tokens(&none, &CryptState::Off, d("2026-12-09"))[0].detail,
-            "store unstamped < cli v23 — run pinax sync"
+            "store unstamped < cli v24 — run pinax sync"
         );
     }
 
     #[test]
     fn the_remote_s_tokens_name_the_store() {
         let remote = Upkeep {
-            remote: Some(RemoteState { ahead: 2, behind: 1, tasks: 0, fetched_at: None }),
+            remote: Some(RemoteState { ahead: 2, behind: 1, fetched_at: None }),
             store_arg: "'/a b'".into(),
             ..current()
         };

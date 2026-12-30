@@ -2247,6 +2247,7 @@ dependencies = [
  "pinax-encryption",
  "pinax-kernel",
  "pinax-pages",
+ "pinax-tasks",
  "plist",
  "regex",
  "semver",

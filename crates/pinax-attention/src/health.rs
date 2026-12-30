@@ -93,7 +93,7 @@ mod tests {
 
     fn tokens() -> Vec<Token> {
         vec![
-            Token::new(Key::VersionDrift, 1, "store v22 < cli v23 — run pinax sync".into()),
+            Token::new(Key::VersionDrift, 1, "store v22 < cli v24 — run pinax sync".into()),
             Token::new(Key::Overdue, 1, "1 overdue".into()),
             Token::new(Key::Quiet, 2, "2 gone quiet".into()).with_line("2 quiet".into()),
             Token::new(Key::Tasks, 1, "tasks unavailable: no".into()),
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(
             text.lines().collect::<Vec<_>>(),
             [
-                "store v22 < cli v23 — run pinax sync",
+                "store v22 < cli v24 — run pinax sync",
                 "tasks unavailable: no — pinax task list",
                 "Workload: 1 overdue · 2 quiet — run pinax day",
                 "Pinax owner's instructions: /s/PERSONAL.md — read before writing to the store",

@@ -21,10 +21,10 @@ use pinax_commits::seen::digest;
 use pinax_config::validate::STORE_FILE;
 use pinax_fs::store::has_store;
 use pinax_fs::watch::DiskChanges;
-use pinax_kernel::relpath::{RelPath, RelPathError};
+use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{StoreFiles, StoreWriter, WriteError};
 use pinax_pages::discover;
-use pinax_tasks::task::TASKS_BRANCH;
+use pinax_tasks::ports::TASKS;
 use pinax_views::privacy::{NamesKept, Veil};
 use pinax_web::app::{Features, Site};
 use pinax_web::privacy::Asks;
@@ -140,13 +140,7 @@ fn running<'c>(served: Served<'c>, noting: &'c Noting<'_>, door: Door, is_follow
             reading(cx)
         }),
         news: if is_followed { News::from(reading(cx)) } else { News::of_none_followed() },
-        wrote: Box::new(|| {
-            let mut wrote = noting.wrote.take();
-            if let (Some(moved), Ok(branch)) = (cx.tasks.moved(), tasks_branch()) {
-                wrote.puts(&branch, moved.was.as_deref().map(str::as_bytes), Some(moved.now.as_bytes()));
-            }
-            wrote
-        }),
+        wrote: Box::new(|| noting.wrote.take()),
         is_shut: Box::new(|| read_unless_unlocking(cx, |_| true, |cx| shut_store(cx).is_some())),
         is_meeting: Box::new(move |path| looks(path, |veil, path| veil.is_a_meeting(path))),
         is_shown: Box::new(move |path| looks(path, is_told)),
@@ -211,15 +205,13 @@ fn interrupted() -> ! {
     std::process::exit(0)
 }
 
-fn tasks_branch() -> Result<RelPath, RelPathError> {
-    RelPath::new(&format!(".git/{TASKS_BRANCH}"))
-}
-
 fn reading(cx: &Context<'_>) -> Reading {
     let listed = cx.universe.files();
     cx.git.as_it_stands(&listed);
     let pages: BTreeSet<RelPath> = discover::pages(&listed).into_iter().collect();
-    let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).collect();
+    let is_a_task = |path: &&RelPath| path.as_str().split('/').next() == Some(TASKS);
+    let tasks = listed.iter().filter(is_a_task).cloned();
+    let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).chain(tasks).collect();
     let commit = match cx.git.repository(None) {
         Ok(Repository::Ready { head }) => Some(head),
         _ => None,
@@ -231,9 +223,6 @@ fn reading(cx: &Context<'_>) -> Reading {
             Some(bytes) if pages.contains(&path) => read.page(path, &bytes),
             bytes => read.file(path, bytes.as_deref()),
         }
-    }
-    if let Ok(branch) = tasks_branch() {
-        read.file(branch, cx.tasks.tip().as_deref().map(str::as_bytes));
     }
     read
 }

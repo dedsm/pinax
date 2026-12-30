@@ -268,21 +268,36 @@ fn encrypt_takes_one_mode_and_each_modifier_goes_with_its_own() {
 
 const TASK: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 
+const A_FILE: &str = "tasks/open/aaaaaaaa-0000-4000-8000-000000000001.toml";
+
+fn ring() -> serde_json::Value {
+    let mut one = task(TASK, 1, &["x"], "");
+    one["summary"] = json!("Ring the notary");
+    one
+}
+
+#[track_caller]
+fn holds_no_word_of_it(s: &Sandbox, when: &str) {
+    let files = walkdir::WalkDir::new(s.store()).into_iter().map(|file| file.expect("a file"));
+    for file in files.filter(|file| file.file_type().is_file()) {
+        let bytes = std::fs::read(file.path()).expect("its bytes");
+        assert!(!bytes.windows(6).any(|word| word == b"notary"), "{when}: {}", file.path().display());
+    }
+}
+
 #[test]
-fn ac156g_a_lock_takes_the_tasks_away_and_an_unlock_gives_them_back() {
+fn ac261h_a_lock_leaves_no_task_readable_and_an_unlock_gives_them_back() {
     let s = Sandbox::new();
     s.opted_in_store();
     s.install_hooks();
     let key = s.export_key_at(&s.store(), "store");
-    let mut one = task(TASK, 1, &["x"], "");
-    one["summary"] = json!("Ring the notary");
-    s.tasks(&json!([one]));
-    let folder = s.tasks_folder();
-    let of_the_folder = s.git_dir_of(&folder);
+    s.tasks(&json!([ring()]));
     let before = s.pinax(&["task", "show", TASK]).ok().stdout;
+    assert!(before.contains("Ring the notary"), "{before}");
     for n in 1..=2 {
         assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "lock {n}");
-        assert!(!folder.exists() && !of_the_folder.exists(), "lock {n}: the folder and its key are gone");
+        assert!(std::fs::read(s.store().join(A_FILE)).expect("the task's file").starts_with(CRYPT_HEADER), "lock {n}");
+        holds_no_word_of_it(&s, &format!("lock {n}"));
         let day = s.day(&[]);
         assert_eq!(day["sources"]["tasks"], json!({"state": "skipped", "detail": "store locked"}), "lock {n}");
         let said = [
@@ -297,34 +312,87 @@ fn ac156g_a_lock_takes_the_tasks_away_and_an_unlock_gives_them_back() {
             let run = s.pinax(args).code(1);
             assert!(run.stderr.contains("pinax: store is locked"), "lock {n} {args:?}: {}", run.stderr);
         }
-        assert!(!folder.exists(), "lock {n}: nothing brings the folder back");
         s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
         assert_eq!(s.pinax(&["task", "show", TASK]).ok().stdout, before, "unlock {n}");
         s.pinax(&["task", "start", TASK]).ok();
         s.pinax(&["task", "stop", TASK]).ok();
         s.pinax(&["task", "set", TASK, "--tag", "x"]).ok();
-        s.tasks(&json!([one]));
+        s.tasks(&json!([ring()]));
     }
 }
 
 #[test]
-fn ac156g_a_lock_takes_the_key_away_though_the_folder_was_removed_by_hand() {
+fn ac261h_a_task_written_by_hand_and_not_committed_keeps_the_store_open_as_a_page_does() {
     let s = Sandbox::new();
     s.opted_in_store();
     s.install_hooks();
-    s.tasks(&json!([task(TASK, 1, &[], "")]));
-    let (folder, of_the_folder) = (s.tasks_folder(), s.git_dir_of(&s.tasks_folder()));
-    std::fs::remove_dir_all(&folder).expect("the folder removed");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    assert!(!of_the_folder.exists(), "the key is in git's own part of the folder");
+    s.tasks(&json!([ring()]));
+    let edited = format!("notes = \"by hand\"\n{}", s.read(A_FILE));
+    s.write(A_FILE, &edited);
+    s.pinax(&["encrypt", "--lock"]).code(1);
+    assert_eq!(s.read(A_FILE), edited);
+    assert_eq!(s.kept_task(TASK)["notes"], "by hand", "the store is still unlocked");
 }
 
 #[test]
-fn ac156g_a_lock_takes_away_a_folder_an_earlier_lock_left() {
+fn ac261h_a_task_that_git_does_not_have_yet_is_no_task_a_lock_leaves_readable() {
+    for ignores in ["", "tasks/\n"] {
+        let s = Sandbox::new();
+        s.opted_in_store();
+        s.install_hooks();
+        s.write(A_FILE, OF_BEFORE);
+        std::fs::write(s.store().join(".git/info/exclude"), ignores).expect("what git leaves out");
+        let said = s.pinax(&["encrypt", "--lock"]).code(1).stderr;
+        assert!(said.contains(A_FILE) && said.contains("not committed"), "{said}");
+        assert_eq!(
+            s.pinax(&["encrypt", "--status"]).ok().stdout.lines().next(),
+            Some("state: unlocked"),
+            "{ignores:?}"
+        );
+    }
+}
+
+#[test]
+fn ac261h_a_lock_that_is_refused_leaves_the_folder_of_a_store_of_before() {
     let s = Sandbox::new();
+    let [folder, of_the_folder] = of_before(&s);
+    s.git(&["config", "diff.git-crypt.cachetextconv", "true"]).ok();
+    s.pinax(&["encrypt", "--lock"]).code(1);
+    assert!(folder.exists() && of_the_folder.exists());
+}
+
+const OF_BEFORE: &str = "text = \"Ring the notary\"\nstate = \"open\"\n";
+
+fn of_before(s: &Sandbox) -> [PathBuf; 2] {
     s.opted_in_store();
-    s.tasks(&json!([task(TASK, 1, &[], "")]));
-    let (folder, of_the_folder) = (s.tasks_folder(), s.git_dir_of(&s.tasks_folder()));
+    s.install_hooks();
+    s.keeps_on_the_branch(&[(&format!("open/{TASK}.toml"), Some(OF_BEFORE))]);
+    s.is_of_23();
+    [s.branch_folder(), s.git_dir_of(&s.branch_folder())]
+}
+
+#[test]
+fn ac261h_a_lock_leaves_no_task_readable_in_a_store_whose_tasks_wait_to_be_moved_and_they_are_moved_after() {
+    for is_there in [true, false] {
+        let s = Sandbox::new();
+        let [folder, of_the_folder] = of_before(&s);
+        let key = s.export_key_at(&s.store(), "store");
+        if !is_there {
+            std::fs::remove_dir_all(&folder).expect("the folder removed by hand");
+        }
+        assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "{is_there}");
+        assert!(!folder.exists() && !of_the_folder.exists(), "{is_there}: the folder and its key are gone");
+        holds_no_word_of_it(&s, "locked");
+        s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
+        s.pinax(&["sync"]).ok();
+        assert_eq!(s.read(A_FILE), OF_BEFORE, "{is_there}");
+    }
+}
+
+#[test]
+fn ac261h_a_lock_takes_away_the_folder_of_a_store_that_git_crypt_locked() {
+    let s = Sandbox::new();
+    let [folder, of_the_folder] = of_before(&s);
     s.git_crypt_lock();
     assert!(folder.exists(), "git-crypt knows its own checkout alone");
     let run = s.pinax(&["encrypt", "--lock"]).code(1);
@@ -333,18 +401,15 @@ fn ac156g_a_lock_takes_away_a_folder_an_earlier_lock_left() {
 }
 
 #[test]
-fn ac156g_a_lock_is_refused_while_a_change_no_command_made_is_in_the_tasks_folder() {
+fn ac261h_a_lock_is_refused_while_a_change_no_command_made_waits_in_the_folder_of_a_store_of_before() {
     let s = Sandbox::new();
-    s.opted_in_store();
-    s.install_hooks();
-    s.tasks(&json!([task(TASK, 1, &[], "")]));
-    let file = s.tasks_folder().join(format!("open/{TASK}.toml"));
-    let edited = format!("notes = \"by hand\"\n{}", std::fs::read_to_string(&file).expect("the task's file"));
-    std::fs::write(&file, &edited).expect("the task's file");
+    let [folder, _] = of_before(&s);
+    let file = folder.join(format!("open/{TASK}.toml"));
+    std::fs::write(&file, format!("notes = \"by hand\"\n{OF_BEFORE}")).expect("the task's file");
     let run = s.pinax(&["encrypt", "--lock"]).code(1);
     assert!(run.stderr.contains("holds changes no command made, not committed"), "{}", run.stderr);
-    assert_eq!(std::fs::read_to_string(&file).expect("the task's file"), edited);
-    assert_eq!(s.kept_task(TASK)["notes"], "by hand", "the store is still unlocked");
+    assert!(std::fs::read_to_string(&file).expect("the task's file").contains("by hand"));
+    assert!(s.read("AGENTS.md").starts_with('#'), "the store is still unlocked");
 }
 
 fn words_kept(s: &Sandbox) -> PathBuf {

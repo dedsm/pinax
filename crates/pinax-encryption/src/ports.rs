@@ -74,12 +74,6 @@ impl std::fmt::Display for FileMode {
     }
 }
 
-pub trait CheckoutsBeside {
-    fn unsaved(&self) -> Result<Option<String>, String>;
-
-    fn take_away(&self) -> Result<(), String>;
-}
-
 pub trait WordsBeside {
     fn take_away(&self) -> Result<(), String>;
 }

@@ -684,3 +684,22 @@ fn ac264e_a_page_moved_by_the_commit_that_gives_its_codes_is_known() {
     assert_eq!(codes_in(&s.read("projects/way.md")).len(), 2);
     assert_eq!(app.news_and_when(), NONE, "the page that was read, elsewhere and with its codes");
 }
+
+#[test]
+fn ac261c_a_change_of_a_task_is_no_news_and_no_activity_of_its_page() {
+    let s = store_of(&[(ROUTE, route())]);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let page = |app: &mut Asking| app.get(&format!("/api/page?path={ROUTE}"))["now"]["page"].clone();
+    let (before, news) = (page(&mut app), list(&mut app));
+    let activity = s.pinax(&["activity", "--json"]).ok().stdout;
+    let slug = ROUTE.trim_start_matches("projects/").trim_end_matches(".md");
+    let added = s.pinax(&["task", "add", "Ring the notary", "--page", slug]).ok().stdout;
+    assert_eq!(s.committed_tasks().len(), 1, "{added}");
+    let id = &added["added ".len()..][.."task:".len() + 8];
+    s.pinax(&["task", "done", id]).ok();
+    assert_eq!(list(&mut app), news);
+    is_not_marked(&mut app, ROUTE);
+    assert_eq!(page(&mut app)["activity"], before["activity"]);
+    assert_eq!(s.pinax(&["activity", "--json"]).ok().stdout, activity);
+}

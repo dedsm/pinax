@@ -13,5 +13,6 @@ pub mod skew;
 pub mod stamp;
 pub mod sync_apply;
 pub mod sync_plan;
+pub mod tasks_move;
 pub mod uninstall;
 pub mod version;

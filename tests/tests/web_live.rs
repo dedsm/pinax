@@ -1379,6 +1379,45 @@ fn ac143i_ac161b_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_
 }
 
 #[test]
+fn ac261h_a_page_that_asked_during_an_unlock_shows_the_tasks_once_it_ends_with_nothing_done_to_it() {
+    let s = Sandbox::new().at(NOW);
+    s.opted_in_store();
+    s.install_hooks();
+    s.pinax(&["task", "add", "Ring the notary", "--due", "2026-12-05"]).ok();
+    let key = s.export_key_at(&s.store(), "store");
+    let listed = s.git(&["ls-files", "-z"]).ok().stdout;
+    let (tasks, others): (Vec<_>, Vec<_>) = listed.split_terminator('\0').partition(|path| path.starts_with("tasks/"));
+    let mut files: Vec<(&str, String)> = others.into_iter().map(|path| (path, s.read(path))).collect();
+    let tasks: Vec<(&str, String)> = tasks.into_iter().map(|path| (path, s.read(path))).collect();
+    files.retain(|(path, _)| path.ends_with(".md") || *path == ".pinax-version");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let mut lock = None;
+    let writes = |files: &[(&str, String)]| files.iter().for_each(|(path, text)| s.write(path, text));
+
+    step(client, "a page asks while the tasks are the one thing not decrypted yet", |client| {
+        client.open(web.address());
+        client.shows(SHUT);
+        let installed = s.installed_key(&s.store());
+        std::fs::create_dir_all(installed.parent().expect("a parent")).expect("the key's folder");
+        std::fs::copy(&key, &installed).expect("the key installed");
+        lock = Some(s.hold_unlock_lock(&s.store()));
+        s.filter_at(&s.store());
+        writes(&files);
+        client.reload();
+        client.waits_for(page_text(), "no task yet", |text| !text.contains("Ring the notary"));
+        client.does("globalThis.neverReloaded = true");
+    });
+    step(client, "and shows the task once the unlock ends", |client| {
+        writes(&tasks);
+        drop(lock.take());
+        client.shows("Ring the notary");
+        never_reloaded(client);
+    });
+}
+
+#[test]
 fn ac156h_a_store_s_first_task_one_after_a_lock_and_one_changed_elsewhere_show_on_the_open_pages() {
     let s = Sandbox::new().at(NOW);
     s.opted_in_store();

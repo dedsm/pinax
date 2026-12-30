@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -88,6 +89,63 @@ pub trait SyncRepo {
     fn index_tree(&self) -> Result<String, String>;
 
     fn reset_index(&self, tree: &str) -> Result<(), String>;
+
+    fn staged(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, Vec<u8>>, String>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Branch {
+    Here,
+    OnOrigin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnOrigin {
+    There,
+    Gone,
+    NotReached,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Joined {
+    pub files: Vec<(String, Vec<u8>)>,
+    pub tips: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotJoined {
+    Both { files: Vec<String>, shows: String },
+    Git(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Beyond {
+    pub changes: usize,
+    pub is_known: bool,
+    pub shows: String,
+}
+
+// D-098
+pub trait TasksBranch {
+    fn is_here(&self) -> bool;
+
+    fn look_at_origin(&self) -> OnOrigin;
+
+    fn unsaved(&self) -> Result<Option<String>, String>;
+
+    fn joined(&self) -> Result<Joined, NotJoined>;
+
+    fn moved_in(&self, branch: Branch) -> Result<Vec<String>, String>;
+
+    fn take_in(&self) -> Result<(), String>;
+
+    fn beyond(&self, branches: &[Branch], moved: &[String]) -> Result<Beyond, String>;
+
+    fn take_folder_away(&self) -> Result<(), String>;
+
+    fn delete(&self, branch: Branch) -> Result<(), String>;
+
+    fn forget_origin(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

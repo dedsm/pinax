@@ -8,8 +8,8 @@ expression: actual
   "generated_at": "<generated_at>",
   "store": {
     "path": "<store>",
-    "version": 23,
-    "cli_version": 23
+    "version": 24,
+    "cli_version": 24
   },
   "config": {
     "ok": true,

@@ -1,10 +1,10 @@
-use pinax_spec::changing::{FROM_ELSEWHERE, state};
+use pinax_spec::changing::{FROM_ELSEWHERE, beside_the_tasks, state};
 use pinax_spec::tasks_shown::{
     BELLS, BERTH, CREW, DOCK, EVIDENCE, JUDGED, KEYS, LEASE, MINE, NOTES, OLD, PAT, PRAISED, REVIEW, SAILS, SERIES,
     YARD, YEAR, all, id, open, pages, short, some_of_each, stocked, text,
 };
 use pinax_spec::workload::project;
-use pinax_spec::{Asking, Sandbox, TASKS_BRANCH, path_of_meeting, series_page};
+use pinax_spec::{Asking, Sandbox, TASKS, path_of_meeting, series_page};
 use serde_json::{Value, json};
 
 const PRIVATE: [&str; 4] = [JUDGED, PRAISED, REVIEW, EVIDENCE];
@@ -408,7 +408,7 @@ fn ac184j_a_review_or_evidence_page_is_named_on_no_screen_of_a_task_nor_offered_
 }
 
 fn history(s: &Sandbox) -> String {
-    s.git(&["log", "--format=%H %s", TASKS_BRANCH, "--"]).ok().stdout
+    s.git(&["log", "--format=%H %s", "--", TASKS]).ok().stdout
 }
 
 fn is_one_commit(s: &Sandbox, before: &str, what: &str) {
@@ -438,7 +438,7 @@ fn ac184f_a_date_and_a_page_are_set_as_pinax_task_set_does_in_one_commit_undone_
     let twin = stocked();
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    let store = state(&s);
+    let store = beside_the_tasks(&s);
     let rope = id(11);
     let cases: [(u32, Value, &[&str], &str, &str); 5] = [
         (
@@ -490,7 +490,7 @@ fn ac184f_a_date_and_a_page_are_set_as_pinax_task_set_does_in_one_commit_undone_
         assert_eq!(undone(&mut app, answer["made"]["undo"].as_str().expect("an undo")), unsays);
         assert_eq!(s.kept_task(&uuid), was, "{unsays}");
     }
-    assert_eq!(state(&s), store, "nothing is written in the store");
+    assert_eq!(beside_the_tasks(&s), store, "nothing else is written in the store");
 
     let undo = app.makes(TASK, &asks_for_a_date(&rope, None, Some("2026-12-20")));
     s.pinax(&["task", "set", &rope, "--note", "nine metres"]).ok();
@@ -536,7 +536,7 @@ fn ac184g_a_new_task_is_what_pinax_task_add_adds_and_its_undo_takes_it_away_unti
     let s = pages();
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    let store = state(&s);
+    let store = beside_the_tasks(&s);
     let text = "  Ask \"Ines\": two  people";
     let plain = json!({"added": {"text": text, "under": null, "due": null}});
     let answer = app.post(TASK, &plain);
@@ -554,7 +554,7 @@ fn ac184g_a_new_task_is_what_pinax_task_add_adds_and_its_undo_takes_it_away_unti
     let made = answer["made"]["path"].as_str().expect("where it opens").replace("tasks/", "");
     twin.pinax(&["task", "add", "Go to Sète", "--page", "berth", "--due", "2026-12-20"]).ok();
     assert_eq!(s.kept_task(&made), twin.kept_task(&made), "as pinax task add");
-    assert_eq!(state(&s), store, "nothing is written in the store");
+    assert_eq!(beside_the_tasks(&s), store, "nothing else is written in the store");
 
     let undo = answer["made"]["undo"].as_str().expect("an undo").to_owned();
     let before = history(&s);
@@ -664,10 +664,15 @@ fn ac184k_a_request_names_a_whole_permanent_id_and_one_change_and_is_refused_wit
         let status = app.answer("POST", TASK, &body.to_string()).status;
         assert!((400..500).contains(&status), "{body}: {status}");
     }
-    assert_eq!((state(&s), history(&s)), (before.clone(), was));
+    assert_eq!((state(&s), history(&s)), (before, was));
+    let beside = beside_the_tasks(&s);
     app.makes(TASK, &changes[2]);
     let due = shown(&mut app, &rope);
-    assert_eq!((due["due"].as_str(), state(&s)), (Some("Due 20 December"), before), "asked as the app asks it");
+    assert_eq!(
+        (due["due"].as_str(), beside_the_tasks(&s)),
+        (Some("Due 20 December"), beside),
+        "asked as the app asks it"
+    );
 }
 
 #[test]

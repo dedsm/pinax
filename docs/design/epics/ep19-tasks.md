@@ -201,7 +201,7 @@ What it changes of what landed: ST156's branch, folder and key, and the push of 
 - **Design**: none: every screen shows what it shows today
 - **Size**: M: one thing, where a task's file is, with the move of what there is. The move and the new place cannot land apart: either alone would leave tasks nobody reads.
 - **Risk**: high: it moves every task a person has, deletes a branch on the remote, and changes what a lock does and what is committed.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-30
 - **Depends on**: ST156
 - **Open decisions**: none

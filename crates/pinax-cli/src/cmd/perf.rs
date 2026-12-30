@@ -16,7 +16,7 @@ use pinax_meetings::state::Node;
 use pinax_pages::milestones::scan;
 use pinax_pages::new::{NewError, Store, new};
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_tasks::read::{Settings, read_resolved};
+use pinax_tasks::read::read_resolved;
 use pinax_views::perf::{PerfView, ReviewsList};
 
 use super::edit::Links;
@@ -135,7 +135,7 @@ pub(super) fn collected<'a>(
             (path.clone(), (found.iter().filter(|m| m.ticked).count(), found.len()))
         })
         .collect();
-    let settings = Settings::of(&config);
+    let settings = cx.task_settings(&config);
     let open = cx.task_read();
     let resolved = read_resolved(settings, false, cx.tasks);
     let world = World {

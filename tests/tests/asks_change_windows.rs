@@ -7,7 +7,7 @@ use pinax_spec::work_changed::{
     due, encrypts_nothing, entries, finish, focus, head, is_a_program, is_stopped, is_undone, moved, promising, puts,
     puts_back, reopen, saved, standing, stepped, task_history, the_work, unsaved, work,
 };
-use pinax_spec::{Asking, Sandbox, Serving, TASKS_BRANCH};
+use pinax_spec::{Asking, Sandbox, Serving};
 use serde_json::{Value, json};
 
 const STAGED_LOG: &str = "a session is about to save it";
@@ -370,7 +370,7 @@ fn ac143h_ac145d_a_change_a_finishing_and_their_undoing_need_the_token_and_the_a
     let undoes = json!({"undo": app.makes(TASK, &asks)});
     app.is_told_of(KEEL);
     let refs = s.runner("git").cwd(&far).run(&["for-each-ref", "--format=%(refname)"]).ok().stdout;
-    assert_eq!(refs.trim(), format!("refs/heads/{TASKS_BRANCH}"), "the tasks' branch is sent, and nothing else");
+    assert_eq!(refs.trim(), "refs/heads/main", "the store's branch is sent, and nothing else");
     kept_out(&s, &mut app, &web, UNDOES, &undoes);
     assert!(!s.task_is_open(&rota));
     assert!(app.post(UNDOES, &undoes)["made"].is_object(), "the same request, let in, undoes it");

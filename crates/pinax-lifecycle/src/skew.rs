@@ -62,11 +62,11 @@ mod tests {
     #[test]
     fn the_guard_judges_the_highest_of_head_index_and_working_stamp() {
         for (why, s, want) in [
-            ("all current", stamps(v(23), v(23), v(23)), v(23)),
-            ("a newer staged stamp", stamps(v(23), v(99), v(23)), v(99)),
-            ("a newer working stamp", stamps(v(23), v(23), v(99)), v(99)),
+            ("all current", stamps(v(24), v(24), v(24)), v(24)),
+            ("a newer staged stamp", stamps(v(24), v(99), v(24)), v(99)),
+            ("a newer working stamp", stamps(v(24), v(24), v(99)), v(99)),
             ("the stamp gone everywhere but HEAD", stamps(v(99), None, None), v(99)),
-            ("an unreadable index counts the other two", stamps(v(23), None, v(22)), v(23)),
+            ("an unreadable index counts the other two", stamps(v(24), None, v(23)), v(24)),
             ("never stamped", stamps(None, None, None), None),
         ] {
             assert_eq!(s.visible(), want.as_ref(), "{why}");
@@ -76,10 +76,10 @@ mod tests {
     #[test]
     fn a_newer_store_is_refused_and_an_older_one_is_not() {
         let said = |s: &Stamps| verdicts(s, "/s").iter().map(ToString::to_string).collect::<Vec<_>>();
-        assert_eq!(said(&stamps(v(22), v(22), v(23))), Vec::<String>::new());
+        assert_eq!(said(&stamps(v(23), v(23), v(24))), Vec::<String>::new());
         assert_eq!(
-            said(&stamps(v(23), v(99), v(23))),
-            ["store v99 is newer than this CLI (v23): rebuild before committing"]
+            said(&stamps(v(24), v(99), v(24))),
+            ["store v99 is newer than this CLI (v24): rebuild before committing"]
         );
     }
 
@@ -87,16 +87,16 @@ mod tests {
     fn a_commit_may_not_drop_a_stamp() {
         let drops = |s: &Stamps| verdicts(s, "/s").iter().any(|k| matches!(k, Skew::DropsStamp { .. }));
         for (why, head, staged, refused) in [
-            ("deleted or garbled", v(23), None, true),
-            ("kept", v(23), v(23), false),
-            ("an older stamp kept", v(23), v(22), false),
+            ("deleted or garbled", v(24), None, true),
+            ("kept", v(24), v(24), false),
+            ("an older stamp kept", v(24), v(23), false),
             ("never stamped", None, None, false),
         ] {
-            assert_eq!(drops(&stamps(head, staged, v(23))), refused, "{why}");
+            assert_eq!(drops(&stamps(head, staged, v(24))), refused, "{why}");
         }
         assert_eq!(
-            verdicts(&stamps(v(23), None, v(23)), "/s")[0].to_string(),
-            ".pinax-version: the commit would drop the store's stamp (HEAD has v23): restore it (git -C /s restore \
+            verdicts(&stamps(v(24), None, v(24)), "/s")[0].to_string(),
+            ".pinax-version: the commit would drop the store's stamp (HEAD has v24): restore it (git -C /s restore \
              --staged --worktree .pinax-version)"
         );
     }

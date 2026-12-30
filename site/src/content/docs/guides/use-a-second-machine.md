@@ -25,11 +25,10 @@ $ git -C ~/pinax remote add origin git@github.com:ana/pinax.git
 Then send it:
 
 ```sh unrun="it sends the store over the network"
-git -C ~/pinax push -u origin --all
+git -C ~/pinax push -u origin main
 ```
 
-Before it is sent, a hook looks at each file, and stops if one is not encrypted. `--all` is for
-your tasks, which are on a branch of their own. From now on `pinax commit` sends what it commits, and a task is sent as
+Before it is sent, a hook looks at each file, and stops if one is not encrypted. From now on `pinax commit` sends what it commits, and a task is sent as
 you add or change it.
 
 The other computer needs the store's key. If you put a copy away when you made the store, use that one. If not, write one:
@@ -108,7 +107,8 @@ git -C ~/pinax checkout mine -- projects/berth-feed.md projects/cranes.md
 In what the first of these prints, a line with `-` is the other computer's and a line with `+` is yours. The second puts your page in place of theirs. If
 both changed it, open it now and write in what you want to keep of theirs.
 
-Two things are done in another way. When `log.md` is on the list, do not take yours, which lacks the other's lines: add your
+Three things are done in another way. When a file of `tasks` is on the list, take it like a page only when it is a task you added here. What you did here to
+a task that was there before, do again with `pinax task`: `pinax task done <id>` for one you finished, `<id>` being the first eight characters of the file's name. When `log.md` is on the list, do not take yours, which lacks the other's lines: add your
 lines to the file that is there. When a file of `log-archive` is on the list, leave it as the other computer sent it: it holds
 older lines alone, which Pinax moved out of `log.md`. When you moved a page or took one away, do that again.
 

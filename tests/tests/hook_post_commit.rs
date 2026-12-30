@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use pinax_spec::{PAGE, Run, Sandbox, TASKS_BRANCH, fm};
+use pinax_spec::{PAGE, Run, Sandbox, fm};
 
 fn store() -> Sandbox {
     let s = Sandbox::new();
@@ -292,85 +292,74 @@ fn ac162e_a_plain_git_revert_is_refused_at_the_push_by_its_message() {
     assert_eq!(s.remote_head(), sent);
 }
 
-fn remote_tasks(s: &Sandbox) -> String {
-    let remote = s.root().join("remote.git");
-    s.git_in(&remote, &["rev-parse", "-q", "--verify", TASKS_BRANCH]).stdout.trim().to_owned()
-}
-
-fn tasks_tip(s: &Sandbox) -> String {
-    s.git(&["rev-parse", TASKS_BRANCH]).ok().stdout.trim().to_owned()
-}
-
 #[test]
-fn ac156f_a_change_of_a_task_is_sent_once_made_and_the_store_s_own_branch_is_not() {
+fn ac261b_a_change_of_a_task_is_sent_once_made_as_any_commit_of_the_store_is() {
     let s = store();
-    commit_quietly(&s, "p1", "projects: 1 file");
-    let before = s.remote_head();
+    let before = head(&s);
     let run = s.pinax(&["task", "add", "a"]).ok();
     assert_eq!(run.said(), Vec::<&str>::new(), "a push that goes through says nothing");
-    let first = tasks_tip(&s);
-    assert_eq!(remote_tasks(&s), first);
+    assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), before, "one commit");
+    assert_eq!(s.remote_head(), head(&s));
+    commit_quietly(&s, "p1", "projects: 1 file");
     s.pinax(&["task", "add", "b"]).ok();
-    assert_ne!(tasks_tip(&s), first);
-    assert_eq!(remote_tasks(&s), tasks_tip(&s));
-    assert_eq!(s.remote_head(), before);
-}
-
-#[test]
-fn ac156f_a_deferred_push_sends_no_task_and_a_moved_remote_is_rebased_over() {
-    let s = store();
-    s.pinax(&["task", "add", "a"]).ok();
-    let sent = remote_tasks(&s);
-    let run = s.pinax_env(&[("PINAX_HOOK_PUSH", "defer")], &["task", "add", "b"]).ok();
-    assert_eq!((run.said(), remote_tasks(&s)), (Vec::new(), sent.clone()));
+    assert_eq!(s.remote_head(), head(&s), "with what else was not sent yet");
     let remote = s.root().join("remote.git");
-    let tree = format!("{TASKS_BRANCH}^{{tree}}");
-    let theirs = s.git_in(&remote, &["commit-tree", &tree, "-p", &sent, "-m", "tasks: 1 file"]).ok().stdout;
-    s.git_in(&remote, &["update-ref", &format!("refs/heads/{TASKS_BRANCH}"), theirs.trim()]).ok();
-    let run = s.pinax(&["task", "add", "c"]).ok();
-    assert_eq!(run.said(), Vec::<&str>::new());
-    assert_eq!(remote_tasks(&s), tasks_tip(&s));
-    s.git(&["merge-base", "--is-ancestor", theirs.trim(), TASKS_BRANCH]).ok();
+    let branches = s.git_in(&remote, &["for-each-ref", "--format=%(refname)"]).ok().stdout;
+    assert_eq!(branches, "refs/heads/main\n", "there is no branch but the store's");
 }
 
 #[test]
-fn ac156f_a_change_that_was_not_sent_says_so_and_the_next_one_sends_it_too() {
+fn ac261b_a_deferred_push_sends_no_task_and_a_moved_remote_is_rebased_over() {
     let s = store();
-    s.pinax(&["task", "add", "a"]).ok();
-    let sent = remote_tasks(&s);
+    let sent = s.remote_head();
+    let run = s.pinax_env(&[("PINAX_HOOK_PUSH", "defer")], &["task", "add", "a"]).ok();
+    assert_eq!((run.said(), s.remote_head()), (Vec::new(), sent));
+    let clone = s.other_machine();
+    s.push_from(&clone, "resources/theirs.md", &fm("Theirs", "resource", "active", &[], ""), "resources: 1 file");
+    let theirs = s.remote_head();
+    let run = s.pinax(&["task", "add", "b"]).ok();
+    assert_eq!(run.said(), ["pinax: remote had moved — rebased local commit(s) on top and pushed."]);
+    assert_eq!(s.remote_head(), head(&s));
+    assert_eq!(s.git(&["rev-parse", "HEAD~2"]).ok().stdout.trim(), theirs);
+    assert_eq!(s.committed_tasks().len(), 2);
+}
+
+#[test]
+fn ac261b_a_change_that_was_not_sent_says_so_and_the_next_commit_sends_it_too() {
+    let s = store();
+    let sent = s.remote_head();
     let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
     std::fs::rename(&remote, &away).expect("the remote gone");
-    let run = s.pinax(&["task", "add", "b"]).ok();
+    let run = s.pinax(&["task", "add", "a"]).ok();
     assert!(run.stdout.starts_with("added task:"), "{}", run.stdout);
-    assert!(run.stderr.contains("the change of the tasks is kept but not sent"), "{}", run.stderr);
+    assert!(run.stderr.contains("pinax: not pushed — ") && run.stderr.contains("the commit is kept"), "{}", run.stderr);
     std::fs::rename(&away, &remote).expect("the remote back");
-    assert_eq!(remote_tasks(&s), sent);
-    let run = s.pinax(&["task", "add", "c"]).ok();
-    assert_eq!(run.said(), Vec::<&str>::new());
-    assert_eq!(remote_tasks(&s), tasks_tip(&s));
-    let count = s.git(&["rev-list", "--count", TASKS_BRANCH]).ok().stdout;
-    assert_eq!(count.trim(), "3");
+    assert_eq!(s.remote_head(), sent);
+    assert_eq!(commit_page(&s, "p1").said(), Vec::<&str>::new());
+    assert_eq!(s.remote_head(), head(&s));
+    assert_eq!(s.task_commits().len(), 1);
 }
 
 #[test]
-fn ac156f_a_change_is_kept_and_not_sent_while_the_look_before_a_push_is_not_installed() {
+fn ac261b_a_change_is_kept_and_not_sent_while_the_look_before_a_push_is_not_installed() {
     for hooks_elsewhere in [false, true] {
         let s = Sandbox::new();
         s.opted_in_store();
         s.bare_remote();
+        let sent = s.remote_head();
         if hooks_elsewhere {
             s.install_hooks();
             s.git(&["config", "core.hooksPath", "/nonexistent-hooks"]).ok();
         }
         let run = s.pinax(&["task", "add", "a"]).ok();
-        let said =
-            "the change of the tasks is kept but not sent (commit gate not installed: run `pinax hooks --install`)";
+        assert!(run.stdout.starts_with("added task:"), "{hooks_elsewhere}: {}", run.stdout);
+        let said = "pinax: not pushed — commit gate not installed: run `pinax hooks --install`";
         assert!(run.stderr.contains(said), "{hooks_elsewhere}: {}", run.stderr);
-        assert_eq!(remote_tasks(&s), "", "{hooks_elsewhere}");
+        assert_eq!(s.remote_head(), sent, "{hooks_elsewhere}");
         s.git(&["config", "--unset", "core.hooksPath"]);
         s.pinax(&["hooks", "--install"]).ok();
         s.pinax(&["task", "add", "b"]).ok();
-        assert_eq!(remote_tasks(&s), tasks_tip(&s), "{hooks_elsewhere}");
+        assert_eq!(s.remote_head(), head(&s), "{hooks_elsewhere}");
     }
 }
 
@@ -380,14 +369,10 @@ fn ac156f_a_command_that_changed_no_task_sends_nothing_and_says_nothing_of_it() 
     s.pinax(&["task", "add", "a"]).ok();
     let id = s.pinax(&["task", "list"]).ok().stdout[5..13].to_owned();
     std::fs::rename(s.root().join("remote.git"), s.root().join("away.git")).expect("the remote gone");
-    let folder = s.tasks_folder();
-    for is_there in [true, false] {
-        for args in [&["task", "stop", &id][..], &["task", "reopen", &id], &["task", "set", &id, "--text", "a"]] {
-            if !is_there {
-                s.git(&["worktree", "remove", "--force", folder.to_str().expect("UTF-8")]).ok();
-            }
-            assert_eq!(s.pinax(args).ok().said(), Vec::<&str>::new(), "{is_there}: {args:?}");
-        }
+    let before = head(&s);
+    for args in [&["task", "stop", &id][..], &["task", "reopen", &id], &["task", "set", &id, "--text", "a"]] {
+        assert_eq!(s.pinax(args).ok().said(), Vec::<&str>::new(), "{args:?}");
+        assert_eq!(head(&s), before, "{args:?}");
     }
 }
 
@@ -400,20 +385,17 @@ fn ac156f_a_store_with_no_origin_sends_no_task_and_says_nothing() {
 }
 
 #[test]
-fn ac156f_a_move_sends_the_tasks_it_changes() {
+fn ac261b_a_move_commits_and_sends_the_tasks_it_changes_and_leaves_its_pages_to_who_moved_them() {
     let s = store();
     s.write("resources/pat-doe.md", &fm("Pat Doe", "resource", "active", &["person"], ""));
+    s.commit_all("resources: 1 file");
     s.keeps_task("a", &["pat-doe"], "2026-12-01");
-    let before = tasks_tip(&s);
+    let before = head(&s);
     s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok();
-    assert_ne!(tasks_tip(&s), before);
-    assert_eq!(remote_tasks(&s), tasks_tip(&s));
-    let sent = tasks_tip(&s);
-    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
-    std::fs::rename(&remote, &away).expect("the remote gone");
-    let said = "the change of the tasks is kept but not sent";
-    let run = s.pinax(&["mv", "pat-roe", "resources/pat-poe"]).ok();
-    assert!(run.stderr.contains(said), "{}", run.stderr);
-    std::fs::rename(&away, &remote).expect("the remote back");
-    assert_eq!(remote_tasks(&s), sent);
+    assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), before);
+    let files = s.git(&["show", "--format=%s", "--name-only", "HEAD"]).ok().stdout;
+    assert_eq!(files, "tasks: 1 file\n\ntasks/open/000000a0-0000-4000-8000-000000000000.toml\n");
+    assert_eq!(s.remote_head(), head(&s));
+    let left = s.git(&["status", "--porcelain", "--", "resources"]).ok().stdout;
+    assert_eq!(left, " D resources/pat-doe.md\n?? resources/pat-roe.md\n");
 }

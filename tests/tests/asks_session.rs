@@ -21,7 +21,7 @@ fn ac123a_where_hook_names_the_page_beside_its_store_lines_whatever_the_workspac
     assert_eq!(lines(&told("projects/x.md")), [format!("store: {store}"), STARTED_FROM.to_owned()]);
     let other = s.root().join("other/projects");
     std::fs::create_dir_all(&other).expect("another store");
-    std::fs::write(s.root().join("other/.pinax-version"), "23\n").expect("its stamp");
+    std::fs::write(s.root().join("other/.pinax-version"), "24\n").expect("its stamp");
     let inside = s.runner(pinax_spec::bin()).cwd(&other).env(&[("PINAX_PAGE", "projects/x.md")]);
     let inside = lines(&inside.run(&["where", "--hook"]).ok().stdout);
     assert_eq!(inside[..2], [format!("store: {store}"), STARTED_FROM.to_owned()]);

@@ -8,7 +8,7 @@ use pinax_meetings::state::{Node, with_how_many};
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::people::Tags;
-use pinax_tasks::read::{Settings, read_resolved};
+use pinax_tasks::read::read_resolved;
 use pinax_tasks::task::TaskRead;
 use pinax_views::changed::moved::{SinceMet, left_out_of};
 use pinax_views::page::{Dates, OF_THIS_MEETING, Others, SinceTold, Together, between_those_of, titles};
@@ -63,7 +63,8 @@ pub fn together(cx: &Context<'_>, store: &Briefed, files: &Files, (series, _): &
     let owing = |of: &[Between<'_>]| {
         between_those_of(&state, &ids(of), &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some())
     };
-    let since = is_prepared.then(|| world.since(&state, work, &read_resolved(Settings::of(config), false, cx.tasks)));
+    let since =
+        is_prepared.then(|| world.since(&state, work, &read_resolved(cx.task_settings(config), false, cx.tasks)));
     let together = Together {
         since: since.flatten().map(|since| told(cx, store, files, (node, pages, &index), since)),
         between: owing(&own),

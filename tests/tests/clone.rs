@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, TASKS_BRANCH, fm, review_page, series_page, task};
+use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm, review_page, series_page, task};
 use serde_json::json;
 
 fn path(p: &Path) -> &str {
@@ -144,7 +144,7 @@ fn a_clone_git_refuses_says_what_git_said_and_leaves_nothing() {
 }
 
 #[test]
-fn ac156f_a_new_clone_has_the_tasks_once_it_is_unlocked() {
+fn ac261a_a_new_clone_has_the_tasks_once_it_is_unlocked() {
     let s = Sandbox::new();
     let origin = origin(&s);
     let mut due = task("aaaaaaaa-0000-4000-8000-000000000001", 1, &["owed", "pat-doe"], "harbour");
@@ -163,27 +163,23 @@ fn ac156f_a_new_clone_has_the_tasks_once_it_is_unlocked() {
         "resources/review-pat.md",
         &review_page("2026-12-30", "planned", Some("pat-doe"), "2026-12-03", "\n## Notes\n"),
     );
-    let folder = s.tasks_folder();
-    let is_read_first_by = |reader: &str, said: &str, words: &str| {
-        assert!(said.contains(words), "{reader} is the first to read them: {said}");
-        s.git(&["worktree", "remove", "--force", path(&folder)]).ok();
-    };
-    is_read_first_by("the day", &s.pinax(&["day"]).ok().stdout, "a task");
-    is_read_first_by("the review", &s.pinax(&["review"]).ok().stdout, "task:aaaaaaaa");
-    is_read_first_by("health", &s.pinax(&["health", "--no-fetch"]).stdout, "carry no person tag: a task");
+    let is_read_by = |reader: &str, said: &str, words: &str| assert!(said.contains(words), "{reader}: {said}");
+    is_read_by("the day", &s.pinax(&["day"]).ok().stdout, "a task");
+    is_read_by("the review", &s.pinax(&["review"]).ok().stdout, "task:aaaaaaaa");
+    is_read_by("health", &s.pinax(&["health", "--no-fetch"]).stdout, "carry no person tag: a task");
     s.write("resources/pat-doe.md", &fm("Pat Doe", "resource", "active", &["person"], ""));
-    is_read_first_by("a meeting", &s.pinax(&["meet", "sync-pat", "--prep"]).ok().stdout, "a task");
-    is_read_first_by("a review page", &s.pinax(&["perf", "review-pat", "--json"]).ok().stdout, "a task");
+    is_read_by("a meeting", &s.pinax(&["meet", "sync-pat", "--prep"]).ok().stdout, "a task");
+    is_read_by("a review page", &s.pinax(&["perf", "review-pat", "--json"]).ok().stdout, "a task");
     s.write("projects/harbour.md", &fm("Harbour", "project", "active", &[], ""));
     let item = "dstask:aaaaaaaa-0000-4000-8000-000000000001";
     let captured = s.pinax(&["capture", "--item", item, "words"]).ok().stdout;
     let (file, _) = captured.split_once(" ← ").expect("the capture's file");
-    is_read_first_by("a capture", &s.read(file), "[[harbour]]");
+    is_read_by("a capture", &s.read(file), "[[harbour]]");
     let web = s.serve(&[]);
-    is_read_first_by("the app", &web.asked_by(&s).get("/api/day").to_string(), "a task");
+    is_read_by("the app", &web.asked_by(&s).get("/api/day").to_string(), "a task");
     drop(web);
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
-    is_read_first_by(
+    is_read_by(
         "a move",
         &s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok().stdout,
         "1 task(s) now tagged +pat-roe",
@@ -195,6 +191,6 @@ fn ac156f_a_new_clone_has_the_tasks_once_it_is_unlocked() {
         "task:aaaaaaaa  a task · owed to Pat Doe · due 2026-01-14 · Harbour\n"
     );
     s.pinax(&["task", "done", "aaaaaaaa"]).ok();
-    let files = s.git_in(&origin, &["ls-tree", "-r", "--name-only", TASKS_BRANCH]).ok().stdout;
-    assert!(files.contains("done/aaaaaaaa-0000-4000-8000-000000000001.toml"), "sent back: {files}");
+    let files = s.git_in(&origin, &["ls-tree", "-r", "--name-only", "HEAD"]).ok().stdout;
+    assert!(files.contains("tasks/done/aaaaaaaa-0000-4000-8000-000000000001.toml"), "sent back: {files}");
 }

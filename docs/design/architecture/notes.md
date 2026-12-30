@@ -131,7 +131,7 @@ Used only where an invariant needs protecting (AGENTS.md rule 8), and plain func
    command line is the web app `pinax web` serves, which shows what the commands compute, starts an
    agent beside the day, a page or a task (D-043, D-071, D-073), and changes a page's date, status, focus and next step, captures, empties
    the inbox into log.md or a new project's page, and writes a meeting's topics, ticks and decisions, each change a commit, and adds, finishes, opens again and dates tasks
-   and puts them under a page, each a commit on the tasks' branch (D-055, D-063, D-064, D-073).
+   and puts them under a page, each a commit of that task's files (D-055, D-063, D-064, D-073, D-098).
 6. **Notifications are Pinax's own** (D-078). A timer, which `pinax setup` or the Home Manager module starts, runs `pinax notify --show`.
 7. **Commits under a fixed clock** need the store's own git configuration to allow them
    (`pinax.fixedClockCommits`), which only a test store sets.

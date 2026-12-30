@@ -14,10 +14,15 @@ fn q_page() -> String {
 }
 
 fn locked(s: &Sandbox) -> PathBuf {
-    let origin = s.root().join("origin");
+    let origin = origin(s);
     s.crypt_store_at(&origin);
     std::fs::write(origin.join(Q), q_page()).expect("setting up the test: the page");
     s.commit_all_at(&origin, "store: 1 file");
+    cloned(s)
+}
+
+fn cloned(s: &Sandbox) -> PathBuf {
+    let origin = origin(s);
     let (from, to) = (origin.to_str().expect("UTF-8"), s.store());
     s.git_in(s.root(), &["clone", "-q", from, to.to_str().expect("UTF-8")]).set_up();
     s.install_hooks();
@@ -326,7 +331,7 @@ fn a_command_that_waited_reads_what_the_unlock_configured_meanwhile() {
     let mut run = s.start(&[], &["q"]);
     run.until("pinax: another command is unlocking the store: waiting for it to finish");
     s.filter_at(&s.store());
-    for (rel, text) in [(".pinax-version", "23\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
+    for (rel, text) in [(".pinax-version", "24\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
         s.write(rel, &text);
     }
     drop(lock);
@@ -351,7 +356,7 @@ fn a_command_waits_while_an_unlock_is_still_decrypting() {
 
     let mut run = s.start(&[], &["q"]);
     run.until("pinax: another command is unlocking the store: waiting for it to finish");
-    for (rel, text) in [(".pinax-version", "23\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
+    for (rel, text) in [(".pinax-version", "24\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
         s.write(rel, &text);
     }
     drop(lock);
@@ -454,4 +459,37 @@ fn ac156g_a_task_reader_and_a_task_writer_unlock_the_store_first() {
         let listed = on(&s, &wt, &["task", "list"]).ok().stdout;
         assert!(listed.contains("task:aaaaaaaa  a task\n"), "the worktree works on the one store's tasks: {listed}");
     }
+}
+
+#[test]
+fn ac261h_a_task_is_read_whenever_in_an_unlock_it_was_asked_for_by_the_day_and_by_the_open_app() {
+    const RING: &str = "tasks/open/aaaaaaaa-0000-4000-8000-000000000001.toml";
+    let s = Sandbox::new();
+    s.crypt_store_at(&origin(&s));
+    let mut ring = task("aaaaaaaa-0000-4000-8000-000000000001", 1, &[], "");
+    ring["summary"] = json!("Ring the notary");
+    ring["due"] = json!("2026-01-14T00:00:00Z");
+    s.tasks_at(&origin(&s), &json!([ring]));
+    let key = cloned(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert!(!app.get("/api/day").to_string().contains("notary"), "the store is locked");
+
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
+    let lock = s.hold_unlock_lock(&s.store());
+    s.filter_at(&s.store());
+    let mut day = s.start(&[], &["day"]);
+    day.until("pinax: another command is unlocking the store: waiting for it to finish");
+    for rel in [".pinax-version", PAGE, RING] {
+        let said = app.get("/api/day").to_string();
+        assert!(!said.contains("tasks unavailable"), "before {rel}: {said}");
+        s.write(rel, &std::fs::read_to_string(origin(&s).join(rel)).expect("the file, decrypted"));
+    }
+    drop(lock);
+    let run = day.finish().ok();
+    assert!(run.stdout.contains("Ring the notary"), "{}", run.stdout);
+    let said = app.get("/api/day").to_string();
+    assert!(said.contains("Ring the notary"), "{said}");
 }

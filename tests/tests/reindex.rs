@@ -373,3 +373,16 @@ fn a_page_still_ciphertext_stops_it_before_anything_is_written() {
     assert_eq!(run.stdout, "");
     assert!(!s.store().join("index.md").exists());
 }
+
+#[test]
+fn ac261c_a_task_is_in_no_index() {
+    let s = store();
+    s.write("projects/atlas.md", &page("Atlas", "project", "active", ""));
+    reindex(&s).ok();
+    let before = s.read("index.md");
+    s.keeps_task("Ring the notary", &[], "2026-01-02");
+    assert!(s.pinax(&["task", "list"]).ok().stdout.contains("Ring the notary"));
+    check(&s).ok();
+    reindex(&s).ok();
+    assert_eq!(s.read("index.md"), before);
+}

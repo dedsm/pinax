@@ -6,15 +6,28 @@ use pinax_commits::ports::{Remote, RemoteError};
 use pinax_exec::run::RunOutcome;
 
 use crate::cmd::Refused;
+use crate::index::why;
 use crate::listing::names;
 use crate::repo::{Repo, config_records};
 
-const ORIGIN: &str = "origin";
+pub(crate) const ORIGIN: &str = "origin";
 
 impl Repo {
     pub fn with_remote_env(mut self, vars: Vec<(OsString, OsString)>) -> Repo {
         self.remote_env = vars;
         self
+    }
+
+    pub(crate) fn remote_output<I, S>(&self, args: I) -> Result<Vec<u8>, String>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        let command = self.git.command(args).map_err(|refused| refused.0)?;
+        match self.remote_env.iter().fold(command, |c, (key, value)| c.env(key, value)).run() {
+            RunOutcome::Ok(out) => Ok(out.stdout),
+            out => Err(why(&out)),
+        }
     }
 
     fn remote_run<I, S>(&self, args: I) -> Result<(), RemoteError>
@@ -91,15 +104,6 @@ impl Remote for Repo {
         let text = String::from_utf8_lossy(&out);
         let (ahead, behind) = text.trim().split_once('\t')?;
         Some((ahead.parse().ok()?, behind.parse().ok()?))
-    }
-
-    fn unsent(&self, branch: &str) -> u64 {
-        let (here, there) = (format!("refs/heads/{branch}"), format!("refs/remotes/{ORIGIN}/{branch}"));
-        let count = |range: &str| {
-            let out = self.git.run(["rev-list", "--count", range, "--"]).ok()?;
-            String::from_utf8_lossy(&out).trim().parse().ok()
-        };
-        count(&format!("{there}..{here}")).or_else(|| count(&here)).unwrap_or(0)
     }
 
     fn fetched(&self) -> Option<i64> {

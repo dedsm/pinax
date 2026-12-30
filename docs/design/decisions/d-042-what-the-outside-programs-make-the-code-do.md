@@ -93,12 +93,13 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 - `rev-list` lists only blobs with `object:type=blob` and `--filter-provided-objects`, from git 2.32 on. A blob a ref
   names is among them.
 
-### git: the tasks' folder
+### git: the folder the tasks were in
+
+Until D-098's move goes, a store of before may still have it.
 
 - `git-crypt lock` knows the checkout it runs in alone, and a linked worktree has a key of its own under `.git/worktrees/`, so the lock removes the tasks' worktree, which takes that key along.
-- The files are checked out only once the key is there (`--no-checkout`, then `reset --hard`), or the filter would leave ciphertext.
-- The hooks of the repository are the store's, so git makes the tasks' folder and its commits with none (`core.hooksPath=/dev/null`); the look before a push runs all the same, since the push is made with them.
-- A folder removed by hand leaves git its record, so the worktree is added with `--force`, and a lock takes the worktree away by that record too, since the key is beside it.
+- The hooks of the repository are the store's, so git is asked about the branch and its folder with none (`core.hooksPath=/dev/null`).
+- A folder removed by hand leaves git its record, with the key beside it, so a lock and a sync take the worktree away by that record too.
 
 ### git-crypt and gpg
 

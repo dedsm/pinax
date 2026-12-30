@@ -7,6 +7,8 @@ use crate::{GITATTRIBUTES, Sandbox, SetUp};
 
 pub const TASKS_BRANCH: &str = "pinax-tasks";
 
+pub const TASKS: &str = "tasks";
+
 pub fn task(uuid: &str, id: u32, tags: &[&str], project: &str) -> Value {
     serde_json::json!({
         "uuid": uuid, "id": id, "status": "pending", "summary": "a task", "notes": "",
@@ -42,15 +44,17 @@ impl Sandbox {
     }
 
     pub fn tasks_folder_of(&self, repository: &Path) -> PathBuf {
-        repository.join(".git").join("pinax").join("tasks")
+        repository.join(TASKS)
     }
 
     #[track_caller]
     fn keeps_tasks_at(&self, repository: &Path) -> PathBuf {
-        let folder = self.tasks_folder_of(repository);
-        if folder.exists() {
-            return folder;
-        }
+        self.encrypts_at(repository);
+        self.tasks_folder_of(repository)
+    }
+
+    #[track_caller]
+    fn encrypts_at(&self, repository: &Path) {
         if !repository.join(".git").exists() {
             self.git_init_at(repository);
             self.crypt(repository, &["init"]);
@@ -58,16 +62,6 @@ impl Sandbox {
             fs::write(repository.join(".gitattributes"), GITATTRIBUTES).set_up("the store's attributes");
             self.git_in(repository, &["config", "pinax.fixedClockCommits", "true"]).set_up();
         }
-        let at = folder.to_str().set_up("the folder's path is UTF-8");
-        self.git_in(repository, &["worktree", "add", "-q", "--orphan", "-b", TASKS_BRANCH, at]).set_up();
-        let key = self.installed_key(repository);
-        if key.is_file() {
-            let copy = self.installed_key(&folder);
-            fs::create_dir_all(copy.parent().set_up("a parent")).set_up("the key's folder");
-            fs::copy(&key, copy).set_up("the key in the tasks' folder");
-            fs::write(folder.join(".gitattributes"), GITATTRIBUTES).set_up("the tasks' attributes");
-        }
-        folder
     }
 
     #[track_caller]
@@ -79,15 +73,18 @@ impl Sandbox {
             let id = task["uuid"].as_str().set_up("a task's permanent id");
             fs::write(folder.join(sub).join(format!("{id}.toml")), kept_as(task)).set_up("a task's file");
         }
-        self.commits_tasks_at(&folder);
+        self.commits_tasks_at(repository);
     }
 
     #[track_caller]
-    fn commits_tasks_at(&self, folder: &Path) {
-        self.git_in(folder, &["add", "-A"]).set_up();
+    fn commits_tasks_at(&self, repository: &Path) {
+        let changed = self.git_in(repository, &["status", "--porcelain", "-uall", "--", TASKS]).set_up().stdout;
+        if changed.is_empty() {
+            return;
+        }
+        self.git_in(repository, &["add", "-A", "--", TASKS]).set_up();
         let past = ["-c", "maintenance.auto=false", "-c", "core.hooksPath=/dev/null"];
-        let commit = ["commit", "-q", "--allow-empty", "-m", "tasks: 1 file"];
-        self.git_in(folder, &[&past[..], &commit].concat()).set_up();
+        self.git_in(repository, &[&past[..], &["commit", "-q", "-m", "tasks: 1 file", "--", TASKS]].concat()).set_up();
     }
 
     #[track_caller]
@@ -134,7 +131,7 @@ impl Sandbox {
         task["due"] = due.map(|due| format!("{due}T00:00:00Z")).unwrap_or_default().into();
         fs::create_dir_all(folder.join("open")).set_up("the open tasks' folder");
         fs::write(folder.join("open").join(format!("{uuid}.toml")), kept_as(&task)).set_up("a task's file");
-        self.commits_tasks_at(&folder);
+        self.commits_tasks_at(&self.store());
         uuid
     }
 
@@ -144,7 +141,7 @@ impl Sandbox {
         let file = folder.join(rel);
         fs::create_dir_all(file.parent().set_up("a parent")).set_up("the task's folder");
         fs::write(file, text).set_up("a task's file");
-        self.commits_tasks_at(&folder);
+        self.commits_tasks_at(&self.store());
     }
 
     #[track_caller]
@@ -154,22 +151,27 @@ impl Sandbox {
 
     #[track_caller]
     pub fn task_is_open(&self, uuid: &str) -> bool {
-        let files = self.git(&["ls-tree", "-r", "--name-only", TASKS_BRANCH]).set_up().stdout;
-        files.lines().any(|file| file == format!("open/{uuid}.toml"))
+        self.committed_tasks().contains(&format!("open/{uuid}.toml"))
     }
 
     #[track_caller]
     pub fn notes_by_hand(&self, uuid: &str) {
-        let folder = self.tasks_folder();
-        let file = folder.join("done").join(format!("{uuid}.toml"));
-        let text = fs::read_to_string(&file).set_up("the finished task's file");
-        fs::write(&file, format!("notes = \"by hand\"\n{text}")).set_up("the finished task's file");
-        self.commits_tasks_at(&folder);
+        let rel = format!("done/{uuid}.toml");
+        let text = self.task_file(&rel);
+        fs::write(self.tasks_folder().join(&rel), format!("notes = \"by hand\"\n{text}"))
+            .set_up("the finished task's file");
+        self.commits_tasks_at(&self.store());
     }
 
     #[track_caller]
     pub fn task_file(&self, rel: &str) -> String {
-        fs::read_to_string(self.tasks_folder().join(rel)).set_up("the task's file")
+        fs::read_to_string(self.tasks_folder().join(rel)).unwrap_or_else(|why| panic!("no task's file {rel}: {why}"))
+    }
+
+    #[track_caller]
+    pub fn committed_tasks(&self) -> Vec<String> {
+        let files = self.git(&["ls-tree", "-r", "--name-only", &format!("HEAD:{TASKS}")]);
+        files.stdout.lines().map(str::to_owned).collect()
     }
 
     #[track_caller]
@@ -179,7 +181,7 @@ impl Sandbox {
 
     #[track_caller]
     pub fn task_commits(&self) -> Vec<String> {
-        let log = self.git(&["log", "--format=%B%x1e", TASKS_BRANCH]);
+        let log = self.git(&["log", "--format=%B%x1e", "--", TASKS]);
         if log.code != 0 {
             return Vec::new();
         }
@@ -191,5 +193,78 @@ impl Sandbox {
     #[track_caller]
     pub fn git_crypt_lock(&self) {
         self.crypt(&self.store(), &["lock"]);
+    }
+}
+
+impl Sandbox {
+    pub fn branch_folder_of(&self, repository: &Path) -> PathBuf {
+        repository.join(".git").join("pinax").join(TASKS)
+    }
+
+    pub fn branch_folder(&self) -> PathBuf {
+        self.branch_folder_of(&self.store())
+    }
+
+    #[track_caller]
+    pub fn is_of_23(&self) {
+        self.is_of_23_at(&self.store());
+    }
+
+    #[track_caller]
+    fn is_of_23_at(&self, repository: &Path) {
+        fs::write(repository.join(".pinax-version"), "23\n").set_up("the stamp of a store of before");
+        self.git_in(repository, &["add", "--", ".pinax-version"]).set_up();
+        let past = ["-c", "maintenance.auto=false", "-c", "core.hooksPath=/dev/null"];
+        let commit = ["commit", "-q", "--allow-empty", "-m", "store: 1 file", "--", ".pinax-version"];
+        self.git_in(repository, &[&past[..], &commit].concat()).set_up();
+    }
+
+    #[track_caller]
+    pub fn keeps_on_the_branch(&self, files: &[(&str, Option<&str>)]) -> String {
+        self.keeps_on_the_branch_of(&self.store(), files)
+    }
+
+    #[track_caller]
+    pub fn keeps_on_the_branch_of(&self, repository: &Path, files: &[(&str, Option<&str>)]) -> String {
+        let folder = self.branch_checked_out_at(repository);
+        for (rel, text) in files {
+            let file = folder.join(rel);
+            fs::create_dir_all(file.parent().set_up("a parent")).set_up("the task's folder");
+            match text {
+                Some(text) => fs::write(file, text).set_up("a task's file"),
+                None => fs::remove_file(file).set_up("a task's file gone"),
+            }
+        }
+        self.git_in(&folder, &["add", "-A"]).set_up();
+        let past = ["-c", "maintenance.auto=false", "-c", "core.hooksPath=/dev/null"];
+        self.git_in(&folder, &[&past[..], &["commit", "-q", "-m", "tasks: 1 file"]].concat()).set_up();
+        self.git_in(&folder, &["rev-parse", "HEAD"]).set_up().stdout.trim().to_owned()
+    }
+
+    #[track_caller]
+    pub fn branch_checked_out_at(&self, repository: &Path) -> PathBuf {
+        let folder = self.branch_folder_of(repository);
+        if folder.exists() {
+            return folder;
+        }
+        let at = folder.to_str().set_up("the folder's path is UTF-8");
+        let of_origin = format!("refs/remotes/origin/{TASKS_BRANCH}");
+        let is_there = |name: &str| self.git_in(repository, &["rev-parse", "-q", "--verify", name]).code == 0;
+        let is_known = is_there(&of_origin);
+        let of_it: &[&str] = if is_known {
+            &["--no-checkout", "-b", TASKS_BRANCH, at, &of_origin]
+        } else {
+            &["--orphan", "-b", TASKS_BRANCH, at]
+        };
+        self.git_in(repository, &[&["worktree", "add", "-q"], of_it].concat()).set_up();
+        let copy = self.installed_key(&folder);
+        fs::create_dir_all(copy.parent().set_up("a parent")).set_up("the key's folder");
+        fs::copy(self.installed_key(repository), copy).set_up("the key in the tasks' folder");
+        if is_known {
+            self.git_in(&folder, &["reset", "-q", "--hard"]).set_up();
+        } else {
+            fs::write(folder.join(".gitattributes"), GITATTRIBUTES).set_up("the tasks' attributes");
+        }
+        folder
     }
 }

@@ -1,6 +1,4 @@
-use pinax_spec::{
-    BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, TASKS_BRANCH, fm,
-};
+use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
 
@@ -335,45 +333,64 @@ fn ac162f_the_first_commit_of_a_store_is_taken_back_by_the_way_its_refusal_names
     assert_ne!(s.git(&["rev-parse", "-q", "--verify", "HEAD"]).code, 0);
 }
 
-fn sent_tasks(s: &Sandbox) -> String {
-    s.git_in(&s.root().join("remote.git"), &["rev-parse", "-q", "--verify", TASKS_BRANCH]).stdout.trim().to_owned()
+#[test]
+fn ac261b_a_task_in_the_clear_is_stopped_at_the_push_and_taken_back_as_any_file_of_the_store() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.bare_remote();
+    s.pinax(&["task", "add", "kept"]).ok();
+    s.write("projects/half.md", "half written\n");
+    let of_the_store = |s: &Sandbox| (id(s, "HEAD"), s.remote_head());
+    let info = s.store().join(".git/info/attributes");
+    std::fs::write(&info, "tasks/open/*.toml !filter !diff\n").expect("info/attributes");
+    let before = of_the_store(&s);
+    let run = s.pinax(&["task", "add", "leak"]).ok();
+    let leak = id(&s, "HEAD");
+    assert!(run.stderr.contains(&format!("pinax-gate: {leak} tasks/open/")), "{}", run.stderr);
+    assert!(run.stderr.contains(": not ciphertext"), "{}", run.stderr);
+    assert_eq!(s.remote_head(), before.1, "nothing is sent");
+
+    std::fs::write(&info, "").expect("info/attributes, mended");
+    let ways: Vec<&str> = run.stderr.split('`').filter(|words| words.starts_with("git -C ")).collect();
+    let [way_back] = ways[..] else { panic!("one way back: {}", run.stderr) };
+    s.shell(way_back, &[]).ok();
+    assert_eq!(id(&s, "HEAD"), before.0);
+    let listed = s.pinax(&["task", "list"]).ok().stdout;
+    assert!(listed.contains("  kept\n") && listed.contains("  leak\n"), "the task is still there: {listed}");
+    let again = ["nothing was sent", "pinax encrypt --status", "pinax commit <paths>"];
+    assert!(again.iter().all(|words| run.stderr.contains(words)), "{}", run.stderr);
+    let left = s.git(&["ls-files", "--others", "--exclude-standard", "--", "tasks"]).ok().stdout;
+    let run = s.pinax(&["commit", left.trim()]).ok();
+    assert_eq!(run.said(), Vec::<&str>::new());
+    assert_eq!(s.remote_head(), id(&s, "HEAD"));
+    assert!(s.blob(&format!("origin/main:{}", left.trim())).starts_with(CRYPT_HEADER), "{left}");
+    assert_eq!(s.read("projects/half.md"), "half written\n");
 }
 
 #[test]
-fn ac156f_a_task_in_the_clear_is_stopped_at_the_push_and_its_way_back_leaves_the_store_s_branch_alone() {
-    for is_first in [true, false] {
-        let s = Sandbox::new();
-        s.hooked_store();
-        s.bare_remote();
-        let sent = if is_first {
-            String::new()
-        } else {
-            s.pinax(&["task", "add", "kept"]).ok();
-            sent_tasks(&s)
-        };
-        let of_the_store =
-            |s: &Sandbox| (id(s, "HEAD"), s.remote_head(), s.git(&["status", "--porcelain"]).ok().stdout);
-        let info = s.store().join(".git/info/attributes");
-        std::fs::write(&info, "open/*.toml !filter !diff\n").expect("info/attributes");
-        s.write("projects/half.md", "half written\n");
-        let before = of_the_store(&s);
-        let run = s.pinax(&["task", "add", "leak"]).ok();
-        let leak = id(&s, TASKS_BRANCH);
-        assert!(run.stderr.contains(&format!("pinax-gate: {leak} open/")), "{}", run.stderr);
-        assert!(run.stderr.contains(": not ciphertext") && run.stderr.contains("`pinax task`"), "{}", run.stderr);
-        assert!(!run.stderr.contains("pinax commit"), "{}", run.stderr);
-        assert_eq!(sent_tasks(&s), sent, "nothing is sent");
+fn ac261b_what_is_in_the_clear_on_another_branch_names_no_way_back_that_moves_the_branch_checked_out() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.bare_remote();
+    s.git(&["checkout", "-q", "--orphan", "other"]).ok();
+    s.write("projects/p.md", &page("P"));
+    s.add_past_the_filter(&["projects/p.md"]);
+    s.commit_past_hooks("store: 7 files");
+    s.git(&["checkout", "-q", "-f", "main"]).ok();
+    let run = s.git(&["push", "-q", "origin", "other"]).code(1);
+    assert!(run.stderr.contains("not ciphertext") && run.stderr.contains("nothing was sent"), "{}", run.stderr);
+    assert!(!run.stderr.contains("reset") && !run.stderr.contains("update-ref"), "{}", run.stderr);
+    assert!(run.stderr.contains("refs/heads/other"), "{}", run.stderr);
+}
 
-        std::fs::write(&info, "").expect("info/attributes, mended");
-        let ways: Vec<&str> = run.stderr.split('`').filter(|words| words.starts_with("git -C ")).collect();
-        let [way_back] = ways[..] else { panic!("one way back: {}", run.stderr) };
-        s.shell(way_back, &[]).ok();
-        assert_eq!(of_the_store(&s), before);
-        let left = if is_first { "no open tasks\n".to_owned() } else { "kept\n".to_owned() };
-        assert!(s.pinax(&["task", "list"]).ok().stdout.ends_with(&left));
-        let run = s.pinax(&["task", "add", "leak"]).ok();
-        assert_eq!(run.said(), Vec::<&str>::new());
-        assert_eq!(sent_tasks(&s), id(&s, TASKS_BRANCH));
-        assert_eq!(of_the_store(&s), before);
-    }
+#[test]
+fn ac261b_what_is_in_the_clear_on_the_branch_checked_out_names_its_way_back_whatever_name_it_is_sent_to() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.bare_remote();
+    s.write("projects/p.md", &page("P"));
+    s.add_past_the_filter(&["projects/p.md"]);
+    s.commit_past_hooks("projects: 1 file");
+    let run = s.git(&["push", "-q", "origin", "main:backup"]).code(1);
+    assert!(run.stderr.contains(&format!("reset {}~1", id(&s, "HEAD"))), "{}", run.stderr);
 }

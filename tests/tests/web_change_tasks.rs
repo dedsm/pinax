@@ -1,4 +1,4 @@
-use pinax_spec::changing::{FOCUSED, SAID, UNDO, answers, done, state, stopped, tab_to, tint};
+use pinax_spec::changing::{FOCUSED, SAID, UNDO, answers, beside_the_tasks, done, stopped, tab_to, tint};
 use pinax_spec::inbox::ROUTE;
 use pinax_spec::reading::SHAPES;
 use pinax_spec::waiting::{Reading, focus_where, items, leaves, script, text_of, the_page};
@@ -93,7 +93,7 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
     let rope = s.keeps_task_due("Buy the rope", &[], "2025-12-30", Some("2026-01-07"));
     s.keeps_task("Lend the drill", &MINE, "2026-01-03");
     s.keeps_task_due("Sort the paint", &[], "2025-12-30", Some("2026-01-18"));
-    let before = state(&s);
+    let before = beside_the_tasks(&s);
     let web = s.serve(&[]);
     let client = &mut s.client();
 
@@ -158,7 +158,7 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
         has_no_mark(client, "a row an undo put back");
         client.has(after("Late"), "2");
         client.has(under_today(), "One thing is late and one has been owed too long.");
-        assert_eq!(state(&s), before, "nothing is written in the store");
+        assert_eq!(beside_the_tasks(&s), before, "nothing else is written in the store");
         let open = [&rota, &notes, &both, &names, &rope].map(|uuid| s.task_is_open(uuid));
         assert_eq!(open, [false, false, true, false, false]);
     });

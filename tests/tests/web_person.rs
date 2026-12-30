@@ -1,3 +1,4 @@
+use pinax_spec::changing::beside_the_tasks;
 use pinax_spec::person_shown::{
     GROUP, MINE, NESTED, NOW, OF_THE_GROUP, ONE, PAT, REVIEW, ROUTE, SAM, SUMMARY, TAGS, THEIRS, held, known, meeting,
     meets, names_it, of_the_group, owed, person, review, store, talked,
@@ -828,7 +829,7 @@ fn ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_
     let web = s.serve(&[]);
     let client = &mut s.client();
     let both = "The plan for both 2 days Sent";
-    let before = s.tree();
+    let before = beside_the_tasks(&s);
     let from_the_day = |client: &mut Client| {
         client.follow("People 1");
         client.click("Pat Doe");
@@ -862,7 +863,7 @@ fn ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_
         for says in [CHANGED, ADDED, REMOVED] {
             client.has_by_then("Undone", count_of(blocks(says)).called("one's own is not marked"), 0);
         }
-        assert_eq!(s.tree(), before, "nothing is written in the store");
+        assert_eq!(beside_the_tasks(&s), before, "nothing else is written in the store");
     });
     step(client, "back on today it is not there", |client| {
         client.back();

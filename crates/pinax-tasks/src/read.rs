@@ -12,12 +12,20 @@ const ENABLED: &str = "tasks.enabled";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub enabled: bool,
+    pub waits: bool,
 }
 
 impl Settings {
-    pub fn of(config: &Resolved) -> Settings {
-        Settings { enabled: config.value(ENABLED).as_bool().expect("the registry declares tasks.enabled a boolean") }
+    pub fn of(config: &Resolved, waits: bool) -> Settings {
+        let enabled = config.value(ENABLED).as_bool().expect("the registry declares tasks.enabled a boolean");
+        Settings { enabled, waits }
     }
+}
+
+// D-098
+pub(crate) fn waits() -> Unread {
+    let why = "a Pinax of before kept them on a branch of their own, and they wait to be moved into the store";
+    Unread { why: why.to_owned(), remedy: Some("`pinax sync`".to_owned()) }
 }
 
 pub(crate) fn kept(tasks: &dyn Tasks, folder: Folder, is_meant: impl Fn(&str) -> bool) -> Result<Vec<Kept>, Unread> {
@@ -45,6 +53,9 @@ fn read_from(folder: Folder, settings: Settings, skip: bool, tasks: &dyn Tasks) 
     }
     if !settings.enabled {
         return TaskRead::Off;
+    }
+    if settings.waits {
+        return TaskRead::Unavailable(waits());
     }
     match kept(tasks, folder, |_| true) {
         Ok(kept) => {
@@ -77,16 +88,25 @@ mod tests {
     use super::*;
     use crate::ports::memory::MemoryTasks;
 
-    const ON: Settings = Settings { enabled: true };
+    const ON: Settings = Settings { enabled: true, waits: false };
 
     #[test]
     fn off_and_skipped_read_no_task() {
         let tasks = MemoryTasks::default();
-        assert_eq!(read(Settings { enabled: false }, false, &tasks), TaskRead::Off);
+        assert_eq!(read(Settings { enabled: false, waits: true }, false, &tasks), TaskRead::Off);
         assert_eq!(read(ON, true, &tasks), TaskRead::Skipped);
         assert_eq!(tasks.reads.get(), 0);
         assert_eq!(read(ON, false, &tasks), TaskRead::Ok(Vec::new()));
-        assert_eq!(Settings::of(&Resolved::defaults()), ON);
+        assert_eq!(Settings::of(&Resolved::defaults(), false), ON);
+    }
+
+    #[test]
+    fn tasks_that_wait_to_be_moved_are_not_read_as_none() {
+        let tasks = MemoryTasks::default();
+        let waiting = Settings { waits: true, ..ON };
+        let TaskRead::Unavailable(unread) = read(waiting, false, &tasks) else { panic!("they are read") };
+        assert!(unread.why.ends_with("they wait to be moved into the store"), "{}", unread.why);
+        assert_eq!((unread.remedy.as_deref(), tasks.reads.get()), (Some("`pinax sync`"), 0));
     }
 
     #[test]

@@ -12,15 +12,14 @@ use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_config::resolved::{Said, said_of_the_machine};
 use pinax_electron::release::Release;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
-use pinax_encryption::fixed::GITATTRIBUTES;
-use pinax_encryption::keys::give_key;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::{Tool, folders_of};
 use pinax_fs::ledger::DiskLedger;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, is_dir, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
-use pinax_git::tasks::TaskBranch;
+use pinax_git::tasks::StoreTasks;
+use pinax_git::tasks_branch::OldTasks;
 use pinax_gitcrypt::cli::{GitCryptCli, Programs};
 use pinax_gpg::cli::GpgCli;
 use pinax_hc::herdr::Herdr;
@@ -30,6 +29,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::app::System;
 use pinax_lifecycle::notes::Installed;
 use pinax_lifecycle::reminders::Service;
+use pinax_pages::ports::PageUniverse;
 use pinax_web::sessions::{On, Sessions, Spaces};
 
 use crate::args::{Cli, Command, Invocation};
@@ -281,7 +281,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         Box::new(|| repo.forget()),
     );
     let gpg = GpgCli::new(gpg_tool(env), env.path_var.clone());
-    let tasks = TaskBranch::new(&repo, GITATTRIBUTES, Box::new(|git_dir| give_key(&repo, &gitcrypt, git_dir)));
+    let tasks = StoreTasks { repo: &repo, files: &files, listed: &|| PageUniverse::files(&files) };
+    let old_tasks = OldTasks::new(&repo);
     let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
     let herdr = Tool::find("herdr-app", HERDR_VAR, env.herdr_var.as_deref(), None);
@@ -306,6 +307,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         revisions: &repo,
         git: &repo,
         tasks: &tasks,
+        old_tasks: &old_tasks,
         gitcrypt: &gitcrypt,
         keyring: &gpg,
         sessions: &sessions,

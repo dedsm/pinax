@@ -410,6 +410,16 @@ fn ac5b_kept_and_late_promises_come_from_the_open_and_the_finished_tasks() {
 }
 
 #[test]
+fn ac261d_the_tasks_of_a_review_wait_to_be_moved_and_say_so() {
+    let s = store();
+    s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));
+    s.write(".pinax-version", "23\n");
+    let tasks = doc(&s, "review-example")["tasks"].clone();
+    let why = tasks["detail"].as_str().expect("a detail");
+    assert!(tasks["state"] == "unavailable" && why.contains("wait to be moved") && why.contains("pinax sync"), "{why}");
+}
+
+#[test]
 fn ac5b_tasks_that_cannot_be_read_is_said_and_never_an_empty_list() {
     let s = store();
     s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));

@@ -20,7 +20,8 @@ use pinax_views::tasks::{TaskList, TaskShown};
 
 use super::hook::after_a_change_of_tasks;
 use super::meet::head;
-use super::{Context, Ran, Stop, json};
+use super::tasks_kept::{TasksKept, keep};
+use super::{Context, Ran, json};
 
 #[derive(Debug, clap::Args)]
 pub struct TaskArgs {
@@ -294,73 +295,74 @@ impl<'c, 'a> Run<'c, 'a> {
 }
 
 pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
-    let ran = ran(args, cx, out)?;
-    if !matches!(args.command, TaskCommand::List(_) | TaskCommand::Show(_)) && cx.tasks.moved().is_some() {
-        out.flush()?;
-        after_a_change_of_tasks(cx, err);
-    }
-    Ok(ran)
-}
-
-fn ran(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     cx.repository()?;
     let run = Run::of(cx);
-    match &args.command {
-        TaskCommand::Add(add) => {
-            let wanted = run.wanted(&Asked {
-                marks: &add.marks,
-                with: add.with.as_deref(),
-                page: add.page.as_deref(),
-                due: add.due.as_deref(),
-                tags: &add.tag,
-                untags: &[],
-                text: None,
-                note: add.note.as_deref(),
-                clears: false,
-            })?;
-            let new = new_task(&add.text, &wanted, &Tags::of(&run.config)).map_err(refusal)?;
-            let task = run.keeper().add(&new).map_err(refusal)?;
-            said(out, "added", &task)
-        }
-        TaskCommand::List(list) => listed(list, &run, out),
-        TaskCommand::Done(task) => changed(&run, &task.id, &Change::Done, "done", out),
-        TaskCommand::Start(task) => changed(&run, &task.id, &Change::Start, "started", out),
-        TaskCommand::Stop(task) => changed(&run, &task.id, &Change::Stop, "stopped", out),
+    let changed = match &args.command {
+        TaskCommand::List(list) => return listed(list, &run, out),
+        TaskCommand::Show(show) => return shown(show, &run, out),
+        TaskCommand::Add(add) => added(add, &run)?,
+        TaskCommand::Done(task) => changed(&run, &task.id, &Change::Done, "done")?,
+        TaskCommand::Start(task) => changed(&run, &task.id, &Change::Start, "started")?,
+        TaskCommand::Stop(task) => changed(&run, &task.id, &Change::Stop, "stopped")?,
         TaskCommand::Reopen(task) => {
-            let outcome = run.keeper().reopen(&task.id).map_err(refusal)?;
-            outcome_said(out, "reopened", outcome)
+            let (outcome, kept) = keep(run.keeper().reopen(&task.id).map_err(refusal)?, cx).map_err(refusal)?;
+            (outcome_said("reopened", &outcome), kept)
         }
-        TaskCommand::Set(set) => modify(set, &run, out),
-        TaskCommand::Show(show) => shown(show, &run, out),
+        TaskCommand::Set(set) => modify(set, &run)?,
+    };
+    let (said, kept) = changed;
+    writeln!(out, "{said}")?;
+    if let Some(TasksKept { left, push: _ }) = kept {
+        out.flush()?;
+        if let Some(left) = left {
+            writeln!(err, "pinax: {left}")?;
+        }
+        after_a_change_of_tasks(cx, err);
     }
-}
-
-fn said(out: &mut dyn Write, verb: &str, task: &Task) -> Ran {
-    writeln!(out, "{verb} {} {}", task.reference(), task.summary)?;
     Ok(0)
 }
 
-fn outcome_said(out: &mut dyn Write, verb: &str, outcome: Outcome) -> Ran {
+type Changed = Result<(String, Option<TasksKept>), Refusal>;
+
+fn added(add: &AddTaskArgs, run: &Run<'_, '_>) -> Changed {
+    let wanted = run.wanted(&Asked {
+        marks: &add.marks,
+        with: add.with.as_deref(),
+        page: add.page.as_deref(),
+        due: add.due.as_deref(),
+        tags: &add.tag,
+        untags: &[],
+        text: None,
+        note: add.note.as_deref(),
+        clears: false,
+    })?;
+    let new = new_task(&add.text, &wanted, &Tags::of(&run.config)).map_err(refusal)?;
+    let (task, kept) = keep(run.keeper().add(&new).map_err(refusal)?, run.cx).map_err(refusal)?;
+    Ok((said("added", &task), kept))
+}
+
+fn said(verb: &str, task: &Task) -> String {
+    format!("{verb} {} {}", task.reference(), task.summary)
+}
+
+fn outcome_said(verb: &str, outcome: &Outcome) -> String {
     match outcome {
-        Outcome::Done(task) => said(out, verb, &task),
-        Outcome::Already(task, how) => {
-            writeln!(out, "{} {how}", task.reference())?;
-            Ok(0)
-        }
+        Outcome::Done(task) => said(verb, task),
+        Outcome::Already(task, how) => format!("{} {how}", task.reference()),
     }
 }
 
-fn changed(run: &Run<'_, '_>, id: &str, change: &Change, verb: &str, out: &mut dyn Write) -> Ran {
-    let outcome = run.keeper().change(id, change).map_err(refusal)?;
-    outcome_said(out, verb, outcome)
+fn changed(run: &Run<'_, '_>, id: &str, change: &Change, verb: &str) -> Changed {
+    let (outcome, kept) = keep(run.keeper().change(id, change).map_err(refusal)?, run.cx).map_err(refusal)?;
+    Ok((outcome_said(verb, &outcome), kept))
 }
 
-fn modify(args: &SetTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
+fn modify(args: &SetTaskArgs, run: &Run<'_, '_>) -> Changed {
     if !args.any() {
-        return Err(Stop::from(Refusal::new(
+        return Err(Refusal::new(
             RefusalCode::MissingArgument,
             "set needs a flag saying what to change: --text, --owed, --waiting, --with, --page, --due, --tag, --untag or --note",
-        )));
+        ));
     }
     let keeper = run.keeper();
     let task = keeper.find(&args.id).map_err(refusal)?;
@@ -378,7 +380,7 @@ fn modify(args: &SetTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
     let tags = Tags::of(&run.config);
     let people = People::of(&run.pages, &run.config);
     let change = Change::Modify(modification(&task, &wanted, &tags, &people).map_err(refusal)?);
-    outcome_said(out, "changed", keeper.change(&args.id, &change).map_err(refusal)?)
+    changed(run, &args.id, &change, "changed")
 }
 
 fn listed(args: &ListArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {

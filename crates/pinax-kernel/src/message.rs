@@ -7,6 +7,9 @@ use crate::store::LOG_ARCHIVE_DIR;
 
 pub const MECHANICAL_TRAILER: &str = "Pinax-Mechanical: true";
 
+// D-098
+pub const TASKS_MOVED_TRAILER: &str = "Pinax-Tasks-Moved";
+
 const BRAIN_TRAILER: &str = "Brain-Mechanical: true";
 
 pub const MESSAGE_BUCKETS: [&str; 8] =
@@ -54,6 +57,14 @@ impl fmt::Display for Mechanical {
 
 pub fn mechanical(message: &str) -> String {
     format!("{message}\n\n{MECHANICAL_TRAILER}")
+}
+
+pub fn with_tasks_moved(message: &str, tips: &[String]) -> String {
+    if tips.is_empty() { message.to_owned() } else { format!("{message}\n{TASKS_MOVED_TRAILER}: {}", tips.join(" ")) }
+}
+
+pub fn tasks_moved(value: &str) -> impl Iterator<Item = &str> {
+    value.split_whitespace()
 }
 
 pub fn mechanical_trailer_keys() -> [&'static str; 2] {
@@ -132,7 +143,11 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
     let bucket_form =
         format!("(?:{part}(?:{sep}{part})*(?:{})?|{})", regex::escape(MSG_LOG_SUFFIX), regex::escape(MSG_LOG_ONLY));
     let cores: Vec<String> = std::iter::once(bucket_form).chain(MECHANICAL_FORMS.iter().cloned()).collect();
-    let trailer = format!("(?:\n\n(?:{}|{}))?\n*", regex::escape(MECHANICAL_TRAILER), regex::escape(BRAIN_TRAILER));
+    let trailer = format!(
+        "(?:\n\n(?:{}(?:\n{TASKS_MOVED_TRAILER}:(?: [0-9a-f]+)+)?|{}))?\n*",
+        regex::escape(MECHANICAL_TRAILER),
+        regex::escape(BRAIN_TRAILER)
+    );
     Regex::new(&format!("^(?:{})(?:{trailer})$", cores.join("|"))).expect("the message grammar is a valid pattern")
 });
 
@@ -329,5 +344,18 @@ mod tests {
         assert!(has_mechanical_trailer(&mechanical("x")));
         assert!(has_mechanical_trailer("x\n\nBrain-Mechanical: true"));
         assert!(!has_mechanical_trailer("pinax rotate-log: 3 entries"));
+    }
+
+    #[test]
+    fn a_move_of_the_tasks_says_the_tips_it_moved_after_the_trailer() {
+        let tips = ["a1b2".to_owned(), "c3d4".to_owned()];
+        let message = with_tasks_moved(&mechanical("pinax sync: mechanical refresh (v23 → v24)"), &tips);
+        assert!(message.ends_with(&format!("{TRAILER}\nPinax-Tasks-Moved: a1b2 c3d4")), "{message}");
+        assert!(is_generated(&message) && has_mechanical_trailer(&message), "{message}");
+        assert!(!is_generated(&message.replace("c3d4", "of someone")), "no free text");
+        assert_eq!(with_tasks_moved("x", &[]), "x");
+        let line = message.lines().last().expect("a line");
+        let value = line.strip_prefix(&format!("{TASKS_MOVED_TRAILER}: ")).expect("the trailer");
+        assert_eq!(tasks_moved(value).collect::<Vec<_>>(), tips, "what is written is what is read");
     }
 }

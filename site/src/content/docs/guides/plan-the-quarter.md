@@ -155,7 +155,7 @@ $ pinax commit --log "The quarter is planned: [[delays]] goes on, [[night-crew]]
 ...
  create mode 100644 goals/leads.md
 $ pinax day
-pinax day — Mon 2027-01-11 · store v23 · tasks ok
+pinax day — Mon 2027-01-11 · store v24 · tasks ok
 focus 1/3
 ...
 ```
