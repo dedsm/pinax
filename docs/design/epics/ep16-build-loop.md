@@ -2,7 +2,7 @@
 
 ## When it is done
 
-The loop's own changes, from the retros' proposals David accepted, are built through `/pinax:feat` like any story: the
+The loop's own changes, from the retros' proposals David accepted, or the driver where one only mends a plain fault (ST235), are built through `/pinax:feat` like any story: the
 tally prices its moves honestly, a published-language change that leaves the glossary unchanged is named to its reviewer, the
 tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build. The
 loop runs at once all that judges a change, once its code is ready: CI's whole suites, which run nowhere else, and
@@ -12,7 +12,7 @@ holds rather than its lines, keeps every story a black-box slice, counts every r
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
 reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
-architecture lens. What the loop costs, how long it takes and which defects reach `main` are measured as it is now, no landed change of it by itself (D-087), and no loop proposal, and no revert of a loop change, lands without David; each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
+architecture lens. What the loop costs, how long it takes and which defects reach `main` are measured as it is now, no landed change of it by itself (D-087), and no loop proposal, and no revert of a loop change, lands without David: the driver may accept a proposal that only mends a plain fault and write its story, and none is built before a person says so (ST235); each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
 The builder is given the files it would read and each reviewer the diff it reads; the numbers count each build as it
 ran, name a single severe event, and call no run landed before its CI passed; and a fix that changes the map is read by
 the architecture reviewer again, while naming a published file is bookkeeping, not a map change. A story declares the
@@ -59,7 +59,8 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC7** `check`: (ST49) The command that follows CI returns within its bound, 50 minutes (240 s until ST159, when a cache
   lived five minutes): what has not answered is named, and the same command takes it up again (proposal P5).
 - **AC8** `check`: (ST49) Once a story's pushed head is in the base, `next` says the story landed and points at the
-  next ready story, never at rebuilding it (proposal P6).
+  next ready story, never at rebuilding it (proposal P6). Since ST235 it points at `drive/next`, whose ready stories are
+  those a person said to build.
 - **AC9** `check`: (ST49) The gate reports one size number, the lines of code and of tests together, for the
   builder and the review brief; it measures the loop's own scripts and tests too; and no line count refuses or flags
   a story. The brief reports the contexts a story's Files reach, from the declaration, beside its size (proposal P7,
@@ -98,7 +99,8 @@ thing is, tried on a few M builds and judged against the builds before it.
   `retro facts` gives the same for any path. Each recorded proposal names the files it would touch, with the script's
   facts for them, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
   advice (obvious or design, with a reason). A block in which a proposal lacks them is refused, and none of it is
-  recorded. Every proposal waits for David, whatever its advice.
+  recorded. Every proposal waits for David, whatever its advice, but one that only mends a plain fault, which the driver
+  accepts and writes as a story; none is built before a person says so (ST235).
 - **AC21** `check`: (ST58) Once five builds of a size have run on a landed loop change (a story whose commits change
   the loop), the tally sets them against that size's builds before it. It compares dollars and minutes, and three
   quality signals: review findings per build by severity (critical and high apart), CI runs red on the pushed head,
@@ -764,7 +766,8 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 
 - Before the retro's proposer proposes, a script gives it the loop's files and the guarantees each enforces. Each
   proposal it records carries its files with those facts, its expectations in the tally's units and its advice. The
-  record refuses one without them. Every proposal waits for David (M0.01u).
+  record refuses one without them. Every proposal waits for David (M0.01u), but for the acceptance of one that only mends
+  a plain fault, the driver's since ST235.
 - The tally judges each landed loop change, a story whose commits change the loop, once five builds of a size have run
   on the loop it brought. It sets cost and time against that size's builds before the change, and each proposal's
   expectations against what was measured. A run's report names the loop its brief ran on, so a build whose worktree
@@ -776,7 +779,8 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 - Each build's report sets the brief's risk, its declared size and that size's baseline beside the diff's risk, the
   measured lines and the build's cost. The tally names a risk trigger predicted over or under its diff in two builds
   or more, and changes nothing itself (M0.01zt).
-- No loop proposal, and no revert of a loop change, lands without David; nothing reverts itself.
+- No loop proposal, and no revert of a loop change, lands without David; nothing reverts itself. Since ST235 the driver
+  accepts a proposal that only mends a plain fault, and it too is built only once a person says so.
 
 - **Size**: M
 - **Risk**: medium: it changes the loop's own scripts and skills (`.claude/**`, a medium trigger) and AGENTS.md's Commits, and no product code.
@@ -1112,7 +1116,7 @@ open. Built by name (`/pinax:feat EP16 ST66`). Each behaviour is proven through 
   five as today. The judge sets builds against builds, never against a baseline, so the reset moves none of its
   verdicts, and those past retros recorded stay as they were.
 
-It stays whole, as a loop story carries the proposals one retro has David accept together and is split only by what it
+It stays whole, as a loop story carries the proposals one retro has David accept together (or, since ST235, the driver, where one only mends a plain fault) and is split only by what it
 risks (index.md, "Slicing"): P32, P33 and the reset change what the numbers count, each read by the next (the judge
 and the baselines from the corrected reports), and P34 and P35 change how the same suite runs, P35's reuse reading the
 reports of the files P34 splits.
@@ -4035,6 +4039,7 @@ A new worktree starts as a copy of `main`, compiled. The tree the screens are dr
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST233: The loop raises no false alarm, and specs wait their turn
 
@@ -4056,6 +4061,7 @@ Four small faults of the loop, met in the night of 2026-12-30: two figures that 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST235: What is built is a list a script reads, and a new session drives as the last one did
 
@@ -4086,7 +4092,7 @@ The skill was set beside what the driver of 2026-12-29 and 30 did: its commands 
 - **Design**: none: nothing on a screen
 - **Size**: M: the list and the rules stand together, since the rules say what the list is for and the trial of a new session proves both; nothing of the product is at stake.
 - **Risk**: medium: it says what is done without a person's word.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test` passes, then `scripts/dev check`
@@ -4110,6 +4116,7 @@ Small faults of what the loop prints and titles, seen by the driver in the build
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST240: No text names a person, and a decision has no subject
 
@@ -4132,6 +4139,7 @@ The name is in some 200 lines of 25 files, most of them of history that the chec
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST241: The retro judges the driver
 
@@ -4151,6 +4159,7 @@ The retro measures the builds and nothing of the session that drives them.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST242: An idea becomes a story the same way every time
 
@@ -4169,3 +4178,4 @@ Who has an idea brings it to any session and gets the simplest design that serve
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30

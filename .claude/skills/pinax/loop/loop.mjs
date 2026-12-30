@@ -37,7 +37,7 @@
 //   retro run                    the proposer's brief written, the proposer started by the loop through claude -p, its
 //                                proposals recorded (D-035)
 //   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
-//   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
+//   retro decide <id> --accept <story> | --drop <reason>   the decision on a proposal, in that list
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import module from 'node:module'

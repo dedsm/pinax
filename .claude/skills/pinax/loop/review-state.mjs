@@ -501,7 +501,7 @@ const landedState = (root, cfg, dir, story, known = null) => {
   }
   const report = readJson(path.join(dir, 'report.json'))
   if (!report || report.status !== 'landed') return go('report', `${story} landed at ${at}${how}: write the run's report`, `${ENTRY} report --status landed`)
-  return go('done', `${story} landed at ${at}${how}: build the next ready story`, `${cfg.launcher} epic next`)
+  return go('done', `${story} landed at ${at}${how}: the next is one a person said to build`, `${path.join(path.dirname(cfg.home), 'drive/next')}`)
 }
 
 // Every story of the epics as a commit holds them, by its id, as the epic reader gives them (`scripts/dev epic stories`):

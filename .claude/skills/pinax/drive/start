@@ -2,7 +2,9 @@
 # drive/start <epic> <story>: makes the story's worktree beside this one (<work>/<story in lower case>) at origin/main,
 # with main's compiled files and its Claude Code settings, and starts the story's build session there in a herdr terminal
 # named after the story, at the model and effort the loop's brief sets, inside the flake's dev shell and with remote control
-# on from its start. drive/watch or drive/remove removes the worktree. A story drive/pause paused has its worktree still: its
+# on from its start. A story no person said to build (its Build line on origin/main, which drive/build writes) is refused. Once
+# the session has taken up its first message the start is said, and goes on as the watch of the build, to its end: run it in the
+# background. It ends 1, saying so, where the session has not. drive/watch or drive/remove removes the worktree. A story drive/pause paused has its worktree still: its
 # session starts there, at the model and effort it was briefed on, told to read the notes left, bring the branch to
 # origin/main and go on from what the loop's next says.
 set -euo pipefail
@@ -29,6 +31,12 @@ fi
 
 git -C "$main" fetch -q origin
 if [[ -z $paused ]]; then
+  # A story the reader does not give is the loop's to refuse, below, with its reasons.
+  read=$(cd "$main" && scripts/dev epic "$epic" --story "$story" --at origin/main) || [[ $read == '{'* ]] || { echo "$story is not started: the epic reader gave no answer" >&2; exit 1; }
+  if [[ $(jq -r '.story | select(. != null and .status == "open") | .build // "never"' <<<"$read") == never ]]; then
+    echo "no person said to build $story: origin/main holds no Build line of it. Once one does: drive/build $story, landed with drive/spec-land" >&2
+    exit 1
+  fi
   git -C "$main" worktree add -q --detach "$dir" origin/main
   # Until its session starts, a start that fails takes its worktree with it: it holds nothing yet.
   trap 'git -C "$main" worktree remove --force "$dir"' EXIT
@@ -114,8 +122,28 @@ tab=$(herdr-app ls | jq -r --arg t "$address" '.spaces[].tabs[] | select(any(.te
 resume=
 if [[ -n $paused ]]; then
   # Paused no more: these notes are read, and a later pause waits for its own.
-  mv "$dir/tmp/loop/$story/paused.md" "$dir/tmp/loop/$story/resumed.md"
+  notes=$dir/tmp/loop/$story
+  mv "$notes/paused.md" "$notes/resumed.md"
   resume=" This build was paused, and its earlier session closed: first read tmp/loop/$story/resumed.md, what that session knew and was about to do; then bring the branch to origin/main (commit or set aside what is not committed, git fetch origin, git rebase origin/main), and go on from what node .claude/skills/pinax/loop/loop.mjs next says. Do not brief it again unless next asks for it."
 fi
 hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone.$resume Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
-echo "started $story in $dir ($model, $effort): watch it with drive/watch $name $story"
+# Its transcript holds a message once the session took it up, and never one that stands in its input still.
+transcript=$(node --input-type=module -e "const { projectDir } = await import('$here/../loop/lib.mjs'); console.log(projectDir('$dir', '$session'))")/$session.jsonl
+for ((i = 0; i < 120; i++)); do
+  taken=$(grep -F '"type":"user"' "$transcript" 2>/dev/null | grep -cF "/pinax:feat $epic $story") || true
+  ((${taken:-0} == 0)) || break
+  sleep 1
+done
+if ((${taken:-0} == 0)); then
+  again="to begin again, drive/remove $story --abandon, since nothing is built there yet, then drive/start"
+  if [[ -n $paused ]]; then
+    # Paused still: what the build left stands, for a start that takes it up.
+    cp "$notes/resumed.md" "$notes/paused.md"
+    again="to take it up again, close that session (hc kill $name, hc rm $name), then drive/start $epic $story: its work and its notes stay"
+  fi
+  echo "$story is not started: its session has not taken up its first message in 2 minutes. Look at it (hc read $name); once it builds, drive/watch $name $story; $again" >&2
+  exit 1
+fi
+echo "started $story in $dir ($model, $effort), and watched from here to its end"
+cd "$main"
+exec "$here/watch" "$name" "$story"

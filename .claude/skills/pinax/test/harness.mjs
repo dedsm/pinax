@@ -52,6 +52,7 @@ export const epicJson = (status = 'open') => ({
           risk: 'low',
           risk_reason: 'it adds one function and publishes nothing',
           status,
+          build: '2026-12-30',
           depends_on: [],
           open_decisions: 'none',
           done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`',

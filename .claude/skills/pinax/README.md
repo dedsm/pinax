@@ -115,6 +115,21 @@ the time it has in `main`, by which cargo tells what changed, and `.claude/setti
 such copy to take, `scripts/dev compile` starts there at once, beside the session, its output in the worktree's
 `tmp/compile.log`.
 
+What is built is a list the specs hold. `drive/build <story>…` writes the day a person said to build each story into the
+`specs` checkout (`- **Build**: <day>`, at the end of the story's section), and `drive/start` refuses an open story that
+has none on `origin/main`; a paused one is taken up again all the same. `drive/next` prints the list from the specs on
+`origin/main` (`scripts/dev epic stories`) and this machine's worktrees, with no agent: the stories building, those to
+build that are ready (the day said first, then as the specs hold them), those that wait and for what (a dependency, an
+open decision, a problem of its epic, a pause, a worktree that stayed), the open ones no person said to build, the
+`person` criteria of landed stories still owed, and the machine's load beside its cores. A criterion is owed from the
+landing of a story that has its day to be built until `drive/checked <story> <criterion> "<what came of it>"` writes the
+day it was looked at (`- **Checked**:`; it and `drive/build` write today, or the day `--on <YYYY-MM-DD>` gives); one of a story landed before there were such days is owed once
+`drive/checked --owed <story> <criterion>…` names it (`- **Owed**:`).
+
+`drive/start` says a build started once the session's transcript holds its first message, and ends 1 when two minutes
+bring none. It then goes on as `drive/watch`, in the same process, so one command run in the background starts a build
+and ends when it did.
+
 `main` stays compiled by `drive/compile-main`, which `drive/watch` and `drive/spec-land` run after each landing: it brings
 `<work>/main` to `origin/main`, empties its `target/` past 30 GB, runs `scripts/dev compile` there and leaves the commit in
 `target/compiled-at`. One runs at a time, and a copy is taken only while none does (a lock in the clone's `pinax-loop/`).
@@ -132,7 +147,7 @@ the file that one leaves in git's folder for the worktree (`pinax-build`).
 (its last request's tokens in its transcript, which `drive/start` names by the session id it gives, against the config's
 `models.window`), its last four steps (`events.jsonl`) and what it changed since it left `origin/main`; then the builds
 paused or whose worktree stayed, the open pull requests with their checks, the last run of the `ci` workflow on `main`, and how
-the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`).
+the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`), and last `drive/next`'s list, shortened.
 `drive/watch` ends with the same line of `main`'s, after the report's line and what is due, which it takes from `health`.
 
 `drive/pause <story>` closes a build's session without losing what it knows: it asks the session to let a running review
@@ -559,7 +574,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   before a step of ours ran, with no runner, given up on or cancelled, is GitHub's failure, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". `setUp` is the pattern of GitHub's own steps, which are none of ours; `sums` names the jobs that only say whether others passed, whose failure
   beside a job that never ran is no fault of the change either. Once a story's pushed head is in the base and the base has moved past
-  it, `next` says the story landed and points at `scripts/dev epic next`. The step of a job that names what its
+  it, `next` says the story landed and points at `drive/next`. The step of a job that names what its
   compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
   loop's tests (`loopJob`, a pattern of their names).
 
@@ -809,7 +824,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
 | The proposals' states (`proposals`) | what the next retro proposes | never |
 
-## Loop changes wait for the owner
+## Who decides a change of the loop
 
 Nothing in the loop judges what a change of the loop brought (D-087): health says when the builds' cost or time passes
 its baseline, whatever moved it, and a retro looks at why. The tally names each defect later found in landed code, which a
@@ -831,8 +846,9 @@ earlier retro still open or accepted and not built yet, its id; or why it stands
 about again once it has grown by a quarter (the config's `long_files.again`), and one whose split is proposed at every
 retro until it is accepted: it then waits for its story, unasked, and the tally lists it so, until that story has landed with the file still past its
 limit, or the proposal is dropped. No gate, no check and no build is told of a long file. Any rule, reviewer, check,
-dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it. Every proposal waits
-for the owner, `health` listing the open ones by the saving each expects, the largest first. A loop change that makes
+dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it. A proposal
+that only mends a plain fault is the driver's to accept and to write as a story; any other, and a revert, waits for the
+owner; and none is built before a person says so (the drive skill's "Who decides what"). `health` lists the open ones by the saving each expects, the largest first. A loop change that makes
 things worse is fixed forward: the loop undoes nothing and builds no proposal by itself.
 
 ## Tests

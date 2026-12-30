@@ -174,3 +174,4 @@ ST224 found that what a person's shell files set is not seen by what no terminal
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Timer adapter; Command line (composition root); Build and verification
+- **Build**: 2026-12-30

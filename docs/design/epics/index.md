@@ -9,8 +9,9 @@ to.
 - `# <id>: <title>`: the epic's id and title.
 - `## When it is done`: the outcome. Required.
 - `## Acceptance criteria`: one bullet per criterion, `- **AC<n>** `<tag>`: <text>`. The tag says what proves it:
-  `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
-  it). Required. A criterion, like a story's field, may wrap onto lines indented under it (by two spaces), which the
+  `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (one no test can show, checked by
+  hand once its story landed: by the driver where that needs nothing of the owner's, as a clean container or a store made
+  for it, with no key or name of theirs; else by the owner). Required. A criterion, like a story's field, may wrap onto lines indented under it (by two spaces), which the
   epic reader joins; a nested list item under it is never part of it.
 - `## Stories`: one `### <story id>: <title>` per story, built in order. A story says what to build, never how
   (D-028). Under its title: its outcome, one sentence through `pinax` (one per outcome when it bundles several); its
@@ -70,6 +71,15 @@ to.
     `- **Agreed**: <YYYY-MM-DD>, <what was agreed, or the decision record that says it>`, the day a person agreed to it;
     `follow-up: <what it mends>`, for a fault of a landed story; or `proposal: <id>`, for an accepted one. The epic
     reader names an open story without it, or with a day that is none, as a problem of its epic. A done story needs none.
+  - **Build** (optional): `- **Build**: <YYYY-MM-DD>`, the day a person said to build the story, which
+    `drive/build <story>…` writes. No build of an open story starts without it on `origin/main`. A day that is none is a
+    problem of its epic.
+  - **Checked** (optional, one line a criterion): `- **Checked**: <AC>, <YYYY-MM-DD>: <what came of it>`, the day a
+    `person` criterion of the landed story was looked at, which `drive/checked` writes. Until then a landed story that has a
+    Build line owes it, and `drive/next` lists it.
+  - **Owed** (optional): `- **Owed**: <AC>, <AC>…`, the `person` criteria still to be looked at of a story that landed
+    with no Build line, which owes nothing else; `drive/checked --owed` writes it. A line of either that names no `person`
+    criterion of the story is a problem of its epic.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: story ids, from any epic, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the story is not ready until then).
@@ -144,7 +154,7 @@ A crate's own tests (unit tests in its `src/`, a `tests/` of its own) cover what
 timeout, a codec's grammar with proptest, a refusal an earlier one always pre-empts. They are written with the code,
 the reviewers read them, and they are never a story's done check. The build loop's own stories (EP16) are the one
 exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`. The loop is one capability,
-so a story of it carries the proposals the owner accepts from a retro together, each a behaviour of the loop.
+so a story of it carries the proposals accepted from a retro together (by the driver where one only mends a plain fault, by the owner else), each a behaviour of the loop.
 
 ## Epics
 

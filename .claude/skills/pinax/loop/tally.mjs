@@ -4,11 +4,11 @@
 // under Claude Code's projects folder, for what a report does not keep: every read a role made, the shell's included, and
 // each shell command's kind and the tokens its output carries into later turns (AC32, AC37). The retro's one proposing
 // agent, started by `retro run`, reads the tally; its proposals go into the project's list (the config's proposals, a spec
-// the spec path takes), each with an id and a state, and David's decision on each is recorded there (AC31).
+// the spec path takes), each with an id and a state, and the decision on each is recorded there (AC31).
 // When the retro was last done is the latest retro held on any machine.
 // Before the proposer proposes, a script gives it the loop's facts: each file of the loop with the guarantees it
 // enforces (retro run, retro facts); each proposal it records carries those facts, its expectations in the tally's own
-// units and its advice, and waits for David whatever its advice. The tally names the defects found later in landed code
+// units and its advice, and is the driver's or the owner's to decide (WHO_DECIDES), whatever its advice. The tally names the defects found later in landed code
 // and the declared sizes and risks the re-ratings keep setting lower or higher. Nothing here changes anything, and nothing
 // judges what the loop changed of itself (EP16's AC21, AC22, D-087).
 import fs from 'node:fs'
@@ -583,7 +583,7 @@ export const addedTimeOf = (cfg, landed, first, kind) => {
   }
 }
 
-// The project's list of proposals: each with its id and its state, as the retro recorded it and David decided.
+// The project's list of proposals: each with its id and its state, as the retro recorded it and it was decided.
 const proposalsFile = (root, cfg) => path.join(root, cfg.proposals)
 const listOf = (root, cfg) => {
   const data = readJson(proposalsFile(root, cfg), null)
@@ -615,7 +615,7 @@ const mergedList = (root, cfg) => {
 }
 const maxId = (proposals) => Math.max(0, ...proposals.map((p) => Number(String(p.id).replace(/^P/, '')) || 0))
 const ABOUT =
-  "The retro's proposals, each with its id and its state: open, accepted (naming its story) or dropped (with David's reason). " +
+  "The retro's proposals, each with its id and its state: open, accepted (naming its story) or dropped (with the reason). " +
   '`loop.mjs retro run` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.'
 
 // The loop's files, and the guarantees each enforces: a path is in the loop when the config's loop paths match it
@@ -922,7 +922,7 @@ export const tallyOf = (root, cfg, found = null) => {
   const shellKinds = [...shell.values()]
     .map((k) => ({ ...k, carried_dollars: round(k.carried_dollars, 4) }))
     .sort((a, b) => b.carried_tokens - a.carried_tokens || b.calls - a.calls)
-  // Every proposal with its state, so the next retro never proposes again what David dropped or took.
+  // Every proposal with its state, so the next retro never proposes again what was dropped or accepted.
   const list = listOf(root, cfg).proposals
   const defects = defectsOf(root, cfg)
   const misses = missesOf(cfg, every)
@@ -1297,6 +1297,10 @@ const productLines = (root, cfg) => {
   ]
 }
 
+// Who decides a proposal, as the brief and the record both say it.
+const WHO_DECIDES =
+  "one that only mends a plain fault is the driver's to accept and to write as a story; any other is the owner's to accept or drop; and none is built before a person says so"
+
 // The proposer's brief: the tally it reads, written beside it, the loop's files with the guarantees each enforces, and
 // what each proposal must carry. The facts come first, from this script, so the proposer judges only what it cannot.
 const proposerBrief = (root, cfg) => {
@@ -1313,15 +1317,15 @@ const proposerBrief = (root, cfg) => {
   const lines = [
     "# The retro's proposals",
     '',
-    `You propose the build loop's next changes for David. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
-    "The tally's `proposals` hold every past proposal with its state: never propose again one David dropped (its `reason` says why) or one he accepted.",
+    `You propose the build loop's next changes. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
+    "The tally's `proposals` hold every past proposal with its state: never propose again one that was dropped (its `reason` says why) or accepted.",
     "Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code.",
     "A proposal that adds or splits agents prices the cache writes and re-reads it causes, from each role's dollars by kind of token.",
     'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, an epic rule, a check), each with the arithmetic from the tally that justifies it.',
     '',
     '## The guarantees, and the files that enforce them',
     '',
-    "Every file of the loop is design: each proposal waits for David, whatever your advice. These files enforce the loop's guarantees; any other file of the loop enforces none:",
+    `Of the proposals, ${WHO_DECIDES}. Your advice decides none of it. These files enforce the loop's guarantees; any other file of the loop enforces none:`,
     '',
     ...guarded,
     '',
@@ -1364,7 +1368,7 @@ const proposerBrief = (root, cfg) => {
     '',
     '- `files`: the paths it would change.',
     `- \`expectations\`: the effect it should have, in the tally's own units: each \`{"size": "M", "measure": "dollars", "change": -1.5}\`, its size one of ${sizes.join(', ')}, its measure ${MEASURES.join(' or ')} (the median per build), its change a number per build.`,
-    `- \`advice\`: \`{"route": ${ROUTES.map((r) => `"${r}"`).join(' | ')}, "why": "<one line>"}\`: whether it can be built as stated or needs design first, and why, weighing the guarantees it touches; advice alone, since David decides every proposal.`,
+    `- \`advice\`: \`{"route": ${ROUTES.map((r) => `"${r}"`).join(' | ')}, "why": "<one line>"}\`: whether it can be built as stated or needs design first, and why, weighing the guarantees it touches; advice alone, which decides nothing. Say in its \`why\` when the proposal only mends a plain fault: it changes nothing of how Pinax is used, gives up no check or feature and costs nothing notable.`,
     '',
     'Your answer is held to a schema: give it as the structured output your run asks for, in this shape:',
     '',
@@ -1437,8 +1441,8 @@ const recordProposals = (root, cfg, agent, data, long) => {
   return {
     data: entry,
     text:
-      `${added.length} proposals (${added.map((p) => p.id).join(', ')}) wait for David in ${cfg.proposals}, whatever their advice: ` +
-      ['nothing in the loop is built or lands without him; commit the list and send it through the spec path', share.why && shared.text, shareText(cfg, share)].filter(Boolean).join('\n'),
+      `${added.length} proposals (${added.map((p) => p.id).join(', ')}) are open in ${cfg.proposals}: ${WHO_DECIDES}\n` +
+      ['commit the list and send it through the spec path', share.why && shared.text, shareText(cfg, share)].filter(Boolean).join('\n'),
   }
 }
 

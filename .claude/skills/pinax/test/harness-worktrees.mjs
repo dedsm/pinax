@@ -40,11 +40,16 @@ if (process.argv[2] === 'start' && fs.existsSync(refused)) {
 } else console.log(said[process.argv[2]] || process.argv[2] + ': done')
 `
 // What it compiles is named after the checkout and the commit; it waits while $D/hold-<checkout> is there. With a crate
-// in the tree, cargo builds it, as the real one does.
+// in the tree, cargo builds it, as the real one does. Its epic reader answers what $D/stories (every epic's stories,
+// those of one checkout in $D/stories-<checkout>) and $D/story (the one asked for) hold: with neither, no story, and one a person said to build.
 const FAKE_DEV = `#!/usr/bin/env bash
 set -euo pipefail
 at=$(basename "$PWD")
 echo "$at $*" >> "$D/dev"
+if [[ $1 == epic ]]; then
+  if [[ $2 == stories ]]; then cat "$D/stories-$at" 2>/dev/null || cat "$D/stories" 2>/dev/null || echo '{"epics":[]}'; else cat "$D/story" 2>/dev/null || echo '{"story":{"id":"ST01","status":"open","build":"2026-12-30"}}'; fi
+  exit 0
+fi
 [[ $1 == compile ]] || exit 0
 echo "begin $at" >> "$D/compiles"
 while [[ -e $D/hold-$at ]]; do sleep 0.05; done
@@ -58,14 +63,29 @@ echo "end $at" >> "$D/compiles"
 `
 // A session it does not know is exit 3, as hc's; with $D/hc-fails there it answers nothing, as with its server gone; what it was asked is noted all the same. A
 // session of its own name is $D/session-<name>, any other $D/session; what a session does once it is sent a text is
-// $D/on-send, run in the folder it was started in.
+// $D/on-send, run in the folder it was started in. A session takes up what it is sent, as its transcript tells, after
+// as many seconds as $D/late holds, but for $D/deaf: its transcript tells then that the message waits. With $D/leave-watch there, the watch a start goes on as is ended at its first wait.
 const HC = `#!/usr/bin/env bash
 echo "$*" >> "$D/hc"
 if [[ -e $D/hc-fails ]]; then echo 'no answer' >&2; exit 1; fi
 case $1 in
-  run) echo '{"state":"live","status":{"state":"working"},"address":"t1"}' > "$D/session" ;;
+  run)
+    echo '{"state":"live","status":{"state":"working"},"address":"t1"}' > "$D/session"
+    while (($#)); do case $1 in --cwd) cwd=$2 ;; --session-id) id=$2 ;; esac; shift; done
+    echo "$HOME/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$cwd")/$id.jsonl" > "$D/transcript" ;;
+  wait)
+    if [[ " $* " == *" --timeout 600 "* && -e $D/leave-watch ]]; then mv "$D/leave-watch" "$D/left-watch"; kill -TERM "$PPID"; fi ;;
   get) cat "$D/session-$2" 2>/dev/null || cat "$D/session" 2>/dev/null || exit 3 ;;
-  send) if [[ -e $D/on-send ]]; then bash "$D/on-send"; fi ;;
+  send)
+    if [[ -e $D/transcript ]]; then
+      transcript=$(cat "$D/transcript")
+      mkdir -p "$(dirname "$transcript")"
+      jq -nc --arg said "$3" '{type: "queue-operation", operation: "enqueue", content: $said}' >> "$transcript"
+      if [[ ! -e $D/deaf ]]; then
+        (sleep "$(cat "$D/late" 2>/dev/null || echo 0)"; jq -nc --arg said "<hc from=\\"t0\\">$3</hc>" '{type: "user", message: {role: "user", content: $said}}' >> "$transcript") > /dev/null 2>&1 &
+      fi
+    fi
+    if [[ -e $D/on-send ]]; then bash "$D/on-send"; fi ;;
   read) echo "its last screen" ;;
   kill | rm) rm -f "$D/session" "$D/session-$2" ;;
 esac
@@ -119,9 +139,9 @@ export const until = async (what, holds) => {
   assert.fail(`${what}: not within 30 s`)
 }
 
-// drive/watch's wait between two looks, short here; every other is as long as it says.
+// drive/watch's wait between two looks and drive/start's for its session, short here; every other is as long as it says.
 const REAL_SLEEP = process.env.PATH.split(path.delimiter).map((d) => path.join(d, 'sleep')).find((f) => fs.existsSync(f))
-const SLEEP = `#!/bin/sh\n[ "$1" != 30 ] || set -- 0.1\nexec '${REAL_SLEEP}' "$@"\n`
+const SLEEP = `#!/bin/sh\ncase $1 in 30) set -- 0.1 ;; 1) set -- 0.01 ;; esac\nexec '${REAL_SLEEP}' "$@"\n`
 // A bare clone with main and specs beside it, and what a test does there.
 export const machine = (name, files = {}) => {
   const dir = path.join(BASE, name)
@@ -188,18 +208,28 @@ export const machine = (name, files = {}) => {
 
   // Each script by its own first line, as the driver runs it.
   const argvOf = (script, args) => [at('main', DRIVE, script), args, { cwd: at('main'), env }]
+  // A start goes on as the watch of its build: here that watch is left once it began, and the start's own part is what is
+  // told of, but with $D/follow-watch there.
+  const about = (script) => {
+    for (const f of ['leave-watch', 'left-watch']) fs.rmSync(path.join(d, f), { force: true })
+    if (script === 'start' && !fs.existsSync(path.join(d, 'follow-watch'))) answer('leave-watch')
+  }
+  const statusOf = (status) => (status === null && fs.existsSync(path.join(d, 'left-watch')) ? 0 : status)
   const run = (script, ...args) => {
     const [file, argv, opts] = argvOf(script, args)
+    about(script)
     const done = spawnSync(file, argv, { ...opts, encoding: 'utf8', timeout: 60000 })
-    return { status: done.status, out: `${done.stdout}${done.stderr}`, last: (done.stdout || '').trim().split('\n').pop() }
+    return { status: statusOf(done.status), out: `${done.stdout}${done.stderr}`, last: (done.stdout || '').trim().split('\n').pop() }
   }
-  // The script beside this test: what it said and its status, once it ended.
+  // The script beside this test: what it said and its status, once it ended; its process, which a test looks at meanwhile.
   const beside = (script, ...args) => {
     const [file, argv, opts] = argvOf(script, args)
+    if (script === 'start') about(script)
     const child = spawn(file, argv, opts)
     let out = ''
     for (const s of [child.stdout, child.stderr]) s.on('data', (b) => (out += b))
-    return new Promise((done) => child.on('close', (status) => done({ status, out })))
+    const over = new Promise((done) => child.on('close', (status) => done({ status: statusOf(status), out })))
+    return Object.assign(over, { child, said: () => out })
   }
   const answer = (name, text = '') => put(path.join(d, name), text)
   const unanswer = (name) => fs.rmSync(path.join(d, name))
@@ -236,5 +266,6 @@ export const compiled = (m) => {
 export const started = (m) => {
   const done = m.run('start', 'EP1', 'ST01')
   assert.equal(done.status, 0, done.out)
+  assert.ok(fs.existsSync(path.join(m.d, 'left-watch')), `the start goes on as the watch: ${done.out}`)
   return done
 }

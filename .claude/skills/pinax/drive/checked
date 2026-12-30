@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// drive/checked [--on <YYYY-MM-DD>] <story> <criterion> "<what came of it>": writes into the specs checkout the day a `person`
+// criterion of a landed story was looked at, today or the one given, and what came of it: it is owed no more.
+// drive/checked --owed <story> <criterion>…: names those of a story landed before any story had its day to be built, which owe
+// nothing until they are named. Either lands as any change of the specs. A criterion that no person checks, or a story that
+// has not landed, is refused, and nothing is written.
+import { dated, heldInSpecs, refuse, writeLines } from './driving.mjs'
+
+const usage = 'usage: drive/checked [--on <YYYY-MM-DD>] <story> <criterion> "<what came of it>"\n       drive/checked --owed <story> <criterion>…'
+const named = process.argv[2] === '--owed'
+const { day, rest } = dated(process.argv.slice(named ? 3 : 2), usage)
+const [id, ...more] = rest
+const outcome = named ? '' : (more[1] || '').replace(/\s+/g, ' ').trim()
+if (!id || !more.length || (!named && (more.length !== 2 || !outcome))) refuse(usage, 2)
+const labels = named ? more : [more[0]]
+const [story] = heldInSpecs([id])
+if (story.status !== 'done') refuse(`${id} is ${story.status}: it has not landed, and nothing is written`)
+const none = labels.filter((l) => !story.by_hand.includes(l))
+if (none.length) refuse(`${none.join(', ')}: no criterion of ${id} that a person checks (it has ${story.by_hand.join(', ') || 'none'}): nothing is written`)
+writeLines([{ story, line: named ? `- **Owed**: ${labels.join(', ')}` : `- **Checked**: ${labels[0]}, ${day}: ${outcome}` }])

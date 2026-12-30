@@ -516,7 +516,10 @@ fn ac150a_epic_stories_gives_every_epic_s_stories_by_their_sections_and_its_crit
         serde_json::json!({
             "path": format!("{EPICS}/{}-planted.md", epic.to_lowercase()),
             "epic": epic,
-            "stories": [{ "id": id, "status": status, "section": { "start": start, "end": text.trim_end().lines().count() } }],
+            "stories": [{
+                "id": id, "title": "The planted story", "status": status, "build": null, "waits": [], "by_hand": [], "owed": [],
+                "section": { "start": start, "end": text.trim_end().lines().count() },
+            }],
             "criteria": [{ "label": "AC1", "tag": "check", "text": format!("({id}) One line.") }],
         })
     };
@@ -643,4 +646,130 @@ fn ac210a_an_open_story_with_no_agreement_or_a_day_that_is_none_is_a_problem_of_
     let fields = format!("{}{ONE_CONTEXT}", READY.replace(AGREED, ""));
     let why = not_ready(&planted("- **AC1** `check`: (ST1) One line.\n", &fields), &["EP9", "--story", "ST1"]);
     assert!(why.iter().any(|w| w.contains("ST1") && w.contains("Agreed")), "it is not ready either: {why:?}");
+}
+
+#[track_caller]
+fn said_of(files: &[(&str, &str)], id: &str) -> serde_json::Value {
+    let read = epics(files, &["stories"]).ok().json();
+    let all =
+        read["epics"].as_array().expect("the epics").iter().flat_map(|e| e["stories"].as_array().expect("stories"));
+    all.into_iter().find(|s| s["id"] == id).unwrap_or_else(|| panic!("no {id} in {read:#}")).clone()
+}
+
+#[track_caller]
+fn problems_of(criteria: &str, status: &str, more: &str) -> Vec<String> {
+    let fields = format!("{}{ONE_CONTEXT}{more}", READY.replace("**Status**: open", &format!("**Status**: {status}")));
+    let read = epic(&planted(criteria, &fields), &["problems"]).ok().json();
+    let all = read["problems"].as_array().expect("a list of problems");
+    all.iter().map(|p| p["problem"].as_str().expect("its words").to_owned()).collect()
+}
+
+const ONE: &str = "- **AC1** `check`: (ST1) One line.\n";
+
+#[test]
+fn ac235k_a_story_gives_the_day_a_person_said_to_build_it() {
+    let fields = format!("{READY}{ONE_CONTEXT}");
+    let said = format!("{fields}- **Build**: 2026-12-30\n");
+    assert_eq!(read(&planted(ONE, &said))["story"]["build"], "2026-12-30");
+    assert_eq!(said_of(&[("ep9-planted.md", &planted(ONE, &said))], "ST1")["build"], "2026-12-30");
+    assert_eq!(read(&planted(ONE, &fields))["story"]["build"], serde_json::Value::Null, "none said so");
+    assert_eq!(problems_of(ONE, "open", ""), Vec::<String>::new(), "a story needs none");
+}
+
+#[test]
+fn ac235k_a_day_to_build_that_is_none_is_a_problem_of_its_epic() {
+    for day in ["soon", "2026-02-30", "2026-12-301", "2026-12-30, the batch", ""] {
+        for status in ["open", "done"] {
+            let said = problems_of(ONE, status, &format!("- **Build**: {day}\n"));
+            assert_eq!(said.len(), 1, "{status} {day:?}: {said:?}");
+            assert!(["ST1", "Build", day].iter().all(|word| said[0].contains(word)), "{day:?}: {said:?}");
+        }
+    }
+    assert_eq!(problems_of(ONE, "open", "- **Build**: 2026-12-30\n"), Vec::<String>::new());
+}
+
+#[test]
+fn ac235l_epic_stories_says_what_each_open_story_waits_for() {
+    let first = planted(ONE, &format!("{READY}{ONE_CONTEXT}"));
+    let second = |fields: &str| format!("{first}\n### ST2: The second\n\nWhat it does.\n\n{fields}");
+    let waits = |fields: &str| {
+        let story = said_of(&[("ep9-planted.md", &second(fields))], "ST2");
+        story["waits"].as_array().expect("what it waits for").iter().map(|w| w.as_str().unwrap().to_owned()).collect()
+    };
+    let ready = format!("{READY}{ONE_CONTEXT}");
+    assert_eq!(waits(&ready), Vec::<String>::new());
+    let one: Vec<String> = waits(&ready.replace("nothing", "ST1"));
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert!(one[0].contains("ST1"), "{one:?}");
+    let two: Vec<String> =
+        waits(&ready.replace("nothing", "ST1").replace("decisions**: none", "decisions**: its name"));
+    assert_eq!(two.len(), 2, "{two:?}");
+    assert!(two[1].contains("its name"), "{two:?}");
+    let landed = second(&ready.replace("nothing", "ST1")).replacen("**Status**: open", "**Status**: done", 1);
+    assert_eq!(said_of(&[("ep9-planted.md", &landed)], "ST2")["waits"], serde_json::json!([]), "what it needs landed");
+    let elsewhere = planted(ONE, &ready.replace("nothing", "ST1")).replace("# EP9:", "# EP10:").replace("ST1:", "ST3:");
+    let done = first.replace("**Status**: open", "**Status**: done");
+    let files = [("ep9-planted.md", done.as_str()), ("ep10-planted.md", &elsewhere)];
+    assert_eq!(said_of(&files, "ST3")["waits"], serde_json::json!([]), "what it needs landed in another epic");
+    let broken: Vec<String> = waits(READY);
+    assert!(broken.iter().any(|w| w.contains("ST2") && w.contains("Contexts")), "its epic's problems: {broken:?}");
+    let done: Vec<String> = waits(&ready.replace("nothing", "ST1").replace("**Status**: open", "**Status**: done"));
+    assert_eq!(done, Vec::<String>::new(), "a done story waits for nothing");
+}
+
+const BY_HAND: &str = "- **AC1** `test`: (ST1) One line.\n- **AC2** `person`: (ST1) Seen on a\n  Mac.\n\
+                       - **AC3** `person`: (ST1) Used for a day.\n- **AC4** `person`: (ST7) Another's.\n";
+
+#[track_caller]
+fn owed(status: &str, more: &str) -> Vec<(String, String)> {
+    let fields = format!("{}{ONE_CONTEXT}{more}", READY.replace("**Status**: open", &format!("**Status**: {status}")));
+    let story = said_of(&[("ep9-planted.md", &planted(BY_HAND, &fields))], "ST1");
+    let word = |c: &serde_json::Value, key: &str| c[key].as_str().expect("a word").to_owned();
+    story["owed"].as_array().expect("the owed").iter().map(|c| (word(c, "label"), word(c, "text"))).collect()
+}
+
+fn labels(owed: &[(String, String)]) -> Vec<&str> {
+    owed.iter().map(|(label, _)| label.as_str()).collect()
+}
+
+#[test]
+fn ac235n_a_person_criterion_is_owed_once_its_story_landed_until_it_is_said_to_be_looked_at() {
+    const SAID: &str = "- **Build**: 2026-12-30\n";
+    assert_eq!(labels(&owed("open", SAID)), Vec::<&str>::new(), "not before it landed");
+    let landed = owed("done", SAID);
+    assert_eq!(labels(&landed), ["AC2", "AC3"], "those of the story a person checks");
+    assert_eq!(landed[0].1, "Seen on a Mac.", "its words, without the story's id");
+    let all = said_of(&[("ep9-planted.md", &planted(BY_HAND, &format!("{READY}{ONE_CONTEXT}")))], "ST1");
+    assert_eq!(all["by_hand"], serde_json::json!(["AC2", "AC3"]), "each of them, landed or not");
+    let one = format!("{SAID}- **Checked**: AC2, 2026-12-31: it opened, with a\n  warning\n");
+    assert_eq!(labels(&owed("done", &one)), ["AC3"]);
+    let both = format!("{one}- **Checked**: AC3, 2027-01-02: nothing to say\n");
+    assert_eq!(labels(&owed("done", &both)), Vec::<&str>::new());
+}
+
+#[test]
+fn ac235n_a_story_landed_before_any_was_said_to_be_built_owes_only_what_is_named() {
+    assert_eq!(labels(&owed("done", "")), Vec::<&str>::new());
+    assert_eq!(labels(&owed("done", "- **Owed**: AC3\n")), ["AC3"]);
+    assert_eq!(labels(&owed("done", "- **Owed**: AC2, AC3\n")), ["AC2", "AC3"]);
+    assert_eq!(labels(&owed("done", "- **Owed**: AC2\n- **Owed**: AC3\n")), ["AC2", "AC3"], "named one by one");
+    assert_eq!(labels(&owed("done", "- **Owed**: AC2, AC3\n- **Checked**: AC3, 2026-12-31: seen\n")), ["AC2"]);
+}
+
+#[test]
+fn ac235n_a_look_that_names_no_criterion_of_the_story_or_no_day_or_no_outcome_is_a_problem_of_its_epic() {
+    for (line, names) in [
+        ("- **Checked**: AC2, soon: it opened\n", "soon"),
+        ("- **Checked**: AC2, 2026-12-31\n", "AC2"),
+        ("- **Checked**: AC1, 2026-12-31: it opened\n", "AC1"),
+        ("- **Checked**: AC4, 2026-12-31: it opened\n", "AC4"),
+        ("- **Checked**: it opened\n", "it opened"),
+        ("- **Owed**: AC9\n", "AC9"),
+    ] {
+        let said = problems_of(BY_HAND, "done", line);
+        assert_eq!(said.len(), 1, "{line:?}: {said:?}");
+        assert!(["ST1", names].iter().all(|word| said[0].contains(word)), "{line:?}: {said:?}");
+    }
+    let good = "- **Owed**: AC3\n- **Checked**: AC2, 2026-12-31: it opened: with a warning\n";
+    assert_eq!(problems_of(BY_HAND, "done", good), Vec::<String>::new());
 }

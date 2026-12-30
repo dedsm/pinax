@@ -1079,3 +1079,4 @@ The test of AC149a, notes kept as the box is left, has failed now and then and p
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side)
+- **Build**: 2026-12-30

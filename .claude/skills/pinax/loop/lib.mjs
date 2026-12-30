@@ -402,8 +402,8 @@ export const landedAs = (root, cfg, sha) => {
 // Where a story's change landed, once it is in the base: the newest head it gated that the base holds, as it is or as
 // the same patches (pushed by the loop, by hand, or rebased first: P11), its push record when that names it; else its
 // push record, when its head is there. A fix after a red CI run is gated after the head that went red, so the landing
-// follows the fix (AC93). Null while it is not pushed or not landed. A landed story is history: `next` points at the
-// next ready story, never at building it again.
+// follows the fix (AC93). Null while it is not pushed or not landed. A landed story is history: `next` points at
+// what a person said to build next, never at building it again.
 // A story whose pull request the loop merged (`land`, its land.json) landed by that merge: its head is the one CI's
 // checks were followed for, the local head the pull request's squashed commit was made from.
 export const landing = (root, cfg, story) => {
@@ -700,14 +700,15 @@ export const launch = (root, cfg, args) => {
   }
   return done
 }
-// Every epic as a commit holds it, its stories by their sections and statuses, as the epic reader gives them.
-export const epicsAt = (root, cfg, rev) => {
-  const done = launch(root, cfg, ['epic', 'stories', '--at', rev])
+// Every epic as a commit holds it, or with no commit as the tree does, its stories by their sections and statuses, as the
+// epic reader gives them.
+export const epicsAt = (root, cfg, rev = null) => {
+  const done = launch(root, cfg, ['epic', 'stories', ...(rev ? ['--at', rev] : [])])
   let epics = null
   try {
     epics = JSON.parse(done.stdout).epics
   } catch {}
-  if (!Array.isArray(epics)) refuse(`the epic reader gave no list of the epics' stories at ${rev.slice(0, 12)} (exit ${done.status}): ${(done.stderr || done.stdout).trim().slice(-500)}`)
+  if (!Array.isArray(epics)) refuse(`the epic reader gave no list of the epics' stories ${rev ? `at ${rev.slice(0, 12)}` : 'in the tree'} (exit ${done.status}): ${(done.stderr || done.stdout).trim().slice(-500)}`)
   return epics
 }
 

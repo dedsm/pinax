@@ -2,22 +2,13 @@
 // drive/pulse: one look at everything that builds. For each build with a session: its story, the session's state, how
 // long it has run, how full its context is, its last steps and how long ago each was, what it changed; then each build
 // paused or whose worktree stayed, each open pull request with its checks, main's last CI run, and how the last run ended of each workflow that
-// runs after a merge with nothing waiting for it (the config's ci.afterMerge). `nothing builds` is a line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints main's CI run
+// runs after a merge with nothing waiting for it (the config's ci.afterMerge); last what is built, as drive/next lists it,
+// shortened. `nothing builds` is a line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints main's CI run
 // alone, for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause.
-import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { config, projectDir, readJson, readLines, requestsOf, reviewRuns } from '../loop/lib.mjs'
+import { config, projectDir, readLines, requestsOf, reviewRuns } from '../loop/lib.mjs'
+import { builds, git, isBuilding, listOf, loadLine, pausedAt, ran, reportOf, stateOf, textOf } from './driving.mjs'
 
-const work = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..')
-const main = path.join(work, 'main')
-const ran = (argv, cwd = main) => {
-  const done = spawnSync(argv[0], argv.slice(1), { cwd, encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 28 })
-  return { ok: done.status === 0, status: done.status, out: (done.stdout || '').trim(), err: (done.stderr || done.error?.message || '').trim() }
-}
-const git = (dir, ...args) => ran(['git', ...args], dir).out
-const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '')
 const minutesSince = (at) => Math.max(0, Math.round((Date.now() - at) / 60000))
 const longOf = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`)
 const counted = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
@@ -54,23 +45,6 @@ const pullLines = () => {
   return list.map((p) => `#${p.number} ${p.title} (${p.headRefName}): ${checksOf(p.statusCheckRollup || [])}: ${p.url}`)
 }
 
-// Every worktree drive/start made: its story, its records and what herdr says of its session (hc exits 3 for one it does
-// not know; any other failure says nothing of it).
-const builds = () =>
-  git(main, 'worktree', 'list', '--porcelain')
-    .split('\n')
-    .filter((l) => l.startsWith('worktree '))
-    .map((l) => l.slice('worktree '.length))
-    .filter((dir) => fs.existsSync(path.join(dir, '.git')))
-    .flatMap((dir) => {
-      const gitdir = git(dir, 'rev-parse', '--path-format=absolute', '--git-dir')
-      const story = textOf(path.join(gitdir, 'pinax-build'))
-      if (!story) return []
-      const asked = ran(['hc', 'get', path.basename(dir), '--json'])
-      const session = asked.ok ? JSON.parse(asked.out) : null
-      return [{ dir, story, gitdir, records: path.join(dir, 'tmp/loop', story), session, unknown: !asked.ok && asked.status !== 3 }]
-    })
-
 const contextOf = (b) => {
   const id = textOf(path.join(b.gitdir, 'pinax-session'))
   const last = id ? requestsOf(path.join(projectDir(b.dir, id), `${id}.jsonl`)).pop() : null
@@ -96,20 +70,38 @@ const changedOf = (b) => {
   return `${counted(commits, 'commit')}, ${counted(files, 'file')}, ${pending.length} not committed`
 }
 const buildLines = (b) => {
-  const state = b.unknown ? 'herdr does not say how its session is' : String(b.session.status?.state ?? b.session.status ?? 'state not known')
   const run = b.session?.created_ms ? `, running ${longOf(minutesSince(b.session.created_ms))}` : ''
-  return [`${b.story}: ${state}${run}, ${contextOf(b)}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
+  return [`${b.story}: ${stateOf(b)}${run}, ${contextOf(b)}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
 }
 const stayedLines = (b) => {
-  if (fs.existsSync(path.join(b.records, 'paused.md'))) return [`${b.story}: paused: drive/start <epic> ${b.story} takes it up again (${path.join(b.records, 'paused.md')})`, `  changed: ${changedOf(b)}`]
-  const report = readJson(path.join(b.records, 'report.json'))
-  return [`${b.story}: no session, its worktree stayed (${b.dir}): ${report ? `its report says ${report.status}` : 'no report'}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
+  const paused = pausedAt(b)
+  if (paused) return [`${b.story}: paused: drive/start <epic> ${b.story} takes it up again (${paused})`, `  changed: ${changedOf(b)}`]
+  return [`${b.story}: no session, its worktree stayed (${b.dir}): ${reportOf(b)}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
+}
+
+// What is built, as drive/next lists it, each part on a line of its own.
+const listLines = (all) => {
+  const part = (heading, items) => `${heading}: ${items.join(', ') || 'none'}`
+  const waiting = (s) => (s.waits.length ? `${s.id} (${s.waits.join('; ')})` : s.id)
+  try {
+    const list = listOf(all)
+    return [
+      ...(list.behind ? [list.behind] : []),
+      part('building', list.building.map((b) => b.story)),
+      part('to build, ready', list.ready.map((s) => s.id)),
+      part('to build, waiting', list.waiting.map(waiting)),
+      part('open, and no person said to build', list.unsaid.map((s) => s.id)),
+      part('owed, to be looked at by hand', list.owed.map((c) => `${c.label} (${c.story})`)),
+    ]
+  } catch (e) {
+    return [`what is to be built is not known: ${e.message}`]
+  }
 }
 
 const look = () => {
   const all = builds()
-  const building = all.filter((b) => b.unknown || b.session?.state === 'live')
-  return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine(), ...afterMergeLines()]
+  const building = all.filter(isBuilding)
+  return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine(), ...afterMergeLines(), ...listLines(all), loadLine()]
 }
 const [asked, records] = process.argv.slice(2)
 console.log((asked === '--main' ? [mainLine()] : asked === '--reviewing' ? [reviewRuns(records) ? 'yes' : 'no'] : look()).join('\n'))

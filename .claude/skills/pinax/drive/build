@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// drive/build [--on <YYYY-MM-DD>] <story>…: writes into the specs checkout the day a person said to build each story, today
+// or the one given, which drive/start asks for on origin/main; it lands as any change of the specs. A story that has its
+// day keeps it. One that is not there or not open is refused, and nothing is written.
+import { dated, heldInSpecs, refuse, writeLines } from './driving.mjs'
+
+const usage = 'usage: drive/build [--on <YYYY-MM-DD>] <story>…'
+const { day, rest } = dated(process.argv.slice(2), usage)
+if (!rest.length || rest.some((id) => !/^[A-Za-z0-9]+$/.test(id))) refuse(usage, 2)
+const stories = heldInSpecs([...new Set(rest)])
+const closed = stories.filter((s) => s.status !== 'open')
+if (closed.length) refuse(`${closed.map((s) => `${s.id} is ${s.status}`).join(', ')}, not open: nothing is written`)
+for (const s of stories.filter((s) => s.build)) console.log(`${s.id} has its day already: ${s.build}`)
+const lines = stories.filter((s) => !s.build).map((story) => ({ story, line: `- **Build**: ${day}` }))
+if (lines.length) writeLines(lines)
