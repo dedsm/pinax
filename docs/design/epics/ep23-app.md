@@ -61,6 +61,6 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **Status**: open
 - **Depends on**: ST222, ST224
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`, `pinax uninstall`
