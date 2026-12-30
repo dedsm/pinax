@@ -40,13 +40,15 @@ impl Note {
     }
 
     fn newest_first(&self) -> impl Ord + use<> {
-        let release = self.release.as_deref().map(|release| {
-            release.split('.').map(|part| part.parse::<u64>().set_up("a release's folder")).collect::<Vec<_>>()
-        });
+        let release = self.release.as_deref().map(numbers);
         let story = self.name.split('.').next().and_then(|story| story.strip_prefix("ST"));
         let story: u64 = story.and_then(|story| story.parse().ok()).set_up("a note is named by its story");
         (Reverse((release.is_none(), release, story)), !self.is_of(&["new"]), self.name.clone())
     }
+}
+
+pub fn numbers(release: &str) -> Vec<u64> {
+    release.split('.').map(|part| part.parse().set_up("a release's folder")).collect()
 }
 
 fn way(line: &str) -> Way {

@@ -1,6 +1,6 @@
 use std::fs;
 
-use pinax_spec::noted::{Note, news, news_told};
+use pinax_spec::noted::{NEWS, Note, news, news_told};
 use pinax_spec::store::{MANUAL_BEHIND, NEWER, PINAX_BEHIND, VERSION};
 use pinax_spec::workload::{DAY, clean_store, page, project};
 use pinax_spec::{BRAIN_PERSONAL, CRYPT_HEADER, Run, Sandbox, fm, golden, task};
@@ -1032,9 +1032,12 @@ fn ac228d_a_store_that_kept_no_notes_has_as_many_in_health_and_the_day_as_a_sync
     s.synced_by(VERSION, "2020-01-01T00:00:00Z");
     s.git(&["add", "-A"]).set_up();
     s.commit_past_hooks("store: 1 file");
-    let told = detail(&doc(&s, &[]), "news");
-    assert_eq!(told, format!("{} new in Pinax — run pinax sync", brought.len()));
-    assert_eq!(detail(&s.day(&[]), "news"), told);
+    let line = format!("{} new in Pinax — run pinax sync", brought.len());
+    let told = (!brought.is_empty()).then(|| json!(line));
+    for (which, d) in [("health", doc(&s, &[])), ("the day", s.day(&[]))] {
+        assert_eq!(token(&d, "news").map(|news| news["detail"].clone()), told, "{which}");
+    }
     let said = s.pinax(&["sync"]).ok().stdout;
     assert!(said.ends_with(&news_told(&brought)), "{said}");
+    assert_eq!(said.contains(NEWS), told.is_some(), "a version that only mends has nothing new to tell: {said}");
 }

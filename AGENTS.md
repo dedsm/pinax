@@ -378,7 +378,8 @@ A story that changes what a release holds (`crates/`, `web/`, `app/`, `skills/`,
 `changelog.d/<story>.<kind>.md`, one line in the words of who uses Pinax, its kind `new`, `changed`, `fixed` or `removed`,
 or `internal` when nobody who uses Pinax meets the change. A `new` one has a second line on how to get or try it, which `pinax sync` tells with it. A story that changes only the root's manifest, lock file or flake
 writes one when who uses Pinax meets it, as a fault mended by a newer library. Never edit `CHANGELOG.md`: the pull request
-of the next release gathers the notes into it, and a person merges that one, never the loop (D-077).
+of the next release gathers the notes into it, and a person merges that one, never the loop (D-077). One case alone is edited by hand: the
+part of a version that was tagged and never published is taken out, and its notes wait again for the next release (D-077).
 
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs send`
 squashes the story onto `origin/main`'s tip as one signed commit (titled with the story's own title as a Conventional

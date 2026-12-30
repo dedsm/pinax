@@ -213,7 +213,7 @@ Who goes from 0.5.0 to 0.6.1 is told what is new since 0.5.0, on the release's p
 - **Design**: none: nothing on a screen
 - **Size**: S: the notes of one version put back, and one test that leaned on them.
 - **Risk**: medium: what is told once is not told again, so a wrong record hides news for good.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/sync.rs tests/tests/notes.rs` passes, then `scripts/dev check`
