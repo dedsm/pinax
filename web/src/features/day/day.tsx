@@ -15,7 +15,7 @@ import { KindIcon } from '../../shared/kind'
 import { At } from '../../shared/list/at'
 import { follow } from '../../shared/opening/to'
 import { BesideASession } from '../../shared/sheet/sheet'
-import { Said } from '../../shared/text/said'
+import { Words } from '../../shared/text/said'
 import {
   Blankslate,
   BlockedIcon,
@@ -214,7 +214,9 @@ const About = ({ name, said }: AboutWords) => (
     {said.map((source) => (
       <div key={source} className={styles.Source}>
         <InfoIcon />
-        <Said text={source} />
+        <Text size="medium">
+          <Words text={source} />
+        </Text>
       </div>
     ))}
   </section>

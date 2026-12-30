@@ -51,7 +51,8 @@ If you connected your agents with `pinax setup`, they keep the skill of the olde
 pinax setup
 ```
 
-Whichever way, a newer Pinax may bring a newer manual for your agent. This writes it into the store and commits it. Commit your own changes first:
+Whichever way, a newer Pinax may bring a newer manual for your agent. `pinax health` says so, and the app does under `About your store`:
+`the store's manual is not this Pinax's — run pinax sync`. This writes it into the store and commits it. Commit your own changes first:
 
 ```console
 $ pinax sync --dry-run
@@ -63,6 +64,17 @@ store already stamped v23
 ```
 
 It changes no page you wrote, other than to put its fields in order.
+
+When the manual changed, the last lines are `check against the new manual:` and the files where you wrote something for your agent, such as `PERSONAL.md`.
+What you wrote there may now go against the manual. Read them, or have your agent do it:
+
+> /pinax --sync I ran the sync already: read what I wrote for you against the new manual
+
+It tells you each line that goes against the manual, and what it would write in its place. It changes nothing before you agree.
+
+If you use the store on two computers, the one with the older Pinax says `the store was synced by a newer Pinax — bring this machine up to date`.
+Install the newer Pinax there too. Until then it leaves the manual as it is. A Pinax from before `.pinax-synced`, 0.5.0 or older, says nothing and puts its older manual
+back when it syncs, so bring that computer up to date before you sync there.
 
 ## Keep pages short
 

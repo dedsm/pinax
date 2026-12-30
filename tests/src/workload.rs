@@ -45,6 +45,7 @@ pub fn build_clean_store(s: &Sandbox) {
     s.crypt_store();
     s.write("index.md", "# Index\n");
     s.write("PERSONAL.md", "");
+    s.manual();
     s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
     s.commit_on("2026-12-01", "store");
     s.install_hooks();

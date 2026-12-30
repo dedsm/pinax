@@ -68,6 +68,8 @@ let
         builtins.elem pinax.git-crypt cfg.home.packages && (pinax.git-crypt.patches or [ ]) == [ ];
       "an activation step runs after the files are written" =
         lib.elem "writeBoundary" cfg.home.activation.pinax.after;
+      "what is said of the store's manual comes after all else a switch does" =
+        (lib.last (home-manager.lib.hm.dag.topoSort cfg.home.activation).result).name == "pinaxManual";
       "each agent's folder" = lib.all (folder: lib.any (lib.hasPrefix folder) (lib.attrNames files)) [
         ".claude/skills/pinax/"
         ".gemini/config/plugins/pinax/"
@@ -263,4 +265,50 @@ in
       grep -qF 'pinax init ~/pinax' err || { echo "without a store: said '$(cat err)'"; exit 1; }
       touch $out
     '';
+
+  # The end of a switch, with this pinax and a store it made: it says one line when the store's manual is not this pinax's,
+  # and nothing when it is, when the store is locked and when there is none.
+  manual =
+    let
+      step = (home { }).home.activation.pinaxManual.data;
+      line = "the store's manual is not this Pinax's — run pinax sync";
+    in
+    pkgs.runCommand "pinax-manual"
+      {
+        nativeBuildInputs = [
+          pinax
+          pinax.git-crypt
+          pkgs.git
+        ];
+      }
+      ''
+        set -euo pipefail
+        export HOME=$PWD/home GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b
+        mkdir -p "$HOME"
+        step=${lib.escapeShellArg step}
+        says() {
+          (eval "$step") >said 2>&1 || { echo "$1: the step failed: $(cat said)" >&2; exit 1; }
+          [ "$(cat said)" = "$2" ] || { echo "$1: said '$(cat said)', not '$2'" >&2; exit 1; }
+        }
+        says "no store" ""
+        pinax init "$HOME/pinax" --no-gpg
+        grep -qxF 'source = ${pinax.sourceDate}' "$HOME/pinax/.pinax-synced" || {
+          echo "pinax was not built with its date: $(cat "$HOME/pinax/.pinax-synced")" >&2
+          exit 1
+        }
+        cd "$HOME/pinax"
+        git ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin
+        cd - >/dev/null
+        says "a new store" ""
+        echo "# An older manual" > "$HOME/pinax/AGENTS.md"
+        says "an older manual" ${lib.escapeShellArg line}
+        git -C "$HOME/pinax" checkout -- AGENTS.md
+        git -C "$HOME/pinax" crypt export-key "$PWD/key"
+        echo "version = \"99.0.0\"" > "$HOME/pinax/.pinax-synced"
+        says "a store synced by a newer pinax" ""
+        git -C "$HOME/pinax" checkout -- .pinax-synced
+        pinax encrypt --lock
+        says "a locked store" ""
+        touch $out
+      '';
 }

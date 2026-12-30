@@ -19,9 +19,12 @@ use std::collections::BTreeSet;
 use pinax_kernel::finding::{Finding, FindingSource};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
+use pinax_lifecycle::manual::is_manual;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
-use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
+use pinax_lifecycle::version::{
+    Behind, Build, STAMP, SYNCED, Stamp, StoreVersion, VersionReport, behind, store_version,
+};
 use pinax_meetings::rules::{carry, evidence, n1, n2};
 use pinax_meetings::successors::{Carried, successors, unreadable};
 use pinax_pages::discover::markdown;
@@ -31,7 +34,7 @@ use pinax_pages::validate::Store;
 use pinax_workspaces::claims::{claimed_twice, findings as claim_findings};
 use pinax_workspaces::file::switched_on;
 
-use super::{Context, Ran, Stop, meetings_in};
+use super::{Context, Ran, Stop, meetings_in, template};
 use crate::root::fixed_clock_commit;
 
 #[derive(Debug, clap::Args)]
@@ -91,7 +94,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     };
     let named: Vec<RelPath> = args.paths.iter().filter_map(|p| cx.in_store(p)).collect();
     let target = if args.paths.is_empty() { Target::Store } else { Target::Paths(&named) };
-    let note = stamp::note(&store_version(cx.files));
+    let note = noted(&store_version(cx.files), || cx.behind());
     let mut verdict = check(&tree, target);
     let claims = workspaces_on(&loaded, cx.files).then(|| store_pages(&listed, cx.files));
     if let Some(pages) = &claims {
@@ -173,16 +176,20 @@ fn of_the_staged(
     is_whole: bool,
     cx: &Context<'_>,
     state: &CryptState,
-) -> (Verdict, Option<stamp::StampNote>) {
+) -> (Verdict, Option<String>) {
     if let Some(stopped) = staged::unstorable(state, tree) {
         return (stopped, None);
     }
     let store = quoted(cx.store);
     let stamps = stamps(tree, cx);
     let version: Vec<String> = skew::verdicts(&stamps, &store).iter().map(ToString::to_string).collect();
-    let note = stamp::note(&stamps.staged.clone().map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
-    let verdict = match Snapshot::read(tree) {
+    let template = template().unwrap_or_default();
+    let manual = template.iter().map(|(path, _)| path).filter(|path| is_manual(path)).cloned();
+    let told_by: Vec<RelPath> = [STAMP, SYNCED].into_iter().chain(manual).collect();
+    let mut is_behind = None;
+    let verdict = match Snapshot::read(tree, &told_by) {
         Ok(snapshot) => {
+            is_behind = behind(&template, &Build::running(), &snapshot, snapshot.listed());
             let loaded = cx.config_in(&snapshot);
             let config: &dyn FindingSource = match &loaded {
                 Ok(config) => config,
@@ -220,6 +227,8 @@ fn of_the_staged(
         }
         Err(error) => staged::unreadable(state, &error, &version),
     };
+    let stamped = stamps.staged.map_or(StoreVersion::Unstamped, StoreVersion::Stamped);
+    let note = noted(&stamped, || is_behind);
     (verdict, note)
 }
 
@@ -248,7 +257,11 @@ fn neutral_rules(snapshot: &Snapshot, tree: &dyn StagedTree) -> Vec<Finding> {
     found
 }
 
-fn report(verdict: &Verdict, note: Option<stamp::StampNote>, strict: bool, err: &mut dyn Write) -> Ran {
+fn noted(stamped: &StoreVersion, behind: impl FnOnce() -> Option<Behind>) -> Option<String> {
+    stamp::note(stamped).map(|note| note.to_string()).or_else(|| behind().map(|behind| behind.to_string()))
+}
+
+fn report(verdict: &Verdict, note: Option<String>, strict: bool, err: &mut dyn Write) -> Ran {
     for warning in verdict.warnings() {
         writeln!(err, "warning: {warning}")?;
     }

@@ -8,13 +8,15 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::schema::PERSONAL_FILE;
 
+use crate::manual;
 use crate::ports::Change;
-use crate::version::{CLI_VERSION, STAMP, Stamp, StoreVersion};
+use crate::version::{Behind, Build, CLI_VERSION, STAMP, SYNCED, Stamp, StoreVersion, is_synced_by_newer};
 
 pub const OLDEST: i64 = 23;
 
-const MANUAL_FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
-const MANUAL_DIR: &str = ".agents/rules/";
+static AGENTS_OWN: [RelPath; 3] =
+    [RelPath::from_static("CLAUDE.local.md"), RelPath::from_static("GEMINI.md"), PERSONAL_FILE];
+const AGENTS_DIRS: [&str; 2] = [".agents/", ".claude/"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gap {
@@ -28,6 +30,13 @@ impl fmt::Display for Gap {
             None => write!(f, "v? → v{CLI_VERSION}"),
         }
     }
+}
+
+pub fn refuse_newer(files: &dyn StoreFiles) -> Result<(), Refusal> {
+    if is_synced_by_newer(files, &Build::running()) {
+        return Err(Refusal::new(RefusalCode::VersionSkew, Behind::Pinax.to_string()));
+    }
+    Ok(())
 }
 
 pub fn gap(version: &StoreVersion) -> Result<Gap, Refusal> {
@@ -94,10 +103,6 @@ pub struct Plan {
     template: Vec<(RelPath, Vec<u8>)>,
 }
 
-fn is_manual(path: &str) -> bool {
-    MANUAL_FILES.contains(&path) || path.starts_with(MANUAL_DIR)
-}
-
 fn fixed() -> [(RelPath, &'static str); 2] {
     [(RelPath::from_static(".gitattributes"), GITATTRIBUTES), (RelPath::from_static(".gitignore"), GITIGNORE)]
 }
@@ -154,15 +159,13 @@ impl Plan {
             let rel = RelPath::new(&path).expect("a template's path is a store path");
             match files.read_raw(&rel) {
                 Err(ReadError::Missing) => steps.push(step(Action::Create, &path)),
-                _ if is_manual(&path) && files.read_bytes(&rel).ok().as_deref() != Some(want) => {
+                _ if (manual::is_manual(&rel) || rel == SYNCED) && !manual::holds(files, &rel, want) => {
                     steps.push(step(Action::Replace, &path));
                 }
                 _ => {}
             }
         }
-        let shipped: BTreeSet<&str> = template.iter().map(|(path, _)| path.as_str()).collect();
-        let mut retired: Vec<&RelPath> =
-            present.iter().filter(|p| p.as_str().starts_with(MANUAL_DIR) && !shipped.contains(p.as_str())).collect();
+        let mut retired = manual::retired(&template, present);
         retired.sort_by(|a, b| parts(a.as_str()).cmp(&parts(b.as_str())));
         retired.dedup();
         steps.extend(retired.into_iter().map(|path| step(Action::Remove, path.as_str())));
@@ -190,6 +193,28 @@ impl Plan {
         }
         text.push_str("  then: normalize, reindex, untrack newly-ignored, commit\n");
         text
+    }
+
+    pub fn to_check(&self, files: &dyn StoreFiles, present: &[RelPath]) -> String {
+        let is_of_manual = |step: &Step| match step.action {
+            Action::Remove => true,
+            Action::Replace => step.target != SYNCED.as_str(),
+            _ => false,
+        };
+        if !self.steps.iter().any(is_of_manual) {
+            return String::new();
+        }
+        let is_own =
+            |path: &&RelPath| AGENTS_DIRS.iter().any(|dir| path.as_str().starts_with(dir)) && !manual::is_manual(path);
+        let is_there = |path: &&RelPath| match files.read_text(path) {
+            Ok(text) => **path != PERSONAL_FILE || !text.trim().is_empty() && !manual::untouched_personal(&text),
+            Err(error) => **path != PERSONAL_FILE && error != ReadError::Missing,
+        };
+        let own: BTreeSet<&RelPath> = present.iter().filter(is_own).chain(AGENTS_OWN.iter().filter(is_there)).collect();
+        if own.is_empty() {
+            return String::new();
+        }
+        own.iter().fold("check against the new manual:\n".to_owned(), |text, path| format!("{text}  {path}\n"))
     }
 
     pub fn check_clean(&self, status: &[Change], head_holds: &dyn Fn(&RelPath, &[u8]) -> bool) -> Result<(), Refusal> {

@@ -41,6 +41,7 @@ impl Sandbox {
         for (rel, text) in [STAMP, PERSONAL] {
             self.write(rel, text);
         }
+        self.manual();
     }
 }
 

@@ -128,6 +128,8 @@ jobs:
           fi
       - name: "the tools at the versions the flake pins"
         run: "grep -v '^#' .github/tools.env >> \"$GITHUB_ENV\""
+      - name: "the date of its source, by which one build of a version is newer than another (D-091)"
+        run: "echo \"PINAX_SOURCE_DATE=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)\" >> \"$GITHUB_ENV\""
       - name: "rustc"
         run: "rustup toolchain install \"$RUST\" --profile minimal --no-self-update && rustup default \"$RUST\""
       - name: "node"

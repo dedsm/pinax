@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::store::{NEWER, PINAX_BEHIND, SOURCE, SYNCED, VERSION};
 use pinax_spec::{
     BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm, series_page,
 };
@@ -853,4 +854,182 @@ fn ac212a_a_store_made_by_an_older_cli_has_the_rule_file_of_a_round_once_synced_
     sync(&s, &[]).ok();
     assert_eq!(s.tree().get(round).cloned(), made);
     assert!(row(&s) && tracked(&s).contains(&round.to_owned()));
+}
+
+#[test]
+fn ac227b_a_sync_records_which_pinax_it_was_in_its_commit_and_once() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let records: [(&str, Option<String>, &str); 5] = [
+        ("none", None, "create"),
+        ("an older version's", Some("version = \"0.0.1\"\nsource = 2999-01-01T00:00:00Z\n".to_owned()), "replace"),
+        ("an older build's", Some(format!("version = \"{VERSION}\"\nsource = 2020-01-01T00:00:00Z\n")), "replace"),
+        ("one of a build with no date", Some(format!("version = \"{VERSION}\"\n")), "replace"),
+        ("one that cannot be read", Some("no record [\n".to_owned()), "replace"),
+    ];
+    for (which, record, action) in records {
+        match record {
+            Some(text) => s.write(SYNCED, &text),
+            None => drop(fs::remove_file(s.store().join(SYNCED))),
+        }
+        commit_unchecked(&s);
+        let plan = sync(&s, &["--dry-run"]).ok().stdout;
+        assert_eq!(plan, format!("pinax sync (dry run, v23 → v23):\n  {action:8} .pinax-synced\n{THEN}"), "{which}");
+        let n = count(&s);
+        let run = sync(&s, &[]).ok();
+        assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s), 1 file(s)"), "{which}");
+        assert_eq!(count(&s), n + 1, "{which}: one commit");
+        let committed = s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
+        assert_eq!(committed.lines().collect::<Vec<_>>(), [SYNCED, "log.md"], "{which}");
+        let kept = s.read(SYNCED);
+        let lines: Vec<&str> = kept.lines().collect();
+        assert_eq!(lines[0], format!("version = \"{VERSION}\""), "{which}");
+        assert_eq!(
+            lines[1..],
+            SOURCE.map(|date| format!("source = {date}")).into_iter().collect::<Vec<_>>(),
+            "{which}"
+        );
+        let before = snapshot(&s);
+        let another_day = s.pinax_with_env(&["sync"], "PINAX_NOW", "2027-03-04").ok();
+        assert_eq!(another_day.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n", "{which}");
+        let again = sync(&s, &[]).ok();
+        assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n", "{which}");
+        assert_eq!(snapshot(&s), before, "{which}: written once");
+    }
+}
+
+#[test]
+fn ac227c_a_store_synced_by_a_newer_pinax_is_refused_and_left_as_it_was() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("AGENTS.md", "# The manual of a newer Pinax\n");
+    for (version, source) in NEWER {
+        s.synced_by(version, source);
+        commit_unchecked(&s);
+        let before = snapshot(&s);
+        for args in [&[][..], &["--dry-run"]] {
+            let run = sync(&s, args).code(1);
+            assert_eq!(run.said(), [format!("pinax: {PINAX_BEHIND}")], "{version} of {source}, {args:?}");
+            assert_eq!(run.stdout, "", "{version} of {source}, {args:?}");
+            assert_eq!(snapshot(&s), before, "{version} of {source}, {args:?}");
+        }
+    }
+}
+
+#[test]
+fn ac227d_a_sync_that_only_records_the_pinax_or_creates_a_file_names_none_of_the_owner_s() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("PERSONAL.md", "# Personal\n\nSearch with rg.\n");
+    let changes: [(&str, &dyn Fn()); 2] = [
+        ("replace  .pinax-synced", &|| s.synced_by("0.0.1", "2026-01-01T00:00:00Z")),
+        ("create   CLAUDE.md", &|| fs::remove_file(s.store().join("CLAUDE.md")).expect("a file of the manual removed")),
+    ];
+    for (step, change) in changes {
+        change();
+        commit_unchecked(&s);
+        let plan = sync(&s, &["--dry-run"]).ok().stdout;
+        assert!(plan.contains(step) && !plan.contains(TO_CHECK), "{step}: {plan}");
+        let run = sync(&s, &[]).ok().stdout;
+        assert!(run.starts_with("committed ") && !run.contains(TO_CHECK), "{step}: {run}");
+    }
+    s.write("CLAUDE.md", "# An older manual\n");
+    commit_unchecked(&s);
+    assert!(sync(&s, &[]).ok().stdout.ends_with(&format!("{TO_CHECK}  PERSONAL.md\n")), "the manual replaced");
+}
+
+#[test]
+fn ac227d_a_personal_md_the_owner_wrote_nothing_in_is_not_named() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let template = s.read("PERSONAL.md");
+    let mine = format!("{template}\nSearch with rg.\n");
+    let states = [(" \n", false), (template.as_str(), false), (BRAIN_PERSONAL, false), (mine.as_str(), true)];
+    for (personal, is_named) in states {
+        s.write("PERSONAL.md", personal);
+        s.write("CLAUDE.md", "# An older manual\n");
+        commit_unchecked(&s);
+        for args in [&["--dry-run"][..], &[]] {
+            let said = sync(&s, args).ok().stdout;
+            assert_eq!(said.ends_with(&format!("\n{TO_CHECK}  PERSONAL.md\n")), is_named, "{personal:?}: {said}");
+            assert_eq!(said.contains(TO_CHECK), is_named, "{personal:?}: {said}");
+        }
+    }
+}
+
+#[test]
+fn ac227d_the_owner_s_own_file_is_named_when_git_ignores_it() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write(".git/info/exclude", "CLAUDE.local.md\n.claude/settings.local.json\n");
+    s.write("CLAUDE.local.md", "Search with rg.\n");
+    s.write(".claude/settings.local.json", "{}\n");
+    s.write("CLAUDE.md", "# An older manual\n");
+    commit_unchecked(&s);
+    for args in [&["--dry-run"][..], &[]] {
+        let said = sync(&s, args).ok().stdout;
+        assert!(said.ends_with(&format!("\n{TO_CHECK}  CLAUDE.local.md\n")), "{args:?}: {said}");
+    }
+}
+
+const TO_CHECK: &str = "check against the new manual:\n";
+
+const AGENTS_FILES: [&str; 5] = [
+    ".agents/skills/mine/SKILL.md",
+    ".claude/commands/tidy.md",
+    ".claude/settings.json",
+    "CLAUDE.local.md",
+    "GEMINI.md",
+];
+
+#[test]
+fn ac227d_a_sync_that_changes_the_manual_ends_with_the_owner_s_files_for_agents() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let changes: [&dyn Fn(); 2] = [&|| s.write("CLAUDE.md", "# An older manual\n"), &|| {
+        s.write(".agents/rules/retired.md", "# A topic the manual no longer has\n");
+    }];
+    for file in AGENTS_FILES {
+        s.write(file, "a line of mine\n");
+    }
+    s.write("projects/agents.md", &fm("Agents", "project", "planned", &[], ""));
+    for (personal, last) in [(None, ""), (Some("# Personal\n\nSearch with rg.\n"), "  PERSONAL.md\n")] {
+        if let Some(text) = personal {
+            s.write("PERSONAL.md", text);
+        }
+        let named: String = AGENTS_FILES.iter().map(|file| format!("  {file}\n")).collect();
+        let end = format!("\n{TO_CHECK}{named}{last}");
+        for change in changes {
+            change();
+            commit_unchecked(&s);
+            for args in [&["--dry-run"][..], &[]] {
+                let run = sync(&s, args).ok();
+                assert!(run.stdout.ends_with(&end), "{args:?}: {}", run.stdout);
+            }
+            assert!(!sync(&s, &[]).ok().stdout.contains(TO_CHECK), "the manual is as it was");
+        }
+    }
+}
+
+#[test]
+fn ac227d_the_owner_s_files_are_named_last_and_only_when_there_are_any_and_the_manual_changed() {
+    let s = Sandbox::new();
+    older_manual_store(&s);
+    for args in [&["--dry-run"][..], &[]] {
+        assert!(!sync(&s, args).ok().stdout.contains(TO_CHECK), "{args:?}: the owner wrote nothing for agents");
+    }
+    s.write("PERSONAL.md", "# Personal\n\nSearch with rg.\n");
+    fs::remove_file(s.store().join("workspaces.md")).expect("a page of the scaffold removed");
+    commit_unchecked(&s);
+    for args in [&["--dry-run"][..], &[]] {
+        assert!(!sync(&s, args).ok().stdout.contains(TO_CHECK), "{args:?}: no file of the manual changed");
+    }
+    s.write("AGENTS.md", "# An older manual\n");
+    commit_unchecked(&s);
+    s.write_local(&format!("[stores.\"{}\".ui]\norder = []\n", s.store().display()));
+    for args in [&["--dry-run"][..], &[]] {
+        let run = sync(&s, args).ok();
+        assert!(run.stdout.contains("delete by hand: "), "{args:?}: {}", run.stdout);
+        assert!(run.stdout.ends_with(&format!("\n{TO_CHECK}  PERSONAL.md\n")), "{args:?}: {}", run.stdout);
+    }
 }

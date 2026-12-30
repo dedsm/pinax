@@ -2,6 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use pinax_spec::store::{SOURCE, SYNCED, VERSION};
 use pinax_spec::{GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, RECIPIENTS, Sandbox, git_crypt, not_here, on_path};
 
 const NOT_EMPTY: &str = "exists and is not empty — init only creates a new store";
@@ -91,6 +92,17 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
     let here = [("PINAX_DIR", path(&dest))];
     assert_eq!(s.pinax_env(&here, &["encrypt", "--status"]).ok().stdout, "state: unlocked\n");
     assert_eq!(s.pinax_env(&here, &["hooks", "--check"]).ok().stdout, "hooks: installed\n");
+}
+
+#[test]
+fn ac227b_a_new_store_is_as_one_this_pinax_synced() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let kept = s.read(SYNCED);
+    let source = SOURCE.map(|date| format!("source = {date}\n")).unwrap_or_default();
+    assert_eq!(kept, format!("version = \"{VERSION}\"\n{source}"));
+    assert!(s.pinax(&["sync"]).ok().stdout.starts_with("mechanical phase: nothing to do\n"));
+    assert_eq!(s.read(SYNCED), kept);
 }
 
 #[test]

@@ -282,6 +282,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
+    let behind = cx.behind();
     let unlocked = *of.crypt == CryptState::Unlocked;
     let attribute_sources = if unlocked {
         attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)
@@ -323,6 +324,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let resolved = resolved.to_string_lossy();
     Upkeep {
         version,
+        behind,
         attribute_sources,
         fixed_moved,
         ciphertext,

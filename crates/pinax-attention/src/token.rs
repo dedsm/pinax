@@ -1,3 +1,4 @@
+use pinax_lifecycle::version::Behind;
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::briefing::SourceName;
@@ -23,6 +24,8 @@ impl Class {
 #[strum(serialize_all = "snake_case")]
 pub enum Key {
     VersionDrift,
+    ManualBehind,
+    PinaxBehind,
     Overdue,
     Quiet,
     Goals,
@@ -60,6 +63,8 @@ impl Key {
         use Class::{Store, Workload};
         match self {
             Key::VersionDrift => (Store, "run `pinax sync`"),
+            Key::ManualBehind => (Store, Behind::Manual.remedy()),
+            Key::PinaxBehind => (Store, Behind::Pinax.remedy()),
             Key::Overdue => (Workload, "re-date it or finish it: pinax day"),
             Key::Quiet => (Workload, "touch it or park it: pinax set <page> status planned"),
             Key::Goals => (Workload, "give the goal live work or re-plan it: pinax review"),
@@ -97,6 +102,8 @@ impl Key {
             Key::Locked | Key::Encryption => Some(SourceName::Encryption),
             Key::Clock => Some(SourceName::Clock),
             Key::VersionDrift
+            | Key::ManualBehind
+            | Key::PinaxBehind
             | Key::Overdue
             | Key::Quiet
             | Key::Goals
@@ -158,10 +165,10 @@ mod tests {
     #[test]
     fn each_key_has_its_published_name_in_order() {
         let names: Vec<&str> = Key::VARIANTS.iter().map(|k| k.name()).collect();
-        assert_eq!(names[..4], ["version_drift", "overdue", "quiet", "goals"]);
+        assert_eq!(names[..4], ["version_drift", "manual_behind", "pinax_behind", "overdue"]);
         assert_eq!(names.last(), Some(&"encryption"));
         assert_eq!(Key::TasksUnmatched.name(), "tasks_unmatched");
-        assert_eq!(names.len(), 27);
+        assert_eq!(names.len(), 29);
     }
 
     #[test]

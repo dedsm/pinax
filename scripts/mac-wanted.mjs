@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Whether the macOS package's workflow asks for a Mac (mac-package.yml): it does unless the binary cache says it holds
 // the store path Nix gives this tree's Mac package. Nix works the path out on any platform, so the question is asked on
-// Linux, and no list of the files that change the package is kept.
+// Linux, and no list of the files that change the package is kept. The path is the package's before it is given its date
+// (nix/package.nix), which each commit moves and no Mac is needed for.
 //   node scripts/mac-wanted.mjs <cache URL> [<seconds to wait for the cache>]
 // It writes wanted=true or wanted=false to GitHub's step outputs (GITHUB_OUTPUT), and fails, writing neither, when Nix
 // gives no path.
@@ -12,7 +13,7 @@ const [cache, seconds = '20'] = process.argv.slice(2)
 
 const nix = () => {
   try {
-    return execFileSync('nix', ['eval', '--raw', '.#packages.aarch64-darwin.default.outPath'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+    return execFileSync('nix', ['eval', '--raw', '.#packages.aarch64-darwin.default.undated.outPath'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
   } catch (failed) {
     console.error(`Nix gives no path for the Mac package: ${failed.status === null ? failed.message : `nix eval exited ${failed.status}`}`)
     process.exit(1)

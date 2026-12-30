@@ -48,6 +48,7 @@ use path_clean::PathClean;
 use pinax_attention::ports::NotifyLedger;
 use pinax_commits::hooks::problems;
 use pinax_config::ports::MachineConfig;
+use pinax_config::registry::KeysTable;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::switches::ContextSwitch;
 use pinax_config::validate::{BuiltinFields, Unavailable};
@@ -63,7 +64,9 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
+use pinax_lifecycle::init::files;
 use pinax_lifecycle::reminders::Service;
+use pinax_lifecycle::version::{Behind, Build, behind};
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
 use pinax_meetings::generated::MeetingsMoc;
@@ -77,11 +80,16 @@ use pinax_tasks::task::TaskRead;
 use pinax_views::privacy::Veil;
 use pinax_web::sessions::{On, Sessions, Spaces, StoreSessions};
 
-use crate::args::Command;
+use crate::args::{Command, VerbsTable};
 
 pub fn meetings_in(config: &Result<Resolved, Unavailable>) -> Result<(), Refusal> {
     let defaults = Resolved::defaults();
     pinax_meetings::sensitive::switched_on(config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Meetings))
+}
+
+pub fn template() -> Result<Vec<(RelPath, Vec<u8>)>, Refusal> {
+    files(&[&KeysTable, &VerbsTable])
+        .map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))
 }
 
 pub struct Context<'a> {
@@ -125,6 +133,11 @@ impl Context<'_> {
             Some(veil) => Context { files: veil.files, universe: veil.universe, veil: None, ..*self },
             None => Context { ..*self },
         }
+    }
+
+    pub fn behind(&self) -> Option<Behind> {
+        let whole = self.whole();
+        behind(&template().ok()?, &Build::running(), whole.files, &whole.universe.files())
     }
 
     pub fn store_sessions(&self) -> StoreSessions {

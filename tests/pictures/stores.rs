@@ -123,6 +123,20 @@ pub fn busy_day(draw: Draw<'_>) {
     draw(&mut at(&s, web.address(), TODAY));
 }
 
+pub fn day_of_a_manual_behind(draw: Draw<'_>) {
+    let s = busy();
+    s.write("AGENTS.md", "# An older manual\n");
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "About your store"));
+}
+
+pub fn day_of_a_pinax_behind(draw: Draw<'_>) {
+    let s = busy();
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "About your store"));
+}
+
 pub fn stopped_day(draw: Draw<'_>) {
     let s = busy();
     let web = s.serve(&[]);

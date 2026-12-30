@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_attention::briefing::{GroupKey, Reason, Section};
 use pinax_attention::item::milestone_id;
 use pinax_attention::item::{Flag, ItemType};
-use pinax_attention::token::Token;
+use pinax_attention::token::{Key, Token};
 use pinax_kernel::date::{Date, in_words};
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::cycles::{Cycle, due_of, review_id};
@@ -249,7 +249,7 @@ impl PageWords {
             text: (!lists.is_empty())
                 .then(|| "What is waiting and what is open is below, if you want to get ahead.".to_owned()),
         });
-        let sources: Vec<String> = tokens.iter().filter(|t| t.key.source().is_some()).map(source).collect();
+        let sources: Vec<String> = tokens.iter().filter(|t| is_about_the_store(t.key)).map(source).collect();
         PageWords {
             date: format!("{} {}", today.weekday_name(), teller.date(today)),
             said: teller.said(&sheet),
@@ -294,9 +294,13 @@ fn under(reason: Reason, due_soon_in: Option<i64>) -> Under {
     }
 }
 
+fn is_about_the_store(key: Key) -> bool {
+    key.source().is_some() || matches!(key, Key::ManualBehind | Key::PinaxBehind)
+}
+
 pub(crate) fn source(token: &Token) -> String {
-    if token.detail.ends_with(&token.remedy.replace('`', "")) {
-        return token.detail.clone();
+    if let Some(what) = token.detail.strip_suffix(&token.remedy.replace('`', "")) {
+        return format!("{what}{}", token.remedy);
     }
     format!("{} — {}", token.detail, token.remedy)
 }

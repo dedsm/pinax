@@ -155,6 +155,23 @@ in
             echo "no store at ~/pinax: run \`pinax init ~/pinax\`, or \`pinax clone <url> ~/pinax\`" >&2
           fi
         '';
+
+        # Last of all, so that it is read: whether the store is to be synced, in the words of `pinax health`.
+        home.activation.pinaxManual =
+          lib.hm.dag.entryAfter
+            [
+              "pinax"
+              "installPackages"
+              "linkGeneration"
+              "onFilesChange"
+              "reloadSystemd"
+              "setupLaunchAgents"
+            ]
+            ''
+              behind=$(PINAX_DIR="$HOME/pinax" ${pinax}/bin/pinax health --no-fetch --class store --json 2>/dev/null \
+                | ${pkgs.jq}/bin/jq -r '.tokens[] | select(.key == "manual_behind") | .detail') || true
+              if [ -n "$behind" ]; then echo "$behind"; fi
+            '';
       }
 
       # Home Manager declares both systemd.user and launchd.agents on every platform; mkIf on the platform keeps the

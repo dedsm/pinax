@@ -102,6 +102,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   briefing (Attention), not a perf review.
 - **version stamp / skew** — .pinax-version; store version ≠ cli version. [Lifecycle]
 - **manual** — AGENTS.md, CLAUDE.md, .agents/rules/** shipped into the store. [Lifecycle]
+- **synced by** — .pinax-synced: which Pinax synced the store last, by its version and its source's date. [Lifecycle]
 - **sync** — brings a store's mechanical files up to the CLI's templates. Clash: not git sync. [Lifecycle]
 - **adopted history** — the commits a store made before it was Pinax's, by the program it came from (see "What an
   adopted history holds"). [Kernel, Encryption, Lifecycle]
@@ -161,6 +162,7 @@ holds:
 | Path | What |
 |---|---|
 | `.pinax-version` | the stamp: `23` and a newline |
+| `.pinax-synced` | which Pinax synced the store last, or made it, as TOML: `version`, its release, and `source`, when the source it was built from was last changed, a date and time in UTC (left out by a build that was given none) (see Sync) |
 | `pinax.toml` | the store's configuration (see Configuration) |
 | `goals/`, `projects/`, `areas/`, `resources/`, `mocs/`, `archive/` | the buckets: pages, one markdown file each, named by its slug. A goal's bucket is `goals`, an initiative's and a project's `projects`, an area's `areas`, a resource's `resources`, a moc's `mocs`; a finished page of any kind may move to `archive` |
 | `raw/` | what was kept as it came: `<YYYY-MM-DD>-<slug>.md` files and any other, never changed once committed |
@@ -274,7 +276,7 @@ new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt th
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
 as the new repository reads it when git signs with OpenPGP (`gpg.format` not set, or `openpgp`), none with `--no-gpg` (none, or a `gpg.format` of another kind: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
 symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage
-error, exit 2); the scaffold and the manual written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
+error, exit 2); the scaffold, the manual and `.pinax-synced` written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
 `git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt
 add-gpg-user failed: <what git-crypt said>`, and where git-crypt itself finds no gpg on PATH and no variable or build names one, the refusal of a missing gpg (Tools); KeyUnavailable both); the filter as the unlock sets it (absolute, required);
 normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`,
@@ -315,10 +317,13 @@ reader). Without `--dry-run` the fixed clock (FixedClockCommit) and the table (a
 as they refuse any writer. Then, in either form, exit 1 and nothing written: `pinax: <store> is not a git repository`
 (NotARepository); a stamp above 23, `pinax: store is v<N>, ahead of cli v23 — rebuild this machine first` (VersionSkew);
 a stamp below 23, before anything is planned, `pinax: store is v<N>, and pinax sync starts at v23` (VersionSkew): no
-format older than this CLI's is brought up to it. The plan, in order: `fixed` for `.gitattributes` and `.gitignore` when
+format older than this CLI's is brought up to it; a store a newer Pinax synced, `pinax: the store was synced by a newer Pinax
+— bring this machine up to date` (VersionSkew). Which Pinax synced it is `.pinax-synced` (a store with none, or with one that
+cannot be read, was synced by an older one): of two, the newer has the greater version by Semantic Versioning's order, and at
+one version the later source date; with a date missing neither is newer. The plan, in order: `fixed` for `.gitattributes` and `.gitignore` when
 their bytes are not the CLI's; `exclude <line>` for each non-blank line of the store's `.gitignore` the CLI's lacks;
 then the template's folders and files by path, part by part: `mkdir <dir>` for a folder not on disk, `create <path>` for
-a file not there, and `replace <path>` for a manual file (AGENTS.md, CLAUDE.md, `.agents/rules/**`) whose bytes differ;
+a file not there, and `replace <path>` for a manual file (AGENTS.md, CLAUDE.md, `.agents/rules/**`), or `.pinax-synced`, whose bytes differ;
 then `remove <path>` for each file under `.agents/rules/` the template lacks; then `clear    pinax.toml (<names>, no
 setting)`, the names it holds of `ui` (D-039) and `tasks.timeout_seconds`: each table's header, everything down to its last key and the blank
 lines right after, or the line of a dotted name or a lone key alone, every other byte kept, in the sync's commit; a pinax.toml that is not
@@ -327,7 +332,10 @@ once there. local.toml is never written: for each cleared name this store's tabl
 line `delete by hand: <path>: <what>` (after the run when the sync succeeds), `<what>` being `delete [stores."<store as
 written>".<name>] and the `<key>`, … under it` for a table under a header of its own (without the last part when empty),
 else ``delete `<name>` and the `<key>`, … under it from [stores."<store>"]`` (a dotted or inline one; without the middle
-part for a value that is no table). `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
+part for a value that is no table). After it, and last of all, when the plan replaces or removes a file of the manual, both
+forms end with `check against the new manual:` and the owner's own files for agents, `  <path>` each, by path, none there and
+nothing said: PERSONAL.md when it holds more than Pinax put there, `CLAUDE.local.md` and `GEMINI.md`, git ignoring them or not, and what git sees under
+`.claude/` and under `.agents/` but its `rules/`. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
 stamped), each step as `  <action padded to 8> <path or line>` or `  noop     template files all present and current`,
 then `  then: normalize, reindex, untrack newly-ignored, commit`, exit 0, and
 changes nothing. Without it, each refused with exit 1 and nothing written: no commit yet, `pinax: no commit yet: commit
@@ -1052,7 +1060,8 @@ pinax.toml or local.toml is invalid or cannot be read: `config.ok` false, `confi
 pages with frontmatter and their milestones (a page that cannot be read is passed over), the activity clock within this
 machine's `activity.budget_seconds` (0: no limit; a read past it is the degraded clock, `time budget exceeded (<seconds>
 s)`, every page dated by its `created`), the open tasks (`--no-tasks`: skipped, not read), git and the
-crypt state. The token table, in its order, key: class, remedy: version_drift: store, run `pinax sync` · overdue:
+crypt state. The token table, in its order, key: class, remedy: version_drift: store, run `pinax sync` · manual_behind: store,
+run `pinax sync` · pinax_behind: store, bring this machine up to date · overdue:
 workload, re-date it or finish it: pinax day · quiet: workload, touch it or park it: pinax set <page> status planned ·
 goals: workload, give the goal live work or re-plan it: pinax review · unverified: store, check its claims, then pinax
 set <page> verified <today> · inbox: store, process it: /pinax · log_quiet: store, log what moved: pinax log · log_size:
@@ -1180,8 +1189,8 @@ active series and each planned page; `Every week`, the cadence in words, else `M
 `Review of <name>`), and work due (`Due`, a goal's `Goal`, an undone milestone's `Milestone`, a task's `Task`), which may be in
 `Also open` too; while meetings are off it holds no meeting and no review. `How much you carry`: each limit `In focus`,
 `Active` or `Tracking`, `<count> of <max>`, past it `<n> over` in amber, with a bar. `About your store`, only when the
-day raises a token about a source, and no other: `tasks`, `tasks_unmatched`, `hooks`, `behind`, `ahead`, `encryption`
-and `clock`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+day raises a token about a source or about the store's manual, and no other: `tasks`, `tasks_unmatched`, `hooks`, `behind`,
+`ahead`, `encryption`, `clock`, `manual_behind` and `pinax_behind`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
 
 The page says no balance line, no `Over your limit` on a row and no next milestone on a row; `pinax day` does.
 
@@ -1762,7 +1771,9 @@ plain store: `store is not encrypted (plain)`; an unlocked one's findings joined
 `: an attribute source G5 refuses, its G5 message, remedy `remove the source (pinax check names it)`; `<file> is not the
 fixed bytes pinax writes` for .gitattributes and .gitignore, `run `pinax sync``; `<n> working file(s) still ciphertext:
 <first 3, joined by `, `>`, `run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v23 — run pinax
-sync` (never for a plain store) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose
+sync` (never for a plain store) · manual_behind `the store's manual is not this Pinax's — run pinax sync` (a file of the manual
+differs from this Pinax's or is missing, or one under `.agents/rules/` is not of it) or, in its place, pinax_behind `the store was
+synced by a newer Pinax — bring this machine up to date` (see Sync; neither for a plain store, nor beside version_drift) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose
 hooks git would not run) · config `pinax.toml|local.toml invalid (<n> error(s)) — run pinax config --check` (pinax.toml
 when it has any), or `<why> — run pinax check` when a file cannot be read at all · unverified `<n> never verified` (live
 work with no `verified`, `verify.grace_days` old or of no `created`) · inbox `inbox <n> pending (oldest <n>d|age
@@ -1968,8 +1979,9 @@ code span or a generated region) not of the evidence form, `<path>:<line>: evide
 happened, impact>[ — [[page]]][ (from [[person]])]`: <line stripped, quoted>`, errors both. While the store's stamp is
 not the CLI's format, a `kind` or tracked-`progress` error is a warning, `<finding>  [deferred until the store is
 synced]`, after its page's warnings. Output, on stderr: each warning as `warning: …`, then each error as `error: …`,
-then the version note when the store's stamp is not the CLI's format (`note: store is <vN|unstamped>, CLI expects v23 —
-<remedy>`, the remedy `rebuild this machine` for a store newer than the CLI and ``run `pinax sync` `` otherwise; never
+then one note at most: when the store's stamp is not the CLI's format, `note: store is <vN|unstamped>, CLI expects v23 —
+<remedy>`, the remedy `rebuild this machine` for a store newer than the CLI and ``run `pinax sync` `` otherwise; else, when
+health's manual_behind or pinax_behind holds, `note: <its detail>` (never
 an error, never counted by `--strict`, absent when a locked or plain store stops the check), then `pinax check: <n>
 error(s)` when it fails; nothing when it passes. `--strict` counts the warnings as errors. Exit 0 or 1 (the Gate's
 verdict).
@@ -2018,7 +2030,7 @@ against HEAD's, both decrypted, line by line (every line of a page HEAD lacks): 
 changes no verdict, while a `diff.git-crypt.textconv` that is not an absolute, executable program given the verb `diff`
 (a missing program among them) still makes the store Locked, which G1 refuses before any read. A read of the staged tree
 that fails is one error, `cannot read the staged tree: <why>` (`<path>: does not decrypt (…)`), never an empty answer.
-The version note is the index's stamp's. `<store>` is the store's path, quoted for a POSIX shell. While meetings are on,
+The note is the index's: its stamp's, its manual's and its `.pinax-synced`'s. `<store>` is the store's path, quoted for a POSIX shell. While meetings are on,
 the store's pass ends with N1 on each page the commit touches (each path the index holds as HEAD does not: a new path, a
 file moved whole, another object or another type), worded as on the working tree, then, when there is a HEAD (an empty
 one too; none before the first commit), N2: `<sensitive paths> and <person paths> are staged in one commit — commit them
@@ -2135,7 +2147,8 @@ the pages the commit writes and, on the store's pass, the claims the index holds
 ### Tools
 Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC, PINAX_HERDR for `herdr-app`, PINAX_SYSTEMCTL, PINAX_LAUNCHCTL; empty
 means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_GITCRYPT`,
-`PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git,
+`PINAX_BAKED_GPG`… read at compile time, as `PINAX_SOURCE_DATE` is, when the source was last changed, `<YYYY-MM-DD>T<HH:MM:SS>Z`, which
+the Nix package and a release are given, and which `scripts/dev` sets to `2026-01-01T00:00:00Z`, so every build of its own has that one; none in any other build; the Nix package compiles in its git,
 git-crypt and gpg, each as nixpkgs has it; never hc nor herdr's, which must be the person's own, that their terminals and their window reach, nor systemd's or launchd's, which are the system's) > PATH. git, git-crypt or gpg looked for on PATH and not there is missing, and what
 needs it is refused, exit 1, by `pinax: <program> is not on this machine: install the package <package>`, the package being
 `git`, `git-crypt` or `gnupg`, as the system's package manager names it; `check` gives it as its error. One a variable names or
@@ -2291,7 +2304,7 @@ The timer runs `pinax notify --show`. The flake's Home Manager module (`homeMana
 options under `programs.pinax`: `enable`, `package`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
 `antigravity.enable`; and, deprecated, `claudeCode.sessionStart`) installs the package
 (its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and the git-crypt it bakes in; on every switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
-~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the reminders' timer `pinax-health`, as `pinax setup` starts
+~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); at the end of every switch, health's manual_behind line for `~/pinax` when it is raised, and nothing else of it; the reminders' timer `pinax-health`, as `pinax setup` starts
 it but for its mark, its own Pinax and, when `notify.sender` (a list, empty by default) is not empty, `--` and that command after `notify --show`; and for each agent the folder `pinax setup` writes, the same files but for its own mark, and its own Pinax
 in the hook.
 An option of the module, or a file it links, is deprecated before it goes: it still works, and warns who reads it. `claudeCode.sessionStart` (since D-078) gives the SessionStart entry for `~/.claude/settings.json`

@@ -64,6 +64,20 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn started_by(&self, args: &[&str]) -> (Run, Vec<String>) {
+        let said = self.real().join("started");
+        let (to, pinax) = (said.display().to_string(), bin().display().to_string());
+        let watch =
+            ["-f", "-qq", "-s", "4096", "--decode-pids=comm", "-e", "trace=execve", "-e", "status=successful", "-o"];
+        let argv: Vec<&str> = watch.into_iter().chain([to.as_str(), &pinax]).chain(args.iter().copied()).collect();
+        let run = self.runner("strace").run(&argv);
+        let told = fs::read_to_string(&said).set_up("what strace saw started");
+        fs::remove_file(&said).set_up("what strace saw, read");
+        let started = told.lines().filter_map(|line| line.split_once("<pinax> execve(")).map(|(_, it)| it.to_owned());
+        (run, started.collect())
+    }
+
+    #[track_caller]
     pub fn kept_for_a_search(&self) -> BTreeMap<PathBuf, Vec<u8>> {
         let folder = self.store().join(".git/pinax");
         if !folder.exists() {

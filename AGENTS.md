@@ -192,7 +192,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `browser*` and `site*` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
   what a story's gate runs, whose whole suites are CI's (D-069).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
-  `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one
+  `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package, before its date is written in, the same store path, one
   that differs by a crate's source or `flake.lock` another).
 - `scripts/dev mac-paths`: `scripts/mac-paths` alone, what of a done check's `--nix` CI does not run, which `send` runs beside
   the reviewers.
@@ -387,7 +387,7 @@ which a machine that installs Pinax may read too. Nix trusts only the public key
 writes it, after a merge or at the hour, never a pull request's run (the package jobs and the Mac's job, naming the
 environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed
 job. macOS's package is built by `.github/workflows/mac-package.yml`, which nothing waits for: after each merge and once
-an hour a Linux job asks Nix for its store path at `main`'s tip (`scripts/mac-wanted.mjs`), and a Mac is asked for only
+an hour a Linux job asks Nix for its store path at `main`'s tip (`scripts/mac-wanted.mjs`), the path it has before the date of its source is written into it (D-091, `nix/package.nix`), and a Mac is asked for only
 when the cache does not hold that path or gives no clear answer.
 The jobs that build a release download node's release archive from nodejs.org, as CI's jobs without Nix do, and these, on macOS, hc's from releases.herdr.dev and
 GNU bash's release and its patches from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the

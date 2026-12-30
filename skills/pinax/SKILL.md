@@ -261,8 +261,15 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
    `reindex`, untrack newly-ignored files — as one mechanical commit. It never
    writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
-   refuses a dirty tree (commit first), a plain store, and a store below v23.
-2. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
+   refuses a dirty tree (commit first), a plain store, a store below v23, and one that a newer
+   Pinax synced: then this machine's Pinax is brought up to date first.
+2. **Read what the owner wrote for agents against the new manual.** When the manual changed, the sync ends with
+   `check against the new manual:` and those files. When the owner says that they synced already, this one names none: take
+   `PERSONAL.md`, `CLAUDE.local.md`, `GEMINI.md`, and what is under `.claude/` and `.agents/` but `rules/`. Read each against `AGENTS.md` and its topics as they are now.
+   A line **conflicts** when following it has an agent skip, replace or go around what the manual says. A line that
+   asks for more, or is about what the manual leaves open, is the owner's: leave it. Tell the owner each conflict: its
+   file and line, what the manual says, and the words you propose. Change nothing before the owner agrees.
+3. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
    `pinax encrypt --unlock` and `pinax hooks --install` install them), then report a summary and append it to `log.md`. The
    store auto-pushes, so rollback of a bad step undoes its commit, never a force-push:
    `git -C <store> revert --no-commit <sha>`, then `pinax commit --checked <the paths it changed>`. A plain

@@ -3,25 +3,21 @@ use std::io::Write;
 use pinax_commits::hooks::require;
 use pinax_commits::reindex_staged::reindex_staged;
 use pinax_commits::writeset;
-use pinax_config::registry::KeysTable;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
 use pinax_fs::store::is_dir;
-use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_lifecycle::init::files;
 use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
-use pinax_lifecycle::sync_plan::{Plan, gap};
+use pinax_lifecycle::sync_plan::{Plan, gap, refuse_newer};
 use pinax_lifecycle::version::store_version;
 use pinax_pages::normalize::{Target, normalize};
 use pinax_pages::ports::PageUniverse;
 
 use super::check::judged;
 use super::hook::sends;
-use super::{Context, Ran, Stop, activity, generated_files, unreadable};
-use crate::args::VerbsTable;
+use super::{Context, Ran, Stop, activity, generated_files, template, unreadable};
 
 #[derive(Debug, clap::Args)]
 pub struct SyncArgs {
@@ -51,14 +47,15 @@ impl PageUniverse for Listed {
 pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     cx.repository()?;
     let gap = gap(&store_version(cx.files))?;
-    let template = files(&[&KeysTable, &VerbsTable])
-        .map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
+    refuse_newer(cx.files)?;
     let is_dir = |dir: &RelPath| is_dir(&cx.store.join(dir.as_str()));
     let present = cx.universe.files();
-    let plan = Plan::make(gap, template, cx.files, &present, &is_dir);
+    let plan = Plan::make(gap, template()?, cx.files, &present, &is_dir);
+    let to_check = plan.to_check(cx.files, &present);
     if args.dry_run {
         write!(out, "{}", plan.dry_run())?;
         by_hand(cx, out)?;
+        write!(out, "{to_check}")?;
         return Ok(0);
     }
     let generated = generated_files(cx);
@@ -83,6 +80,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     match sync(&plan, &store, cx.git, &owners, out, err) {
         Ok(synced) => {
             by_hand(cx, out)?;
+            write!(out, "{to_check}")?;
             Ok(synced.exit_status())
         }
         Err(Stopped::Refused(refusal)) => Err(Stop::Refused(refusal)),

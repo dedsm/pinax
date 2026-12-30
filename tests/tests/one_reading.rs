@@ -1,4 +1,5 @@
 use pinax_spec::prepared::finished;
+use pinax_spec::store::MANUAL_BEHIND;
 use pinax_spec::{
     Sandbox, WORKSPACES, bucket, evidence_page, fm, is_as_git_ignores_or_filters, meeting_with, path_of_meeting,
     review_page, series_page,
@@ -374,4 +375,49 @@ fn ac209a_a_link_to_a_page_of_the_store_is_no_page_of_its_own() {
     let before = read();
     std::os::unix::fs::symlink(s.store().join("projects/p.md"), s.store().join("projects/again.md")).expect("a link");
     assert_eq!(read(), before);
+}
+
+fn manual_of(s: &Sandbox) -> Vec<String> {
+    let rules = std::fs::read_dir(s.store().join(".agents/rules")).expect("the manual's topics");
+    let topics = rules.map(|file| format!(".agents/rules/{}", file.expect("a topic").file_name().to_string_lossy()));
+    [".pinax-synced", "AGENTS.md", "CLAUDE.md"].map(str::to_owned).into_iter().chain(topics).collect()
+}
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which tells what a run opens, is Linux's alone")]
+fn ac227g_the_manual_is_read_once_to_say_whether_it_is_behind() {
+    let s = unlocked_store();
+    s.synced_by("0.0.1", "2026-01-01T00:00:00Z");
+    let manual = manual_of(&s);
+    assert!(manual.len() > 10, "{manual:?}");
+    for args in [&["health", "--no-fetch"][..], &["day"], &["check"], &["sync", "--dry-run"]] {
+        let watched = s.opened_in_the_store(args, "");
+        for file in &manual {
+            assert_eq!(watched.files.get(file), Some(&1), "{args:?}: {file}");
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which tells what a run starts, is Linux's alone")]
+fn ac227g_no_program_is_started_to_say_whether_the_manual_is_behind() {
+    let s = unlocked_store();
+    s.write("AGENTS.md", "# An older manual\n");
+    s.git(&["add", "AGENTS.md"]).set_up();
+    let stamped = |version: &str, args: &[&str]| {
+        s.write(".pinax-version", &format!("{version}\n"));
+        let unchecked = ["-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "store: 1 file"];
+        s.git(&[&unchecked[..], &["--", ".pinax-version"]].concat()).set_up();
+        s.pinax(args);
+        s.started_by(args)
+    };
+    for args in [&["health", "--no-fetch"][..], &["day", "--json"], &["check"], &["check", "--staged"]] {
+        let (run, asked) = stamped("23", args);
+        let said = format!("{}{}", run.stdout, run.stderr);
+        assert!(said.contains(MANUAL_BEHIND) || said.contains("\"manual_behind\""), "{args:?}: {said}");
+        let of_the_manual: Vec<_> = asked.iter().filter(|started| started.contains("AGENTS.md")).collect();
+        assert!(of_the_manual.is_empty(), "{args:?}: {of_the_manual:?}");
+        let (_, unasked) = stamped("22", args);
+        assert!(!asked.is_empty() && asked.len() == unasked.len(), "{args:?}:\n{asked:#?}\n{unasked:#?}");
+    }
 }

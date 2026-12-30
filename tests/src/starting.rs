@@ -43,7 +43,7 @@ impl Sandbox {
 
     // D-042
     #[track_caller]
-    fn built(&self, kind: &str, runs: Runs, build: fn(&Sandbox)) -> PathBuf {
+    pub(crate) fn built(&self, kind: &str, runs: Runs, build: fn(&Sandbox)) -> PathBuf {
         let mut name = kind.replace(' ', "-");
         if runs == Runs::Pinax {
             name.push('@');

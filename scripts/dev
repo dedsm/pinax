@@ -790,6 +790,9 @@ case $1 in
         ;;
     __inside)
         shift
+        # A build here has no date of its own, which would compile it again at each commit: the tests write the stores of
+        # an older and of a newer Pinax around this one.
+        export PINAX_SOURCE_DATE=2026-01-01T00:00:00Z
         case $1 in
             conform) shift; "scripts/check.d/$1" "${@:2}" ;;
             test) shift; inside_test "$@" ;;

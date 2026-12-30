@@ -1,5 +1,6 @@
 use std::fs;
 
+use pinax_spec::store::{MANUAL_BEHIND, NEWER, PINAX_BEHIND, VERSION};
 use pinax_spec::workload::{DAY, clean_store, page, project};
 use pinax_spec::{BRAIN_PERSONAL, CRYPT_HEADER, Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
@@ -869,4 +870,90 @@ fn ac156f_a_change_of_a_task_not_sent_is_told_with_how_to_send_it() {
     s.shell(&way, &[]).ok();
     let left = token(&doc(&s, &[]), "ahead").expect("the store's own commit");
     assert_eq!(left["detail"], "1 unpushed commit(s)");
+}
+
+type Change = (&'static str, fn(&Sandbox));
+
+const MANUAL_CHANGES: [Change; 4] = [
+    ("a file that differs", |s| s.write("AGENTS.md", "# An older manual\n")),
+    ("a topic that differs", |s| s.write(".agents/rules/goals.md", "# An older topic\n")),
+    ("a file that is missing", |s| fs::remove_file(s.store().join(".agents/rules/schema.md")).expect("removed")),
+    ("a file Pinax no longer has", |s| s.write(".agents/rules/retired.md", "# A topic of old\n")),
+];
+
+#[test]
+fn ac227a_a_manual_that_is_not_this_pinax_s_is_one_token_until_a_sync() {
+    for (why, change) in MANUAL_CHANGES {
+        let s = Sandbox::new().at(NOW);
+        s.committed_store();
+        assert!(!keys(&doc(&s, &[])).contains(&"manual_behind".to_owned()), "{why}: a new store");
+        change(&s);
+        s.git(&["add", "-A"]).set_up();
+        s.commit_past_hooks("store: 1 file");
+        let run = health(&s, &["--no-fetch", "--class", "store"]).code(1);
+        assert_eq!(run.stdout, format!("{MANUAL_BEHIND}\n"), "{why}");
+        let hook = health(&s, &["--no-fetch", "--hook"]).code(1);
+        assert_eq!(hook.stdout.lines().filter(|line| *line == MANUAL_BEHIND).count(), 1, "{why}: {}", hook.stdout);
+        let told = token(&doc(&s, &[]), "manual_behind").expect("the token");
+        assert_eq!((&told["class"], &told["count"]), (&json!("store"), &json!(1)), "{why}");
+        assert_eq!((&told["detail"], &told["remedy"]), (&json!(MANUAL_BEHIND), &json!("run `pinax sync`")), "{why}");
+        s.pinax(&["sync"]).ok();
+        assert_eq!(health(&s, &["--no-fetch", "--class", "store"]).ok().stdout, "", "{why}: once synced");
+    }
+}
+
+#[test]
+fn ac227a_every_change_of_the_manual_together_is_one_token_in_its_place_among_the_others() {
+    let s = clean();
+    for (_, change) in MANUAL_CHANGES {
+        change(&s);
+    }
+    overdue(&s);
+    s.write("projects/l.md", &format!("{}see [[nope]]\n", project("L", &[])));
+    let d = doc(&s, &[]);
+    assert_eq!(keys(&d), ["manual_behind", "overdue", "links"]);
+    assert_eq!(token(&d, "manual_behind").expect("the token")["count"], 1);
+    let said = health(&s, &["--no-fetch"]).code(1).stdout;
+    assert_eq!(said.lines().filter(|line| line.contains("manual")).collect::<Vec<_>>(), [MANUAL_BEHIND], "{said}");
+    assert_eq!(said.lines().next(), Some(MANUAL_BEHIND), "{said}");
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    assert_eq!(keys(&doc(&s, &[])), ["pinax_behind", "overdue", "links"]);
+}
+
+#[test]
+fn ac227a_a_store_behind_in_its_format_or_plain_has_its_own_token_alone() {
+    let s = clean();
+    s.write("AGENTS.md", "# An older manual\n");
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["manual_behind"]);
+    s.write(".pinax-version", "22\n");
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["version_drift"]);
+    s.synced_by("99.0.0", "2999-01-01T00:00:00Z");
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["version_drift"]);
+    let plain = Sandbox::new().at(NOW);
+    plain.git_init();
+    plain.write(".pinax-version", "23\n");
+    plain.write("index.md", "# Index\n");
+    plain.commit_on("2026-12-01", "store");
+    let told = keys(&doc(&plain, &["--class", "store"]));
+    assert!(told.contains(&"encryption".to_owned()) && !told.contains(&"manual_behind".to_owned()), "{told:?}");
+}
+
+#[test]
+fn ac227c_a_store_synced_by_a_newer_pinax_asks_for_this_machine_to_be_brought_up_to_date() {
+    let s = clean();
+    for manual in ["as this Pinax has it", "of the newer Pinax"] {
+        for (version, source) in NEWER {
+            s.synced_by(version, source);
+            let d = doc(&s, &["--class", "store"]);
+            assert_eq!(keys(&d), ["pinax_behind"], "{version} of {source}, its manual {manual}");
+            let told = token(&d, "pinax_behind").expect("the token");
+            assert_eq!(told["detail"], PINAX_BEHIND);
+            assert_eq!(told["remedy"], "bring this machine up to date");
+        }
+        s.write("AGENTS.md", "# The manual of a newer Pinax\n");
+    }
+    for (version, source) in [("0.0.1", "2999-01-01T00:00:00Z"), (VERSION, "2020-01-01T00:00:00Z")] {
+        s.synced_by(version, source);
+        assert_eq!(keys(&doc(&s, &["--class", "store"])), ["manual_behind"], "{version} of {source} is older");
+    }
 }

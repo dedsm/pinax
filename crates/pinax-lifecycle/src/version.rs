@@ -1,10 +1,15 @@
-use std::cmp::Reverse;
+use std::cmp::{Ordering, Reverse};
 use std::fmt;
 use std::sync::LazyLock;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use regex::Regex;
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use toml::value::Datetime;
+
+use crate::manual;
 
 pub const CLI_VERSION: i64 = 23;
 
@@ -104,6 +109,85 @@ impl fmt::Display for VersionReport {
     }
 }
 
+pub const SYNCED: RelPath = RelPath::from_static(".pinax-synced");
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Build {
+    pub version: Version,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Datetime>,
+}
+
+impl Build {
+    pub fn running() -> Build {
+        Build {
+            version: env!("CARGO_PKG_VERSION").parse().expect("a package's version is a version"),
+            source: option_env!("PINAX_SOURCE_DATE").map(|date| date.parse().expect("PINAX_SOURCE_DATE is a date")),
+        }
+    }
+
+    pub fn that_synced(files: &dyn StoreFiles) -> Option<Build> {
+        files.read_text(&SYNCED).ok().and_then(|text| toml::from_str(&text).ok())
+    }
+
+    pub fn is_newer_than(&self, other: &Build) -> bool {
+        match self.version.cmp_precedence(&other.version) {
+            Ordering::Equal => matches!((&self.source, &other.source), (Some(ours), Some(theirs)) if ours > theirs),
+            order => order.is_gt(),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        toml::to_string(self).expect("a version and a date are TOML")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behind {
+    Manual,
+    Pinax,
+}
+
+impl Behind {
+    pub fn remedy(self) -> &'static str {
+        match self {
+            Behind::Manual => "run `pinax sync`",
+            Behind::Pinax => "bring this machine up to date",
+        }
+    }
+}
+
+impl fmt::Display for Behind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let what = match self {
+            Behind::Manual => "the store's manual is not this Pinax's",
+            Behind::Pinax => "the store was synced by a newer Pinax",
+        };
+        write!(f, "{what} — {}", self.remedy().replace('`', ""))
+    }
+}
+
+pub fn is_synced_by_newer(files: &dyn StoreFiles, running: &Build) -> bool {
+    Build::that_synced(files).is_some_and(|synced| synced.is_newer_than(running))
+}
+
+pub fn behind(
+    template: &[(RelPath, Vec<u8>)],
+    running: &Build,
+    files: &dyn StoreFiles,
+    present: &[RelPath],
+) -> Option<Behind> {
+    if !VersionReport::read(files).current() {
+        return None;
+    }
+    if is_synced_by_newer(files, running) {
+        return Some(Behind::Pinax);
+    }
+    let is_kept = |(path, want): &(RelPath, Vec<u8>)| !manual::is_manual(path) || manual::holds(files, path, want);
+    let is_whole = template.iter().all(is_kept) && manual::retired(template, present).is_empty();
+    (!is_whole).then_some(Behind::Manual)
+}
+
 #[cfg(test)]
 mod tests {
     use pinax_kernel::store::{CRYPT_HEADER, MemoryStore};
@@ -177,6 +261,44 @@ mod tests {
         assert_eq!(store_version(&MemoryStore::new()), StoreVersion::Unstamped);
         let unreadable = MemoryStore::new().with_unreadable(STAMP, "Is a directory");
         assert_eq!(store_version(&unreadable), StoreVersion::Unstamped);
+    }
+
+    fn build(version: &str, source: Option<&str>) -> Build {
+        Build { version: version.parse().expect("a version"), source: source.map(|s| s.parse().expect("a date")) }
+    }
+
+    #[test]
+    fn of_two_pinaxes_the_newer_has_the_greater_version_then_the_later_source() {
+        let (early, late) = (Some("2026-12-30T09:59:59Z"), Some("2026-12-30T10:00:00Z"));
+        for (ours, theirs, is_newer) in [
+            (build("0.10.0", early), build("0.9.9", late), true),
+            (build("0.9.9", late), build("0.10.0", early), false),
+            (build("0.5.0", early), build("0.5.0-rc.1", late), true),
+            (build("0.5.0", late), build("0.5.0", early), true),
+            (build("0.5.0", early), build("0.5.0", early), false),
+            (build("0.5.0", late), build("0.5.0", None), false),
+            (build("0.5.0", None), build("0.5.0", late), false),
+            (build("0.5.1", None), build("0.5.0", late), true),
+        ] {
+            assert_eq!(ours.is_newer_than(&theirs), is_newer, "{ours:?} and {theirs:?}");
+        }
+    }
+
+    #[test]
+    fn a_record_is_read_as_it_was_written_and_one_that_cannot_be_is_none() {
+        let read = |text: &str| Build::that_synced(&MemoryStore::new().with(SYNCED, text));
+        for (kept, text) in [
+            (build("0.5.0", None), "version = \"0.5.0\"\n"),
+            (build("0.5.0", Some("2026-12-30T10:00:00Z")), "version = \"0.5.0\"\nsource = 2026-12-30T10:00:00Z\n"),
+        ] {
+            assert_eq!(kept.text(), text);
+            assert_eq!(read(text), Some(kept));
+        }
+        for text in ["", "0.5.0", "version = 5", "version = \"five\"", "source = 2026-12-30T10:00:00Z"] {
+            assert_eq!(read(text), None, "{text:?}");
+        }
+        assert_eq!(Build::that_synced(&MemoryStore::new()), None);
+        assert_eq!(read(&Build::running().text()), Some(Build::running()));
     }
 
     #[test]

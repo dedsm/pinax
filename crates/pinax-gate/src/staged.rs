@@ -78,13 +78,14 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn read(tree: &dyn StagedTree) -> Result<Snapshot, StagedTreeError> {
+    pub fn read(tree: &dyn StagedTree, besides: &[RelPath]) -> Result<Snapshot, StagedTreeError> {
         let listed = tree.listed()?;
         let written: Vec<RelPath> =
             tree.changed(Change::Written, None)?.into_iter().filter(|p| p.as_str().ends_with(".md")).collect();
         let mut wanted: BTreeSet<RelPath> = validate::pages(&listed).into_iter().collect();
         wanted.extend(EXTRA_SOURCES);
         wanted.insert(STORE_FILE);
+        wanted.extend(besides.iter().cloned());
         wanted.extend(written.iter().cloned());
         let wanted: Vec<RelPath> = wanted.into_iter().collect();
         let texts = tree.texts(&wanted)?;
@@ -308,7 +309,7 @@ mod tests {
     }
 
     fn verdict(tree: &Memory) -> Verdict {
-        let snapshot = Snapshot::read(tree).expect("a snapshot");
+        let snapshot = Snapshot::read(tree, &[]).expect("a snapshot");
         let files = pinax_kernel::store::MemoryStore::new();
         let staged = Staged {
             state: &CryptState::Off,
@@ -366,7 +367,8 @@ mod tests {
             tree.index.insert(path(at), now.to_owned());
         }
         tree.undecodable.push(path("raw/e/.gitkeep"));
-        let refused = Snapshot::read(&tree).expect("a copy that cannot be read is no failed snapshot").raw_modified;
+        let refused =
+            Snapshot::read(&tree, &[]).expect("a copy that cannot be read is no failed snapshot").raw_modified;
         let want = ["raw/a/.gitkeep", "raw/b/.gitkeep", "raw/c.gitkeep", "raw/d.md", "raw/e/.gitkeep"];
         assert_eq!(refused, want.map(path));
     }
@@ -382,7 +384,7 @@ mod tests {
         assert!(errors[0].starts_with("raw/a.md: raw/ is immutable"), "{errors:?}");
         assert!(errors[0].contains("(git -C /s restore --staged --worktree raw/a.md)"), "{errors:?}");
         tree.fail = Some("git diff: boom");
-        let error = Snapshot::read(&tree).expect_err("no snapshot");
+        let error = Snapshot::read(&tree, &[]).expect_err("no snapshot");
         let v = unreadable(&CryptState::Off, &error, &["store v99 is newer".to_owned()]);
         assert_eq!(said(v.errors()), ["cannot read the staged tree: git diff: boom", "store v99 is newer"]);
     }
