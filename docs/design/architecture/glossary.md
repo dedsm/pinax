@@ -102,7 +102,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   briefing (Attention), not a perf review.
 - **version stamp / skew** — .pinax-version; store version ≠ cli version. [Lifecycle]
 - **manual** — AGENTS.md, CLAUDE.md, .agents/rules/** shipped into the store. [Lifecycle]
-- **synced by** — .pinax-synced: which Pinax synced the store last, by its version and its source's date. [Lifecycle]
+- **synced by** — .pinax-synced: which Pinax synced the store last, by its version and its source's date, and what is new that it was told. [Lifecycle]
+- **note** — changelog.d/: one change for who uses Pinax, in their words, with how to get or try it; news is what a store was not told. [Documentation, Lifecycle]
 - **sync** — brings a store's mechanical files up to the CLI's templates. Clash: not git sync. [Lifecycle]
 - **adopted history** — the commits a store made before it was Pinax's, by the program it came from (see "What an
   adopted history holds"). [Kernel, Encryption, Lifecycle]
@@ -162,7 +163,7 @@ holds:
 | Path | What |
 |---|---|
 | `.pinax-version` | the stamp: `23` and a newline |
-| `.pinax-synced` | which Pinax synced the store last, or made it, as TOML: `version`, its release, and `source`, when the source it was built from was last changed, a date and time in UTC (left out by a build that was given none) (see Sync) |
+| `.pinax-synced` | which Pinax synced the store last, or made it, as TOML: `version`, its release, and `source`, when the source it was built from was last changed, a date and time in UTC (left out by a build that was given none); and `told`, the names of the notes of what is new that this store was told, sorted (none in a record of before it) (see Sync) |
 | `pinax.toml` | the store's configuration (see Configuration) |
 | `goals/`, `projects/`, `areas/`, `resources/`, `mocs/`, `archive/` | the buckets: pages, one markdown file each, named by its slug. A goal's bucket is `goals`, an initiative's and a project's `projects`, an area's `areas`, a resource's `resources`, a moc's `mocs`; a finished page of any kind may move to `archive` |
 | `raw/` | what was kept as it came: `<YYYY-MM-DD>-<slug>.md` files and any other, never changed once committed |
@@ -335,7 +336,14 @@ else ``delete `<name>` and the `<key>`, … under it from [stores."<store>"]`` (
 part for a value that is no table). After it, and last of all, when the plan replaces or removes a file of the manual, both
 forms end with `check against the new manual:` and the owner's own files for agents, `  <path>` each, by path, none there and
 nothing said: PERSONAL.md when it holds more than Pinax put there, `CLAUDE.local.md` and `GEMINI.md`, git ignoring them or not, and what git sees under
-`.claude/` and under `.agents/` but its `rules/`. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
+`.claude/` and under `.agents/` but its `rules/`. Then, at the very end, both forms tell what is new, when something is:
+`New in Pinax since the last sync:`, and each note (`changelog.d/`, built into Pinax) of the kinds `new` and `changed` that
+`.pinax-synced` does not name in `told`, as `- <its first line>` and, under it, `  Get it: <how>` or `  Try it: <how>` when the note has a line for
+who runs this Pinax: `Get it: `, or `Get it with Nix: ` when Nix built it and `Get it without Nix: ` when not, and the same of `Try it`. A record with no
+`told` (none, or one of an older Pinax) is told the notes of no release yet and those of the running version alone. Newest first: those of no
+release yet, then each release's, the greatest version first; within one, by the story's number, the greatest first, `new` before
+`changed`. The sync that tells them writes the names of every note this Pinax holds of the two kinds into `told`, in its
+commit; one that is refused, and `--dry-run`, write none. A new store has them all as told. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
 stamped), each step as `  <action padded to 8> <path or line>` or `  noop     template files all present and current`,
 then `  then: normalize, reindex, untrack newly-ignored, commit`, exit 0, and
 changes nothing. Without it, each refused with exit 1 and nothing written: no commit yet, `pinax: no commit yet: commit
@@ -1061,7 +1069,7 @@ pages with frontmatter and their milestones (a page that cannot be read is passe
 machine's `activity.budget_seconds` (0: no limit; a read past it is the degraded clock, `time budget exceeded (<seconds>
 s)`, every page dated by its `created`), the open tasks (`--no-tasks`: skipped, not read), git and the
 crypt state. The token table, in its order, key: class, remedy: version_drift: store, run `pinax sync` · manual_behind: store,
-run `pinax sync` · pinax_behind: store, bring this machine up to date · overdue:
+run `pinax sync` · pinax_behind: store, bring this machine up to date · news: store, run `pinax sync` · overdue:
 workload, re-date it or finish it: pinax day · quiet: workload, touch it or park it: pinax set <page> status planned ·
 goals: workload, give the goal live work or re-plan it: pinax review · unverified: store, check its claims, then pinax
 set <page> verified <today> · inbox: store, process it: /pinax · log_quiet: store, log what moved: pinax log · log_size:
@@ -1189,8 +1197,8 @@ active series and each planned page; `Every week`, the cadence in words, else `M
 `Review of <name>`), and work due (`Due`, a goal's `Goal`, an undone milestone's `Milestone`, a task's `Task`), which may be in
 `Also open` too; while meetings are off it holds no meeting and no review. `How much you carry`: each limit `In focus`,
 `Active` or `Tracking`, `<count> of <max>`, past it `<n> over` in amber, with a bar. `About your store`, only when the
-day raises a token about a source or about the store's manual, and no other: `tasks`, `tasks_unmatched`, `hooks`, `behind`,
-`ahead`, `encryption`, `clock`, `manual_behind` and `pinax_behind`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+day raises a token about a source, about the store's manual or about what is new, and no other: `tasks`, `tasks_unmatched`, `hooks`, `behind`,
+`ahead`, `encryption`, `clock`, `manual_behind`, `pinax_behind` and `news`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
 
 The page says no balance line, no `Over your limit` on a row and no next milestone on a row; `pinax day` does.
 
@@ -1778,7 +1786,8 @@ fixed bytes pinax writes` for .gitattributes and .gitignore, `run `pinax sync``;
 <first 3, joined by `, `>`, `run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v23 — run pinax
 sync` (never for a plain store) · manual_behind `the store's manual is not this Pinax's — run pinax sync` (a file of the manual
 differs from this Pinax's or is missing, or one under `.agents/rules/` is not of it) or, in its place, pinax_behind `the store was
-synced by a newer Pinax — bring this machine up to date` (see Sync; neither for a plain store, nor beside version_drift) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose
+synced by a newer Pinax — bring this machine up to date` (see Sync; neither for a plain store, nor beside version_drift) · news `<n> new in Pinax — run pinax sync`, `<n>` the notes a sync would tell (never for a
+plain store, nor beside version_drift, manual_behind or pinax_behind) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose
 hooks git would not run) · config `pinax.toml|local.toml invalid (<n> error(s)) — run pinax config --check` (pinax.toml
 when it has any), or `<why> — run pinax check` when a file cannot be read at all · unverified `<n> never verified` (live
 work with no `verified`, `verify.grace_days` old or of no `created`) · inbox `inbox <n> pending (oldest <n>d|age

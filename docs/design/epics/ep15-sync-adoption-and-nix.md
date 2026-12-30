@@ -395,7 +395,7 @@ After Pinax is brought up to date, `pinax sync` tells what this store was not to
 - **Size**: S: the notes are there; this carries them to the store and keeps which were told.
 - **Risk**: medium: it widens the check of notes, which every story passes, and what a release's text is made from.
 - **Agreed**: 2026-12-30, D-091 (point 5)
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST227
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/health.rs tests/tests/asks_day.rs tests/tests/notes.rs tests/tests/skill.rs` passes, then `scripts/dev check --nix`

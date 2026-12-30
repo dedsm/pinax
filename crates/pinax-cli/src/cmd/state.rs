@@ -22,6 +22,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
 use pinax_lifecycle::manual::untouched_personal;
+use pinax_lifecycle::notes::untold;
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::{characters, texts};
 use pinax_links::generated::{Entry, INDEX};
@@ -283,6 +284,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
     let behind = cx.behind();
+    let untold = untold(whole.files).len();
     let unlocked = *of.crypt == CryptState::Unlocked;
     let attribute_sources = if unlocked {
         attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)
@@ -325,6 +327,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     Upkeep {
         version,
         behind,
+        untold,
         attribute_sources,
         fixed_moved,
         ciphertext,

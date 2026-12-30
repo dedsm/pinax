@@ -295,7 +295,7 @@ fn under(reason: Reason, due_soon_in: Option<i64>) -> Under {
 }
 
 fn is_about_the_store(key: Key) -> bool {
-    key.source().is_some() || matches!(key, Key::ManualBehind | Key::PinaxBehind)
+    key.source().is_some() || matches!(key, Key::ManualBehind | Key::PinaxBehind | Key::News)
 }
 
 pub(crate) fn source(token: &Token) -> String {

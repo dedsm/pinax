@@ -137,6 +137,13 @@ pub fn day_of_a_pinax_behind(draw: Draw<'_>) {
     draw(&mut at(&s, web.address(), "About your store"));
 }
 
+pub fn day_of_what_is_new(draw: Draw<'_>) {
+    let s = busy();
+    s.was_told(&[]);
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "About your store"));
+}
+
 pub fn stopped_day(draw: Draw<'_>) {
     let s = busy();
     let web = s.serve(&[]);

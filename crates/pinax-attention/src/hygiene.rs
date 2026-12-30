@@ -4,7 +4,7 @@ use pinax_commits::remote::RemoteState;
 use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_lifecycle::version::{Behind, CLI_VERSION};
+use pinax_lifecycle::version::{Behind, CLI_VERSION, Untold};
 use pinax_tasks::task::TASKS_BRANCH;
 
 use crate::token::{Key, Token};
@@ -44,6 +44,7 @@ pub struct NowPage {
 pub struct Upkeep {
     pub version: Option<i64>,
     pub behind: Option<Behind>,
+    pub untold: usize,
     pub attribute_sources: Vec<String>,
     pub fixed_moved: Vec<RelPath>,
     pub ciphertext: Vec<RelPath>,
@@ -188,6 +189,10 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
             Behind::Pinax => Key::PinaxBehind,
         };
         tokens.push(Token::new(key, 1, behind.to_string()));
+    }
+    let is_current = upkeep.version == Some(CLI_VERSION) && upkeep.behind.is_none();
+    if upkeep.untold > 0 && is_current && *crypt != CryptState::Plain {
+        tokens.push(Token::new(Key::News, upkeep.untold, Untold(upkeep.untold).to_string()));
     }
     if upkeep.hooks_missing {
         tokens.push(hooks_token());

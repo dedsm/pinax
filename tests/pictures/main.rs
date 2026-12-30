@@ -45,6 +45,7 @@ const SCREENS: [(&str, &[State]); 12] = [
             ("hidden-menu", stores::hidden_day_menu),
             ("manual-behind", stores::day_of_a_manual_behind),
             ("pinax-behind", stores::day_of_a_pinax_behind),
+            ("news", stores::day_of_what_is_new),
         ],
     ),
     ("find", &[("lately", stores::find_lately), ("found", stores::find_found), ("none", stores::find_none)]),

@@ -9,6 +9,7 @@ use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
 use pinax_fs::store::is_dir;
 use pinax_kernel::relpath::RelPath;
+use pinax_lifecycle::notes::{news, untold};
 use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
 use pinax_lifecycle::sync_plan::{Plan, gap, refuse_newer};
 use pinax_lifecycle::version::store_version;
@@ -52,10 +53,11 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     let present = cx.universe.files();
     let plan = Plan::make(gap, template()?, cx.files, &present, &is_dir);
     let to_check = plan.to_check(cx.files, &present);
+    let news = news(&untold(cx.files), cx.installed);
     if args.dry_run {
         write!(out, "{}", plan.dry_run())?;
         by_hand(cx, out)?;
-        write!(out, "{to_check}")?;
+        write!(out, "{to_check}{news}")?;
         return Ok(0);
     }
     let generated = generated_files(cx);
@@ -80,7 +82,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     match sync(&plan, &store, cx.git, &owners, out, err) {
         Ok(synced) => {
             by_hand(cx, out)?;
-            write!(out, "{to_check}")?;
+            write!(out, "{to_check}{news}")?;
             Ok(synced.exit_status())
         }
         Err(Stopped::Refused(refusal)) => Err(Stop::Refused(refusal)),

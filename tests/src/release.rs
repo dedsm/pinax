@@ -67,6 +67,11 @@ impl<'s> Release<'s> {
         release
     }
 
+    #[track_caller]
+    pub fn has_changelog(&self, text: &str) {
+        fs::write(self.tree.join("CHANGELOG.md"), text).set_up("the release's changelog");
+    }
+
     fn programs(&self) -> PathBuf {
         self.sandbox.real().join("release-programs")
     }

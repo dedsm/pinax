@@ -25,6 +25,7 @@ use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_lifecycle::notes::Installed;
 use pinax_lifecycle::reminders::Service;
 use pinax_web::sessions::{On, Sessions, Spaces};
 
@@ -295,6 +296,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         config_home: env.config_home.as_deref(),
         zsh_home: env.zsh_home.as_deref(),
         timers: (service, &timers),
+        installed: BAKED_GIT.map_or(Installed::WithoutNix, |_| Installed::WithNix),
         stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,

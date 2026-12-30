@@ -12,7 +12,7 @@ use pinax_kernel::store::StoreWriter;
 use crate::manual::{self, MissingTable};
 use crate::ports::{Place, RepoSetup};
 use crate::stamp;
-use crate::version::{Build, CLI_VERSION, STAMP, SYNCED};
+use crate::version::{CLI_VERSION, STAMP, SYNCED, record};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key<'a> {
@@ -131,7 +131,7 @@ pub fn files(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)>
     files.push((RelPath::from_static(".gitattributes"), GITATTRIBUTES.as_bytes().to_vec()));
     files.push((RelPath::from_static(".gitignore"), GITIGNORE.as_bytes().to_vec()));
     files.push((STORE_FILE, scaffold::text().into_bytes()));
-    files.push((SYNCED, Build::running().text().into_bytes()));
+    files.push((SYNCED, record().into_bytes()));
     Ok(files)
 }
 

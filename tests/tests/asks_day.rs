@@ -3,6 +3,7 @@ use pinax_spec::day_shown::{
     ALSO, COMING, FOCUS, LATE, NOTHING, NOW, OWED, SOON, TIME, TODAY, WAITING, all_groups, coming, dated, grouped,
     list, meets, no_pick, outside, owed, person, quiet, text, token, with_due, with_milestone, worded,
 };
+use pinax_spec::noted::news;
 use pinax_spec::store::{MANUAL_BEHIND, PINAX_BEHIND};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Sandbox, fm, golden, meeting_with, task};
@@ -545,4 +546,17 @@ fn ac227a_a_manual_behind_or_a_pinax_behind_is_told_under_about_your_store() {
     );
     s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
     assert_eq!(asked(&s)["about"], json!({"name": "About your store", "said": [PINAX_BEHIND]}));
+}
+
+#[test]
+fn ac228c_what_is_new_and_not_told_yet_is_said_under_about_your_store() {
+    let s = clean_store(NOW);
+    s.was_told(&news()[2..]);
+    assert_eq!(asked(&s)["about"], json!({"name": "About your store", "said": ["2 new in Pinax — run `pinax sync`"]}));
+    s.write("AGENTS.md", "# An older manual\n");
+    assert_eq!(
+        asked(&s)["about"]["said"],
+        json!([MANUAL_BEHIND.replace("pinax sync", "`pinax sync`")]),
+        "the sync is asked for once"
+    );
 }

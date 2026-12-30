@@ -407,10 +407,11 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "setup", "uninstall", "version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "ports"]
+surface = ["agents", "reminders", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "ports"]
 owns = [
   "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
+  "which notes of what is new a store was told, and in what words a sync tells the others (D-091)",
   "the shipped manual and templates (generated tables from ManualTable contributors)",
   "the agents Pinax is connected to; what each one's folder holds and where, and the mark of who wrote it (skills/, which Home Manager reads too); when `pinax setup` writes one, leaves it or takes it away (D-078)",
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
@@ -420,7 +421,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
+  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
@@ -433,6 +434,7 @@ reads = [
   { context = "pages", surface = ["schema", "fields"] },
   { context = "encryption", surface = ["state", "fixed"] },
   { context = "capture", surface = ["log"] },
+  { context = "docs", surface = ["notes"] },
 ]
 uses = []
 ports = ["RepoSetup", "SyncRepo", "PersonHome", "Timer"]
@@ -947,7 +949,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
+uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "towncrier", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"
@@ -964,6 +966,7 @@ name = "Documentation"
 kind = "tooling"
 pattern = "docs"
 paths = ["docs/**", "README.md", "CHANGELOG.md", "changelog.d/**", "LICENSE", "AGENTS.md", "CLAUDE.md", "tmp/**"]
+surface = ["notes"]
 reads = []
 uses = []
 

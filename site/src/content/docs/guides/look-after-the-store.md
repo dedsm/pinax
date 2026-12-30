@@ -72,6 +72,11 @@ What you wrote there may now go against the manual. Read them, or have your agen
 
 It tells you each line that goes against the manual, and what it would write in its place. It changes nothing before you agree.
 
+Last of all, `pinax sync` says what is new in Pinax since you last ran it, under `New in Pinax since the last sync:`, each thing once, with how to get or
+try it. Until then `pinax health` and the app say how much waits: `2 new in Pinax — run pinax sync`. While the store's manual is behind they say only that,
+since the same sync settles both. If your agent runs the sync, with `/pinax --sync`, it tells you what
+is new and offers to set up what needs it.
+
 If you use the store on two computers, the one with the older Pinax says `the store was synced by a newer Pinax — bring this machine up to date`.
 Install the newer Pinax there too. Until then it leaves the manual as it is. A Pinax from before `.pinax-synced`, 0.5.0 or older, says nothing and puts its older manual
 back when it syncs, so bring that computer up to date before you sync there.

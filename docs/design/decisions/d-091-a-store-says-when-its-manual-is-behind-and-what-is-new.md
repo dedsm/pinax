@@ -34,10 +34,11 @@ and that a sync also tells what is new in Pinax, with how to get it.
 
 What of the map changes. Store lifecycle owns `.pinax-synced`, the order of two Pinaxes, whether the store's manual is
 behind, and which notes a store was told; its part `version` offers the first three to Attention, which reads it already and
-gives the token its place, and the last with them. The sentence and its remedy are Store lifecycle's, since a check and
+gives the token its place, and how many notes wait with them. A new part, `notes`, offers which those are, the text a sync tells them in and
+how one note is read, to the binary alone: its sync, its health and the check of the notes. The sentence and its remedy are Store lifecycle's, since a check and
 a refused sync say them too. Documentation goes on owning the notes and the changelog, and offers the notes by a new surface, `notes`; Store lifecycle
 reads it, and its crate embeds them, as the web server's does the web app's `dist`. Build and verification gives each build the date of its source,
-and its workflow moves the notes. A release's build has the date while it compiles. With Nix a placeholder is compiled in and
+and its workflow moves the notes. The acceptance tests run towncrier too, through that workflow's own steps and the check of the notes. A release's build has the date while it compiles. With Nix a placeholder is compiled in and
 the date is written over it in a last step of its own: the date moves with each commit, and a build given it would compile
 Pinax again at each, on every machine, and find nothing in the binary cache.
 

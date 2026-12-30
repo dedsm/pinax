@@ -26,6 +26,7 @@ pub mod lists_shown;
 mod machine;
 pub mod meeting_open;
 pub mod news;
+pub mod noted;
 mod opened;
 pub mod page_read;
 mod pages;

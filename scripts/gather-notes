@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# scripts/gather-notes <version> <date>
+#     The notes that wait in changelog.d/ gathered for a release, in the checkout it is run from: towncrier writes them into
+#     CHANGELOG.md, and they move, under their names, into the release's folder there, changelog.d/<version>/, from which
+#     `pinax sync` still tells what a store was not told (D-091). What is internal goes. All of it is staged, and stdout is the
+#     change as GitHub's createCommitOnBranch takes it (its fileChanges), which .github/workflows/release-pull-request.yml sends.
+#     Needs towncrier, git and jq.
+set -euo pipefail
+(($# == 2)) || { sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+version=$1 date=$2
+
+# The folder, and the kind the changelog leaves out, as the loop's config names them.
+read -r notes unseen < <(jq -r '.release | "\(.notes) \(.unseen)"' .claude/skills/pinax/loop/config.json)
+git rm -q --ignore-unmatch ":(glob)$notes/*.$unseen.md" ":(glob)$notes/*.$unseen.*.md"
+towncrier build --keep --config .github/towncrier.toml --dir . --version "$version" --date "$date" >&2
+mkdir -p "$notes/$version"
+git ls-files -z ":(glob)$notes/ST*" | while IFS= read -r -d '' note; do git mv "$note" "$notes/$version/"; done
+git add CHANGELOG.md
+
+changed() { git diff --cached --name-only --no-renames --diff-filter="$1"; }
+{
+    changed d | while IFS= read -r path; do
+        jq -n --arg path "$path" --rawfile text "$path" '{ additions: { path: $path, contents: ($text | @base64) } }'
+    done
+    changed D | jq -R '{ deletions: { path: . } }'
+} | jq -s '{ additions: map(.additions // empty), deletions: map(.deletions // empty) }'

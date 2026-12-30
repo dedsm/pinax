@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# check.d: beside the build
-# A change of what a release holds (the loop config's release.holds, D-077) has a note for the changelog, committed since
-# origin/main: towncrier looks for it, by .github/towncrier.toml, and refuses a note of no kind or not named by a story. A
-# change of the notes alone is read for their names too.
-# Usage: scripts/check.d/notes   (since CHECK_SINCE when it is set: scripts/dev check --since <rev>, as CI asks). Run by
-# `scripts/dev check`; alone, scripts/dev conform notes.
+# scripts/check.d/notes [<root>]
+#     A change of what a release holds (the loop config's release.holds, D-077) has a note for the changelog, committed since
+#     origin/main: towncrier looks for it, by .github/towncrier.toml, and refuses a note of no kind or not named by a story.
+#     Then each note, those of the releases gathered among them, is read as `pinax sync` reads it (D-091): a new thing says how to
+#     get or try it, and no such line names a command, an option or a setting Pinax does not have. The options of the Home
+#     Manager module are asked of the module itself (nix/checks.nix). A change of the notes alone is read for all of it too.
+#     Since CHECK_SINCE when it is set: scripts/dev check --since <rev>, as CI asks. Run by `scripts/dev check`, which builds
+#     pinax-reference; alone, after scripts/dev cargo build -p pinax-cli, with scripts/dev conform notes. <root> is the tree
+#     that is read, this one by default.
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "${1:-$here}"
 since=${CHECK_SINCE:-origin/main}
 release=$(node -p 'const r = JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")).release; [r.notes, ...r.holds].join("\n")')
 mapfile -t holds <<<"$release"
@@ -21,5 +25,10 @@ said=$(towncrier check --config .github/towncrier.toml --dir . --compare-with "$
     [[ -z $changed ]] || printf 'notes: what a release holds changed since %s:\n%s\n' "$since" "$changed" >&2
     echo "notes: write $notes/<story>.<kind>.md, one line in the words of who uses Pinax, its kind new, changed, fixed" \
         "or removed, or internal when nobody who uses Pinax meets the change ($notes/README.md), and commit it" >&2
+    exit 1
+}
+said=$("$here/target/debug/pinax-reference" --notes "$notes" 2>&1) || {
+    while IFS= read -r line; do echo "notes: $notes/$line" >&2; done <<<"$said"
+    echo "notes: how such a line is written is in $notes/README.md" >&2
     exit 1
 }

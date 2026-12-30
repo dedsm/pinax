@@ -1,8 +1,8 @@
 name: release pull request
 
 # The pull request of the next release, which stands open and is renewed after each merge (D-077): release-please works out
-# the version from the commits' titles and writes it (.github/release-please-config.json), and towncrier gathers the notes
-# of changelog.d/ into CHANGELOG.md (.github/towncrier.toml). It opens none while no note
+# the version from the commits' titles and writes it (.github/release-please-config.json), and scripts/gather-notes has
+# towncrier write the notes of changelog.d/ into CHANGELOG.md (.github/towncrier.toml) and moves them into the release's folder. It opens none while no note
 # for who uses Pinax waits there. A person merges it, never this workflow or the loop; the run of that merge makes the version's
 # tag, with a draft of its release that nobody else sees, and the tag starts release.yml, which builds and publishes it. A workflow
 # of its own: nothing requires it or waits for it.
@@ -80,12 +80,8 @@ jobs:
         run: |
           version=$(jq -r '."."' .github/release-please-manifest.json)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          # The notes the changelog leaves out, by the folder and the kind the loop's config names.
-          unseen=$(jq -r '.release | "\(.notes)/*.\(.unseen)"' .claude/skills/pinax/loop/config.json)
-          git rm -q --ignore-unmatch "$unseen.md" "$unseen.*.md"
           nix shell --inputs-from . nixpkgs#python3Packages.towncrier -c \
-            towncrier build --yes --config .github/towncrier.toml --dir . --version "$version" --date "$(date -u +%F)"
-          git add CHANGELOG.md
+            scripts/gather-notes "$version" "$(date -u +%F)" > "$RUNNER_TEMP/changes.json"
       # By GitHub's API and not by git, so that GitHub signs the commit as the App's, and no key of anyone is stored (D-077).
       # The pull request's branch is read by jq: GitHub works out a step's `env` before its `if`, and fails on JSON that is not there.
       - name: the changelog committed, signed by GitHub
@@ -94,16 +90,12 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PULL_REQUEST: ${{ steps.release.outputs.pr }}
         run: |
-          git diff --cached --name-only --no-renames --diff-filter=D |
-            jq -Rn --rawfile changelog CHANGELOG.md --arg head "$(git rev-parse HEAD)" '{
-              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
-              variables: { input: {
-                branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: (env.PULL_REQUEST | fromjson | .headBranchName) },
-                expectedHeadOid: $head,
-                message: { headline: "chore(main): the changelog of \(env.VERSION)" },
-                fileChanges: {
-                  additions: [{ path: "CHANGELOG.md", contents: ($changelog | @base64) }],
-                  deletions: [inputs | { path: . }]
-                }
-              } }
-            }' | gh api graphql --input -
+          jq --arg head "$(git rev-parse HEAD)" '{
+            query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            variables: { input: {
+              branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: (env.PULL_REQUEST | fromjson | .headBranchName) },
+              expectedHeadOid: $head,
+              message: { headline: "chore(main): the changelog of \(env.VERSION)" },
+              fileChanges: .
+            } }
+          }' "$RUNNER_TEMP/changes.json" | gh api graphql --input -
