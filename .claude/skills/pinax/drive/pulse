@@ -4,9 +4,10 @@
 // paused or whose worktree stayed, each open pull request with its checks, main's last CI run, and how the last run ended of each workflow that
 // runs after a merge with nothing waiting for it (the config's ci.afterMerge); last what is built, as drive/next lists it,
 // shortened, who has each turn of the full checks and who waits for one, and the machine's load. `nothing builds` is a line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints main's CI run
-// alone, for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause.
+// alone, for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause; --paused
+// <a worktree> <its story> whether that build is paused, for drive/start and drive/watch.
 import path from 'node:path'
-import { config, projectDir, readLines, requestsOf, reviewRuns } from '../loop/lib.mjs'
+import { config, pausedNotes, projectDir, readLines, requestsOf, reviewRuns } from '../loop/lib.mjs'
 import { turnLines } from '../loop/turns.mjs'
 import { builds, git, isBuilding, listOf, loadLine, pausedAt, ran, reportOf, stateOf, textOf } from './driving.mjs'
 
@@ -104,5 +105,7 @@ const look = () => {
   const building = all.filter(isBuilding)
   return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine(), ...afterMergeLines(), ...listLines(all), ...turnLines(config()), loadLine()]
 }
-const [asked, records] = process.argv.slice(2)
-console.log((asked === '--main' ? [mainLine()] : asked === '--reviewing' ? [reviewRuns(records) ? 'yes' : 'no'] : look()).join('\n'))
+const [asked, of, story] = process.argv.slice(2)
+const yes = (so) => [so ? 'yes' : 'no']
+const ANSWERS = { '--main': () => [mainLine()], '--reviewing': () => yes(reviewRuns(of)), '--paused': () => yes(pausedNotes(of, config(), story)) }
+console.log((ANSWERS[asked] || look)().join('\n'))

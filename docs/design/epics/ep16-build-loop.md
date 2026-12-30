@@ -4195,7 +4195,7 @@ Since ST235 `drive/pulse` and `drive/next` read the epics by a program compiled 
 - **Design**: none: nothing on a screen
 - **Size**: S: where the reader the look uses comes from, and when one file is put aside.
 - **Risk**: medium: what is started is read from it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST235
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

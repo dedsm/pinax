@@ -122,7 +122,8 @@ has none on `origin/main`; a paused one is taken up again all the same. `drive/n
 `origin/main` (`scripts/dev epic stories`) and this machine's worktrees, with no agent: the stories building, those to
 build that are ready (the day said first, then as the specs hold them), those that wait and for what (a dependency, an
 open decision, a problem of its epic, a pause, a worktree that stayed), the open ones no person said to build, the
-`person` criteria of landed stories still owed, and the machine's load beside its cores. A criterion is owed from the
+`person` criteria of landed stories still owed, and the machine's load beside its cores. The epic reader is compiled in a folder of its own (`target/epic`), so a look
+never waits for the compile of `main`, nor that for a look. A criterion is owed from the
 landing of a story that has its day to be built until `drive/checked <story> <criterion> "<what came of it>"` writes the
 day it was looked at (`- **Checked**:`; it and `drive/build` write today, or the day `--on <YYYY-MM-DD>` gives); one of a story landed before there were such days is owed once
 `drive/checked --owed <story> <criterion>…` names it (`- **Owed**:`).
@@ -132,7 +133,7 @@ bring none. It then goes on as `drive/watch`, in the same process, so one comman
 and ends when it did.
 
 `main` stays compiled by `drive/compile-main`, which `drive/watch` and `drive/spec-land` run after each landing: it brings
-`<work>/main` to `origin/main`, empties its `target/` past 30 GB, runs `scripts/dev compile` there and leaves the commit in
+`<work>/main` to `origin/main`, empties its `target/` past 30 GB but for the epic reader, runs `scripts/dev compile` there and leaves the commit in
 `target/compiled-at`. One runs at a time, and a copy is taken only while none does (a lock in the clone's `pinax-loop/`).
 A `main` that holds changes or commits of its own is left as it is, and it says so.
 
@@ -157,10 +158,11 @@ end, commit its finished tests, write `tmp/loop/<story>/paused.md` and stop, and
 written, no review runs (each `review run` notes itself in a `reviewing-<pid>.json` of its own while it does), and the session is idle. It then
 reports what that session spent as a build that stopped is (`report --status stopped`), since the report of the session that
 goes on counts its own alone, sets it aside in the worktree as `report-paused.json` (the loop takes a `report.json` newer
-than the brief for the build's end), names what is left uncommitted, and gives up after an hour, or the minutes given, leaving the session as it is. `paused.md` is what
-marks a story paused. `drive/start` of such a story makes no worktree: it starts a session in the one there, at the model and
-effort of its brief, renames the notes `resumed.md`, and tells the session to read them, rebase onto `origin/main` and go on
-from `next`.
+than the brief for the build's end), names what is left uncommitted, and gives up after an hour, or the minutes given, leaving the session as it is. A story is paused
+by its `paused.md`, until a session opened since answers. `drive/start` of such a story makes no worktree: it starts a session in the one there, at the model and
+effort of its brief, copies the notes to `resumed.md`, and tells the session to read them, rebase onto `origin/main` and go on
+from `next`. The build is paused until that session answers, as its transcript tells, however late, though `paused.md` stays; one that
+never does leaves it paused, and a later pause waits for notes newer than its asking.
 
 `drive/spec-land` waits as long as a story's pull request is open (or the minutes it is given, then ends), saying which
 when that changes, then takes a committed change to the specs to `main` by asking `next` what is due and running it, until it

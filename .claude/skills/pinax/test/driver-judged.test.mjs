@@ -228,6 +228,22 @@ test('AC241a: the tally says which builds stopped or went an hour with no step, 
   assert.match(lineOf(text, 'driver', 'rounds'), /spec-aaaaaaaaaaaa 3/)
 })
 
+test('AC245c: a build taken up again since its pause is told as one that goes on, and one paused since is not', () => {
+  const w = since('ac245c-judged')
+  const opened = path.join(w.work, w.sh(['git', 'rev-parse', '--git-dir']).trim(), 'pinax-session')
+  fs.writeFileSync(opened, 'again\n')
+  transcriptAt(w, 'again.jsonl', [said('02:00', '/pinax:feat EP1 ST01'), ...spends('m1', '02:00')])
+  const began = fs.statSync(opened).mtimeMs / 1000
+  for (const [id, written] of [['ST01', began - 60], ['ST02', began + 60]]) {
+    const dir = path.join(w.work, 'tmp/loop', id)
+    eventsIn(dir, 'a', [['brief', '01:00', '01:01']])
+    fs.writeFileSync(path.join(dir, 'paused.md'), 'what it knows\n')
+    fs.utimesSync(path.join(dir, 'paused.md'), written, written)
+  }
+  const { still } = judged(tallied(w).out).builds
+  assert.deepEqual(still.map((x) => x.story), ['ST01'])
+})
+
 test("AC241a: the retro's brief gives the driver's skill, its figures and what changed since the last retro, and asks what of the skill is wrong, missing or a script's", () => {
   const w = since('ac241a-brief')
   w.env.GIT_COMMITTER_DATE = '2026-12-19T12:00:00Z'

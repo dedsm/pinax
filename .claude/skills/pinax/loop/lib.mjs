@@ -595,6 +595,18 @@ export const reviewing = (dir) => {
   return names.map((n) => readJson(path.join(dir, n), {})).filter((x) => x?.pid && alive(x.pid)).flatMap((x) => x.kinds || ['a reviewer'])
 }
 export const reviewRuns = (dir) => reviewing(dir).length > 0
+// The notes of the pause a build is in, or null: none written, or a session opened since (drive/start's, by the id it leaves
+// in git's folder for the worktree) that answered, however late. One that never did leaves the build paused.
+export const pausedNotes = (root, cfg, story) => {
+  const notes = path.join(recordsOf(root, cfg, story), 'paused.md')
+  const written = fs.statSync(notes, { throwIfNoEntry: false })
+  if (!written?.size) return null
+  const opened = path.join(git(['rev-parse', '--path-format=absolute', '--git-dir'], { cwd: root }), 'pinax-session')
+  const since = fs.statSync(opened, { throwIfNoEntry: false })
+  if (!since || since.mtimeMs < written.mtimeMs) return notes
+  const session = fs.readFileSync(opened, 'utf8').trim()
+  return requestsOf(path.join(projectDir(root, session), `${session}.jsonl`)).length ? null : notes
+}
 // A run's brief record; `fallback` when it has none.
 export const readBrief = (dir, fallback = null) => readJson(path.join(dir, 'brief.json'), fallback)
 // The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: each retro

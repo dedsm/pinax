@@ -189,3 +189,80 @@ test('ac167d: a paused story whose session cannot start stays paused, its worktr
   assert.ok(m.trees().includes('st01'))
   assert.equal(fs.readFileSync(m.at('st01', NOTES), 'utf8'), 'I was about to gate\n')
 })
+
+// A paused build taken up again by a session that is silent until the start gave it up.
+const silent = (name) => {
+  const { m } = paused(name)
+  // The paused session answered all it was asked: the answers looked for are the later one's.
+  tells(m, answer())
+  fs.rmSync(`${m.d}/on-send`)
+  m.answer('deaf')
+  const done = m.run('start', 'EP1', 'ST01')
+  assert.equal(done.status, 1, done.out)
+  m.answer('stories', JSON.stringify({ epics: [{ path: 'docs/design/epics/ep1-planted.md', epic: 'EP1', stories: [{ id: 'ST01', title: 'A thing', status: 'open', build: '2026-12-30', waits: [], by_hand: [], owed: [], section: { start: 1, end: 2 } }], criteria: [] }] }))
+  return m
+}
+// What the transcript of the session last opened tells: the message taken up, and an answer to it.
+const TAKEN = { type: 'user', message: { role: 'user', content: '/pinax:feat EP1 ST01' } }
+const answer = () => ({ type: 'assistant', timestamp: new Date().toISOString(), message: { id: 'm1', model: 'claude-sonnet-5-6', usage: { input_tokens: 1, output_tokens: 1 } } })
+const tells = (m, ...said) => fs.appendFileSync(m.asked('transcript')[0], said.map((l) => `${JSON.stringify(l)}\n`).join(''))
+const answersLate = (m) => tells(m, TAKEN, answer())
+const ends = (m) => fs.rmSync(`${m.d}/session`)
+const waitingLine = (m) => m.run('next').out.split('\n').find((l) => /^ {2}ST01 /.test(l))
+
+for (const [how, status, said] of [['landed', 'landed', /its report says landed/], ['stopped', 'stopped', /its report says stopped/], ['with no report', null, /no report/]]) {
+  test(`AC245c: a paused build whose session answered after the start gave it up, and ended ${how}, is told so and not as paused`, () => {
+    const m = silent(`ac245c-${how.replaceAll(' ', '-')}`)
+    answersLate(m)
+    if (status) m.report({ status, shared: false })
+    ends(m)
+    const look = m.run('pulse')
+    const line = look.out.split('\n').find((l) => l.startsWith('ST01: '))
+    assert.match(line, said)
+    assert.doesNotMatch(look.out, /paused/)
+    const listed = waitingLine(m)
+    assert.match(listed, said)
+    assert.doesNotMatch(listed, /paused/)
+    // Nor does a start go on from the notes of before.
+    const before = m.asked('hc').length
+    const again = m.run('start', 'EP1', 'ST01')
+    assert.equal(again.status, 1, again.out)
+    assert.ok(!m.asked('hc').slice(before).some((l) => /^(run|send) /.test(l)), again.out)
+    const watch = m.run('watch', 'st01', 'ST01')
+    assert.doesNotMatch(watch.out, /paused/)
+    assert.equal(watch.status, status ? 0 : 1, watch.out)
+  })
+}
+
+for (const [how, said] of [['never took its message up', []], ['took its message up and never answered', [TAKEN]]]) test(`AC245c: a paused build whose session ${how} stays paused, its notes kept, and is taken up again from them`, () => {
+  const m = silent(`ac245c-never-${said.length}`)
+  tells(m, ...said)
+  ends(m)
+  assert.match(m.run('pulse').out, /^ST01: paused/m)
+  assert.match(waitingLine(m), /paused: drive\/start EP1 ST01/)
+  assert.match(m.run('watch', 'st01', 'ST01').out, /ST01 is paused/)
+  assert.equal(fs.readFileSync(m.at('st01', NOTES), 'utf8'), 'I was about to gate\n')
+  fs.rmSync(`${m.d}/deaf`)
+  started(m)
+  assert.match(m.asked('hc').findLast((l) => l.startsWith('send st01 ')), /This build was paused/)
+})
+
+test('AC245c: a build whose session answered late and was paused anew is paused, by its new notes', () => {
+  const m = silent('ac245c-anew')
+  answersLate(m)
+  m.answer('on-send', `echo 'a later word' > '${m.at('st01', NOTES)}'\necho '${live('idle')}' > "$D/session"\n`)
+  const done = m.run('pause', 'ST01')
+  assert.equal(done.status, 0, done.out)
+  assert.match(m.run('pulse').out, /^ST01: paused/m)
+  assert.equal(fs.readFileSync(m.at('st01', NOTES), 'utf8'), 'a later word\n')
+})
+
+test('AC245c: a paused build whose session never answered stays paused, its notes kept, when a pause asked of that session brings none', () => {
+  const m = silent('ac245c-asked')
+  const done = m.run('pause', 'ST01', '0')
+  assert.equal(done.status, 1, done.out)
+  assert.match(done.out, /no notes/)
+  ends(m)
+  assert.match(m.run('pulse').out, /^ST01: paused/m)
+  assert.equal(fs.readFileSync(m.at('st01', NOTES), 'utf8'), 'I was about to gate\n')
+})

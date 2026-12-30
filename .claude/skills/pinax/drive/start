@@ -17,7 +17,7 @@ name=$(printf '%s' "$story" | tr '[:upper:]' '[:lower:]')
 dir=$work/$name
 [[ $name =~ ^[a-z0-9]+$ ]] || { echo "no story: $story" >&2; exit 2; }
 paused=
-if [[ -s $dir/tmp/loop/$story/paused.md ]]; then
+if [[ -e $dir/.git && $("$here/pulse" --paused "$dir" "$story") == yes ]]; then
   known=0
   session=$(hc get "$name" --json 2>/dev/null) || known=$?
   ((known == 0 || known == 3)) || { echo "$story stays paused: hc does not say whether its session runs (hc get $name: exit $known)" >&2; exit 1; }
@@ -100,9 +100,8 @@ tab=$(herdr-app ls | jq -r --arg t "$address" '.spaces[].tabs[] | select(any(.te
 [[ -n $tab ]] && herdr-app do tab.rename --id "$tab" --name "$story" >/dev/null
 resume=
 if [[ -n $paused ]]; then
-  # Paused no more: these notes are read, and a later pause waits for its own.
-  notes=$dir/tmp/loop/$story
-  mv "$notes/paused.md" "$notes/resumed.md"
+  # The build is paused until this session answers (pausedNotes in loop/lib.mjs), however late: a later pause's notes are its own.
+  cp "$dir/tmp/loop/$story/paused.md" "$dir/tmp/loop/$story/resumed.md"
   resume=" This build was paused, and its earlier session closed: first read tmp/loop/$story/resumed.md, what that session knew and was about to do; then bring the branch to origin/main (commit or set aside what is not committed, git fetch origin, git rebase origin/main), and go on from what node .claude/skills/pinax/loop/loop.mjs next says. Do not brief it again unless next asks for it."
 fi
 hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone.$resume Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
@@ -116,8 +115,6 @@ done
 if ((${taken:-0} == 0)); then
   again="to begin again, drive/remove $story --abandon, since nothing is built there yet, then drive/start"
   if [[ -n $paused ]]; then
-    # Paused still: what the build left stands, for a start that takes it up.
-    cp "$notes/resumed.md" "$notes/paused.md"
     again="to take it up again, close that session (hc kill $name, hc rm $name), then drive/start $epic $story: its work and its notes stay"
   fi
   echo "$story is not started: its session has not taken up its first message in 2 minutes. Look at it (hc read $name); once it builds, drive/watch $name $story; $again" >&2
