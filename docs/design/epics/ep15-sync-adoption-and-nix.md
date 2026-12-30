@@ -401,3 +401,22 @@ After Pinax is brought up to date, `pinax sync` tells what this store was not to
 - **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/health.rs tests/tests/asks_day.rs tests/tests/notes.rs tests/tests/skill.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Store lifecycle (manual and versions); Attention (day, health, review); Command line (composition root); Build and verification; Site
 - **Commands**: `pinax sync`, `pinax health`, `pinax web`
+
+### ST230: The checks pass on the branch of a release on the day it is made
+
+A release can be merged on any day, its first one included, and so can a story on the day of a release.
+
+CI is red on the release's branch on the day its changelog is gathered (0.6.0, 2026-12-30), and so is `main` until that day ends in UTC when the release is merged on it. The test of a release's notes gathers the notes of that version with that date a second time, over a changelog that has them, which towncrier refuses. The next day it passes. The release's own steps work.
+
+- **AC230a** `test`: the test of a release's notes passes on the day a release is made, with its changelog in the checkout, as on any other day. It asserts all it does today: each note kept under its name, and worded in the changelog and in the release's text.
+- **AC230b** `person`: once this has landed, CI is green on the release's pull request on a day its changelog was gathered.
+
+- **Design**: none: a test of the build's own
+- **Size**: XS: one test.
+- **Risk**: low: no product code changes.
+- **Agreed**: follow-up: CI's red run of the release's branch, 2026-12-30
+- **Status**: open
+- **Depends on**: ST228
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/notes.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
