@@ -74,7 +74,8 @@ env:
 # What the jobs without Nix download, each file checked against the SHA-256 .github/tools.env pins and refused on a
 # mismatch, never against a sum fetched beside it (the pins are the flake's: nix/ci-downloads.nix, written into tools.env
 # by scripts/check.d/tools --write): node's release archive for the runner's platform from nodejs.org
-# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in the loop job and the macOS check; on
+# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in the loop job and the macOS check,
+# and there too shfmt's release from GitHub (.github/actions/shfmt, SHFMT_SHA256_DARWIN_ARM64 and SHFMT_SHA256_LINUX_X64); on
 # macOS, hc's from releases.herdr.dev (HC_SHA256_DARWIN_ARM64), for the tests of the web app's sessions;
 # and, since macOS's own bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
 # GNU_BASH_SHA256 and GNU_BASH_PATCHES_SHA256, nixpkgs' own pins), built once and kept in GitHub's cache under its
@@ -315,6 +316,9 @@ jobs:
       - name: node at the version the flake pins
         if: steps.what.outputs.run == 'true'
         uses: ./.github/actions/node
+      - name: shfmt at the version the flake pins
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
+        uses: ./.github/actions/shfmt
       - name: a bin directory on PATH
         if: steps.what.outputs.run == 'true'
         run: |
@@ -408,7 +412,7 @@ jobs:
           retention-days: 14
 
   # The build loop's own tests (scripts/check.d/loop), in two jobs, a share of them each, on Linux alone (D-038): node at the version
-  # the flake pins (.github/actions/node) and the runner's git. Only when the push touches the loop's paths (the loop
+  # the flake pins (.github/actions/node), its shfmt (.github/actions/shfmt) and the runner's git. Only when the push touches the loop's paths (the loop
   # config's loopPaths) and is no merge whose tree is its pull request head's, whose run passed on that same tree, as the
   # loop's own script answers (.claude/skills/pinax/loop/touches.mjs, run with the runner's node before anything is
   # installed): the step fetches the push's base, which the checkout does not hold, and compares the range; a push that
@@ -458,6 +462,9 @@ jobs:
       - name: node at the version the flake pins
         if: steps.touches.outputs.run == 'true'
         uses: ./.github/actions/node
+      - name: shfmt at the version the flake pins
+        if: steps.touches.outputs.run == 'true'
+        uses: ./.github/actions/shfmt
       - id: junit
         name: the artifact of this job's reports
         if: steps.touches.outputs.run == 'true'

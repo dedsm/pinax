@@ -37,7 +37,7 @@ const GIVEN: [&str; 19] = [
     "OUT_DIR",
 ];
 
-const GIVEN_ALIKE: [&str; 17] = [
+const GIVEN_ALIKE: [&str; 18] = [
     "NEXTEST",
     "CARGO",
     "RUST",
@@ -49,6 +49,7 @@ const GIVEN_ALIKE: [&str; 17] = [
     "GNU_BASH_",
     "NODE_SHA256_",
     "HC_SHA256_",
+    "SHFMT_SHA256_",
     "SOURCE_DATE_EPOCH",
     "OBJ",
     "RANLIB",

@@ -86,6 +86,17 @@ test('health, the builds and the retro rhythm count landed stories only', () => 
   assert.equal(tally.retro.landed_since, 1)
 })
 
+test('the tally names a program given its script in the line by the program alone', () => {
+  const w = world('inline-script')
+  const at = (s) => new Date(Date.parse('2026-12-01T10:00:00Z') + s * 1000).toISOString()
+  const lines = buildLines(at)
+  lines[0] = request('m1', at(0), usage(200000, 400, 1000), ['node -e "const a = 1; f(a)"', 'node --input-type=module -e "import a from \'b/c\'"', "python3 -Ic 'import json'"].map((command, i) => ({ type: 'tool_use', id: `t1${i || ''}`, name: 'Bash', input: { command } })))
+  w.transcript(lines)
+  w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
+  const kinds = JSON.parse(w.loop('tally', '--json').out).shell.map((k) => k.kind)
+  assert.deepEqual(kinds.filter((k) => /^(node|python3)/.test(k)).toSorted(), ['node', 'python3'])
+})
+
 test('the tally counts a file read through rtk read as a read', () => {
   const w = world('rtk-read')
   const t0 = Date.parse('2026-12-01T10:00:00Z')

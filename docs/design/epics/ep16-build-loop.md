@@ -4216,7 +4216,7 @@ The closing read of ST241 noted three ways they can be wrong, and the retro of 2
 - **Design**: none: nothing on a screen
 - **Size**: S: three figures of one kind that are miscounted.
 - **Risk**: medium: a retro judges by these figures.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST241
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

@@ -1,0 +1,22 @@
+name: shfmt
+description: >-
+  shfmt at the version the flake pins (SHFMT, from .github/tools.env, which the job has put in its environment), its
+  makers' release from GitHub, checked against the SHA-256 tools.env pins for the runner's platform
+  (SHFMT_SHA256_<PLATFORM>, from nix/ci-downloads.nix) and refused on a mismatch, and put on PATH. The loop reads what
+  the driver's shell commands ran with it (.claude/skills/pinax/loop/shell.mjs).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        case $RUNNER_OS-$RUNNER_ARCH in
+          macOS-ARM64) platform=darwin_arm64 sum=$SHFMT_SHA256_DARWIN_ARM64 ;;
+          Linux-X64) platform=linux_amd64 sum=$SHFMT_SHA256_LINUX_X64 ;;
+          *) echo "shfmt: no pinned sum for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        dir=$RUNNER_TEMP/shfmt
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$dir/shfmt" "https://github.com/mvdan/sh/releases/download/v$SHFMT/shfmt_v${SHFMT}_$platform"
+        (cd "$dir" && echo "$sum  shfmt" | shasum -a 256 -c -)
+        chmod +x "$dir/shfmt"
+        echo "$dir" >>"$GITHUB_PATH"

@@ -407,7 +407,7 @@ environment `cachix`, which only `main` may deploy to), and a cache that is down
 job. macOS's package is built by `.github/workflows/mac-package.yml`, which nothing waits for: after each merge and once
 an hour a Linux job asks Nix for its store path at `main`'s tip (`scripts/mac-wanted.mjs`), the path it has before the date of its source is written into it (D-091, `nix/package.nix`), and a Mac is asked for only
 when the cache does not hold that path or gives no clear answer.
-The jobs that build a release download node's release archive from nodejs.org, as CI's jobs without Nix do, and these, on macOS, hc's from releases.herdr.dev and
+The jobs that build a release download node's release archive from nodejs.org, as CI's jobs without Nix do (which download shfmt's program from its GitHub release too), and these, on macOS, hc's from releases.herdr.dev and
 GNU bash's release and its patches from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the
 SHA-256 `.github/tools.env` pins (the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a
 sum fetched beside the file.
