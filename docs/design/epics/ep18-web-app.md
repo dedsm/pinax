@@ -1080,3 +1080,4 @@ A run of CI of 2026-12-28 has it: the refusal was told at the foot of the page, 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side)
+- **Build**: 2026-12-30

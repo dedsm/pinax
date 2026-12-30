@@ -7577,6 +7577,284 @@
       "state": "accepted",
       "story": "ST234",
       "decided": "2026-12-30T04:43:47.656Z"
+    },
+    {
+      "id": "P117",
+      "retro": "2026-12-30T10:43:51.154Z",
+      "kind": "script",
+      "title": "The gates' checks on one machine take turns, so a check is not slowed by another build's and its speed can be judged",
+      "why": "The driver's skill says to start another build only while the load stays under the cores. That rule does not bound the load: a start looks at one minute, and the gates come later, together. Since the last retro the last check of all ten builds that ran the workspace's tests was noisy, so the test suites' speed was judged for none of them. The checks also took longer.\n\nThe change: the gate takes a lock in the clone's `pinax-loop/` folder before it starts its quick check, as `drive/compile-main` already does for the compile. It waits for the check before it, says that it waits, and keeps the wait apart from the check's own wall. Red, the builder's own tests and a change with no Rust phase wait for nothing.\n\nTo settle in the design:\n- whether the 20 runs of the browser tests wait too. They took 51 to 811 s in seven builds, so a gate behind them would wait long;\n- whether a check whose turn has come also waits, for a bounded time, until the load has fallen;\n- what the driver's skill then says of how many builds fit.\n\nThis answers for the rise in minutes in part only. The rest is the builder's own work and the drawing of the base's screens, which ST232 (accepted, not built) takes.",
+      "arithmetic": "Read from the gates' phases in the shared reports. The machine has 24 cores.\n\n**Noise.** In the ten builds since the last retro that ran the tests (ST228, ST226, ST230, ST229, ST231, ST224, ST234, ST235, ST225, ST233), 2 of 29 checks had a load under 24 both as they began and as their tests ended. None of the ten last checks did.\n\n**Time lost.** From ST223 to ST233, 12 builds ran 38 checks for 8,197 s, 11.4 min a build. My reference for less crowded checks:\n- about 225 s for a first check, which compiles the tests (ST226: 226 s, begun at a load of 9);\n- about 200 s for a later one that compiles again;\n- about 85 s for a warm one (ST229 78 s, ST228 85 s, ST224 93 s).\n\nAgainst that the 38 checks lost about 2,800 s, 3.9 min a build. This is an estimate: the reference checks were not all quiet, and the records do not say which process made the load (other gates, the repeated browser tests, a drawing, a compile). I count half, since a turn also costs a wait.\n\n**On the medians.**\n- M medium's median, 57.8 min, is ST235: its checks took 771 s against about 395, so 6.3 min lost, half is 3. Its builder's own work was 34.5 min.\n- S medium's median, 60 min, lies between ST234 (492 s against 310) and ST228 (563 s against 395): about 3 min lost each, half is 1.5.\n\nNo agent and no cache write is added, and no dollars are expected.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/speed-gate.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/speed-gate.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": -3
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": -1.5
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches the file that enforces the gate and the done check, though not what they prove. What waits, and for how long, has to be settled first: a lock held by a long run would cost more than it saves."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P118",
+      "retro": "2026-12-30T10:43:51.154Z",
+      "kind": "script",
+      "title": "A script watches what builds and wakes the driver only when something needs it",
+      "why": "The skill has the driver look every 20 minutes: one command, then a sentence or two to the owner, whether or not anything changed. Each look re-reads the driver's whole context. The skill already lists what deserves a closer look: a build with nothing new for 40 minutes, one with no step for an hour while its files change, a red CI run or a red run of a workflow nothing waits for, and a session idle with no report and no review running. `drive/pulse` reads nearly all of that from files, `hc` and GitHub, with no agent.\n\nThe change: `drive/pulse --wait`, run in the background, looks on its own and ends only when one of those is so, saying which, or when nothing builds any more. The driver starts it with the first build and again after each wake. `drive/start` already wakes the driver when a build ends. `drive/pulse` alone stays, for a look on request.\n\nWhat is given up: the regular sentence to the owner while all is well. If that is wanted, a longer rhythm could be kept for it.\n\nIt changes the same script as ST245 (open), which makes a look answer while `main` compiles, so it is best built after it.",
+      "arithmetic": "From the tally's `driver`: the looks cost $6.40 of the driver's $21.43 (30%), 89 requests at about $0.07 each, over 14 builds. From the last retro to this tally is about 7.8 hours, so at most about 23 looks at 20 minutes, or nearly 4 requests a look.\n\nHow many looks found something is not measured. The figures show one build stopped (ST237) and one that stood still for 125 minutes (ST224). If the driver were woken 10 to 15 times at 2 requests each, 20 to 30 requests remain: a saving of about $4 to $5 over such a stretch, about $0.30 for each build driven.\n\nThe driver's cost is in no build's dollars, so no median of the tally moves: 0 is expected there, and the saving is to be read in the next retro's `driver`. The split by kind of work may be a little off, by the faults the next proposal mends. No agent and no cache write is added.",
+      "files": [
+        ".claude/skills/pinax/drive/pulse",
+        ".claude/skills/pinax/drive/driving.mjs",
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/drive-pulse.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/drive/pulse",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/drive/driving.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/drive-pulse.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches no guarantee, but it changes what the owner hears while something builds, so it is no plain fault. The conditions are written in the skill already; how often the owner still wants a word is theirs to say."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P119",
+      "retro": "2026-12-30T10:43:51.154Z",
+      "kind": "fault",
+      "title": "The driver's figures count a stopped build's story, a quoted script and a build kept twice as they are",
+      "why": "The closing reviewer of ST241 noted three faults in how the driver is measured. I read the code on `main` and each stands. No open story holds them.\n\n1. **A stopped or paused build whose worktree stayed is never over** (R13). `startsOf` calls a build over only when its worktree is gone or its story landed. So the time its story then waits is told nowhere.\n2. **A driver's script that is quoted, named by a variable or run in a subshell is not recognised** (R14). The pattern wants the path to end the word, so `\"$x/drive/pulse\"` and `(cd x && …/drive/pulse)` miss, and a command that only sets variables is dropped before it is read. Such requests are counted as another kind, and a session that ran scripts only so is left out of the cost.\n3. **A build kept both in its worktree and in `builds/` is counted as two** (R15). The second copy's wait is then negative and enters the median. `drive/remove` can leave both when git refuses the removal.\n\nThe retro now judges the driver by these figures, so they should be right before a trend is read in them.",
+      "arithmetic": "3 of the 17 findings noted since the last retro are these. The first can already be met: ST237 is the one stopped build of the 14. The third is not seen in this tally, which has no negative wait. How many of the 65 requests counted as `other` ($7.35 of $21.43) the second misplaced is not known.\n\nThe cost is one build, once: S medium's median is $10.87, and ST241, which wrote this code, cost $8.27 and 20.8 min. No saving per build is claimed. No agent is added.",
+      "files": [
+        ".claude/skills/pinax/loop/driver.mjs",
+        ".claude/skills/pinax/loop/shell.mjs",
+        ".claude/skills/pinax/test/driver-judged.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/driver.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/shell.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/driver-judged.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends a plain fault: three figures that do not say what they were meant to. It touches no guarantee, gives up no check or feature, and each case is a row of one test file."
+      },
+      "state": "accepted",
+      "story": "ST246",
+      "decided": "2026-12-30T10:44:35.785Z"
+    },
+    {
+      "id": "P120",
+      "retro": "2026-12-30T10:43:51.154Z",
+      "kind": "fault",
+      "title": "One story mends five small faults the last builds left: in two tests, the notes' check, a picture and the install text",
+      "why": "No open story holds any of these. I read each in the code or the text on `main`; none was run.\n\n1. **A test that proves less than its name** (ST225 R35). `ac225b_a_yes_is_answered_at_once…` now looks for `app: fetching` anywhere in the output, so a `setup` that prints it before asking would pass. It should look only after the app's question.\n2. **A test that fails now and then**: `ac224c_it_asks_before_it_drops_what_is_written_and_not_kept`, in one of ST225's gates. The likely cause, supposed and not proved: `asks()` in the harness waits until the dialog is visible, and the next key goes to whichever window has the focus, which may still be the page. Waiting until the dialog is the active window would close that. The story first reads the failure in ST225's kept gate log, and shows the mend with repeated runs.\n3. **The notes' check** (ST228 R22, R23). It lets a command Pinax does not have pass inside `$(…)`, and it refuses sound lines: `pinax day; …`, `pinax day > file`, and a bare `--help` or `--version`.\n4. **The `day-news` picture** (ST228 R24) counts every note in the checkout, so each new note redraws its four pictures as changed. Leaving one named note untold keeps them the same.\n5. **The install text** (ST229 R14, R15). A later session sent back to step 6 to put the key away is not told to stop there, and can go on to step 7, which commits whatever the person changed since. The site skill should also say again that this text depends on what the commands print.\n\nLeft as they are:\n- `web_session_large ac213e` failed once in CI and passed in the one build since. The shared report does not hold what it said, so I have no cause to mend; ask again if it returns.\n- ST226 R11: the module writes every type in place today.\n- ST234 R9 and R10 are ST243's, which gives one case up on purpose. ST235 R21 is ST245's.",
+      "arithmetic": "6 of the 17 findings noted since the last retro (ST225 R35, ST228 R22, R23 and R24, ST229 R14 and R15), and one of the two tests that failed now and then in this window's builds.\n\nThe cost is one build, once: S medium's median is $10.87, and ST234, which mended four such faults in one story, cost $5.87 and 52.9 min.\n\nWhat it may give back is not measured: a failed gate costs one more check, 60 to 480 s in this window, and four pictures to open again in any design review where the count of notes differs from the base's. No saving per build is claimed. No agent is added.",
+      "files": [
+        "tests/tests/setup.rs",
+        "tests/src/app.rs",
+        "crates/pinax-cli/src/bin/pinax-reference.rs",
+        "tests/tests/notes.rs",
+        "tests/pictures/stores.rs",
+        "site/public/install-with-an-agent.md",
+        ".claude/skills/pinax/skills/site/SKILL.md"
+      ],
+      "facts": [
+        {
+          "path": "tests/tests/setup.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/app.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/bin/pinax-reference.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/notes.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/pictures/stores.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "site/public/install-with-an-agent.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/site/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends plain faults: nothing changes in how Pinax is used, no check or feature is given up, and no file that enforces a guarantee is touched. Only the cause of the test that fails now and then is still to be proved."
+      },
+      "state": "accepted",
+      "story": "ST247",
+      "decided": "2026-12-30T10:44:35.841Z"
+    },
+    {
+      "id": "P121",
+      "retro": "2026-12-30T10:43:51.154Z",
+      "kind": "tests",
+      "title": "The release trial names every fault it finds, so one failing trial proves what four do",
+      "why": "ST225 split one test of the release trial into four and planted two more faults. Each fault has a whole trial of its own: install, make a store, set up, add the app by unpacking the real Electron, uninstall. The reason is that `scripts/release-trial` stops at its first fault, so one run can prove only one.\n\nThe change: from the look for the app onwards, the script says each fault as it finds it, goes on, and ends 1 at the end. What it cannot go on from (no pinax installed, no store) still stops it at once. One trial can then plant two causes together: the app put in another place, which leaves neither the program nor its menu entry where they are looked for, and a file and a folder left behind. It asserts each line by its own words. The trial that passes stays as it is. A real release's trial that fails would also tell all that is wrong in one run.\n\nWhat is given up: a trial with no network, and one where the menu entry alone is missing. The first ends at the same line of the script as an app put elsewhere. The second is still proved by its own message.",
+      "arithmetic": "From `speed.added` and ST225's own report. The three tests that hold the four failing trials:\n\n| Test | Local CPU | CI wall (linux x64, 4 cores) |\n|---|---|---|\n| the app is not added | 6.1 s | 8.0 s |\n| something is left | 7.3 s | 7.4 s |\n| the app or its entry is not in its place (two trials) | 14.5 s | 14.0 s |\n| together | 28.0 s | 29.4 s |\n\nOne trial takes about 7 s of CPU and 8 s of CI's wall, so about 21 CPU s are saved at each gate on this machine and about 21 s of test wall in CI. That is some 2.5% of the no-browser suite, 817 to 873 CPU s in its least loaded recent checks. The local figures were measured under load, so they are somewhat high.\n\nThe third test is the costliest of all those the builds since the last retro added, and with 14.5 s it passes the 9.8 s at the head of the tally's list of the costliest.\n\nIt is small: about 3 s of wall at a gate with 24 cores, and no median moves. It is worth a build of its own only if nothing larger waits, or beside another change of the install tests. No agent is added.",
+      "files": [
+        "scripts/release-trial",
+        "tests/tests/install.rs"
+      ],
+      "facts": [
+        {
+          "path": "scripts/release-trial",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/install.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It can be built as stated and touches no guarantee of the loop. It is not a plain fault: it gives up two planted cases, so it is the owner's to accept."
+      },
+      "state": "open"
     }
   ]
 }

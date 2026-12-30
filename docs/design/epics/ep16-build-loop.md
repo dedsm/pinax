@@ -4199,3 +4199,23 @@ Since ST235 `drive/pulse` and `drive/next` read the epics by a program compiled 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST246: The driver's figures count what they say
+
+Who reads what driving cost and how long stories waited reads figures that are right.
+
+The closing read of ST241 noted three ways they can be wrong, and the retro of 2026-12-30 read each in the code (P119).
+
+- **AC246a** `test`: a story whose build was stopped or paused, and whose worktree stayed, is told among those that wait, with its time counted from the build's end.
+- **AC246b** `test`: a request by which the driver ran one of its scripts is counted as that script's kind of work also when the script is quoted, named by a variable set in the same command, or run in a subshell. A session that ran them only so is counted.
+- **AC246c** `test`: a build whose record is kept in its worktree and in the builds' folder too is counted once, and no wait is negative.
+
+- **Agreed**: follow-up: P119, the figures ST241 brought
+- **Design**: none: nothing on a screen
+- **Size**: S: three figures of one kind that are miscounted.
+- **Risk**: medium: a retro judges by these figures.
+- **Status**: open
+- **Depends on**: ST241
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
