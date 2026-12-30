@@ -167,8 +167,11 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     const jobs = jobsOf(r.databaseId)
     const badly = (jobs || []).filter((j) => j.status === 'completed' && !GREEN.has(j.conclusion))
     const never = badly.filter((j) => neverRan(cfg, j))
-    // One that never ran is none of the change's, and nor is a job that only says it is missing.
-    const spared = never.length ? badly.filter((j) => never.includes(j) || (cfg.ci.sums || []).includes(j.name)) : []
+    // One that never ran is none of the change's, and nor is a job that only sums up others of its name (`check (linux, …)`)
+    // beside one of them that never ran or that is asked about itself.
+    const sums = (j) => (cfg.ci.sums || []).includes(j.name)
+    const told = (j) => badly.some((o) => !sums(o) && o.name.split(',')[0] === j.name.split(',')[0] && (never.includes(o) || o.conclusion !== 'cancelled'))
+    const spared = badly.filter((j) => never.includes(j) || (sums(j) && told(j)))
     const artifacts = r.status === 'completed' || (older && jobs?.some((j) => j.status === 'completed')) ? artifactsOf(r.databaseId, r.attempt, r.status === 'completed') : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]

@@ -201,31 +201,49 @@ const isReleased = (cfg, story, list) => {
   const met = kinds.some((kind) => kind !== unseen)
   return paths.some((p) => matches(holds, p)) ? met || !kinds.length : met && paths.some((p) => matches(built, p))
 }
+// The folder a file is in, as a scope names it: the loop's paths, a crate by its name, else the folder at the root.
+const areaOf = (cfg, file) =>
+  matches(cfg.loopPaths || [], file) ? 'loop' : (/^(?:crates|tools)\/(?:pinax-)?([^/]+)\//.exec(file) || /^\.?([^/]+)\//.exec(file))?.[1]
+// The scope most files of the change are under (the first among equals), what every story writes, its epic and its note,
+// aside. A commit's files are under the scope it names; where that is the title's type again, each is under its folder's.
+const scopeOf = (cfg, type, parts) => {
+  const every = [`${cfg.epics}/`, `${cfg.release.notes}/`]
+  const under = new Map()
+  const put = (scope, files) => under.set(scope, new Set([...(under.get(scope) || []), ...files]))
+  for (const { scope, files } of parts) {
+    const own = files.map((f) => f.path).filter((p) => !every.some((e) => p.startsWith(e)))
+    if (scope && scope !== type) put(scope, own)
+    else if (scope) for (const p of own) if (![undefined, type].includes(areaOf(cfg, p))) put(areaOf(cfg, p), [p])
+  }
+  return [...under].reduce((best, x) => (!best || x[1].size > best[1].size ? x : best), null)?.[0]
+}
 // The story's title as a Conventional Commit (D-028): its type by what the story is (a refactor, a story that reshapes
-// the tests alone, a change whose code commits are all fixes or all docs, tests committed among them aside, else a feature; a fix or a feature that changes
-// nothing a release holds is `build`, which raises no version), marked `!` when a commit of it is (D-077), its scope the one its code
-// commits name most (the first among equals), its words the story's title; a change to the specs alone is titled by its
+// the tests alone, a change that mends, a fix among its code commits and no feature, one whose code commits are all docs, tests
+// committed among them aside, else a feature; a fix or a feature that changes
+// nothing a release holds is `build`, which raises no version), marked `!` when a commit of it is (D-077), its scope what
+// most of it changes (scopeOf), its words the story's title; a change to the specs alone is titled by its
 // first commit, which says what it changes.
 export const titleOf = (cfg, story, said, list) => {
   if (isSpec(story) || !said.story?.title) return list[0].subject
   const leading = testsCommitOf(cfg, list)
   const code = list.slice(leading?.tests || 0)
-  const parts = (code.length ? code : list).map((c) => c.subject.match(CONVENTIONAL)).filter(Boolean)
-  const types = parts.map((m) => m[1]).filter((t) => t !== 'test')
+  const parts = (code.length ? code : list).flatMap((c) => {
+    const m = c.subject.match(CONVENTIONAL)
+    return m ? [{ type: m[1], scope: m[2], files: c.files }] : []
+  })
+  const types = parts.map((p) => p.type).filter((t) => t !== 'test')
   const named = said.story.refactor
     ? 'refactor'
     : testsOnly(cfg, list, said.epic_path)
       ? 'test'
-      : types.length && types.every((t) => t === 'fix')
+      : types.includes('fix') && !types.includes('feat')
         ? 'fix'
         : types.length && types.every((t) => t === 'docs')
           ? 'docs'
           : 'feat'
   const type = ['feat', 'fix'].includes(named) && !isReleased(cfg, story, list) ? 'build' : named
   const breaks = list.some((c) => c.subject.match(CONVENTIONAL)?.[3])
-  const counts = new Map()
-  for (const m of parts) if (m[2]) counts.set(m[2], (counts.get(m[2]) || 0) + 1)
-  const scope = [...counts].reduce((best, x) => (!best || x[1] > best[1] ? x : best), null)?.[0]
+  const scope = scopeOf(cfg, type, parts)
   return `${type}${scope ? `(${scope})` : ''}${breaks ? '!' : ''}: ${said.story.title}`
 }
 
@@ -263,9 +281,21 @@ const areasOf = (list) => {
   return [...groups].map(([area, said]) => `- ${area}: ${said.join('; ')}`)
 }
 
+// What a commit says under its title, whole but for its trailers: of the last paragraph, where git reads them, the lines
+// that are the loop's own or name who had a hand in it (`…-by:`), since any `Word: text` there is one to git.
+const TRAILER = /^(?:Story|Fixes-story|[\w-]+-by):/i
+const saidBy = (root, sha) => {
+  const said = (git(['log', '-1', '--format=%b', sha], { cwd: root, allow: true }) || '').trim().split(/\n{2,}/)
+  const last = said.pop().split('\n').filter((l) => !TRAILER.test(l))
+  return [...said, ...(last.length ? [last.join('\n')] : [])].join('\n\n')
+}
+// Under its commit's line of the list: set in, so no paragraph that opens as a title does is read as a commit of its own
+// by what writes the changelog (D-077).
+const setIn = (text) => (text ? text.split('\n').map((l) => (l ? `  ${l}` : l)) : [])
+
 // The text of the pull request and the squashed commit (D-028): the title, then a body that says what the story did: its
 // outcome and its criteria, what changed by area, the reviews' findings and their answers, its size and risk, and its
-// own commits last; and the short description the merge commit carries, the outcome and what changed.
+// own commits last, each with its body; and the short description the merge commit carries, the outcome and what changed.
 export const describe = (root, cfg, story, dir, tip, list) => {
   const said = isSpec(story) ? {} : readBrief(dir, {}) || {}
   const title = titleOf(cfg, story, said, list)
@@ -291,7 +321,7 @@ export const describe = (root, cfg, story, dir, tip, list) => {
     '',
     'Commits, squashed into this one:',
     '',
-    ...list.map((c) => `- ${c.sha.slice(0, 12)} ${c.subject}`),
+    ...list.flatMap((c) => [`- ${c.sha.slice(0, 12)} ${c.subject}`, ...setIn(saidBy(root, c.sha))]),
     '',
   ].join('\n')
   return { title, body, short }

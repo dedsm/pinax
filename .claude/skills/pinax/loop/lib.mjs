@@ -175,6 +175,9 @@ export const matches = (globs, file) => globs.some((g) => globRe(g).test(file))
 // A document (the config's `documents`): a file whose change no build, test, flake or loop test reads, so a change of
 // documents alone runs only the checks that read them. A loop path never is one, whatever the globs say.
 export const isDocument = (cfg, file) => matches(cfg.documents || [], file) && !matches(cfg.loopPaths || [], file)
+// A file one of the loop's tests may read: of the loop's paths, neither generated from elsewhere (P54) nor its text alone
+// (the config's `loopText`). A change of none runs none of them.
+export const isLoopRead = (cfg, file) => matches(cfg.loopPaths || [], file) && !matches([...(cfg.generated || []), ...(cfg.loopText || [])], file)
 // One of the loop's own files (the config's `loopOwn`): a file no Rust phase reads, so a change of these alone runs the
 // loop's tests and the checks that read documents. A file generated from elsewhere never is one, whatever the globs say.
 export const isLoopOwn = (cfg, file) => matches(cfg.loopOwn || [], file) && !matches(cfg.generated || [], file)

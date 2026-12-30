@@ -12,7 +12,7 @@ import { titleOf } from '../loop/push.mjs'
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
 const remoteHead = (w) => w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
 
-test("a story whose code commits are all fixes is titled fix, by the scope they name most, with the story's own title", () => {
+test("a story whose code commits are all fixes is titled fix, by the scope most of its files are under, with the story's own title", () => {
   const w = world('title-fix', { at: 'tested' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'fix(views): a first part')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'fix(new): the thing')
