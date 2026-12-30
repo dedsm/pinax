@@ -1,5 +1,6 @@
 use std::fs;
 
+use pinax_spec::noted::{Note, news, news_told};
 use pinax_spec::store::{MANUAL_BEHIND, NEWER, PINAX_BEHIND, VERSION};
 use pinax_spec::workload::{DAY, clean_store, page, project};
 use pinax_spec::{BRAIN_PERSONAL, CRYPT_HEADER, Run, Sandbox, fm, golden, task};
@@ -956,4 +957,70 @@ fn ac227c_a_store_synced_by_a_newer_pinax_asks_for_this_machine_to_be_brought_up
         s.synced_by(version, source);
         assert_eq!(keys(&doc(&s, &["--class", "store"])), ["manual_behind"], "{version} of {source} is older");
     }
+}
+
+#[test]
+fn ac228c_what_is_new_and_not_told_yet_is_one_token_of_the_store_until_a_sync_tells_it() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), Vec::<String>::new(), "a new store has nothing to be told");
+    let news = news();
+    for n in [2, 1] {
+        s.was_told(&news[n..]);
+        s.git(&["add", "-A"]).set_up();
+        s.commit_past_hooks("store: 1 file");
+        let line = format!("{n} new in Pinax — run pinax sync");
+        assert_eq!(health(&s, &["--no-fetch", "--class", "store"]).code(1).stdout, format!("{line}\n"));
+        let hook = health(&s, &["--no-fetch", "--hook"]).code(1).stdout;
+        assert_eq!(hook.lines().filter(|said| *said == line).count(), 1, "{hook}");
+        assert_eq!(
+            token(&doc(&s, &[]), "news").expect("the token"),
+            json!({"key": "news", "class": "store", "count": n, "detail": line, "remedy": "run `pinax sync`"})
+        );
+        s.pinax(&["sync", "--dry-run"]).ok();
+        assert_eq!(keys(&doc(&s, &["--class", "store"])), ["news"], "a dry run tells none for good");
+        assert!(s.pinax(&["sync"]).ok().stdout.ends_with(&news_told(&news[..n])));
+        assert_eq!(health(&s, &["--no-fetch", "--class", "store"]).ok().stdout, "", "once told");
+    }
+}
+
+#[test]
+fn ac228c_what_is_new_is_not_said_beside_a_token_that_asks_for_the_sync_or_the_update_already() {
+    let s = clean();
+    s.was_told([]);
+    overdue(&s);
+    s.write("projects/l.md", &format!("{}see [[nope]]\n", project("L", &[])));
+    assert_eq!(keys(&doc(&s, &[])), ["news", "overdue", "links"], "in its place among the others");
+    let manual = s.read("AGENTS.md");
+    s.write("AGENTS.md", "# An older manual\n");
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["manual_behind", "links"]);
+    s.write("AGENTS.md", &manual);
+    s.write(".pinax-version", "22\n");
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["version_drift", "links"], "its manual as this Pinax's");
+    s.write(".pinax-version", "23\n");
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    s.was_told([]);
+    assert_eq!(keys(&doc(&s, &["--class", "store"])), ["pinax_behind", "links"], "its manual as this Pinax's");
+    let plain = Sandbox::new().at(NOW);
+    plain.git_init();
+    plain.clean_store();
+    plain.was_told([]);
+    plain.commit_on("2026-12-01", "store");
+    let told = keys(&doc(&plain, &["--class", "store"]));
+    assert!(told.contains(&"encryption".to_owned()) && !told.contains(&"news".to_owned()), "a plain store: {told:?}");
+}
+
+#[test]
+fn ac228d_a_store_that_kept_no_notes_has_as_many_in_health_and_the_day_as_a_sync_then_tells() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    let brought: Vec<Note> = news().into_iter().filter(Note::is_of_the_running_version).collect();
+    s.synced_by(VERSION, "2020-01-01T00:00:00Z");
+    s.git(&["add", "-A"]).set_up();
+    s.commit_past_hooks("store: 1 file");
+    let told = detail(&doc(&s, &[]), "news");
+    assert_eq!(told, format!("{} new in Pinax — run pinax sync", brought.len()));
+    assert_eq!(detail(&s.day(&[]), "news"), told);
+    let said = s.pinax(&["sync"]).ok().stdout;
+    assert!(said.ends_with(&news_told(&brought)), "{said}");
 }

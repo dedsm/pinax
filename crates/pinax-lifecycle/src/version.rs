@@ -1,4 +1,5 @@
 use std::cmp::{Ordering, Reverse};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::LazyLock;
 
@@ -9,7 +10,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use toml::value::Datetime;
 
-use crate::manual;
+use crate::{manual, notes};
 
 pub const CLI_VERSION: i64 = 23;
 
@@ -142,6 +143,31 @@ impl Build {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct Told {
+    told: BTreeSet<String>,
+}
+
+pub fn told_by_that_synced(files: &dyn StoreFiles) -> Option<BTreeSet<String>> {
+    files.read_text(&SYNCED).ok().and_then(|text| toml::from_str::<Told>(&text).ok()).map(|record| record.told)
+}
+
+pub fn record() -> String {
+    let told = Told { told: notes::names().into_iter().collect() };
+    Build::running().text() + &toml::to_string_pretty(&told).expect("names are TOML")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Untold(pub usize);
+
+impl fmt::Display for Untold {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} new in Pinax — {}", self.0, SYNC.replace('`', ""))
+    }
+}
+
+pub const SYNC: &str = "run `pinax sync`";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Behind {
     Manual,
@@ -151,7 +177,7 @@ pub enum Behind {
 impl Behind {
     pub fn remedy(self) -> &'static str {
         match self {
-            Behind::Manual => "run `pinax sync`",
+            Behind::Manual => SYNC,
             Behind::Pinax => "bring this machine up to date",
         }
     }
@@ -298,7 +324,17 @@ mod tests {
             assert_eq!(read(text), None, "{text:?}");
         }
         assert_eq!(Build::that_synced(&MemoryStore::new()), None);
-        assert_eq!(read(&Build::running().text()), Some(Build::running()));
+        assert_eq!(read(&record()), Some(Build::running()));
+    }
+
+    #[test]
+    fn which_notes_were_told_is_kept_by_their_names_and_a_record_of_before_has_none() {
+        let told = |text: &str| told_by_that_synced(&MemoryStore::new().with(SYNCED, text));
+        assert_eq!(told(&record()), Some(notes::names().into_iter().collect()));
+        assert_eq!(told("version = \"0.5.0\"\ntold = []\n"), Some(BTreeSet::new()));
+        for text in ["", "version = \"0.5.0\"\n", "told = 3\n", "told = [\n"] {
+            assert_eq!(told(text), None, "{text:?}");
+        }
     }
 
     #[test]

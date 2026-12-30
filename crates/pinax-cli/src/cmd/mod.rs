@@ -65,6 +65,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
 use pinax_lifecycle::init::files;
+use pinax_lifecycle::notes::Installed;
 use pinax_lifecycle::reminders::Service;
 use pinax_lifecycle::version::{Behind, Build, behind};
 use pinax_links::directory::DIRECTORIES;
@@ -117,6 +118,7 @@ pub struct Context<'a> {
     pub config_home: Option<&'a Path>,
     pub zsh_home: Option<&'a Path>,
     pub timers: (Service, &'a Tool),
+    pub installed: Installed,
     pub stdin_tty: bool,
     pub fixed_clock: bool,
     pub attr_source_set: bool,

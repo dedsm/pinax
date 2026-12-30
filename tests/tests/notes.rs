@@ -1,0 +1,179 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+
+use pinax_spec::release::Release;
+use pinax_spec::site::yaml_read;
+use pinax_spec::store::VERSION;
+use pinax_spec::{Run, Sandbox, checkout};
+use serde_json::{Value, json};
+
+const SETTINGS: [&str; 3] = [".github/towncrier.toml", ".claude/skills/pinax/loop/config.json", "CHANGELOG.md"];
+
+const SOUND: [(&str, &str); 8] = [
+    ("ST1.new.md", "Pinax counts sheep.\nTry it: `pinax day`.\n"),
+    ("ST2.new.md", "Pinax counts goats.\nGet it: set `limits.focus.max = 3`, or press `Ctrl+K`.\n"),
+    (
+        "ST3.changed.md",
+        "Pinax counts cows.\nGet it with Nix: rebuild, then `pinax sync --dry-run`.\n\
+         Get it without Nix: `pinax setup --yes && pinax hooks --install`.\n",
+    ),
+    ("ST4.changed.md", "Pinax counts pigs."),
+    (
+        "ST8.changed.md",
+        "Pinax counts hares.\nTry it: `pinax --store ~/notes day`, then `pinax tag <page> +hare -cow` and `--checked`.\n",
+    ),
+    ("ST5.fixed.md", "Pinax counts no wolf."),
+    ("ST6.removed.md", "`pinax juggle` is gone."),
+    ("ST7.internal.md", "Its own code counts."),
+];
+
+fn tree(notes: &[(&str, &str)]) -> Sandbox {
+    let s = Sandbox::new();
+    s.git_init();
+    for file in SETTINGS {
+        s.write(file, &fs::read_to_string(checkout().join(file)).expect("a file of the checkout"));
+    }
+    s.commit_all("the tree");
+    s.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]).set_up();
+    for (name, text) in notes {
+        s.write(&format!("changelog.d/{name}"), text);
+    }
+    s.commit_all("the notes");
+    s
+}
+
+fn checked(notes: &[(&str, &str)]) -> Run {
+    let s = tree(notes);
+    let root = s.store();
+    s.tool_in(&checkout().join("scripts/check.d/notes"), &root, &[root.to_str().expect("a UTF-8 path")])
+}
+
+#[test]
+fn ac228e_a_new_thing_with_no_word_on_how_or_with_one_that_pinax_does_not_have_is_refused_by_its_file() {
+    let wrong = [
+        ("ST11.new.md", "Pinax counts sheep.\n", "how to get or try it"),
+        ("ST12.new.md", "Pinax counts sheep.\nTry it: `pinax juggle`.\n", "pinax juggle"),
+        ("ST13.new.md", "Pinax counts sheep.\nTry it: `pinax day --juggle`.\n", "--juggle"),
+        ("ST14.new.md", "Pinax counts sheep.\nGet it: set `limits.juggle.max = 3`.\n", "limits.juggle.max"),
+        ("ST15.changed.md", "Pinax counts sheep.\nTry it: `pinax task juggle`.\n", "pinax task juggle"),
+        ("ST16.new.md", "Pinax counts sheep.\nTry it: a day with `--juggled`.\n", "--juggled"),
+        (
+            "ST17.new.md",
+            "Pinax counts sheep.\nGet it with Nix: rebuild.\nGet it without Nix: `pinax jug`.\n",
+            "pinax jug",
+        ),
+        ("ST18.new.2.md", "Pinax counts sheep.\nIt counts them well.\n", "how to get or try it"),
+        ("ST20.new.md", "Pinax counts sheep.\nTry it: `pinax day --install`.\n", "pinax day --install"),
+        (
+            "ST21.new.md",
+            "Pinax counts sheep.\nGet it with Nix: `pinax cow`.\nGet it without Nix: again.\n",
+            "pinax cow",
+        ),
+        ("ST22.new.md", "Pinax counts sheep.\nTry it: `pinax day --store ~/notes`.\n", "pinax day --store"),
+        ("ST23.new.md", "Pinax counts sheep.\nTry it: `pinax day juggle`.\n", "pinax day juggle"),
+        ("0.1.0/ST19.new.md", "Pinax counts sheep.\nTry it: `pinax juggle`.\n", "pinax juggle"),
+    ];
+    let notes: Vec<(&str, &str)> = wrong.iter().map(|(name, text, _)| (*name, *text)).chain(SOUND).collect();
+    let run = checked(&notes);
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert_ne!(run.code, 0, "{said}");
+    for (name, _, why) in wrong {
+        let told = said.lines().find(|line| line.contains(&format!("changelog.d/{name}: ")));
+        assert!(told.is_some_and(|line| line.contains(why)), "{name} is refused for {why:?}: {said}");
+    }
+    for (name, _) in SOUND {
+        assert!(!said.contains(&format!("changelog.d/{name}: ")), "{name} is sound: {said}");
+    }
+    let run = checked(&SOUND);
+    assert_eq!(run.code, 0, "the sound ones alone pass: {}{}", run.stdout, run.stderr);
+}
+
+#[test]
+fn ac228e_the_notes_of_this_checkout_say_how_to_get_what_is_new() {
+    let of_the_checkout = pinax_spec::noted::every_note();
+    for note in of_the_checkout.iter().filter(|note| note.is_of(&["new"])) {
+        assert!(!note.ways.is_empty(), "{}: {}", note.name, note.line);
+    }
+}
+
+const NIX: &str = "#!/bin/sh\nwhile [ \"$1\" != -c ]; do shift; done\nshift\nexec \"$@\"\n";
+
+const GITHUB: &str = "#!/bin/sh\nexec cat > \"$RUNNER_TEMP/sent.json\"\n";
+
+const BRANCH: &str = "release-please--branches--main";
+
+fn sent_by_the_workflow(s: &Sandbox) -> Value {
+    let (programs, temp) = (s.root().join("programs"), s.root().join("temp"));
+    for folder in [&programs, &temp] {
+        fs::create_dir_all(folder).expect("a folder");
+    }
+    for (name, text) in [("nix", NIX), ("gh", GITHUB)] {
+        let program = programs.join(name);
+        fs::write(&program, text).expect("a program");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("executable");
+    }
+    let path = format!("{}:{}", programs.display(), std::env::var("PATH").expect("PATH"));
+    let said_of_it = temp.join("env").display().to_string();
+    let pull_request = format!("{{\"headBranchName\": \"{BRANCH}\"}}");
+    let env = [
+        ("PATH", path.as_str()),
+        ("RUNNER_TEMP", temp.to_str().expect("UTF-8")),
+        ("GITHUB_ENV", &said_of_it),
+        ("GITHUB_REPOSITORY", "somebody/pinax"),
+        ("VERSION", VERSION),
+        ("PULL_REQUEST", &pull_request),
+    ];
+    let workflow = yaml_read(".github/workflows/release-pull-request.yml");
+    let steps = workflow["jobs"]["pull-request"]["steps"].as_array().expect("the steps").clone();
+    let gathers = steps.iter().position(|step| step["name"] == "the notes gathered into CHANGELOG.md");
+    for step in &steps[gathers.expect("the step that gathers the notes")..] {
+        let runs = step["run"].as_str().expect("what it runs");
+        s.runner("bash").cwd(&s.store()).env(&env).run(&["-e", "-c", runs]).ok();
+    }
+    serde_json::from_str(&fs::read_to_string(temp.join("sent.json")).expect("what GitHub is sent")).expect("JSON")
+}
+
+#[test]
+fn ac228e_a_release_keeps_the_notes_under_their_names_and_its_text_says_how_to_get_what_is_new() {
+    let s = tree(&[&SOUND[..], &[("0.1.0/ST9.new.md", "Pinax counted hens.\nTry it: `pinax day`.\n")]].concat());
+    s.write(".github/release-please-manifest.json", &format!("{{\".\": \"{VERSION}\"}}\n"));
+    std::os::unix::fs::symlink(checkout().join("scripts"), s.store().join("scripts")).expect("the scripts");
+    s.commit_all("the version");
+    let sent = sent_by_the_workflow(&s);
+    let commit = &sent["variables"]["input"];
+    assert_eq!(commit["branch"], json!({"repositoryNameWithOwner": "somebody/pinax", "branchName": BRANCH}));
+    assert_eq!(commit["expectedHeadOid"], s.git(&["rev-parse", "HEAD"]).ok().stdout.trim());
+    let changes = &commit["fileChanges"];
+
+    let mut files = BTreeMap::new();
+    for file in changes["additions"].as_array().unwrap_or_else(|| panic!("what is written: {changes}")) {
+        s.write("sent.b64", file["contents"].as_str().expect("its bytes in base64"));
+        let text = s.tool_in("base64".as_ref(), &s.store(), &["-d", "sent.b64"]).ok().stdout;
+        files.insert(file["path"].as_str().expect("a path").to_owned(), text);
+    }
+    let changelog = files.remove("CHANGELOG.md").expect("the changelog is written");
+    let seen = SOUND.iter().filter(|(name, _)| !name.contains("internal"));
+    let kept: BTreeMap<String, String> =
+        seen.map(|(name, text)| (format!("changelog.d/{VERSION}/{name}"), (*text).to_owned())).collect();
+    assert_eq!(files, kept, "each note under its name, as it was written, but what is internal");
+    let gone = changes["deletions"].as_array().expect("what is taken away").iter();
+    let gone: BTreeSet<&str> = gone.map(|file| file["path"].as_str().expect("a path")).collect();
+    let waited: Vec<String> = SOUND.iter().map(|(name, _)| format!("changelog.d/{name}")).collect();
+    assert_eq!(gone, waited.iter().map(String::as_str).collect(), "none waits for the next release");
+
+    let part =
+        changelog.split("\n## ").find(|part| part.starts_with(&format!("{VERSION} (")) && part.contains("sheep"));
+    let part = part.unwrap_or_else(|| panic!("a part for the release: {changelog}"));
+    let release = Release::planned(&s);
+    release.has_changelog(&format!("# Changelog\n\n## {part}"));
+    let plan = release.dist(&["plan", "--output-format=json"]).stdout;
+    let plan: Value = serde_json::from_str(&plan).expect("a plan");
+    let body = plan["announcement_github_body"].as_str().expect("the release's text");
+    for (which, said) in [("the changelog", part), ("the release's text", body)] {
+        for line in kept.values().flat_map(|text| text.lines()) {
+            assert!(said.contains(line), "{which} says {line:?}: {said}");
+        }
+        assert!(!said.contains("Its own code counts") && !said.contains("hens"), "{which}: {said}");
+    }
+}

@@ -72,10 +72,12 @@ Either way, **`pinax sync`** then brings the store's manual up to date. When tha
 `check against the new manual:` and the files the owner wrote for agents. Read each against the manual as it is now: a line
 conflicts when following it has an agent skip, replace or go around what the manual says; one that asks for more, or is
 about what the manual leaves open, is the owner's. Tell the owner each conflict with its file and line, what the manual
-says and the words you propose, and change nothing before the owner agrees.
+says and the words you propose, and change nothing before the owner agrees. When something in Pinax is new to the store, sync
+ends with `New in Pinax since the last sync:`, said once: tell the owner each thing in your report, offer to set up what needs it, and do so only on
+their word (a line of their Nix configuration you show, and leave to them).
 
 `pinax check` prints a note, and `pinax health` a line, whenever the store's `.pinax-version` or its manual is not the
-CLI's, so a machine that has rebuilt but not synced says so on every commit. When a newer Pinax synced the store, they ask
+CLI's (and `pinax health` when something new was not told yet), so a machine that has rebuilt but not synced says so on every commit. When a newer Pinax synced the store, they ask
 for this machine to be brought up to date, and sync refuses until it is. A sync that is interrupted or refused puts the store back as it was.
 
 Nothing creates a missing store for you: `pinax init <dir>` makes an encrypted one and

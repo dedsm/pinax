@@ -12,9 +12,10 @@ let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
   # The module evaluated for a home with `settings` beside it.
-  home =
+  home = settings: (evaluated settings).config;
+  evaluated =
     settings:
-    (home-manager.lib.homeManagerConfiguration {
+    home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       modules = [
         module
@@ -31,7 +32,35 @@ let
           // settings;
         }
       ];
-    }).config;
+    };
+
+  # The notes of what is new in Pinax, those of its releases among them, and the lines of each that say how to get or try it.
+  notes = lib.filter (file: lib.hasPrefix "ST" (baseNameOf file)) (
+    lib.filesystem.listFilesRecursive ../changelog.d
+  );
+  ways =
+    text: lib.filter (line: builtins.match "(Get|Try) it.*" line != null) (lib.splitString "\n" text);
+  # The options of the module such lines name that it does not have.
+  unknownOptions =
+    texts:
+    let
+      options = (evaluated { }).options;
+      named =
+        line:
+        map lib.head (
+          lib.filter lib.isList (builtins.split "programs\\.pinax\\.([A-Za-z]+(\\.[A-Za-z]+)*)" line)
+        );
+      isKnown =
+        name:
+        lib.hasAttrByPath (
+          [
+            "programs"
+            "pinax"
+          ]
+          ++ lib.splitString "." name
+        ) options;
+    in
+    lib.filter (name: !isKnown name) (lib.concatMap named (lib.concatMap ways texts));
 
   # Each fact the module must hold, by name: the check fails naming each one that does not.
   facts =
@@ -99,6 +128,15 @@ let
             "/bin/mine"
             "--loud"
           ];
+      "a note names no option the module does not have" =
+        unknownOptions (map builtins.readFile notes) == [ ];
+      "a note that names one is found" =
+        unknownOptions [
+          "Pinax counts.\nGet it with Nix: `programs.pinax.juggle = true`.\nGet it: `programs.pinax.notify.enable = true`, not `programs.pinax.notify.juggle`."
+        ] == [
+          "juggle"
+          "notify.juggle"
+        ];
       "no herdr mod" = !(lib.any (lib.hasInfix "herdr") (lib.attrNames files));
       "each agent's part and the notifier switch off" =
         !(lib.any (f: lib.hasPrefix ".claude" f || lib.hasPrefix ".gemini" f) (lib.attrNames off.home.file))
@@ -300,6 +338,22 @@ in
         git ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin
         cd - >/dev/null
         says "a new store" ""
+        # Of what is new, this pinax tells the way for who installed with Nix, and only that one.
+        { sed '/^told/,$d' "$HOME/pinax/.pinax-synced"; echo 'told = []'; } >record
+        cp record "$HOME/pinax/.pinax-synced"
+        pinax --store "$HOME/pinax" sync --dry-run >news
+        ways() { find ${../changelog.d} \( -name "ST*.new*.md" -o -name "ST*.changed*.md" \) -exec cat {} + | sed -n "s/^\(Get\|Try\) it $1 Nix: /  \1 it: /p"; }
+        ways with >with
+        ways without >without
+        [ -s with ] || { echo "no note has a way with Nix" >&2; exit 1; }
+        while IFS= read -r way; do
+          grep -qxF -- "$way" news || { echo "not told: '$way', in: $(cat news)" >&2; exit 1; }
+        done <with
+        while IFS= read -r way; do
+          ! grep -qxF -- "$way" news || { echo "told, though it is not for Nix: '$way'" >&2; exit 1; }
+        done <without
+        says "a store that was not told what is new" ""
+        git -C "$HOME/pinax" checkout -- .pinax-synced
         echo "# An older manual" > "$HOME/pinax/AGENTS.md"
         says "an older manual" ${lib.escapeShellArg line}
         git -C "$HOME/pinax" checkout -- AGENTS.md

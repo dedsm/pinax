@@ -61,7 +61,7 @@ Reviews: **Coming**, by date, yours among them as `Your review`; one with no pag
 | Under it, two sheets side by side | **Waiting and blocked**, **Also open** | the same `Row`, four shown, then `Show n more`. Quiet work leads **Also open**, longest first, saying for how long. Only active work counts as quiet; ideas are not on Today |
 | Pane | **Coming up**: what has a date, by date, each on a calendar tile | a list |
 | Pane | **How much you carry**: each limit as a bar; over it in amber, with how much over | `ProgressBar` |
-| Pane, last | **About your store**: only when something is wrong, with its command | `InfoIcon` and text |
+| Pane, last | **About your store**: only when something is wrong or something in Pinax is new, with its command | `InfoIcon` and text |
 
 A row: the icon says what kind of thing it is, bold title, grey second line, date at the right edge. The whole row is the link. A row with no page has no hover and no pointer. A review due within seven days is under **Soon**, one past its date under **Late**; one with no page yet is in **Coming up** and says so. A quiet day keeps the lists below and says `Nothing needs you today` in a `Blankslate`.
 

@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::noted::{NEWS, Note, every_note, news, news_told};
 use pinax_spec::store::{NEWER, PINAX_BEHIND, SOURCE, SYNCED, VERSION};
 use pinax_spec::{
     BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm, series_page,
@@ -874,7 +875,8 @@ fn ac227b_a_sync_records_which_pinax_it_was_in_its_commit_and_once() {
         }
         commit_unchecked(&s);
         let plan = sync(&s, &["--dry-run"]).ok().stdout;
-        assert_eq!(plan, format!("pinax sync (dry run, v23 → v23):\n  {action:8} .pinax-synced\n{THEN}"), "{which}");
+        let planned = format!("pinax sync (dry run, v23 → v23):\n  {action:8} .pinax-synced\n{THEN}");
+        assert!(plan.starts_with(&planned), "{which}: {plan}");
         let n = count(&s);
         let run = sync(&s, &[]).ok();
         assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s), 1 file(s)"), "{which}");
@@ -882,13 +884,9 @@ fn ac227b_a_sync_records_which_pinax_it_was_in_its_commit_and_once() {
         let committed = s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
         assert_eq!(committed.lines().collect::<Vec<_>>(), [SYNCED, "log.md"], "{which}");
         let kept = s.read(SYNCED);
-        let lines: Vec<&str> = kept.lines().collect();
-        assert_eq!(lines[0], format!("version = \"{VERSION}\""), "{which}");
-        assert_eq!(
-            lines[1..],
-            SOURCE.map(|date| format!("source = {date}")).into_iter().collect::<Vec<_>>(),
-            "{which}"
-        );
+        let source = SOURCE.map(|date| format!("source = {date}\n")).unwrap_or_default();
+        assert!(kept.starts_with(&format!("version = \"{VERSION}\"\n{source}")), "{which}: {kept}");
+        assert_eq!(kept.matches("source").count(), SOURCE.iter().count(), "{which}: {kept}");
         let before = snapshot(&s);
         let another_day = s.pinax_with_env(&["sync"], "PINAX_NOW", "2027-03-04").ok();
         assert_eq!(another_day.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n", "{which}");
@@ -1031,5 +1029,151 @@ fn ac227d_the_owner_s_files_are_named_last_and_only_when_there_are_any_and_the_m
         let run = sync(&s, args).ok();
         assert!(run.stdout.contains("delete by hand: "), "{args:?}: {}", run.stdout);
         assert!(run.stdout.ends_with(&format!("\n{TO_CHECK}  PERSONAL.md\n")), "{args:?}: {}", run.stdout);
+    }
+}
+
+#[track_caller]
+fn tells(s: &Sandbox, expected: &str, when: &str) {
+    let before = snapshot(s);
+    for _ in 0..2 {
+        let plan = sync(s, &["--dry-run"]).ok().stdout;
+        assert!(plan.ends_with(&format!("{THEN}{expected}")), "{when}: {plan}");
+        assert_eq!(snapshot(s), before, "{when}: a dry run marks none as told");
+    }
+    let run = sync(s, &[]).ok().stdout;
+    assert!(run.ends_with(&format!("store already stamped v23\n{expected}")), "{when}: {run}");
+    let again = sync(s, &[]).ok().stdout;
+    assert_eq!(again, "mechanical phase: nothing to do\nstore already stamped v23\n", "{when}: told once");
+}
+
+#[test]
+fn ac228a_a_sync_ends_with_each_new_or_changed_thing_the_store_was_not_told_newest_first_and_once() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let news = news();
+    assert!(news.len() > 2, "{news:?}");
+    let others = news.iter().enumerate().filter(|(at, _)| at % 2 == 1).map(|(_, note)| note);
+    let states: [(&str, Vec<&Note>); 3] = [
+        ("told nothing", Vec::new()),
+        ("told every other one", others.collect()),
+        ("told all but the last", news[..news.len() - 1].iter().collect()),
+    ];
+    for (when, was_told) in states {
+        s.was_told(was_told.iter().copied());
+        commit_unchecked(&s);
+        tells(&s, &news_told(news.iter().filter(|note| !was_told.contains(note))), when);
+        let mut kept = s.told_by_name();
+        let mut all: Vec<_> = news.iter().map(|note| note.name.clone()).collect();
+        kept.sort();
+        all.sort();
+        assert_eq!(kept, all, "{when}: by the notes' own names, which a release does not change");
+        let committed = s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
+        assert_eq!(committed.lines().collect::<Vec<_>>(), [SYNCED, "log.md"], "{when}: kept in the sync's commit");
+    }
+}
+
+#[test]
+fn ac228a_what_is_fixed_gone_or_internal_is_not_told_and_with_nothing_new_there_is_no_heading() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let untold: Vec<Note> = every_note().into_iter().filter(|note| !note.is_of(&["new", "changed"])).collect();
+    s.was_told([]);
+    commit_unchecked(&s);
+    let said = sync(&s, &[]).ok().stdout;
+    assert!(said.contains(NEWS), "{said}");
+    for note in untold {
+        assert!(!said.contains(&note.line), "{}: {said}", note.name);
+    }
+    s.write("PERSONAL.md", "# Personal\n\nSearch with rg.\n");
+    s.write("CLAUDE.md", "# An older manual\n");
+    commit_unchecked(&s);
+    for args in [&["--dry-run"][..], &[]] {
+        let said = sync(&s, args).ok().stdout;
+        assert!(said.ends_with(&format!("{TO_CHECK}  PERSONAL.md\n")) && !said.contains(NEWS), "{args:?}: {said}");
+    }
+    s.write("CLAUDE.md", "# An older manual\n");
+    s.was_told([]);
+    commit_unchecked(&s);
+    let end = format!("{TO_CHECK}  PERSONAL.md\n{}", news_told(&news()));
+    for args in [&["--dry-run"][..], &[]] {
+        let said = sync(&s, args).ok().stdout;
+        assert!(said.ends_with(&end), "{args:?}: what is new comes last: {said}");
+    }
+}
+
+#[test]
+fn ac228a_a_sync_that_is_refused_tells_nothing_and_marks_none_as_told() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.was_told([]);
+    commit_unchecked(&s);
+    s.write("PERSONAL.md", "# Not committed\n");
+    let refused = sync(&s, &[]).code(1);
+    assert!(!format!("{}{}", refused.stdout, refused.stderr).contains(NEWS), "{}", refused.stdout);
+    commit_unchecked(&s);
+    let refuse = refusing_git(&s, "");
+    let refused = s.pinax_with_env(&["sync"], "PINAX_GIT", &refuse).code(1);
+    let said = format!("{}{}", refused.stdout, refused.stderr);
+    assert!(said.contains("refused by the gate") && !said.contains(NEWS), "the commit is refused: {said}");
+    assert_eq!(s.told_by_name(), Vec::<String>::new());
+    tells(&s, &news_told(&news()), "once it is not refused");
+}
+
+#[test]
+fn ac228a_a_store_never_stamped_is_told_what_is_new_by_the_sync_that_records_it() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.was_told([]);
+    fs::remove_file(s.store().join(".pinax-version")).expect("the stamp removed");
+    commit_unchecked(&s);
+    let run = sync(&s, &[]).code(1);
+    assert!(run.stdout.ends_with(&news_told(&news())), "{}", run.stdout);
+    assert_eq!(s.told_by_name().len(), news().len());
+}
+
+#[test]
+fn ac228b_of_two_ways_to_get_it_the_one_without_nix_is_told_by_a_pinax_that_nix_did_not_build() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let all = news();
+    s.was_told([]);
+    commit_unchecked(&s);
+    let said = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(said.ends_with(&news_told(&all)), "{said}");
+    let of = |note: &Note, is_nix: bool| note.ways.iter().find(|way| way.with_nix == Some(is_nix)).cloned();
+    let both: Vec<_> = all.iter().filter_map(|note| Some((of(note, true)?, of(note, false)?))).collect();
+    assert!(!both.is_empty(), "a note says it both ways");
+    for (with, without) in both {
+        assert!(said.contains(&format!("\n  {}: {}\n", without.does, without.says)), "{said}");
+        assert!(!said.contains(&with.says) && !said.contains("Nix:"), "{said}");
+    }
+    for note in &all {
+        let fits = note.ways.iter().filter(|way| way.with_nix != Some(true)).count();
+        assert!(fits <= 1, "{}: one way for one person", note.name);
+    }
+}
+
+#[test]
+fn ac228d_a_store_no_pinax_with_this_synced_is_told_what_the_running_version_brought_alone() {
+    let brought: Vec<Note> = news().into_iter().filter(Note::is_of_the_running_version).collect();
+    let records: [(&str, Option<String>); 3] = [
+        ("no record", None),
+        ("one with no notes", Some(format!("version = \"{VERSION}\"\nsource = 2020-01-01T00:00:00Z\n"))),
+        ("an older version's", Some("version = \"0.0.1\"\n".to_owned())),
+    ];
+    for (which, record) in records {
+        let s = Sandbox::new();
+        s.committed_store();
+        match record {
+            Some(text) => s.write(SYNCED, &text),
+            None => fs::remove_file(s.store().join(SYNCED)).expect("the record removed"),
+        }
+        commit_unchecked(&s);
+        let said = sync(&s, &["--dry-run"]).ok().stdout;
+        for older in news().iter().filter(|note| !note.is_of_the_running_version()) {
+            assert!(!said.contains(&older.line), "{which}: {} came before: {said}", older.name);
+        }
+        tells(&s, &news_told(&brought), which);
+        assert_eq!(s.told_by_name().len(), news().len(), "{which}: those of the releases before are not told later");
     }
 }

@@ -1,9 +1,18 @@
 use std::collections::BTreeMap;
+use std::iter;
+use std::path::Path;
+use std::process::ExitCode;
 
+use clap::error::{ContextKind, ErrorKind};
+use clap::{Arg, Command, value_parser};
 use clap_markdown::{MarkdownOptions, help_markdown_command_custom};
-use pinax_config::registry::KeysTable;
+use pinax_config::registry::{KeysTable, key};
+use pinax_fs::store::DiskStore;
 use pinax_kernel::manual_table::ManualTable;
+use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::manual::{every_field, unsettable_fields};
+use pinax_lifecycle::notes::Note;
+use pinax_pages::ports::PageUniverse;
 
 const MADE_BY: &str = "scripts/dev conform site-reference --write";
 
@@ -28,7 +37,7 @@ fn commands() -> String {
     commands.map(as_a_line).collect::<Vec<_>>().join("\n")
 }
 
-fn main() {
+fn reference() {
     let unsettable = unsettable_fields().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ");
     let pages = BTreeMap::from([
         ("commands.md", page("Commands", "Every pinax command, with its arguments and its flags.", &commands())),
@@ -61,4 +70,103 @@ fn main() {
         ),
     ]);
     println!("{}", serde_json::to_string_pretty(&pages).expect("pages are text"));
+}
+
+const OF_NIX: &str = "programs.pinax.";
+
+const BETWEEN_COMMANDS: [&str; 5] = ["|", "||", "&", "&&", ";"];
+
+const FILES: [&str; 3] = [".md", ".toml", ".json"];
+
+fn has_option(command: &Command, option: &str) -> bool {
+    let name = option.split('=').next().unwrap_or(option);
+    command.get_arguments().any(|arg| arg.get_long().is_some_and(|long| name.strip_prefix("--") == Some(long)))
+}
+
+fn anywhere(command: &Command, option: &str) -> bool {
+    has_option(command, option) || command.get_subcommands().any(|under| anywhere(under, option))
+}
+
+fn taking_any_value(command: Command) -> Command {
+    let any = |arg: Arg| if arg.get_action().takes_values() { arg.value_parser(value_parser!(String)) } else { arg };
+    command.mut_args(any).mut_subcommands(taking_any_value)
+}
+
+fn unknown_in_command(pinax: &Command, words: &[String]) -> Option<String> {
+    let typed = iter::once("pinax").chain(words.iter().map(String::as_str));
+    let error = pinax.clone().try_get_matches_from(typed.clone()).err()?;
+    let named = match error.kind() {
+        ErrorKind::UnknownArgument => error.get(ContextKind::InvalidArg),
+        ErrorKind::InvalidSubcommand => error.get(ContextKind::InvalidSubcommand),
+        _ => return None,
+    };
+    let named = named.map(ToString::to_string).unwrap_or_default();
+    let before = typed.take_while(|word| !word.starts_with(&named));
+    Some(before.chain([named.as_str()]).collect::<Vec<_>>().join(" "))
+}
+
+fn is_setting(word: &str) -> bool {
+    let is_name = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+    word.contains('.') && word.split('.').all(is_name) && !FILES.iter().any(|end| word.ends_with(end))
+}
+
+fn unknown(pinax: &Command, code: &str) -> Option<String> {
+    let first = code.split([' ', '=']).next().unwrap_or(code);
+    if first.starts_with("--") {
+        return (!anywhere(pinax, first)).then(|| first.to_owned());
+    }
+    if is_setting(first) && !code.starts_with(OF_NIX) {
+        return key(first).is_none().then(|| first.to_owned());
+    }
+    let words = shlex::split(code).unwrap_or_else(|| code.split_whitespace().map(str::to_owned).collect());
+    words.split(|word| BETWEEN_COMMANDS.contains(&word.as_str())).find_map(|typed| {
+        let at = typed.iter().position(|word| word == "pinax" || word.ends_with("/bin/pinax"))?;
+        unknown_in_command(pinax, &typed[at + 1..])
+    })
+}
+
+fn faults(pinax: &Command, path: &str, text: &str) -> Vec<String> {
+    let note = match Note::parse(path, text) {
+        Ok(Some(note)) => note,
+        Ok(None) => return Vec::new(),
+        Err(fault) => return vec![fault.to_string()],
+    };
+    let codes = note.ways().flat_map(|way| way.split('`').skip(1).step_by(2));
+    codes.filter_map(|code| unknown(pinax, code)).map(|name| format!("Pinax has no `{name}`")).collect()
+}
+
+fn notes(folder: &str) -> ExitCode {
+    let pinax = taking_any_value(pinax_cli::command_line());
+    let kept = DiskStore::new(Path::new(folder));
+    let mut is_right = true;
+    for path in kept.files() {
+        let text = match kept.read_text(&path) {
+            Ok(text) => text,
+            Err(why) => {
+                eprintln!("{path}: cannot be read ({why})");
+                is_right = false;
+                continue;
+            }
+        };
+        for fault in faults(&pinax, path.as_str(), &text) {
+            eprintln!("{path}: {fault}");
+            is_right = false;
+        }
+    }
+    if is_right { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => {
+            reference();
+            ExitCode::SUCCESS
+        }
+        ["--notes", folder] => notes(folder),
+        _ => {
+            eprintln!("pinax-reference [--notes <folder>]");
+            ExitCode::from(2)
+        }
+    }
 }

@@ -215,6 +215,7 @@ mod tests {
             config_home: None,
             zsh_home: None,
             timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
+            installed: pinax_lifecycle::notes::Installed::WithoutNix,
             stdin_tty: false,
             fixed_clock: true,
             attr_source_set: false,

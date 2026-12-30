@@ -3,6 +3,8 @@
 [tool.towncrier]
 directory = "changelog.d"
 filename = "CHANGELOG.md"
+# The folders of the notes a release gathered, each by its version, which `pinax sync` still tells (D-091).
+ignore = ["[0-9]*.[0-9]*.[0-9]*"]
 title_format = "## {version} ({project_date})"
 start_string = "<!-- towncrier release notes start -->\n"
 # A note is named by its story, which the changelog does not print: it means nothing to who uses Pinax.

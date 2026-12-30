@@ -223,3 +223,22 @@ fn ac227e_a_sync_has_the_owner_s_files_read_against_the_new_manual_before_the_re
         }
     }
 }
+
+#[test]
+fn ac228f_a_sync_has_the_person_told_what_is_new_and_offered_to_set_up_what_needs_it() {
+    let text = skill();
+    let sync = text.split("## Sync (`/pinax --sync`)").nth(1).and_then(|rest| rest.split(" ## ").next());
+    let sync = sync.expect("the skill's sync");
+    let at = |words: &str| sync.find(words).unwrap_or_else(|| panic!("the sync says {words:?}: {sync}"));
+    assert!(at("then **`pinax sync`**") < at("New in Pinax since the last sync:"), "after the sync");
+    let (_, told) = sync.split_once("New in Pinax since the last sync:").expect("what is new");
+    for words in ["in your own report", "offer to set up", "only on their word", "Nix configuration", "show the line"] {
+        assert!(told.contains(words), "the skill says {words:?}: {told}");
+    }
+    let how = std::fs::read_to_string(checkout().join("changelog.d/README.md")).expect("how a note is written");
+    let how = how.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in ["Get it: ", "Try it: ", "Get it with Nix: ", "Get it without Nix: ", "typed, pressed or set", "page"]
+    {
+        assert!(how.contains(words), "changelog.d/README.md says {words:?}: {how}");
+    }
+}

@@ -56,7 +56,7 @@ impl Sandbox {
     #[track_caller]
     pub fn manual(&self) {
         let made = Sandbox::new().built("committed", Runs::Pinax, Sandbox::build_committed_store).join("store");
-        for file in ["AGENTS.md", "CLAUDE.md"] {
+        for file in ["AGENTS.md", "CLAUDE.md", SYNCED] {
             self.write(file, &std::fs::read_to_string(made.join(file)).set_up("the manual"));
         }
         copy_tree(&made.join(".agents"), &self.store().join(".agents"));

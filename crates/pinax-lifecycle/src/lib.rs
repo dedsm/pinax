@@ -4,6 +4,7 @@ pub mod agents;
 pub mod clone;
 pub mod init;
 pub mod manual;
+pub mod notes;
 pub mod ports;
 pub mod reminders;
 pub mod setup;

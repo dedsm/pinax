@@ -100,7 +100,7 @@ fn ac227b_a_new_store_is_as_one_this_pinax_synced() {
     s.committed_store();
     let kept = s.read(SYNCED);
     let source = SOURCE.map(|date| format!("source = {date}\n")).unwrap_or_default();
-    assert_eq!(kept, format!("version = \"{VERSION}\"\n{source}"));
+    assert!(kept.starts_with(&format!("version = \"{VERSION}\"\n{source}")), "{kept}");
     assert!(s.pinax(&["sync"]).ok().stdout.starts_with("mechanical phase: nothing to do\n"));
     assert_eq!(s.read(SYNCED), kept);
 }
