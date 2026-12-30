@@ -86,6 +86,11 @@ const IN_ONE_PLACE = {
     where: "In a session's screen",
     evenWhileComposing: true,
   },
+  controlN: {
+    keys: ['Control+Shift+n'],
+    does: 'Send the program Ctrl+N',
+    where: "In a session's screen in the Pinax app, since a browser keeps it",
+  },
 } satisfies Record<string, Shortcut>
 
 export const PARTS: Record<string, Record<string, Shortcut>> = { Anywhere: ANYWHERE, 'In one place': IN_ONE_PLACE }

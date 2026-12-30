@@ -194,6 +194,7 @@ mod tests {
             clock: &clock,
             store: Path::new("/s"),
             bare_store: None,
+            store_with_no_variable: None,
             cwd: Path::new("/"),
             files: store,
             writer: store,

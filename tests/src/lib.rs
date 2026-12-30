@@ -1,5 +1,6 @@
 #![allow(clippy::too_many_lines)]
 
+mod app;
 mod asking;
 mod browser;
 pub mod changing;
@@ -56,6 +57,7 @@ pub mod work_changed;
 pub mod workload;
 mod workspace;
 
+pub use app::{App, Covered, Desk};
 pub use asking::{Asking, words};
 pub use contract::{dated_by_a_version_before_23, golden, schema, schemas};
 pub use crypt::{

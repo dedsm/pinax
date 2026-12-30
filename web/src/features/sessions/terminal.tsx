@@ -48,7 +48,9 @@ const asPasted = (text: string) => text.replace(/\r\n?|\n/g, '\r').replace(/(?![
 
 const ALT_ENTER = '\x1b\r'
 
-const OWN_KEYS = ['leave', 'newLine', 'copy'] as const
+const CTRL_N = '\x0e'
+
+const OWN_KEYS = ['leave', 'newLine', 'copy', 'controlN'] as const
 
 function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
   const { fontFamily, fontSize } = getComputedStyle(place)
@@ -84,6 +86,7 @@ function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
     copy: () => {
       if (terminal.hasSelection()) void navigator.clipboard.writeText(terminal.getSelection())
     },
+    controlN: () => terminal.input(CTRL_N),
   }
   terminal.attachCustomKeyEventHandler((event) => {
     if (event.metaKey) return false

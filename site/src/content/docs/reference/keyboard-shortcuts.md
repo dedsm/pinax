@@ -29,3 +29,4 @@ These work in the web app.
 | <kbd>Ctrl+Shift+L</kbd> | Leave the session's screen, which goes on running | In a session's screen |
 | <kbd>Shift+Enter</kbd> | Begin a new line, and send nothing yet | In a session's screen |
 | <kbd>Ctrl+Shift+C</kbd> | Copy what is selected | In a session's screen |
+| <kbd>Ctrl+Shift+N</kbd> | Send the program Ctrl+N | In a session's screen in the Pinax app, since a browser keeps it |

@@ -148,6 +148,7 @@ pub struct Plan<'h> {
     timer: &'h dyn Timer,
     files: Vec<(RelPath, Vec<u8>)>,
     stand: Stand,
+    store: String,
 }
 
 fn left(service: Service, home: &dyn PersonHome, path: &RelPath) -> Option<Left> {
@@ -190,10 +191,17 @@ fn stand(service: Service, act: Act, files: &[(RelPath, Vec<u8>)], home: &dyn Pe
 }
 
 impl<'h> Plan<'h> {
-    pub fn new(act: Act, service: Service, home: &'h dyn PersonHome, timer: &'h dyn Timer, pinax: &str) -> Plan<'h> {
+    pub fn new(
+        act: Act,
+        service: Service,
+        home: &'h dyn PersonHome,
+        timer: &'h dyn Timer,
+        pinax: &str,
+        store: &str,
+    ) -> Plan<'h> {
         let files = service.files(pinax);
         let stand = stand(service, act, &files, home, timer);
-        Plan { act, home, timer, files, stand }
+        Plan { act, home, timer, files, stand, store: store.to_owned() }
     }
 
     fn line<'p>(&self, paths: impl IntoIterator<Item = &'p RelPath>, what: &str) -> String {
@@ -207,8 +215,8 @@ impl<'h> Plan<'h> {
 
     fn change(&self) -> Option<(String, String)> {
         let every = format!(
-            "every {} minutes it looks whether a reminder of the store in ~/pinax is due",
-            DECLARED.every_minutes.0
+            "every {} minutes it looks whether a reminder of the store in {} is due",
+            DECLARED.every_minutes.0, self.store
         );
         match (self.act, &self.stand) {
             (Act::Write, Stand::Free) => Some((
@@ -362,7 +370,7 @@ mod tests {
     fn on_either_system_what_setup_wrote_is_known_as_its_own_and_what_another_wrote_is_left() {
         for service in [Service::Systemd, Service::Launchd] {
             let (home, timer) = (MemoryHome::default(), MemoryTimer::default());
-            let plan = |act, pinax| Plan::new(act, service, &home, &timer, pinax);
+            let plan = |act, pinax| Plan::new(act, service, &home, &timer, pinax, "~/pinax");
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Free);
             plan(Act::Write, PINAX).carry_out();
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Current);

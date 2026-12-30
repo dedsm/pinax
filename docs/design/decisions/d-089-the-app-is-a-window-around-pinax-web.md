@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-092 (point 5: on an Ubuntu the leave is by the name of Electron's folder)
 date: 2026-12-30
 ---
 

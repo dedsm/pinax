@@ -13,7 +13,7 @@ use playwright_rs::protocol::{
 };
 use playwright_rs::server::connection::{Connection, ConnectionExt as _};
 use playwright_rs::server::transport::WebSocketTransport;
-use playwright_rs::{Error, LaunchOptions, Result, expect, expect_page};
+use playwright_rs::{ConnectOverCdpOptions, Error, LaunchOptions, Result, expect, expect_page};
 use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::sync::watch;
@@ -161,6 +161,28 @@ impl Browser {
         Ok(Browser { driver: None, browser, of_the_run: Some(server), why_it_went: OnceLock::new() })
     }
 
+    pub(crate) async fn of_the_app(at: &str) -> Result<(Browser, Window)> {
+        runs_what_is_pinned();
+        let playwright = Playwright::launch().await?;
+        let options = ConnectOverCdpOptions::new().no_defaults(true);
+        let browser = playwright.chromium().connect_over_cdp(at, options).await?;
+        let opened = async || {
+            for context in browser.contexts() {
+                if let Some(page) = context.pages().into_iter().next() {
+                    return Ok(Some((page, context)));
+                }
+            }
+            Ok(None)
+        };
+        let opened = asked_again(LINE_WAIT, opened).await?;
+        let (page, context) = opened.ok_or_else(|| Error::ProtocolError("the app opened no window".into()))?;
+        let wait = WAIT.as_secs_f64() * 1000.0;
+        context.set_default_timeout(wait).await;
+        let hearing = Hearing::of(&page, &context).await?;
+        let window = Window { page, context, hearing, held: Vec::new(), gives_up_after: WAIT };
+        Ok((Browser { driver: Some(playwright), browser, of_the_run: None, why_it_went: OnceLock::new() }, window))
+    }
+
     pub(crate) async fn end(self) -> Result<()> {
         let Some(driver) = self.driver else { return Ok(()) };
         self.browser.close().await?;
@@ -195,7 +217,11 @@ impl Browser {
     }
 
     pub(crate) async fn still_answers(&self) -> std::result::Result<(), String> {
-        let asked = async { self.browser.new_context().await?.close().await };
+        let asked = async {
+            let session = self.browser.new_browser_cdp_session().await?;
+            session.send("Browser.getVersion", None).await?;
+            session.detach().await
+        };
         let said = timeout(WAIT, self.while_it_runs(asked)).await;
         let Err(why) = said.map_err(|_| "it no longer answers".to_owned())?? else { return Ok(()) };
         let is_told_why = timeout(WAIT, self.is_gone());
@@ -218,6 +244,11 @@ impl Browser {
 impl Window {
     pub(crate) fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub(crate) async fn is_shut(&self) -> Result<bool> {
+        let shut = async || Ok(self.page.is_closed().then_some(()));
+        asked_again(self.gives_up_after, shut).await.map(|shut| shut.is_some())
     }
 
     pub(crate) fn gives_up_after(&mut self, limit: Duration) {
@@ -685,7 +716,7 @@ fn why_it_is_gone(said: &Value) -> Option<String> {
     said["gone"].as_str().map(str::to_owned)
 }
 
-fn runs_what_is_pinned() -> Option<(String, String)> {
+pub(crate) fn runs_what_is_pinned() -> Option<(String, String)> {
     let set =
         |name: &str| std::env::var_os(name).map(PathBuf::from).set_up(&format!("{name} (run through scripts/dev)"));
     let pinned = [

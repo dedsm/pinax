@@ -729,6 +729,20 @@ fn the_fetch_is_bounded_by_pinax_fetch_timeout() {
 }
 
 #[test]
+fn ac224m_local_toml_bounds_the_fetch_unless_the_variable_does() {
+    let s = with_origin();
+    let clone = s.other_machine();
+    s.push_from(&clone, "index.md", "# Index\n\nfrom the other machine\n", "theirs");
+    s.write_local("fetch_timeout = 0\n");
+    let git = s.slow_git("fetch", 1);
+    let s = s.with_env("PINAX_GIT", &git);
+    let state = |run: Run| run.json()["sources"]["remote"]["state"].clone();
+    assert_eq!(state(health(&s, &["--json"])), json!("stale"));
+    let s = s.with_env("PINAX_FETCH_TIMEOUT", "3");
+    assert_eq!(state(health(&s, &["--json"])), json!("ok"));
+}
+
+#[test]
 fn the_fetch_runs_with_batch_mode_ssh_unless_one_is_set() {
     let s = with_origin();
     let seen = s.root().join("ssh-seen");

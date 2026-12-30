@@ -51,6 +51,12 @@ programs.pinax.antigravity.enable = false;   # nothing for Antigravity
 programs.pinax.notify.enable = false;        # no reminders
 ```
 
+One part comes only when you ask for it, [Pinax as an app](/pinax/guides/open-pinax-as-an-app/) in your menu:
+
+```nix
+programs.pinax.app.enable = true;
+```
+
 ## See that it is
 
 Start the agent in any folder and ask it something only your store knows, such as "What should I pick up today?". If it

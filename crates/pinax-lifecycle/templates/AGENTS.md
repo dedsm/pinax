@@ -19,8 +19,8 @@ Pattern: raw inputs → compiled pages → a **generated** `index.md`, plus an a
 and rounds that put a subject in order. The `pinax` CLI owns the schema, so
 frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
 
-**The store** is the folder this manual lives in (`<store>` below): `PINAX_DIR` or `pinax
---store PATH`, else `~/pinax`. Commands and `git -C <store>` always name that one.
+**The store** is the folder this manual lives in (`<store>` below): `--store` >
+`PINAX_DIR` > `store` in `local.toml` > `~/pinax`. Commands and `git -C <store>` name it.
 
 ## Systems of record (do not duplicate)
 

@@ -137,6 +137,8 @@ let
           "juggle"
           "notify.juggle"
         ];
+      "the app is there when it is asked for, and not before" =
+        apps cfg == [ ] && lib.length (apps withApp) == 1;
       "no herdr mod" = !(lib.any (lib.hasInfix "herdr") (lib.attrNames files));
       "each agent's part and the notifier switch off" =
         !(lib.any (f: lib.hasPrefix ".claude" f || lib.hasPrefix ".gemini" f) (lib.attrNames off.home.file))
@@ -166,6 +168,14 @@ let
             };
         }
     );
+  # The app of a home that asks for it, with a pinax of its own.
+  withApp = home {
+    app.enable = true;
+    package = itsOwn;
+  };
+  itsOwn = pinax.overrideAttrs { pname = "pinax-of-the-module"; };
+  apps = config: lib.filter (package: lib.getName package == "pinax-app") config.home.packages;
+
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) facts);
 in
 {
@@ -187,6 +197,41 @@ in
     ! grep -i neovim ${
       pkgs.closureInfo { rootPaths = [ pinax ]; }
     }/store-paths || fail "the package carries Neovim"
+    touch $out
+  '';
+
+  # The app as the module installs it (D-089): its entry in the menu, with its name and its icon, starts Electron with the app's
+  # own files and no other argument, and these start the module's pinax. A home that did not ask for it has nothing of it
+  # or of Electron.
+  app = pkgs.runCommand "pinax-app-installed" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    fail() { echo "the app: $*" >&2; exit 1; }
+    app=${lib.head (apps withApp)}
+    ${
+      if isDarwin then
+        ''
+          contents=$app/Applications/Pinax.app/Contents
+          files=$contents/Resources/app
+          installed=$files
+          grep -A1 '<key>CFBundleName</key>' "$contents/Info.plist" | grep -qF '<string>Pinax</string>' || fail "it is not named Pinax"
+          ! cmp -s "$contents/Resources/electron.icns" ${pkgs.electron}/Applications/Electron.app/Contents/Resources/electron.icns || fail "it has Electron's icon"
+          [ "$(ls "$contents/MacOS")" = Electron ] || fail "something else than Electron starts it"
+        ''
+      else
+        ''
+          entry=$app/share/applications/pinax.desktop
+          files=$app/share/pinax-app
+          installed="$app/bin $app/share"
+          for line in Name=Pinax Icon=pinax Exec=pinax-app; do grep -qxF "$line" "$entry" || fail "no $line in its entry"; done
+          cmp "$app/share/icons/hicolor/scalable/apps/pinax.svg" ${../docs/design/web-app/app-icon.svg} || fail "it has another icon"
+          printf '#!%s\nexec %s %s\n' ${pkgs.stdenvNoCC.shell} ${lib.getExe pkgs.electron} "$files" | cmp - "$app/bin/pinax-app" || fail "it starts so: $(cat "$app/bin/pinax-app")"
+        ''
+    }
+    [ "$(jq -r .pinax "$files/package.json")" = ${itsOwn}/bin/pinax ] || fail "it starts $(jq -r .pinax "$files/package.json")"
+    [ -f "$files/$(jq -r .main "$files/package.json")" ] || fail "it has no program"
+    ! grep -RniE 'no-sandbox|disable[a-z_-]*sandbox|sandbox: *false' $installed ${pinax} || fail "its sandbox is taken away"
+    ! grep -iE 'electron|pinax-app' ${
+      pkgs.closureInfo { rootPaths = [ (home { }).home.activationPackage ]; }
+    }/store-paths || fail "a home without it holds some of it"
     touch $out
   '';
 

@@ -7,6 +7,8 @@ description: Every setting of a store, with its default.
 
 They are in `pinax.toml`, in the store. One marked `local.toml` can be, or is only, in `~/.config/pinax/local.toml`, which is this machine's alone. `pinax config` shows the ones in force.
 
+At the top of `local.toml`, before any table, two more may stand, which are of no one store: `store`, where your store is (`store = "~/notes"`; `~/pinax` when it is not there), and `fetch_timeout`, how many seconds a fetch from the remote may take (4 when it is not there). A variable that is set overrides each: `PINAX_DIR` and `PINAX_FETCH_TIMEOUT`.
+
 | Key | Default | What it sets |
 |---|---|---|
 | `limits.focus.max` | `0` | most pages this group may hold at once; 0 = no limit |

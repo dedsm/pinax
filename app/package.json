@@ -1,0 +1,8 @@
+{
+  "name": "pinax-app",
+  "productName": "Pinax",
+  "version": "{{version}}",
+  "main": "main.js",
+  "desktopName": "pinax.desktop",
+  "pinax": "{{pinax}}"
+}

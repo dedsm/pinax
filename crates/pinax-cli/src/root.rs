@@ -9,6 +9,7 @@ use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
+use pinax_config::resolved::{Said, said_of_the_machine};
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::fixed::GITATTRIBUTES;
 use pinax_encryption::keys::give_key;
@@ -76,9 +77,14 @@ const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
 const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
 
+fn nothing_said() -> Said {
+    Said { store: Ok(None), fetch_timeout: None }
+}
+
 #[derive(Debug)]
 struct Environment {
     store_var: Option<OsString>,
+    said: Said,
     now_var: Option<OsString>,
     home: Option<PathBuf>,
     config_home: Option<PathBuf>,
@@ -160,15 +166,18 @@ enum ClockKind {
 struct Store {
     path: PathBuf,
     is_default: bool,
+    is_the_persons: bool,
 }
 
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
-    let env = Environment::read();
+    let mut env = Environment::read();
     if let Command::SessionStart(args) = &cli.command
         && env.is_hook_skipped
     {
         return ended(cmd::silent(args.agent, &mut io::stdout()).map(|()| 0));
     }
+    let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
+    env.said = said_of_the_machine(&machine);
     let hook_store = match &cli.command {
         Command::Hook(_) if is_dir(&env.cwd.join(".git")) => Some(env.cwd.clone()),
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
@@ -178,7 +187,7 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
         _ => None,
     };
     match prepare(&cli, &name, &env, hook_store, &mut io::stderr()) {
-        Ok((clock, store)) => verb(&cli.command, &clock, &store, &env),
+        Ok((clock, store)) => verb(&cli.command, &clock, &store, &env, machine),
         Err(refusal) => refused(&cli.command, &refusal),
     }
 }
@@ -231,24 +240,25 @@ fn prepare(
         let _ = writeln!(notes, "pinax: clock overridden ({NOW_VAR}, today = {})", fixed.today());
     }
     let store = choose_store(hook_store.or(flag), env)?;
-    if matches!(clock, RunClock::Fixed(_)) && store.is_default {
+    if matches!(clock, RunClock::Fixed(_)) && store.is_the_persons {
         return Err(real_store_guard(verb, &store.path));
     }
     Ok((clock, store))
 }
 
-fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -> ExitCode {
+fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, machine: DiskMachine) -> ExitCode {
     let (clock, clock_kind): (&dyn Clock, ClockKind) = match clock {
         RunClock::System(c) => (c, ClockKind::System),
         RunClock::Fixed(c) => (c, ClockKind::Fixed),
     };
     let files = DiskStore::new(&store.path);
-    let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref()).remembered_with(&files);
+    let machine = machine.remembered_with(&files);
     let ledger = DiskLedger::new(env.state_home.as_deref(), env.home.as_deref());
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
     let bare = choose_store(None, env).ok();
+    let with_no_variable = store_of_the_machine(env).ok();
 
     let repo = Repo::new(git, store.path.clone())
         .with_copies(Arc::new(files.clone()))
@@ -275,6 +285,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         clock,
         store: &store.path,
         bare_store: bare.as_ref().map(|s| s.path.as_path()),
+        store_with_no_variable: with_no_variable.as_deref(),
         cwd: &env.cwd,
         files: &files,
         writer: &files,
@@ -302,7 +313,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
         default_store: store.is_default,
-        fetch_timeout: fetch_timeout(env.fetch_timeout.as_deref()),
+        fetch_timeout: fetch_timeout(env.fetch_timeout().as_deref()),
         hook_push: env.hook_push.as_deref(),
     };
     if !env.under_git
@@ -347,6 +358,7 @@ impl Environment {
         let nonempty = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty());
         Environment {
             store_var: nonempty(STORE_VAR),
+            said: nothing_said(),
             now_var: nonempty(NOW_VAR),
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
@@ -379,6 +391,10 @@ impl Environment {
             is_hook_skipped: std::env::var_os(SKIP_VAR).is_some(),
             exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
+    }
+
+    fn fetch_timeout(&self) -> Option<String> {
+        self.fetch_timeout.clone().or_else(|| self.said.fetch_timeout.map(|seconds| seconds.to_string()))
     }
 
     fn default_store(&self) -> Option<PathBuf> {
@@ -420,15 +436,29 @@ fn store_flag(raw: &OsStr, env: &Environment) -> Result<PathBuf, Refusal> {
 }
 
 fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refusal> {
-    let default = env.default_store();
-    let path = match (flag, env.store_var.as_deref(), &default) {
-        (Some(path), _, _) => path,
-        (None, Some(var), _) => absolute(Path::new(var), &env.cwd),
-        (None, None, Some(default)) => default.clone(),
-        (None, None, None) => return Err(no_home()),
+    let path = match (flag, env.store_var.as_deref()) {
+        (Some(path), _) => path,
+        (None, Some(var)) => absolute(Path::new(var), &env.cwd),
+        (None, None) => store_of_the_machine(env)?,
     };
-    let is_default = default.as_deref().is_some_and(|d| same_path(d, &path));
-    Ok(Store { path, is_default })
+    let is = |other: Option<PathBuf>| other.is_some_and(|other| same_path(&other, &path));
+    let is_default = is(env.default_store());
+    let is_the_persons = is_default || is(store_of_the_machine(env).ok());
+    Ok(Store { path, is_default, is_the_persons })
+}
+
+fn store_of_the_machine(env: &Environment) -> Result<PathBuf, Refusal> {
+    match &env.said.store {
+        Ok(Some(named)) => Ok(absolute(&expand_user(named, env.home.as_deref()), &env.cwd)),
+        Ok(None) => env.default_store().ok_or_else(no_home),
+        Err(why) => Err(Refusal::new(
+            RefusalCode::BadValue,
+            format!(
+                "{why} — so the store it names is not known: mend it, or pass --store (or set {STORE_VAR}) to the store \
+                 you mean"
+            ),
+        )),
+    }
 }
 
 fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
@@ -459,6 +489,7 @@ mod tests {
     fn env(store_var: Option<&str>, home: Option<&str>) -> Environment {
         Environment {
             store_var: store_var.map(OsString::from),
+            said: nothing_said(),
             now_var: None,
             home: home.map(PathBuf::from),
             config_home: None,
@@ -506,17 +537,35 @@ mod tests {
         assert_eq!(expand_user(Path::new("~/s"), None), Path::new("~/s"));
     }
 
+    fn of(path: &str, is_default: bool, is_the_persons: bool) -> Option<Store> {
+        Some(Store { path: PathBuf::from(path), is_default, is_the_persons })
+    }
+
+    #[test]
+    fn the_machine_s_file_names_the_store_when_neither_the_flag_nor_the_variable_does() {
+        let named = |var, store: Result<Option<PathBuf>, String>| Environment {
+            said: Said { store, ..nothing_said() },
+            ..env(var, Some("/home/me"))
+        };
+        let notes = || Ok(Some(PathBuf::from("~/notes")));
+        assert_eq!(choose_store(None, &named(None, notes())).ok(), of("/home/me/notes", false, true));
+        assert_eq!(choose_store(None, &named(Some("/var/store"), notes())).ok(), of("/var/store", false, false));
+        let flag = || Some(PathBuf::from("/home/me/notes"));
+        assert_eq!(choose_store(flag(), &named(None, notes())).ok(), of("/home/me/notes", false, true));
+        let broken = || Err("local.toml: 1:1: no".to_owned());
+        assert!(choose_store(None, &named(None, broken())).is_err_and(|r| r.code() == RefusalCode::BadValue));
+        assert_eq!(choose_store(None, &named(Some("/var/store"), broken())).ok(), of("/var/store", false, false));
+        assert!(choose_store(flag(), &named(None, broken())).is_ok());
+    }
+
     #[test]
     fn the_flag_wins_then_the_variable_then_the_default() {
         let e = env(Some("/var/store"), Some("/home/me"));
         let flag = Some(PathBuf::from("/flag/store"));
-        assert_eq!(choose_store(flag, &e).ok(), Some(Store { path: PathBuf::from("/flag/store"), is_default: false }));
-        assert_eq!(choose_store(None, &e).ok(), Some(Store { path: PathBuf::from("/var/store"), is_default: false }));
+        assert_eq!(choose_store(flag, &e).ok(), of("/flag/store", false, false));
+        assert_eq!(choose_store(None, &e).ok(), of("/var/store", false, false));
         let e = env(None, Some("/home/me"));
-        assert_eq!(
-            choose_store(None, &e).ok(),
-            Some(Store { path: PathBuf::from("/home/me/pinax"), is_default: true })
-        );
+        assert_eq!(choose_store(None, &e).ok(), of("/home/me/pinax", true, true));
     }
 
     #[test]

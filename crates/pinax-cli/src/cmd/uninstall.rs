@@ -14,7 +14,7 @@ use pinax_lifecycle::version::STAMP;
 use pinax_lifecycle::{agents, reminders};
 
 use super::hooks::program;
-use super::setup::{propose, say, says_yes, timer};
+use super::setup::{propose, say, says_yes, timed, timer};
 use super::{Context, Ran, Stop};
 use crate::root::DEFAULT_STORE;
 
@@ -45,7 +45,7 @@ pub fn run(args: &UninstallArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mu
     let installer = uninstall::Plan::new(Places { root, home: &home, config: &config, zsh, program: &folder });
     let timer = timer(cx, &home, pinax);
     let agents = agents::Plan::new(Act::Remove, &home, pinax);
-    let reminders = reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax);
+    let reminders = reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax, &timed(cx));
     let parts: [&dyn Part; 2] = [&agents, &reminders];
     for part in parts {
         say(&part.stands(), out, err)?;

@@ -195,7 +195,7 @@ With `repeat = "change"` it comes only when something is new. If the computer wa
 meetings and reviews, and names none.
 
 These settings, and the few others that [the reference](/pinax/reference/settings/) marks `local.toml`, can be set for one computer alone, in
-`~/.config/pinax/local.toml`, which is not in the store. Any other one there is an error, and then nothing you set there for the store counts. This turns the notifications off
+`~/.config/pinax/local.toml`, which is not in the store. Any other one there is an error, and then nothing you set there for the store counts. At its top, before any table, it may say where your store is (`store = "~/notes"`) and how many seconds a fetch may take (`fetch_timeout = 9`). This turns the notifications off
 there, with the full path of your store in place of this one:
 
 ```toml

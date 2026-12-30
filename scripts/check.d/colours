@@ -3,14 +3,14 @@
 # check.d: beside the build
 scripts/check.d/colours [--write] [<root>]
     Pinax's colours (D-090), made from those of the version of Primer each package has, by one rule: a file for the web app and
-    one for the site, each laid over Primer's own. Each colour goes to where its lightness falls between the few approved ones:
+    one for the site, each laid over Primer's own, and for the app's own page the few it needs, since it has no Primer beside it. Each colour goes to where its lightness falls between the few approved ones:
     greys to paper and wood; blue, and the green of the main button, to wood brown in light and terracotta in dark. The rest stay,
     and so does what a session's program colours itself (`ansi`) and a colour whose name says which it is (`display-blue`).
     The themes of code the site has write Primer's colours as they are, with no name: what each becomes is a file of its own.
     A file out of step fails; make them again with: scripts/dev conform colours --write
     Run by `scripts/dev check`. <root> is the tree that is read and written, this one by default.
 */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,15 +74,24 @@ function ruled({ grey, accent, button, through }) {
   }
 }
 
-const HEX = /#[0-9a-f]{3,8}\b/gi
-function madeOf(theme, approved) {
-  const rule = ruled(approved)
+function heldBy(theme) {
   const held = new Map()
   theme.walkDecls((one) => held.set(one.prop, one.value))
+  return held
+}
+const resolved = (held) => {
   const comesTo = (value) => {
     const named = value.match(/^var\((--[^)]+)\)$/)?.[1]
     return named ? comesTo(held.get(named) ?? '') : value
   }
+  return comesTo
+}
+
+const HEX = /#[0-9a-f]{3,8}\b/gi
+function madeOf(theme, approved) {
+  const rule = ruled(approved)
+  const held = heldBy(theme)
+  const comesTo = resolved(held)
   const made = new Map()
   for (const [name, value] of held) {
     if (KEPT.test(name)) continue
@@ -108,6 +117,22 @@ const appFile = ({ light, dark }) =>
     `@media (prefers-color-scheme: dark) { ${block(`[data-color-mode][data-color-mode='auto'][data-dark-theme='dark']`, dark)} }`,
   ])
 const siteFile = ({ light, dark }) => written([block(`:root[data-theme='light']`, light), block(`:root[data-theme='dark']`, dark)])
+const OF_THE_APP = [
+  'bgColor-default',
+  'bgColor-muted',
+  'borderColor-default',
+  'fgColor-default',
+  'fgColor-muted',
+  'button-primary-bgColor-rest',
+  'button-primary-bgColor-hover',
+  'button-primary-fgColor-rest',
+  'focus-outline-color',
+]
+function appsOwnFile() {
+  const [light, dark] = Object.entries(coloursOf('web')).map(([scheme, made]) => new Map([...heldBy(themeOf('web', scheme)), ...made]))
+  const colours = OF_THE_APP.map((name) => [`--${name}`, light.get(`--${name}`), dark.get(`--${name}`)]).filter(([, inLight, inDark]) => inLight && inDark)
+  return written([block(':root', colours.map(([name, inLight, inDark]) => [name, `light-dark(${resolved(light)(inLight)}, ${resolved(dark)(inDark)})`]))])
+}
 const codeFile = (app) => {
   const instead = Object.entries(APPROVED).map(([scheme, approved]) => {
     const rule = ruled(approved)
@@ -121,12 +146,14 @@ const files = {
   'web/src/ui/colours.css': await appFile(coloursOf('web')),
   'site/src/styles/colours.css': await siteFile(coloursOf('site')),
   'site/src/styles/code.json': codeFile('site'),
+  'app/colours.css': await appsOwnFile(),
 }
 let failed = 0
 for (const [file, text] of Object.entries(files)) {
   const at = join(root, file)
   if (existsSync(at) && readFileSync(at, 'utf8') === text) continue
   if (write) {
+    mkdirSync(dirname(at), { recursive: true })
     writeFileSync(at, text)
     console.log(`wrote ${file}`)
   } else {

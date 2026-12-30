@@ -18,8 +18,8 @@ description: >
 
 # pinax — personal tracking store
 
-The store lives at `~/pinax` by default (plain markdown + git); `PINAX_DIR` or `pinax --store PATH`
-names another one. `<store>` below is the resolved store: the folder the CLI works in (the
+The store lives at `~/pinax` by default (plain markdown + git); `store` in
+`~/.config/pinax/local.toml` names another one, and `PINAX_DIR` or `pinax --store PATH` one for a run. `<store>` below is the resolved store: the folder the CLI works in (the
 `store:` line of `pinax health --hook` names it when it is not the default). The skill is global: it works from
 **any** session — inside a repo, another repo, or none. Always operate on the absolute store path,
 not the current working directory, and never run `git` in `~/pinax` when `<store>` is another.

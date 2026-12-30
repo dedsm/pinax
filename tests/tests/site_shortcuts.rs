@@ -82,6 +82,7 @@ fn of_the_page(client: &mut Client) -> Shortcuts {
         "Ctrl+Shift+L",
         "Shift+Enter",
         "Ctrl+Shift+C",
+        "Ctrl+Shift+N",
     ]
     .map(|keys| (IN_ONE_PLACE, keys));
     let wanted = [&anywhere[..], &in_one_place].concat();
@@ -116,6 +117,7 @@ fn ac187a_ac197g_ac213h_each_key_of_the_page_of_shortcuts_does_what_the_page_say
     let leave = page.of(IN_ONE_PLACE, "Leave", "session's screen");
     let new_line = page.of(IN_ONE_PLACE, "new line", "session's screen");
     page.of(IN_ONE_PLACE, "Copy what is selected", "session's screen");
+    let control_n = page.of(IN_ONE_PLACE, "Send the program Ctrl+N", "session's screen in the Pinax app");
     let client = &mut s.client();
     client.open_as(web.address(), "light", (1440, 900));
     client.shows(DAY);
@@ -253,6 +255,8 @@ fn ac187a_ac197g_ac213h_each_key_of_the_page_of_shortcuts_does_what_the_page_say
         assert_eq!(go_to_the_session, true, "they go to the session");
         client.press_on(&the_session(), &new_line[0]);
         client.shows("^[");
+        client.press_on(&the_session(), &control_n[0]);
+        client.shows("^N");
         hides_and_shows(client, &the_session());
         client.choose("button", "Show the session");
         client.press_on(&the_session(), &leave[0]);

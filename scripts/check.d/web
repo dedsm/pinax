@@ -7,7 +7,7 @@
 # waits for (D-086; a promise is told by its type, so the lint reads the types by the tree's own web/tsconfig.json), the design system imported in web/src/ui/ alone, the clock, storage, the network, the page's address and the key a person presses each used in its one file,
 # and no comment but a decision record's number (AGENTS.md rule 11). A finding names its file and line, and nothing in a
 # file switches a rule off. dependency-cruiser holds the features' folders apart, by web/dependency-cruiser.config.js (D-075): a
-# finding names the files. Then the types (tsc) and the formatting (prettier).
+# finding names the files. Then the types (tsc) and the formatting (prettier), of the app's few files (app/, D-089) too, which have no packages of their own.
 # Usage: scripts/check.d/web [--write | <root>]   (--write formats instead; the checkout by default; the lints and the features alone over the web/ of the tree at <root> when
 # given, as its test does). Run by `scripts/dev check`, which installs web/node_modules first.
 set -euo pipefail
@@ -19,9 +19,10 @@ if [[ ! -d $bin ]]; then
     echo "web: no web/node_modules: run through scripts/dev, which installs it" >&2
     exit 2
 fi
+formatted=(--config .prettierrc.json . ../app)
 if [[ ${1-} == --write ]]; then
     cd "$web"
-    exec "$bin/prettier" --write --log-level warn .
+    exec "$bin/prettier" --write --log-level warn "${formatted[@]}"
 fi
 cd "${1:-$here}/web"
 
@@ -36,7 +37,7 @@ running+=($!)
 if (($# == 0)); then
     "$bin/tsc" &
     running+=($!)
-    "$bin/prettier" --check --log-level warn . &
+    "$bin/prettier" --check --log-level warn "${formatted[@]}" &
     running+=($!)
 fi
 failed=0

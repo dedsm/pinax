@@ -96,6 +96,11 @@ impl Memory {
         self.held().moved(path);
     }
 
+    pub(crate) fn hands_on(&self, to: &Memory) {
+        let read = std::mem::take(&mut self.held().whole);
+        to.held().whole.extend(read);
+    }
+
     pub(crate) fn forget(&self) {
         *self.held() = Held::default();
     }
