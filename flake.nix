@@ -139,6 +139,8 @@
                 cargo-dist
                 curl
                 zsh
+                # What answers setup's questions in a release's trial (scripts/release-trial).
+                expect
                 jq
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [

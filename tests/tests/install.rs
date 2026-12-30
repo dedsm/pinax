@@ -247,6 +247,36 @@ fn ac204h_ac225f_the_trial_installs_a_release_with_the_app_uses_it_and_takes_it_
     assert!(!s.home().join(APP).exists(), "and taken off");
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn ac251a_the_trial_answers_each_question_of_setup_after_it_is_asked_and_the_app_is_added() {
+    let s = Sandbox::new().with_timers_that_stop_and_watch_the_terminal().with_curl();
+    let run = tried(&s);
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert_eq!(s.timers().typed_unasked(), Some(Vec::new()), "nothing is typed before a question: {said}");
+    for question in ["Start the reminders? ", "Add the Pinax app to your menu? "] {
+        assert_eq!(run.stdout.matches(question).count(), 1, "{question}: {said}");
+    }
+    assert_eq!(s.curl().asked().len(), 1, "the app is added: {said}");
+    run.ok();
+}
+
+fn blames_the_yes(run: &Run) -> bool {
+    let says = |line: &str| line.starts_with("release-trial: ") && line.contains("did not take the yes");
+    run.stderr.lines().any(says)
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac251b_the_trial_fails_and_says_so_when_setup_does_not_take_the_yes() {
+    let s = Sandbox::new().with_timers_that_make_a_yes_the_end_of_the_input().with_curl();
+    let run = tried(&s);
+    assert_ne!(run.code, 0, "{}", run.stdout);
+    assert!(run.stdout.contains("the app was not added"), "setup took no yes: {}{}", run.stdout, run.stderr);
+    assert_eq!(s.curl().asked(), Vec::<String>::new(), "nothing was fetched");
+    assert!(blames_the_yes(&run), "{}", run.stderr);
+}
+
 #[test]
 fn ac225f_the_trial_fails_when_the_app_is_not_added() {
     let s = Sandbox::new().with_timers().with_curl();
@@ -258,6 +288,7 @@ fn ac225f_the_trial_fails_when_the_app_is_not_added() {
         "{}",
         run.stderr
     );
+    assert!(!blames_the_yes(&run), "it was taken, and the fetch failed: {}", run.stderr);
 }
 
 #[cfg(target_os = "linux")]

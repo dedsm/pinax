@@ -55,17 +55,17 @@ jobs:
             system: Ubuntu 22.04
             runner: ubuntu-22.04
             in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
-            needs: apt-get update -q && apt-get install -yq git git-crypt curl
+            needs: apt-get update -q && apt-get install -yq git git-crypt curl expect
           - machine: x86_64-unknown-linux-gnu
             system: Fedora
             runner: ubuntu-22.04
             in: docker run --rm -v "$PWD:/at:ro" -w /at fedora:latest
-            needs: dnf install -yq git git-crypt curl /usr/bin/script
+            needs: dnf install -yq git git-crypt curl expect
           - machine: aarch64-unknown-linux-gnu
             system: Ubuntu 22.04
             runner: ubuntu-22.04-arm
             in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
-            needs: apt-get update -q && apt-get install -yq git git-crypt curl
+            needs: apt-get update -q && apt-get install -yq git git-crypt curl expect
           - machine: aarch64-apple-darwin
             system: macOS
             runner: macos-15
