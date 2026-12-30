@@ -45,7 +45,7 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 hooks: installed
 ```
 
-If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again:
+If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
 
 ```sh unrun="it asks before it writes"
 pinax setup
@@ -203,7 +203,7 @@ there, with the full path of your store in place of this one:
 enabled = false
 ```
 
-To stop them for good, take the timer away. This asks about your agents first, where you answer `n` to keep them connected:
+To stop them for good, take the timer away. This asks about your agents first, where you answer `n` to keep them connected, and about [the app](/pinax/guides/open-pinax-as-an-app/) last, when you have it:
 
 ```sh unrun="it asks before it takes anything away"
 pinax setup --remove
@@ -247,7 +247,7 @@ If you installed Pinax with the line that begins with `curl`, this takes it off:
 pinax uninstall
 ```
 
-It says what it would take away, and asks once: what `pinax setup` wrote, the line that lets your terminal find Pinax, and Pinax itself. What you wrote stays: your store, and `~/.config/pinax/local.toml` if you made one.
+It says what it would take away, and asks once: what `pinax setup` wrote, the app with it, the line that lets your terminal find Pinax, and Pinax itself. What you wrote stays: your store, and `~/.config/pinax/local.toml` if you made one.
 
 If you installed it with Nix, take away what `pinax setup` wrote, and then the program:
 

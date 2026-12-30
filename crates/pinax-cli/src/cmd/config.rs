@@ -157,6 +157,7 @@ mod tests {
 
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
+    use pinax_electron::release::Release;
     use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
     use pinax_git::repo::Repo;
@@ -214,8 +215,11 @@ mod tests {
             veil: None,
             home: None,
             config_home: None,
+            data_home: None,
             zsh_home: None,
             timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
+            electron: &Release::new(Tool::find("curl", "PINAX_CURL", None, None), None),
+            system: None,
             installed: pinax_lifecycle::notes::Installed::WithoutNix,
             stdin_tty: false,
             fixed_clock: true,

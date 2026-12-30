@@ -5,7 +5,7 @@ const { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } = require
 const { join } = require('node:path')
 const { createInterface } = require('node:readline')
 
-const { pinax } = require('./package.json')
+const { name, pinax } = require('./package.json')
 
 const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/#/
 const AGAIN = 'pinax-app:'
@@ -23,7 +23,7 @@ const FOR_THE_SHELL = {
   ZSH_TMUX_AUTOSTART: 'false',
 }
 
-const home = join(app.getPath('appData'), 'pinax-app')
+const home = join(app.getPath('appData'), name)
 app.setPath('userData', home)
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1')
 app.commandLine.appendSwitch('no-proxy-server')

@@ -174,6 +174,20 @@ let
     package = itsOwn;
   };
   itsOwn = pinax.overrideAttrs { pname = "pinax-of-the-module"; };
+  appIcon =
+    pkgs.runCommand "pinax.icns"
+      {
+        nativeBuildInputs = [
+          pkgs.librsvg
+          pkgs.libicns
+        ];
+      }
+      ''
+        for size in 16 32 128 256 512; do
+          rsvg-convert --width $size --height $size ${../app/setup/pinax.svg} --output icon_$size.png
+        done
+        png2icns $out icon_*.png
+      '';
   apps = config: lib.filter (package: lib.getName package == "pinax-app") config.home.packages;
 
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) facts);
@@ -203,6 +217,8 @@ in
   # The app as the module installs it (D-089): its entry in the menu, with its name and its icon, starts Electron with the app's
   # own files and no other argument, and these start the module's pinax. A home that did not ask for it has nothing of it
   # or of Electron.
+  # `pinax setup` puts together the same app from the makers' own archive (D-094): of the version this one has, which is the
+  # one the tests start, and with an icon for a Mac drawn from the app's own.
   app = pkgs.runCommand "pinax-app-installed" { nativeBuildInputs = [ pkgs.jq ]; } ''
     fail() { echo "the app: $*" >&2; exit 1; }
     app=${lib.head (apps withApp)}
@@ -226,6 +242,8 @@ in
           printf '#!%s\nexec %s %s\n' ${pkgs.stdenvNoCC.shell} ${lib.getExe pkgs.electron} "$files" | cmp - "$app/bin/pinax-app" || fail "it starts so: $(cat "$app/bin/pinax-app")"
         ''
     }
+    [ "$(jq -r .version ${../app/setup/electron.json})" = ${pkgs.electron.version} ] || fail "app/setup/electron.json names another Electron than the flake's, ${pkgs.electron.version}: write that version there, with the sum and the length of each archive, from SHASUMS256.txt of its makers' release"
+    cmp ${../app/setup/pinax.icns} ${appIcon} || fail "app/setup/pinax.icns is not drawn from app/setup/pinax.svg: cp ${appIcon} app/setup/pinax.icns"
     [ "$(jq -r .pinax "$files/package.json")" = ${itsOwn}/bin/pinax ] || fail "it starts $(jq -r .pinax "$files/package.json")"
     [ -f "$files/$(jq -r .main "$files/package.json")" ] || fail "it has no program"
     ! grep -RniE 'no-sandbox|disable[a-z_-]*sandbox|sandbox: *false' $installed ${pinax} || fail "its sandbox is taken away"
@@ -283,7 +301,8 @@ in
       export HOME=$PWD/by-setup
       mkdir -p "$HOME/.gemini" by-home-manager/.gemini
       export PINAX_SYSTEMCTL=${pkgs.coreutils}/bin/true PINAX_LAUNCHCTL=${pkgs.coreutils}/bin/true
-      pinax setup --yes
+      pinax setup --yes >said
+      ! grep '^app: ' said || { echo "setup offers the app where Nix installed Pinax" >&2; exit 1; }
       ${lib.concatStrings (
         lib.mapAttrsToList (path: file: ''
           mkdir -p "by-home-manager/$(dirname ${lib.escapeShellArg path})"

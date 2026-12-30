@@ -2,8 +2,10 @@
 # check.d: beside the build
 # check.d: reads documents
 # The icon a tab shows, the web app's (web/src/ui/icon.svg) and the site's (site/public/favicon.svg), is the small form that was
-# approved (docs/design/web-app/app-icon-small.svg, D-090): each is a copy, since each is built from its own folder alone. One
-# out of step fails; copy it again with: scripts/dev conform icon --write
+# approved (docs/design/web-app/app-icon-small.svg, D-090), and the Pinax app's (app/setup/pinax.svg) the whole one
+# (app-icon.svg beside it): each is a copy, since each is built from its own folder alone. One out of step fails; copy it
+# again with: scripts/dev conform icon --write. What a Mac shows, app/setup/pinax.icns, is drawn from it, which
+# nix/checks.nix holds.
 # Usage: scripts/check.d/icon [--write] [<root>]   (<root> is the tree that is read and written, this one by default). Run by
 # `scripts/dev check`.
 set -euo pipefail
@@ -11,9 +13,10 @@ set -euo pipefail
 write=
 if [[ ${1-} == --write ]]; then write=1; shift; fi
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
-approved=docs/design/web-app/app-icon-small.svg
 failed=0
-for icon in web/src/ui/icon.svg site/public/favicon.svg; do
+for copied in web/src/ui/icon.svg=app-icon-small site/public/favicon.svg=app-icon-small app/setup/pinax.svg=app-icon; do
+    icon=${copied%=*}
+    approved=docs/design/web-app/${copied#*=}.svg
     if cmp -s "$approved" "$icon"; then continue; fi
     if [[ $write ]]; then
         cp "$approved" "$icon"

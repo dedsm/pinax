@@ -9,7 +9,7 @@ use pinax_spec::site::{
     SITE, WAITING, blocks, codes, followed, is_all_committed, page, pages, planted, sandbox, site_check,
     text_for_an_agent, under, yaml_edited, yaml_read,
 };
-use pinax_spec::{Sandbox, bin, checkout};
+use pinax_spec::{APP, RESOURCES, Sandbox, bin, checkout};
 use serde_json::{Value, json};
 
 const COMMANDS: &str = "reference/commands.md";
@@ -661,19 +661,27 @@ fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_othe
 
 #[test]
 fn ac226a_the_reference_has_each_question_setup_asks() {
-    let s = sandbox().with_timers().with_hc();
-    let asked = |args: &[&str]| -> Vec<String> {
-        let said = s.pinax_at_a_terminal(args, &["yes", "yes"]).ok().stdout;
+    let s = sandbox().with_timers().with_hc().with_curl();
+    let asked = |args: &[&str], answers: &[&str]| -> Vec<String> {
+        let said = s.pinax_at_a_terminal(args, answers).ok().stdout;
         let before = said.split(" [y/N]").map(|said| said.lines().last().unwrap_or_default().to_owned());
         let mut before: Vec<String> = before.collect();
         before.pop();
-        before
+        before.iter().map(|asked| asked.split_inclusive('?').next().unwrap_or_default().to_owned()).collect()
     };
-    let questions = [asked(&["setup"]), asked(&["setup", "--remove"])].concat();
-    assert_eq!(questions.len(), 4, "{questions:?}");
+    let first = asked(&["setup"], &["yes", "yes", "yes"]);
+    let part = s.home().join(APP).join(RESOURCES).join("app/main.js");
+    if let Ok(held) = fs::read_to_string(&part) {
+        fs::write(part, held + " ").expect("what an older Pinax wrote");
+    }
+    let questions = [first, asked(&["setup"], &["yes"]), asked(&["setup", "--remove"], &["yes", "yes", "yes"])];
+    let mut questions = questions.concat();
+    questions.sort();
+    assert_eq!(questions.len(), 7, "{questions:?}");
     let reference = page(COMMANDS);
     let setup = under(&reference, "`pinax setup`");
-    let listed: Vec<_> = setup.lines().filter(|line| line.ends_with("?`")).collect();
+    let mut listed: Vec<_> = setup.lines().filter(|line| line.ends_with("?`")).collect();
+    listed.sort_unstable();
     assert_eq!(listed, questions.iter().map(|question| format!("* `{question}`")).collect::<Vec<_>>(), "{setup}");
 }
 

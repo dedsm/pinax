@@ -248,8 +248,15 @@ impl Part for Plan<'_> {
         self.changes().map(|(folder, stand)| self.line(folder, what(stand))).collect()
     }
 
+    fn is_home_manager_s(&self) -> bool {
+        self.folders.iter().any(|(_, stand)| *stand == Stand::HomeManager)
+    }
+
     fn question(&self) -> Question {
-        Question::Agents
+        match self.act {
+            Act::Write => Question::WriteTheAgents,
+            Act::Remove => Question::TakeTheAgents,
+        }
     }
 
     fn refused(&self) -> &'static str {

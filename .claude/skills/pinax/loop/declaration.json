@@ -620,6 +620,10 @@
         {
           "name": "Timer",
           "defined_in": "lifecycle"
+        },
+        {
+          "name": "Electron",
+          "defined_in": "lifecycle"
         }
       ],
       "published": [
@@ -648,6 +652,7 @@
           "paths": [
             "crates/pinax-lifecycle/src/agents.rs",
             "crates/pinax-lifecycle/src/reminders.rs",
+            "crates/pinax-lifecycle/src/app.rs",
             "crates/pinax-lifecycle/src/setup.rs",
             "crates/pinax-lifecycle/src/uninstall.rs",
             "crates/pinax-lifecycle/src/version.rs",
@@ -998,7 +1003,11 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "app/main.js"
+            "app/main.js",
+            "app/package.json",
+            "app/setup/pinax.desktop",
+            "app/setup/electron.json",
+            "app/setup/bundle.json"
           ]
         }
       ]
@@ -1211,6 +1220,24 @@
           "paths": [
             "crates/pinax-timer/src/systemd.rs",
             "crates/pinax-timer/src/launchd.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "electron",
+      "name": "Electron adapter",
+      "crate": "crates/pinax-electron",
+      "paths": [
+        "crates/pinax-electron/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-electron/src/release.rs"
           ]
         }
       ]

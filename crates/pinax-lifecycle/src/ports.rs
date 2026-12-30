@@ -125,6 +125,16 @@ pub trait PersonHome {
     fn remove(&self, path: &RelPath) -> Result<(), String>;
 
     fn remove_empty(&self, folder: &RelPath) -> Result<(), String>;
+
+    fn remove_all(&self, path: &RelPath) -> Result<(), String>;
+
+    fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), String>;
+
+    fn real(&self, path: &RelPath) -> PathBuf;
+}
+
+pub trait Electron {
+    fn fetch(&self, url: &str, sha256: &str, into: &Path) -> Result<(), String>;
 }
 
 pub trait Timer {
@@ -180,6 +190,25 @@ pub(crate) mod memory {
 
         fn remove_empty(&self, _: &RelPath) -> Result<(), String> {
             Ok(())
+        }
+
+        fn remove_all(&self, path: &RelPath) -> Result<(), String> {
+            self.0.borrow_mut().retain(|held, _| !Path::new(held.as_str()).starts_with(path.as_str()));
+            Ok(())
+        }
+
+        fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), String> {
+            let moved = |(path, bytes): (RelPath, Vec<u8>)| match Path::new(path.as_str()).strip_prefix(from.as_str()) {
+                Ok(inside) => (RelPath::new(&format!("{to}/{}", inside.display())).expect("a path"), bytes),
+                Err(_) => (path, bytes),
+            };
+            let held = self.0.take().into_iter().map(moved).collect();
+            self.0.replace(held);
+            Ok(())
+        }
+
+        fn real(&self, path: &RelPath) -> PathBuf {
+            self.shown(path)
         }
     }
 }

@@ -14,7 +14,7 @@ use pinax_lifecycle::version::STAMP;
 use pinax_lifecycle::{agents, reminders};
 
 use super::hooks::program;
-use super::setup::{propose, say, says_yes, timed, timer};
+use super::setup::{AppHomes, propose, say, says_yes, timed, timer};
 use super::{Context, Ran, Stop};
 use crate::root::DEFAULT_STORE;
 
@@ -46,8 +46,11 @@ pub fn run(args: &UninstallArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mu
     let timer = timer(cx, &home, pinax);
     let agents = agents::Plan::new(Act::Remove, &home, pinax);
     let reminders = reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax, &timed(cx));
-    let parts: [&dyn Part; 2] = [&agents, &reminders];
-    for part in parts {
+    let of_the_app = AppHomes::new(cx, root);
+    let app = of_the_app.as_ref().map(|homes| homes.plan(Act::Remove, cx, pinax));
+    let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
+    parts.extend(app.as_ref().map(|app| app as &dyn Part));
+    for part in &parts {
         say(&part.stands(), out, err)?;
     }
     if parts.iter().any(|part| part.is_out_of_reach()) {
@@ -55,8 +58,8 @@ pub fn run(args: &UninstallArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mu
         return Ok(1);
     }
     if !args.yes {
-        for part in parts {
-            propose(part, out)?;
+        for part in &parts {
+            propose(*part, out)?;
         }
         if cx.ledger.is_there() {
             writeln!(out, "{}", record(cx, "would be taken away"))?;

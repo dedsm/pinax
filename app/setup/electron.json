@@ -1,0 +1,18 @@
+{
+  "version": "45.8.2",
+  "url": "https://github.com/electron/electron/releases/download/v{{version}}/electron-v{{version}}-{{system}}.zip",
+  "archives": {
+    "linux-x64": {
+      "sha256": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3",
+      "bytes": 124257934
+    },
+    "linux-arm64": {
+      "sha256": "95495383472fad0dd0ad369db46ec53b59ec74b47ce44efc3f67011b8b31eecc",
+      "bytes": 125209705
+    },
+    "darwin-arm64": {
+      "sha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+      "bytes": 121176633
+    }
+  }
+}

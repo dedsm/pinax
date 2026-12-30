@@ -4,7 +4,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use pinax_spec::release::{Release, SHELLS};
-use pinax_spec::{Run, Sandbox, bin, reminders_files, resolved};
+use pinax_spec::{APP, ENTRY, PROGRAM, Run, Sandbox, WINDOW, bin, reminders_files, resolved};
 
 const NOW: &str = "2026-12-07T10:05:00Z";
 
@@ -383,4 +383,48 @@ fn ac204d_what_is_another_s_is_left_and_named_and_holds_nothing_back() {
         let rest: Vec<_> = texts(&s).into_iter().filter(|(path, _)| !is_another_s(path)).collect();
         assert_eq!(rest, owned(&SHELLS), "{why}");
     }
+}
+
+fn elsewhere(path: &'static str) -> String {
+    let folders = [(".local/share", "data"), (".config", "settings")];
+    let moved = |(usual, own): (&str, &str)| path.strip_prefix(usual).map(|rest| format!("{own}{rest}"));
+    folders.into_iter().find_map(moved).unwrap_or_else(|| path.to_owned())
+}
+
+#[test]
+fn ac225d_the_app_goes_with_the_rest_wherever_the_person_keeps_their_files_and_that_is_said() {
+    let s = Sandbox::new().at(NOW).with_timers().with_hc().with_curl();
+    let [data, settings] = ["data", "settings"].map(|folder| s.home().join(folder).to_string_lossy().into_owned());
+    let s = s.with_env("XDG_DATA_HOME", &data).with_env("XDG_CONFIG_HOME", &settings);
+    let before = s.files_but_hc_s();
+    Release::built(&s).install().ok();
+    s.at_a_terminal(&s.installed(), &["setup"], &["yes", "yes", "yes"]).ok();
+    let app = [APP, WINDOW].into_iter().chain(ENTRY).map(|path| s.home().join(elsewhere(path)));
+    let app: Vec<_> = app.collect();
+    assert!(app[0].join(PROGRAM).is_file() && app[2..].iter().all(|entry| entry.is_file()), "the app is there");
+    fs::create_dir_all(&app[1]).expect("a folder");
+    fs::write(app[1].join("window.json"), "{}").expect("where its window was");
+    let run = s.installed_pinax().run(&["uninstall"]).code(2);
+    let run_of_it = uninstall(&s).ok();
+    for path in &app {
+        let named = path.to_str().expect("UTF-8");
+        assert!(run.stdout.contains(named), "it names {named}: {}", run.stdout);
+        let says = |line: &str| line.starts_with("app: ") && line.contains(named) && line.contains("taken away");
+        assert!(run_of_it.stdout.lines().any(says), "it says {named} is gone: {}", run_of_it.stdout);
+    }
+    assert_eq!(s.files_but_hc_s(), before, "nothing is left");
+    assert_eq!(s.curl().asked().len(), 1, "it was fetched once, by setup");
+}
+
+#[test]
+fn ac225d_an_app_that_setup_did_not_write_is_left_and_named_and_holds_nothing_back() {
+    let s = sandbox();
+    let file = s.home_dir(APP).join("mine");
+    fs::write(&file, "of the person's own").expect("a file of the person's");
+    let run = uninstall(&s).ok();
+    let folder = s.home().join(APP).to_str().expect("UTF-8").to_owned();
+    let says = |line: &str| line.contains(&folder) && line.contains("did not write it");
+    assert!(run.stderr.lines().any(says), "{}", run.stderr);
+    assert_eq!(fs::read_to_string(&file).expect("it stays"), "of the person's own");
+    assert!(!s.installed().exists());
 }

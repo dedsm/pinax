@@ -113,6 +113,10 @@ tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "t
 toml = "1"
 # The tests crate: the desktop's notification service, stood in for on a bus of a test's own (D-078).
 zbus = { version = "6", features = ["p2p"] }
+# pinax-electron: Electron's own archive, unpacked; the tests crate: its files, which the app's are compared with. Its default features read what
+# other programs' archives are pressed by and are locked with; Electron's are deflated and have no password, and `deflate`,
+# which the browser's library asks for too, is all that reads them.
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # The tests crate (D-074): the commands the site's pages show, run as they are shown, and what they print.
 trycmd = "1"
 # What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own

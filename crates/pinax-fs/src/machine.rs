@@ -32,6 +32,10 @@ pub fn config_folder(config_home: Option<&Path>, home: Option<&Path>) -> Option<
     config_home.filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf).or_else(|| home.map(|h| h.join(".config")))
 }
 
+pub fn data_folder(data_home: Option<&Path>, home: &Path) -> PathBuf {
+    data_home.map_or_else(|| home.join(".local/share"), Path::to_path_buf)
+}
+
 pub fn local_toml(config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
     config_folder(config_home, home).map(|b| b.join(DIR).join(LOCAL))
 }

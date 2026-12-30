@@ -185,11 +185,15 @@ With more in it, a day looks like this:
 ## Let your agent keep it
 
 From here on, you talk and your agent writes. If it is Claude Code or Antigravity, connect it, so that it knows your store in any
-folder. This says which folders it would write, and asks. Then it asks whether to remind you when the store needs you, which you can leave for later. If Home Manager installed your Pinax, that is done already:
+folder. This says which folders it would write, and asks. Then it asks whether to remind you when the store needs you, which you can leave for later.
+If Home Manager installed your Pinax, that is done already, and you can skip this:
 
 ```sh unrun="it asks before it writes"
 pinax setup
 ```
+
+If you installed Pinax without Nix, it last asks whether to add the Pinax app to your menu: your day in a window of its own, with no address to open. That is an extra. It downloads about 125 MB, and on an Ubuntu since 23.10 its window opens only once you ran a command that `pinax setup` prints, which asks for your password. Answer `n` to go on without it: it
+asks again the next time. With Nix, [the app is a line of Home Manager's settings](/pinax/guides/open-pinax-as-an-app/#add-it-with-home-manager).
 
 You run it again after an update of Pinax. Now start a new session of your agent in `~/pinax` and tell it something. Another agent that
 reads `AGENTS.md` does it too:
@@ -211,4 +215,5 @@ It finds the project, writes what happened, sets the next step and commits.
 - [Keep the store's key](/pinax/guides/keep-the-stores-key/), if you have not put it away yet.
 - To keep the store in another folder, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
   For one run, [`--store`](/pinax/reference/commands/#pinax) or `PINAX_DIR` names another.
+- [Open Pinax as an app](/pinax/guides/open-pinax-as-an-app/), in a window of its own, if you added it.
 - [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

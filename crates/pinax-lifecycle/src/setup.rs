@@ -2,7 +2,7 @@ use strum::VariantArray;
 
 pub const NOTHING_THERE: &str = "nothing of pinax setup's is there";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     Write,
     Remove,
@@ -19,21 +19,29 @@ impl Act {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum Question {
-    Agents,
-    Reminders,
+    WriteTheAgents,
+    StartTheReminders,
+    AddTheApp,
+    UpdateTheApp,
+    TakeTheAgents,
+    TakeTheReminders,
+    TakeTheApp,
 }
 
 impl Question {
     pub fn all() -> impl Iterator<Item = &'static str> {
-        Act::VARIANTS.iter().flat_map(|act| Question::VARIANTS.iter().map(|question| question.asks(*act)))
+        Question::VARIANTS.iter().map(|question| question.asks())
     }
 
-    pub fn asks(self, act: Act) -> &'static str {
-        match (self, act) {
-            (Question::Agents, Act::Write) => "Write this?",
-            (Question::Agents, Act::Remove) => "Take this away?",
-            (Question::Reminders, Act::Write) => "Start the reminders?",
-            (Question::Reminders, Act::Remove) => "Take the reminders away?",
+    pub fn asks(self) -> &'static str {
+        match self {
+            Question::WriteTheAgents => "Write this?",
+            Question::StartTheReminders => "Start the reminders?",
+            Question::AddTheApp => "Add the Pinax app to your menu?",
+            Question::UpdateTheApp => "Bring the Pinax app up to date?",
+            Question::TakeTheAgents => "Take this away?",
+            Question::TakeTheReminders => "Take the reminders away?",
+            Question::TakeTheApp => "Take the app away?",
         }
     }
 }
@@ -55,9 +63,21 @@ pub trait Part {
         false
     }
 
+    fn is_home_manager_s(&self) -> bool {
+        false
+    }
+
     fn proposed(&self) -> Vec<String>;
 
     fn question(&self) -> Question;
+
+    fn asks(&self) -> String {
+        self.question().asks().to_owned()
+    }
+
+    fn begins(&self) -> Option<String> {
+        None
+    }
 
     fn refused(&self) -> &'static str;
 

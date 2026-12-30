@@ -59,7 +59,7 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **Size**: M: one more thing `setup` writes, brings up to date and takes away, on two systems.
 - **Risk**: high: it fetches and runs a large program of others', and the sum is all that says it is theirs.
 - **Agreed**: 2026-12-30, D-089
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST222, ST224
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

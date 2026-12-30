@@ -77,6 +77,11 @@ impl Sandbox {
         let pinax = pinax.canonicalize().unwrap_or(pinax.to_owned());
         let filled = written.replace("{{pinax}}", &pinax.display().to_string()).replace("{{version}}", "0.0.0");
         fs::write(&manifest, filled).set_up("the app's manifest");
+        self.desk_of(app)
+    }
+
+    #[track_caller]
+    pub fn desk_of(&self, app: PathBuf) -> Desk<'_> {
         for opener in ["xdg-open", "xdg-email"] {
             script(&self.programs().join(opener), A_BROWSER);
         }

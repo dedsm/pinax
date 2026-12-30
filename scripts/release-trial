@@ -2,7 +2,9 @@
 # scripts/release-trial <folder>
 #     Whether a release installs, works and is taken off with nothing left (D-077): the release's files in <folder>, its install
 #     script among them, are tried in the home this runs in, as a person would. It makes a store, commits a page, finds it
-#     encrypted in git, connects the agents and starts the reminders, takes Pinax off, and compares the home with what it was.
+#     encrypted in git, connects the agents, starts the reminders, adds the app by its question, which fetches Electron, looks for
+#     it in its place and in the menu (these machines have no screen to start it on), takes Pinax off, and compares the home
+#     with what it was.
 #     Run by .github/workflows/release-trial.yml on each system a release is for, and by tests/tests/install.rs. It writes in
 #     the home, so never run it in your own. It runs in the bash of a Mac, which is 3.2.
 set -euo pipefail
@@ -18,7 +20,10 @@ shared='./.claude
 ./.config/systemd/user
 ./.local
 ./.local/bin
+./.local/share
+./.local/share/applications
 ./.local/state
+./Applications
 ./Library
 ./Library/LaunchAgents'
 trap 'rm -rf "$now"' EXIT
@@ -44,6 +49,12 @@ says_nothing_of_pinax() {
     case $said in *pinax*) fail "a new terminal says: $said" ;; esac
 }
 
+# A command at a terminal of its own, which is where the app is asked for: a Mac's `script` takes the command as words, and
+# Linux's as one line.
+at_a_terminal() {
+    if [ "$(uname -s)" = Darwin ]; then script -q /dev/null "$@"; else script -qec "$*" /dev/null; fi
+}
+
 git config --global user.name >/dev/null || git config --global user.name "A release's trial"
 git config --global user.email >/dev/null || git config --global user.email trial@pinax.invalid
 home > "$now/before"
@@ -66,6 +77,21 @@ if ! "$pinax" setup --yes 2> "$now/setup"; then
     grep -q 'does not answer' "$now/setup" || fail 'pinax setup failed'
 fi
 [ -f "$HOME/.claude/skills/pinax/SKILL.md" ] || fail 'pinax setup connected no agent'
+
+if [ "$(uname -s)" = Darwin ]; then
+    app=$HOME/Applications/Pinax.app
+    program=$app/Contents/MacOS/Electron
+    entry=$app/Contents/Info.plist
+else
+    app=$HOME/.local/share/pinax-app
+    program=$app/electron
+    entry=$HOME/.local/share/applications/pinax.desktop
+fi
+# Where no systemd answers, setup says so again and ends with 1, though it adds the app: what is there tells. The app is asked
+# for last, after what is left of the other two.
+printf 'y\ny\ny\n' | at_a_terminal "$pinax" setup || true
+[ -x "$program" ] || fail "pinax setup did not put the app in its place: no $program"
+[ -f "$entry" ] || fail "the app has no entry in the menu: no $entry"
 
 "$pinax" uninstall --yes
 home > "$now/after"
