@@ -184,7 +184,7 @@ pub struct Titles {
 
 /// What `/api/sessions` says, again at each change: the store's sessions, those that wait first and then the one started
 /// last first, or what is missing for one.
-#[derive(Serialize, JsonSchema)]
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Listed {
     Sessions(Vec<Session>),
@@ -221,6 +221,7 @@ pub struct StoreSessions {
     spaces: Arc<dyn Spaces>,
     outside: Arc<Mutex<BTreeMap<String, String>>>,
     untold: Arc<Mutex<BTreeSet<String>>>,
+    unopened: Arc<Mutex<BTreeMap<String, Doing>>>,
 }
 
 fn said(message: Message) -> Option<Said> {
@@ -291,7 +292,14 @@ fn outside(why: NoSpace) -> Option<String> {
 
 impl StoreSessions {
     pub fn new(store: String, sessions: Arc<dyn Sessions>, spaces: Arc<dyn Spaces>) -> StoreSessions {
-        StoreSessions { store, sessions, spaces, outside: Arc::default(), untold: Arc::default() }
+        StoreSessions {
+            store,
+            sessions,
+            spaces,
+            outside: Arc::default(),
+            untold: Arc::default(),
+            unopened: Arc::default(),
+        }
     }
 
     fn label(&self) -> Label<'_> {
@@ -314,9 +322,13 @@ impl StoreSessions {
         }
     }
 
-    fn kept(&self, held: Vec<Held>) -> Vec<Held> {
-        let (over, kept): (Vec<_>, Vec<_>) =
-            held.into_iter().partition(|session| session.doing == Doing::Ended { well: true });
+    fn kept(&self, sessions: Vec<Held>) -> Vec<Held> {
+        let (mut over, kept): (Vec<_>, Vec<_>) =
+            sessions.into_iter().partition(|session| session.doing == Doing::Ended { well: true });
+        over.retain(|session| {
+            let mut unopened = held(&self.unopened);
+            unopened.get_mut(&session.address).map(|doing| *doing = session.doing).is_none()
+        });
         for session in over {
             let _ = self.sessions.remove(&session.address);
         }
@@ -348,8 +360,10 @@ impl StoreSessions {
     fn started(&self, mut start: Start) -> Started {
         let why_outside = self.placed(&mut start.labels);
         let mut outside = held(&self.outside);
+        let mut unopened = held(&self.unopened);
         match self.sessions.start(&start) {
             Ok(address) => {
+                unopened.insert(address.clone(), Doing::Running);
                 outside.extend(why_outside.map(|why| (address.clone(), why)));
                 held(&self.untold).insert(address.clone());
                 Started::Session(address)
@@ -390,8 +404,19 @@ impl StoreSessions {
         let own = self.clone();
         Box::new(move || {
             own.own(&address).ok()??;
-            Some(Box::new(move || stream(own.sessions.open(&address, size), drawn, |why| why)))
+            Some(Box::new(move || {
+                let opened = own.sessions.open(&address, size);
+                own.is_opened(&address);
+                stream(opened, drawn, |why| why)
+            }))
         })
+    }
+
+    fn is_opened(&self, address: &str) {
+        let heard = held(&self.unopened).remove(address);
+        if heard == Some(Doing::Ended { well: true }) {
+            let _ = self.sessions.remove(address);
+        }
     }
 
     fn settles(
@@ -573,6 +598,20 @@ mod tests {
             store_of(vec![over, of_the_store("t3", Doing::Ended { well: false })], Err(NoSpace::NoProgram));
         own.tidy();
         assert_eq!(addresses(&sessions), ["t3"]);
+    }
+
+    #[test]
+    fn one_this_run_started_that_ended_well_is_not_listed_and_is_kept_until_it_is_opened() {
+        let (sessions, own) = store_of(Vec::new(), Err(NoSpace::NoProgram));
+        let size = Size { cols: 80, rows: 24 };
+        own.start(Ok(agent(&[])), &On::Day, size)();
+        let over = || of_the_store("t1", Doing::Ended { well: true });
+        sessions.held.lock().expect("one thread").push(over());
+        assert_eq!(own.listed(vec![over()]), Listed::Sessions(Vec::new()));
+        assert_eq!(addresses(&sessions), ["t1"]);
+        let open = own.open("t1".to_owned(), size)().expect("its screen");
+        assert_eq!(open().gives.next(), Some(Message::Bytes(b"t1".to_vec())));
+        assert_eq!(addresses(&sessions), Vec::<String>::new());
     }
 
     #[test]

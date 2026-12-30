@@ -28,6 +28,8 @@ pub(crate) const WAIT: Duration = Duration::from_secs(20);
 // D-058
 const A_MINUTE_BEFORE_IT_STOPS: u64 = 60_000;
 
+const BUSY: &str = "/keeps-the-page-busy";
+
 const TURN: Duration = Duration::from_millis(50);
 
 // D-058
@@ -578,6 +580,30 @@ impl Window {
             }
         };
         self.page.route(&format!("**{path}"), let_come).await
+    }
+
+    pub(crate) async fn is_kept_busy(&mut self, then: &str) -> Result<()> {
+        let (hold, held) = watch::channel(());
+        let (asks, mut asked) = watch::channel(false);
+        self.held.push(hold);
+        let waits = move |route: Route| {
+            let mut held = held.clone();
+            asks.send_replace(true);
+            async move {
+                let _ = held.changed().await;
+                route.fulfill(FulfillOptions::builder().status(204).build()).await
+            }
+        };
+        self.page.route(&format!("**{BUSY}"), waits).await?;
+        let waits = format!("const waits = new XMLHttpRequest(); waits.open('GET', '{BUSY}', false); waits.send();");
+        self.read(&format!("setTimeout(() => {{ {waits} {then} }})")).await?;
+        let _ = asked.wait_for(|asked| *asked).await;
+        Ok(())
+    }
+
+    pub(crate) async fn is_free_again(&mut self) -> Result<()> {
+        self.held.clear();
+        self.page.unroute_all(Some(UnrouteBehavior::Wait)).await
     }
 
     pub(crate) async fn is_answered_from(&self, site: &str, base: &str, folder: &Path) -> Result<()> {

@@ -41,6 +41,16 @@ pub const NAMES_ITSELF: [&str; 3] = [
     "printf '\\033]2;Tide tables\\007named\\n'; while read -r name; do printf '\\033]2;%s\\007did %s\\n' \"$name\" \"$name\"; done",
 ];
 
+pub const ENDINGS: [(&str, &str); 2] = [("0", "one that ended well"), ("3", "one that ended badly")];
+
+pub const SENT_WITH_NO_WORD_OF_THE_PAGE: u32 = 6500;
+
+pub const SENT_AS_THE_PAGE_TAKES_IT: u32 = 20000;
+
+const TYPES_A_LETTER: &str = "const screen = document.querySelector('.xterm textarea');
+    screen.value = 'x';
+    screen.dispatchEvent(new InputEvent('input', { data: 'x', inputType: 'insertText', bubbles: true, composed: true }));";
+
 pub const AT_THE_TITLE_S_RIGHT: &str = "(says) => {
     const shown = (of) => [...document.querySelectorAll(of)].filter((at) => at.checkVisibility());
     const button = shown('button').find((at) => at.textContent.trim() === says);
@@ -180,6 +190,27 @@ pub fn tabs_to(client: &mut Client, key: &str, wanted: &str) {
 #[track_caller]
 pub fn is_said_to(client: &mut Client, program: &str, state: &str) {
     client.until(&format!("/^{program}\\s+{state}\\b/.test({IN_THE_SESSION})"));
+}
+
+#[track_caller]
+pub fn runs_one_that_says(s: &Sandbox, lines: u32) -> String {
+    let says = format!(
+        "echo ready; read -r code; yes 'one more line of what an agent prints' | head -n {lines}; echo bye now; exit $code"
+    );
+    s.session(Some("projects/x.md"), &["sh", "-c", &says])
+}
+
+#[track_caller]
+pub fn tells_what_was_said_last(client: &mut Client, s: &Sandbox, address: &str, code: &str) {
+    client.shows("ready");
+    let ends = || {
+        s.tell(address, code);
+        s.hc(&[], &["wait", address]);
+        hc_has(s, if code == "0" { &[] } else { std::slice::from_ref(&address) });
+    };
+    client.is_busy_while(ends, TYPES_A_LETTER);
+    is_said_to(client, "sh", "Ended");
+    client.shows("bye now");
 }
 
 #[track_caller]

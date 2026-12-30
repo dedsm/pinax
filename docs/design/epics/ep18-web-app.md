@@ -1114,7 +1114,7 @@ A run of CI of 2026-12-30 has it (52744918156, the test of AC183f): the program 
 - **Design**: none: nothing looks different
 - **Size**: S: one fault to find, in one place.
 - **Risk**: medium: a line that says why a session stopped can be lost.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session_moves.rs tests/tests/web_session_large.rs` passes, then `scripts/dev check`

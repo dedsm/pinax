@@ -230,6 +230,12 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn runs_an_agent_that(&self, does: &str) {
+        script(&self.programs().join("short-agent"), &format!("#!/bin/sh\n{does}\n"));
+        self.write_local(&format!("[stores.\"{}\".web]\nagent = \"short-agent\"\n", self.store().display()));
+    }
+
+    #[track_caller]
     pub fn runs_the_slow_agent(&self) {
         script(&self.programs().join("slow-agent"), SLOW_AGENT);
         self.shell("mkfifo \"$HOME/slow-agent-may\"", &[]).set_up();

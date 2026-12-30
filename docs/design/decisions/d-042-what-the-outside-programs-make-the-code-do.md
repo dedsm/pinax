@@ -24,6 +24,9 @@ A new quirk goes here in the change that meets it.
   nothing was touched for 40 ms, or after half a second of touches without a pause.
 - Firefox gives up on a request not answered in five minutes. One held for a change is answered after a minute with
   nothing, and asked again.
+- A browser that writes to a WebSocket whose connection is gone drops what came on it and was not read yet. A page says
+  what it drew, and its size, while the last of a session's screen is still on its way, so the server says that the stream has
+  ended and then reads on until the browser closes it too, which it does once it has read all.
 
 ### git: how it is asked
 

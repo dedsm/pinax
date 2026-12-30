@@ -1,9 +1,10 @@
 use pinax_spec::reading::{SHAPES, never_says, shuts_the_menu};
 use pinax_spec::session_beside::{
-    AT_THE_TITLE_S_RIGHT, BUY, CLAUDE, CLOSE, END, HARBOUR, IN_THE_SESSION, KEEP, NOW, PLANNER, ROPE, SESSIONS, SHOW,
-    START, STARTED_FROM, UNDER_THE_BAR, YOUR_DAY, address_of, bare, does_not_start, ends, hc_has, heard, hide,
-    is_as_wide, is_said_to, listed, machine, more_has, names, opened_at, opens, page, picks_another, reads_well, roped,
-    says_under_the_bar, sent, start, store, stored, tabs_to, typed, with, works_on,
+    AT_THE_TITLE_S_RIGHT, BUY, CLAUDE, CLOSE, END, ENDINGS, HARBOUR, IN_THE_SESSION, KEEP, NOW, PLANNER, ROPE,
+    SENT_AS_THE_PAGE_TAKES_IT, SENT_WITH_NO_WORD_OF_THE_PAGE, SESSIONS, SHOW, START, STARTED_FROM, UNDER_THE_BAR,
+    YOUR_DAY, address_of, bare, does_not_start, ends, hc_has, heard, hide, is_as_wide, is_said_to, listed, machine,
+    more_has, names, opened_at, opens, page, picks_another, reads_well, roped, runs_one_that_says, says_under_the_bar,
+    sent, start, store, stored, tabs_to, tells_what_was_said_last, typed, with, works_on,
 };
 use pinax_spec::waiting::{field, named, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
@@ -280,6 +281,55 @@ fn ac183f_ac183h_a_session_that_ended_well_is_gone_at_once_and_one_that_ended_ba
         client.gone(SESSIONS);
         hc_has(&s, &[&over, &other]);
     });
+}
+
+#[track_caller]
+fn has_the_last_words(code: &str) {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    opened_at(client, &web, "projects/x.md", START);
+    for (lines, how) in [
+        (SENT_WITH_NO_WORD_OF_THE_PAGE, "all it said was sent before the page took any"),
+        (SENT_AS_THE_PAGE_TAKES_IT, "the last of it is sent once the page took the rest"),
+    ] {
+        step(client, how, |client| {
+            let address = runs_one_that_says(&s, lines);
+            client.choose("button", SHOW);
+            tells_what_was_said_last(client, &s, &address, code);
+            client.choose("button", CLOSE);
+            client.shows(START);
+        });
+    }
+}
+
+#[test]
+fn ac249a_what_a_program_that_ended_well_said_last_is_on_the_page() {
+    has_the_last_words("0");
+}
+
+#[test]
+fn ac249a_what_a_program_that_ended_badly_said_last_is_on_the_page() {
+    has_the_last_words("3");
+}
+
+#[test]
+fn ac249a_what_an_agent_says_that_ends_as_it_starts_is_on_the_page() {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    opened_at(client, &web, "projects/x.md", START);
+    for (code, how) in ENDINGS {
+        step(client, how, |client| {
+            s.runs_an_agent_that(&format!("echo bye now; exit {code}"));
+            start(client);
+            client.shows("bye now");
+            client.until(&format!("/\\bEnded\\b/.test({IN_THE_SESSION})"));
+            client.choose("button", CLOSE);
+            client.shows(START);
+            hc_has(&s, &[]);
+        });
+    }
 }
 
 #[test]

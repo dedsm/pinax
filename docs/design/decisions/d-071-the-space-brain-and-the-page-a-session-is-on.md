@@ -40,7 +40,7 @@ D-057 had a session keep the page it was started from (point 1), and its bar nam
    the hook reads the label, of the terminal `HC_TERMINAL_ID` names, and falls back on the variable. Attention words the message, beside the hook's line that says the same
    of a start.
 8. **One that ended with 0 is removed from hc**, by the run of `pinax web`, which follows the list from its start to its end, and by whoever
-   follows it for a browser. What ended otherwise stays until its cross takes it away, since why it ended is worth reading.
+   follows it for a browser; one that run started, only once its screen was opened, or what it printed would be lost when it ends as it starts. What ended otherwise stays until its cross takes it away, since why it ended is worth reading.
 9. **Its tests drive a stand-in for herdr**, unlike hc's (D-042): the real one is a window, which needs a display, and what is proved is what
    Pinax asks and what it does with each answer. The answers are those of the `herdr-app` in use on 2026-12-26.
 
@@ -59,9 +59,8 @@ always says what the session works on), with its cost: a session with no page is
 ## Costs
 
 A second outside program, whose answers Pinax reads and which can change. A start waits for herdr, at most nine seconds when it hangs. A person who
-renames `Brain` gets another. `pinax web` asks hc for its list as it starts, which starts hc's server when none runs, where only opening the app did. hc
-drops what a viewer has not drawn yet when a program ends in the middle of a long output, so the last screen of one that ended well can lack its
-last lines, and it can no longer be opened again to read them.
+renames `Brain` gets another. `pinax web` asks hc for its list as it starts, which starts hc's server when none runs, where only opening the app did. The
+last screen of one that ended well cannot be opened again once it was hidden.
 
 ## Reversal
 
