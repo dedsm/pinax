@@ -22,6 +22,12 @@ export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
 export const add = (into, t) => KINDS.forEach((k) => (into[k] += t[k]))
 export const sum = (t) => KINDS.reduce((n, k) => n + t[k], 0)
 export const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
+export const median = (xs) => {
+  const s = xs.filter(Number.isFinite).sort((a, b) => a - b)
+  if (!s.length) return null
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
 const ms = (s) => (s ? Date.parse(s) : NaN)
 const iso = (t) => (Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : null)
 // A span's bounds keep their milliseconds: a run nested in another is told from it to the millisecond.

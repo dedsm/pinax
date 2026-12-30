@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const MAP = path.join(HERE, 'map.md')
-const EXPORT = /^export (?:const|let|async function|function|class) (\w+)/
+const EXPORT = /^export (?:const|let|async function|function\*?|class) (\w+)/
 
 // The header comment's first sentence, after the file's name and its usage (`name.mjs <args>: `).
 const whatOf = (lines) => {
@@ -104,7 +104,7 @@ const codeStarts = (text) => {
 // declaration at the first column (`export`, `const`, `function`, `class`, `import`…) that begins in code.
 export const exportsOf = (lines) => {
   const inCode = codeStarts(lines.join('\n'))
-  const starts = lines.flatMap((l, i) => (inCode[i] && /^(?:export |const |let |var |async function |function |class |import )/.test(l) ? [i] : []))
+  const starts = lines.flatMap((l, i) => (inCode[i] && /^(?:export |const |let |var |async function |function\*? |class |import )/.test(l) ? [i] : []))
   const out = []
   starts.forEach((s, k) => {
     const name = EXPORT.exec(lines[s])?.[1]

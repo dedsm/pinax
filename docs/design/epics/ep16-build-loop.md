@@ -4154,7 +4154,7 @@ The retro measures the builds and nothing of the session that drives them.
 - **Design**: none: nothing on a screen
 - **Size**: S: a section of the tally and of the brief.
 - **Risk**: medium: a figure of the driver's could carry private words to a public branch.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST235
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

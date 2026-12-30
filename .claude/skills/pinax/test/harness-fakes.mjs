@@ -27,7 +27,11 @@ case $1 in
         console.log(JSON.stringify({ epics: paths.map((path) => {
           const lines = git("show", at + ":" + path).trimEnd().split("\\n")
           const starts = lines.flatMap((l, i) => (/^### ST/.test(l) ? [i] : []))
-          const stories = starts.map((s, n) => ({ id: lines[s].slice(4).split(":")[0], status: (/^- [*][*]Status[*][*]: (.*)$/m.exec(lines.slice(s, starts[n + 1]).join("\\n")) || [])[1] || "", section: { start: s + 1, end: lines.slice(0, starts[n + 1] ?? lines.length).findLastIndex((l) => l.trim()) + 1 } }))
+          const sections = starts.map((s, n) => ({ s, text: lines.slice(s, starts[n + 1]).join("\\n"), end: lines.slice(0, starts[n + 1] ?? lines.length).findLastIndex((l) => l.trim()) + 1 }))
+          const field = (x, name) => (new RegExp("^- [*][*]" + name + "[*][*]: (.*)$", "m").exec(x.text) || [])[1] || ""
+          const done = new Set(sections.filter((x) => field(x, "Status") === "done").map((x) => lines[x.s].slice(4).split(":")[0]))
+          const waits = (x) => [...(field(x, "Depends on").match(/ST[0-9]+/g) || []).filter((d) => !done.has(d)).map((d) => "waits on " + d), ...(/^(none)?$/.test(field(x, "Open decisions")) ? [] : ["waits on open decisions"])]
+          const stories = sections.map((x) => ({ id: lines[x.s].slice(4).split(":")[0], status: field(x, "Status"), build: field(x, "Build") || null, waits: waits(x), section: { start: x.s + 1, end: x.end } }))
           const criteria = lines.flatMap((l) => (/^- [*][*](AC[^*]+)[*][*] .([a-z]+).: (.*)$/.test(l) ? [{ label: RegExp.$1, tag: RegExp.$2, text: RegExp.$3 }] : []))
           return { path, epic: path, stories, criteria }
         }) }))' "$4"

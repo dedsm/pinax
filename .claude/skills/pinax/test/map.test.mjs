@@ -39,12 +39,12 @@ test("ac105e: the map gives each of the loop's files what it does and its export
     const section = text.slice(at).split(/\n## /)[0]
     // What it does: a line of prose under its heading.
     assert.match(section.split('\n')[1] || '', /\w/, `${name} says what it does`)
-    const exported = source.flatMap((l) => /^export (?:const|async function|function|class) (\w+)/.exec(l)?.[1] || [])
+    const exported = source.flatMap((l) => /^export (?:const|async function|function\*?|class) (\w+)/.exec(l)?.[1] || [])
     for (const fn of exported) {
       const line = new RegExp(`^- \`${fn}\` (\\d+)–(\\d+)$`, 'm').exec(section)
       assert.ok(line, `${name}'s ${fn} with its lines: ${section.slice(0, 400)}`)
       const [from, to] = [Number(line[1]), Number(line[2])]
-      assert.match(source[from - 1], new RegExp(`^export (?:const|async function|function|class) ${fn}\\b`), `${name}:${from} starts ${fn}`)
+      assert.match(source[from - 1], new RegExp(`^export (?:const|async function|function\\*?|class) ${fn}\\b`), `${name}:${from} starts ${fn}`)
       assert.ok(to >= from && to <= source.length, `${name}'s ${fn} ends within the file`)
     }
   }

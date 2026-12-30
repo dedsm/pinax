@@ -230,6 +230,7 @@
       {"key": "shell", "measure": "the builder's shell commands by kind, their output and what it carried into later turns", "decision": "which shell reads a script takes over, how the builder waits, and how much of a command's output it carries", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "D-087"},
       {"key": "spec_runs", "measure": "the runs of a change to the specs alone, apart from the builds: dollars and minutes by role, per run and in all (P46)", "decision": "what writing and reviewing stories costs", "from": "P46"},
+      {"key": "driver", "measure": "the session that drives the builds, since the last retro and on this machine: its dollars by kind of work, how long each ready story a person said to build waited for its start, the builds that stopped or went an hour with no step, and the rounds of review each change of the specs took", "decision": "what of the driver's skill a retro changes, or gives to a script", "from": "the decision of 2026-12-30: the retro judges the driver too"},
       {"key": "proposals", "measure": "the proposals' states: open, accepted, dropped", "decision": "what the next retro proposes, never again what David dropped or took", "from": "found by ST80's build beyond its table: kept until David confirms its decision"}
     ]
   },
@@ -252,6 +253,11 @@
   "retro": {
     "every": 10,
     "product": { "outside": "D-042", "amended": 2 },
+    "driver": {
+      "skill": ".claude/skills/pinax/skills/drive/SKILL.md",
+      "paths": ["docs/design/epics", "docs/design/decisions", "docs/design/proposals.json", ".claude/skills/pinax/skills/drive", ".claude/skills/pinax/drive"],
+      "work": { "start": "builds", "watch": "builds", "pause": "builds", "remove": "builds", "next": "builds", "pulse": "looks", "spec": "specs", "spec-land": "specs", "build": "specs", "checked": "specs", "compile-main": "main" }
+    },
     "misses": { "repeat": 2 },
     "guarantees": {
       "red": [".claude/skills/pinax/loop/red.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
