@@ -7,7 +7,7 @@ use pinax_spec::inbox::is_there;
 use pinax_spec::site::{
     BASE, BY_HAND, CONNECT, FIRST_STORE, FOR_AN_AGENT, LOOK_AFTER, ONE_TO_ONE, QUARTER, REFERENCE, SECOND, SHORTCUTS,
     SITE, WAITING, blocks, codes, followed, is_all_committed, page, pages, planted, sandbox, site_check,
-    text_for_an_agent, under, yaml_read,
+    text_for_an_agent, under, yaml_edited, yaml_read,
 };
 use pinax_spec::{Sandbox, bin, checkout};
 use serde_json::{Value, json};
@@ -539,4 +539,139 @@ fn ac220m_ac221f_the_guide_on_a_one_to_one_shows_what_moved_since_the_last_befor
     assert!(part.lines().any(presses), "the button is a step: {part}");
     let (_, told) = guide.split_once("## Have your agent do it").expect("what to tell the agent");
     assert!(told.contains("> ") && told.contains("Prepare it"), "{told}");
+}
+
+const MODULE: &str = "nix/module.nix";
+
+const IN_THE_GUIDES: &str = "the install guides";
+
+const IN_THE_TEXT: &str = "the text an agent installs from";
+
+#[track_caller]
+fn rewritten(root: &Path, file: &str, rewrite: impl FnOnce(String) -> String) {
+    let file = root.join(file);
+    let text = fs::read_to_string(&file).unwrap_or_else(|why| panic!("expected {}: {why}", file.display()));
+    fs::write(&file, rewrite(text)).expect("a file of the planted tree");
+}
+
+fn gains_choices(root: &Path) {
+    rewritten(root, MODULE, |module| {
+        let before = "    antigravity.enable = lib.mkOption {";
+        assert!(module.contains(before), "{module}");
+        let more = "    app.enable = lib.mkEnableOption \"the app\";
+    menu = {
+      icon = lib.mkOption {
+        default = false;
+        description = \"An icon.\";
+        type = lib.types.bool;
+      };
+      size = lib.mkOption {
+        type = lib.types.int;
+        default = 1;
+      };
+    };
+";
+        module.replacen(before, &format!("{more}{before}"), 1)
+    });
+    rewritten(root, &format!("site/src/content/docs/{COMMANDS}"), |reference| {
+        let before = "* `--remove` — Take away what `pinax setup` wrote";
+        assert!(reference.contains(before), "{reference}");
+        reference.replacen(before, &format!("* `--app` — Add the app\n* `Add the app?`\n{before}"), 1)
+    });
+}
+
+fn refusals(said: &str, choice: &str) -> Vec<&'static str> {
+    let of_it: Vec<_> =
+        said.lines().filter(|line| line.contains(&format!("the choice {choice} is not named"))).collect();
+    [IN_THE_GUIDES, IN_THE_TEXT].into_iter().filter(|by| of_it.iter().any(|line| line.contains(by))).collect()
+}
+
+#[test]
+fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_name_is_refused_by_name() {
+    let s = sandbox();
+    let near = "\n`pinax uninstall --yes`, `pinax setup --application` and `programs.pinax.app.enabled` are others.\n";
+    let root = planted(&s, |root| {
+        gains_choices(root);
+        for guide in [FIRST_STORE, CONNECT] {
+            rewritten(root, &format!("site/src/content/docs/{guide}"), |text| {
+                let without = text.replace("Start the reminders?", "").replace("programs.pinax.antigravity.enable", "");
+                without.replace("programs.pinax.notify.enable", "") + near
+            });
+        }
+        rewritten(root, &format!("site/public/{FOR_AN_AGENT}"), |text| {
+            text.replace("pinax setup --yes", "").replace("programs.pinax.claudeCode.enable", "") + near
+        });
+    });
+    assert!(page(LOOK_AFTER).contains("programs.pinax.notify.enable"), "a guide of another thing names it");
+    let (code, said) = site_check("site", &[], &root);
+    assert_eq!(code, Some(1), "{said}");
+    let both = vec![IN_THE_GUIDES, IN_THE_TEXT];
+    for (choice, by) in [
+        ("programs.pinax.app.enable", both.clone()),
+        ("programs.pinax.menu.icon", both.clone()),
+        ("pinax setup --app", both.clone()),
+        ("Add the app?", both),
+        ("Start the reminders?", vec![IN_THE_GUIDES]),
+        ("programs.pinax.antigravity.enable", vec![IN_THE_GUIDES]),
+        ("programs.pinax.notify.enable", vec![IN_THE_GUIDES]),
+        ("pinax setup --yes", vec![IN_THE_TEXT]),
+        ("programs.pinax.claudeCode.enable", vec![IN_THE_TEXT]),
+        ("Write this?", vec![]),
+        ("programs.pinax.enable", vec![]),
+    ] {
+        assert_eq!(refusals(&said, choice), by, "{choice}: {said}");
+    }
+    assert!(!said.contains("programs.pinax.menu.size"), "what is no yes or no is no such choice: {said}");
+}
+
+#[test]
+fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_other() {
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        gains_choices(root);
+        let edits = [
+            "held.choices = held.choices || {}",
+            "held.choices['programs.pinax.app.enable'] = 'for who builds it'",
+            "held.choices['pinax setup --app'] = 'for who builds it'",
+            "held.choices['programs.pinax.antigravity.enable'] = 'named by the guides alone'",
+            "held.choices['Add the app?'] = ''",
+            "held.choices['programs.pinax.juggle.enable'] = 'gone'",
+            "held.choices['programs.pinax.enable'] = 'named by both'",
+        ];
+        yaml_edited(root, WAITING, &edits.join("; "));
+        rewritten(root, &format!("site/public/{FOR_AN_AGENT}"), |text| {
+            text.replace("programs.pinax.antigravity.enable", "")
+        });
+    });
+    let (code, said) = site_check("site", &[], &root);
+    assert_eq!(code, Some(1), "{said}");
+    for choice in ["programs.pinax.app.enable", "pinax setup --app", "programs.pinax.antigravity.enable"] {
+        assert!(!said.contains(choice), "{choice} has its reason: {said}");
+    }
+    assert_eq!(refusals(&said, "programs.pinax.menu.icon"), [IN_THE_GUIDES, IN_THE_TEXT], "{said}");
+    for says in [
+        "the choice Add the app? has no story and no reason",
+        "no choice programs.pinax.juggle.enable",
+        "the choice programs.pinax.enable is named by both",
+    ] {
+        assert!(said.contains(says), "expected {says:?} in:\n{said}");
+    }
+}
+
+#[test]
+fn ac226a_the_reference_has_each_question_setup_asks() {
+    let s = sandbox().with_timers().with_hc();
+    let asked = |args: &[&str]| -> Vec<String> {
+        let said = s.pinax_at_a_terminal(args, &["yes", "yes"]).ok().stdout;
+        let before = said.split(" [y/N]").map(|said| said.lines().last().unwrap_or_default().to_owned());
+        let mut before: Vec<String> = before.collect();
+        before.pop();
+        before
+    };
+    let questions = [asked(&["setup"]), asked(&["setup", "--remove"])].concat();
+    assert_eq!(questions.len(), 4, "{questions:?}");
+    let reference = page(COMMANDS);
+    let setup = under(&reference, "`pinax setup`");
+    let listed: Vec<_> = setup.lines().filter(|line| line.ends_with("?`")).collect();
+    assert_eq!(listed, questions.iter().map(|question| format!("* `{question}`")).collect::<Vec<_>>(), "{setup}");
 }

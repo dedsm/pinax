@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::{marks, shipped};
 use crate::ports::{PersonHome, Timer};
-use crate::setup::{Act, Part, Said};
+use crate::setup::{Act, Part, Question, Said};
 
 const SHOWS: [&str; 2] = ["notify", "--show"];
 
@@ -282,11 +282,8 @@ impl Part for Plan<'_> {
         self.change().map(|(would, _)| self.of_all(&would)).into_iter().collect()
     }
 
-    fn question(&self) -> &'static str {
-        match self.act {
-            Act::Write => "Start the reminders? [y/N] ",
-            Act::Remove => "Take the reminders away? [y/N] ",
-        }
+    fn question(&self) -> Question {
+        Question::Reminders
     }
 
     fn refused(&self) -> &'static str {

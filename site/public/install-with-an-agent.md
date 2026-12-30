@@ -210,14 +210,16 @@ From then on, `pinax commit` sends what it commits.
 
 ## 9. Connect the agents
 
-`pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. Skip this when Home Manager installed Pinax.
+`pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. Skip this when Home Manager installed Pinax:
+its module, which `programs.pinax.enable` turns on, does both. When the person does not want a part of it, say which line of their configuration leaves it out:
+`programs.pinax.claudeCode.enable = false` for Claude Code, `programs.pinax.antigravity.enable = false` for Antigravity, `programs.pinax.notify.enable = false` for the reminders.
 
 ```sh
 pinax setup
 ```
 
 Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want both, `pinax setup --yes` does it. When they want one of the two, have them run `pinax setup` in a
-terminal of their own, where it asks about each.
+terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders.
 
 ## 10. End with the day
 

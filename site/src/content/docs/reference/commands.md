@@ -591,6 +591,13 @@ Connect your agents to the store: the skill and the hook that tells a session of
 
 **Usage:** `pinax setup [OPTIONS]`
 
+**Questions:**
+
+* `Write this?`
+* `Start the reminders?`
+* `Take this away?`
+* `Take the reminders away?`
+
 **Options:**
 
 * `--remove` — Take away what `pinax setup` wrote, and nothing else

@@ -2,8 +2,9 @@
 // scripts/check.d/site [<root>]
 //     What keeps Pinax's site right (site/, D-074), beside its tests: each page is in one of the four parts; each command
 //     a page shows is run by the tests, or says why not, and those are listed; each command and each screen of the app is
-//     named by a page or in site/unnamed.yaml; and, once all that holds, the site is built, which refuses a link to a page or a part that is not there.
-//     Run by `scripts/dev check`, which builds pinax-pictures; alone, after scripts/dev draw --list, with
+//     named by a page or in site/unnamed.yaml, and what is chosen while installing (the module's switches, the options and the
+//     questions of `pinax setup`) by the install guides and by the text an agent installs from, or there; and, once all that holds, the site is built, which refuses a link to a page or a part that is not there.
+//     Run by `scripts/dev check`, which builds pinax-pictures and xtask; alone, after scripts/dev draw --list and scripts/dev cargo build -p xtask, with
 //     scripts/dev conform site. <root> is the tree that is read, this one by default.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -40,16 +41,16 @@ for (const page of pages) {
 // The commands of a page, and the screens it shows, read as Starlight reads it. The tests' runner (trycmd, through
 // tests/src/site.rs) runs what a `console` block at the line's start has after `$ `, and passes over any other in silence.
 const unrun = []
-const treeOf = (page) =>
-  fromMarkdown(read(`${docs}/${page}`), {
-    extensions: [frontmatter(), ...(page.endsWith('.mdx') ? [mdxjs()] : [])],
-    mdastExtensions: [frontmatterFromMarkdown(), ...(page.endsWith('.mdx') ? [mdxFromMarkdown()] : [])],
+const treeOf = (path) =>
+  fromMarkdown(read(path), {
+    extensions: [frontmatter(), ...(path.endsWith('.mdx') ? [mdxjs()] : [])],
+    mdastExtensions: [frontmatterFromMarkdown(), ...(path.endsWith('.mdx') ? [mdxFromMarkdown()] : [])],
   })
 const terminals = ['console', 'terminal', 'sh', 'bash', 'zsh', 'shell', 'shellsession', 'shell-session']
 const contentsOf = (page) => {
   const held = { commands: [], screens: [] }
   const source = read(`${docs}/${page}`).split('\n')
-  const tree = treeOf(page)
+  const tree = treeOf(`${docs}/${page}`)
   // A sentence names a command freely; one that tells the reader to run it is a command to run, and needs its block.
   visit(tree, 'paragraph', (paragraph) => visit(paragraph, 'inlineCode', ({ value, position }) => {
     const before = source.join('\n').slice(paragraph.position.start.offset, position.start.offset)
@@ -88,23 +89,54 @@ const commandsIn = (page, { lang, value, position }, source) => {
 const waiting = 'site/unnamed.yaml'
 const listed = parse(read(waiting))
 const drawn = execFileSync(process.env.PINAX_PICTURES || join(here, 'target/debug/pinax-pictures'), ['--list'], { encoding: 'utf8' }).split('\n').filter(Boolean)
-const named = { command: new Map(), screen: new Map() }
+const named = { command: new Map(), screen: new Map(), choice: new Map() }
+const reference = read(`${docs}/reference/commands.md`)
 const all = {
-  command: [...read(`${docs}/reference/commands.md`).matchAll(/^#+ `(pinax \S.*)`$/gm)].map((heading) => heading[1]),
+  command: [...reference.matchAll(/^#+ `(pinax \S.*)`$/gm)].map((heading) => heading[1]),
   screen: [...new Set(drawn.map((picture) => picture.split('-')[0]))],
 }
 for (const page of pages) {
   const { commands, screens: shown } = contentsOf(page)
   for (const state of shown) if (!drawn.includes(`${state}-light-wide.png`)) fault(page, `shows ${state}, which is no state of a screen (scripts/dev draw --list)`)
   if (page.startsWith('reference/')) continue
-  for (const name of all.command) if (commands.some((command) => new RegExp(`(^|[ |])${name}( |$)`).test(command)) && !named.command.has(name)) named.command.set(name, page)
-  for (const screen of shown.map((state) => state.split('-')[0])) if (!named.screen.has(screen)) named.screen.set(screen, page)
+  for (const name of all.command) if (commands.some((command) => new RegExp(`(^|[ |])${name}( |$)`).test(command)) && !named.command.has(name)) named.command.set(name, `has a page, ${page}`)
+  for (const screen of shown.map((state) => state.split('-')[0])) if (!named.screen.has(screen)) named.screen.set(screen, `has a page, ${page}`)
 }
-for (const [kind, key] of [['command', 'commands'], ['screen', 'screens']]) {
+
+// What is chosen while installing: the switches of the Home Manager module, as Nix's grammar reads them, and the options and
+// the questions of `pinax setup`, as the reference has them. Each is named, as code, by both who tells a person to install
+// Pinax and what tells an agent to, or listed: a new one is otherwise told to nobody.
+const setup = reference.split(/^## /m).find((part) => part.startsWith('`pinax setup`')) ?? ''
+all.choice = [
+  ...JSON.parse(execFileSync(process.env.PINAX_XTASK || join(here, 'target/debug/xtask'), ['switches', join(root, 'nix/module.nix')], { encoding: 'utf8' })),
+  ...[...setup.matchAll(/^\* `(--[^` ]+)/gm)].map(([, option]) => `pinax setup ${option}`),
+  ...[...setup.matchAll(/^\* `([^`]+\?)`$/gm)].map(([, question]) => question),
+]
+const tellers = [
+  ['the install guides', ['tutorials/your-first-store.mdx', 'guides/connect-an-agent.md'].map((page) => `${docs}/${page}`)],
+  ['the text an agent installs from', ['site/public/install-with-an-agent.md']],
+]
+const codeOf = (path) => {
+  const held = []
+  visit(treeOf(path), ['code', 'inlineCode'], ({ value }) => void held.push(value))
+  return held
+}
+const told = tellers.map(([by, paths]) => ({ by, paths, codes: paths.flatMap(codeOf) }))
+const isIn = (codes, choice) => codes.some((code) => new RegExp(`(^|\\s)${RegExp.escape(choice)}(?=\\s|$)`).test(code))
+const silentOf = (choice) => told.filter(({ codes }) => !isIn(codes, choice))
+for (const choice of all.choice) if (!silentOf(choice).length) named.choice.set(choice, 'is named by both the install guides and the text an agent installs from')
+const byNoPage = () => ['is named by no page: name it in one, or say here which story will or why none needs to']
+const unnamed = {
+  command: byNoPage,
+  screen: byNoPage,
+  choice: (choice) => silentOf(choice).map(({ by, paths }) => `is not named by ${by} (${paths.join(', ')}): name it there, as code, or say here why none needs to`),
+}
+
+for (const [kind, key] of [['command', 'commands'], ['screen', 'screens'], ['choice', 'choices']]) {
   const why = listed[key] || {}
   for (const name of all[kind]) {
-    if (!(name in why) && !named[kind].has(name)) fault(waiting, `the ${kind} ${name} is named by no page: name it in one, or say here which story will or why none needs to`)
-    if (name in why && named[kind].has(name)) fault(waiting, `the ${kind} ${name} has a page, ${named[kind].get(name)}: take it off this list`)
+    if (!(name in why) && !named[kind].has(name)) for (const lacks of unnamed[kind](name)) fault(waiting, `the ${kind} ${name} ${lacks}`)
+    if (name in why && named[kind].has(name)) fault(waiting, `the ${kind} ${name} ${named[kind].get(name)}: take it off this list`)
   }
   for (const [name, reason] of Object.entries(why)) {
     if (!all[kind].includes(name)) fault(waiting, `Pinax has no ${kind} ${name}: take it off this list`)

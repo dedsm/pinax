@@ -48,6 +48,15 @@ items; a crate that compares trees (of HTML, of syntax) brings its own tree and 
 keep the order and take the pairs whose words are most alike, by the matcher's ratio; past 2,500 pairs to try, a
 body rewritten whole, blocks pair in their order.
 
+### the switches of the Home Manager module (`xtask`, `switches.rs`)
+Which options of `nix/module.nix` a person turns on or off, for the site's check, which refuses one that nothing tells who installs. The
+module system itself says it, once Nix evaluates the module: `lib.isOption`, and the option's `type.name`. But the check runs where there is no
+Nix: its sandbox has none, and CI's check on macOS does without it on purpose, since setting it up took about 170 of its 250 s. That check is off
+for now, and is to come back as it was. A list that the flake's check evaluates and the site's reads would be a second copy to make again by hand, and a new
+option would be told of only once the flake's check ran. So `rnix`, a maintained parser of Nix, reads the file, and the few lines find in its tree the options that
+`mkEnableOption` makes, or `mkOption` with a type that names `bool`. What they cannot read (an option another function makes, one that is inherited) fails and is named, never passed
+over. When the check has a Nix to ask, on every system, they go.
+
 ### web app lint rules (`web/eslint.config.js`)
 Two rules no lint has. `comment` refuses every comment but a line that is only a decision record's number: ESLint's
 `no-warning-comments` finds words, and none refuses a comment for being one. `recorded` lets a component Primer calls

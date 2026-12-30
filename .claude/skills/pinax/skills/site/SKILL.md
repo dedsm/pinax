@@ -12,7 +12,7 @@ in `site/` (D-074), its pages in `site/src/content/docs/`. Read a page of the sa
 
 `grep -rn '<the command, the button or the screen>' site/src/content/docs site/public` finds the pages that name what changed.
 `site/public/install-with-an-agent.md` is no page: an agent follows it, with nothing else read, to install Pinax with a person. It says what `pinax init`, `clone`,
-`encrypt`, `hooks` and `setup` do and print, so it changes with them, and it sends its reader to no page of the site.
+`encrypt`, `hooks` and `setup` do and print, so it changes with them, and it sends its reader to no page of the site. What is chosen while installing (a switch of the Home Manager module, an option or a question of `pinax setup`) is named by it and by the install guides, `your-first-store.mdx` or `connect-an-agent.md`.
 `site/unnamed.yaml` lists the commands and screens no page names yet, each with the story that writes its page or the
 reason it needs none. A new command or screen goes in a page, or on that list. One that got a page leaves the list.
 
@@ -72,11 +72,12 @@ A video is never committed. The publishing workflow records them all after the m
 | `step 3 names nothing, so the video cannot show it` | Put in bold what the step presses or shows, and give the walk what is done with it. A step with nothing to show is a sentence under the steps |
 | A command of a page `failed`, with what it printed | When the change meant it, put what is printed now in the page and read the sentences around it. When not, the change broke the command |
 | `is named by no page` | Name it in the page it belongs to, or in `site/unnamed.yaml` with a story or a reason |
-| `has a page, …: take it off this list` | Take it out of `site/unnamed.yaml` |
+| `the choice … is not named by the install guides`, or `by the text an agent installs from` | Name it there as code, with what it does, or in `site/unnamed.yaml` under `choices` with why nobody who installs needs it |
+| `has a page, …: take it off this list`, or `is named by both …` | Take it out of `site/unnamed.yaml` |
 | `not run by the tests, and no reason said`, `told to be run in a sentence` | Give the command a block, as above |
 | `is no state of a screen` | A state was renamed: `scripts/dev draw --list` has them |
 | `the site is not built`, with a link | The link goes to no page or part. A heading that was reworded has a new address |
 | `… is not what Pinax declares` | `scripts/dev conform site-reference --write` |
 
 `scripts/dev test tests/tests/site.rs tests/tests/site_guides.rs tests/tests/site_videos.rs tests/tests/site_shortcuts.rs tests/tests/asks_site.rs` runs the pages and walks. `scripts/dev conform site` runs the rest, once
-`scripts/dev draw --list` ran. No check knows whether a sentence is true. Read each page your change touches from its first line, as someone who follows it.
+`scripts/dev draw --list` and `scripts/dev cargo build -p xtask` ran. No check knows whether a sentence is true. Read each page your change touches from its first line, as someone who follows it.

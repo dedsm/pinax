@@ -69,6 +69,8 @@ proptest = "1"
 # instructions. Of Unicode, only \w, \d, \s, \b (unicode-perl) and (?i) (unicode-case) are used: no pattern names a
 # general category, script, age, boolean property or segment.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+# xtask: the switches the Home Manager module declares, read from nix/module.nix by the Nix language's own grammar.
+rnix = "0.15"
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
 # pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
 schemars = "1"

@@ -49,7 +49,7 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
         return Ok(2);
     }
     for part in changing {
-        if args.yes || is_agreed(part, out)? {
+        if args.yes || is_agreed(part, act, out)? {
             is_whole &= say(&part.carry_out(), out, err)?;
         } else {
             writeln!(out, "{}", part.refused())?;
@@ -73,13 +73,13 @@ pub(super) fn propose(part: &dyn Part, out: &mut dyn Write) -> io::Result<()> {
     part.proposed().iter().try_for_each(|line| writeln!(out, "{line}"))
 }
 
-fn is_agreed(part: &dyn Part, out: &mut dyn Write) -> io::Result<bool> {
+fn is_agreed(part: &dyn Part, act: Act, out: &mut dyn Write) -> io::Result<bool> {
     propose(part, out)?;
-    says_yes(part.question(), out)
+    says_yes(part.question().asks(act), out)
 }
 
 pub(super) fn says_yes(question: &str, out: &mut dyn Write) -> io::Result<bool> {
-    write!(out, "{question}")?;
+    write!(out, "{question} [y/N] ")?;
     out.flush()?;
     let mut answer = String::new();
     io::stdin().lock().read_line(&mut answer)?;

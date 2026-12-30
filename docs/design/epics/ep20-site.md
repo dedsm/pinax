@@ -170,11 +170,11 @@ A choice that Pinax's install gains is told to who installs by hand and to the a
 - **Size**: XS: one more kind of name in a check that is there.
 - **Risk**: medium: it is one of the checks, and a wrong refusal stops every story after it.
 - **Agreed**: 2026-12-30, asked for that day: the install guide and the agent's instructions are brought up to date by each story that adds to the install, the app first
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST222
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
-- **Contexts**: Build and verification; Site
+- **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Command line (composition root); Build and verification; Site
 
 ### ST229: An agent that follows the install text to the letter gets to the end
 

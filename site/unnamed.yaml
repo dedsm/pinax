@@ -1,6 +1,7 @@
-# The commands of the reference and the screens of the web app that no page but the reference names, each with
-# the story that will write its page or the reason it needs none. scripts/check.d/site holds the list to what is there:
-# one named by no page and not here fails, and so does one here that has a page.
+# The commands of the reference and the screens of the web app that no page but the reference names, and what is chosen while
+# installing (a switch of the Home Manager module, an option or a question of `pinax setup`) that the install guides or the text
+# an agent installs from does not name, each with the story that will write it or the reason it needs none. scripts/check.d/site holds the list to what is there:
+# one named by no page and not here fails, and so does one here that has a page, or a choice here that both name.
 commands:
   pinax today: for agents, which take the date from it
   pinax version: tells whether a store is of this Pinax's format, which every command says when it is not
@@ -15,3 +16,7 @@ screens:
   closed: says itself what to do when the store is locked or missing
   shut: says itself how to open the app again
   waiting: seen for the moment a screen takes to come
+choices:
+  pinax setup --remove: takes away what was installed, which nobody chooses while installing
+  Take this away?: asked by pinax setup --remove alone
+  Take the reminders away?: asked by pinax setup --remove alone

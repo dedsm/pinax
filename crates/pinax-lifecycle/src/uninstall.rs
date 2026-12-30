@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::ports::PersonHome;
 use crate::setup::Said;
 
-pub const QUESTION: &str = "Take all this away? [y/N] ";
+pub const QUESTION: &str = "Take all this away?";
 
 pub const AGAIN: &str = "Pinax itself was not taken off: run `pinax uninstall` again once that is mended";
 
