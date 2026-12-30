@@ -562,6 +562,10 @@ concern. ST75 and ST77 were merged away; their numbers are not reused. ST86 buil
 2026-12-20 as a trial with the reader on Haiku, after ST30's builder made about 30 reading requests before its tests
 although P43 asks for known reads together.
 
+## A pause of the loop's changes
+
+Agreed on 2026-12-30: the loop is shared with another project, and two builds of it at once would step on each other. After ST260 no change of the loop is built until a person says so. One may still come before the pause, a limit on what a command prints to the builder: it has no story yet, and whether it is built is a person's to say. Retros go on, and what they and the driver find waits in the list of proposals, plain faults among it. One that stops builds is brought to the person at once.
+
 ## Stories
 
 ### ST48: Loop I: honest move pricing, the glossary gap, the cache-lifetime measure, specs runs apart
@@ -4309,6 +4313,32 @@ A change of documents alone runs no Rust phase, and one of the loop's own files 
 - **Risk**: medium: what a gate leaves out is what it cannot catch.
 - **Status**: done
 - **Depends on**: ST250
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+- **Build**: 2026-12-30
+
+### ST260: The loop keeps what it learned, and says what it cost
+
+Who drives the builds reads what a failed check said after its session is gone, and what the driving itself cost.
+
+Four faults met on 2026-12-30. Of a test that failed at a gate, a build's records keep its name and the first three lines of what it said: ST247 found the true cause of an old failure only in that session's own log. The tally needs a tool that the dev shell alone has, so run as the driver and the retro run it, it says that the driver's cost is not known. A gate asked for before the tests are committed ends as a fault of the loop. And the slow reader of one test waits for ever when the step it reads records nothing.
+
+The limit on how many steps the loop's tests run goes: it is asked only when the suite is run whole, and neither the gate nor CI, which runs it in two shares, ever does. The limit on one file's size, which both ask, stays.
+
+- **AC260a** `test`: for each test that failed at a gate, a build's records keep what it said past its first lines, what it printed among it, up to a bound: a failure whose cause stands on its tenth line can be read there once the build's worktree is gone. It stays on the machine, and nothing more is shared of it than today.
+- **AC260b** `test`: the tally says what the driver cost when it is run outside the dev shell.
+- **AC260c** `test`: a gate asked for a story whose tests are not committed yet refuses, saying so, with a refusal's status.
+- **AC260d** `test`: a run of the loop's whole suite is no longer refused for how many steps its tests ran, and AGENTS.md and the loop's README no longer name that limit.
+- **AC260e** `doc`: the slow reader of ST250's test ends when its step does, whatever that recorded, and waits no set time longer than the test needs; the change's description says how each was shown.
+- **AC260f** `doc`: D-096 says that the other project takes no turn as of 2026-12-30, so that its checks are seen in the machine's load alone; a program that takes one still counts, as today. The drive skill says that where the loop's epic says its changes are paused, a loop story is neither written nor started, a plain fault among them: it goes to the list of proposals, and one that stops builds is brought to a person at once.
+
+- **Agreed**: 2026-12-30: these mends in one story, and the limit on the tests' steps given up
+- **Design**: none: nothing on a screen
+- **Size**: S: four small mends of the loop's scripts and tests, a limit deleted, and what two documents say.
+- **Risk**: medium: the gate and its records are what every build is judged by.
+- **Status**: open
+- **Depends on**: ST258
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
