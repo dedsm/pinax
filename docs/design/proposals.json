@@ -7274,6 +7274,301 @@
       "state": "accepted",
       "story": "ST217",
       "decided": "2026-12-29T20:32:14.920Z"
+    },
+    {
+      "id": "P113",
+      "retro": "2026-12-30T02:53:04.363Z",
+      "kind": "script",
+      "title": "The base's screens are drawn from a copy of the compiled main, not from a clone built from nothing",
+      "why": "On a build that changes a screen, drawing the base is what holds the first round of reviews. In all five such builds whose event logs I read, the design reviewer ended last, though it read for only 1.3 to 4.2 minutes. The rest went on drawing, and most of that on compiling the base. `tmp/base` is a new clone in each worktree, so its first look compiles everything (D-066 accepted this cost; D-047 says 'some minutes'). `drive/start` already gives a new worktree main's compiled files by a copy that shares disk blocks. The same copy would serve the base's clone, because the gate asks that the change sit on `origin/main`'s tip and `drive/compile-main` keeps that tip compiled. Where there is no such copy (main still compiling, or a file system that shares no blocks), the base is built from nothing as today. The copying would move out of `drive/start` into one script that both use. The compile avoided also stops loading the machine while other builds run their gates.\n\nThe rise in minutes. M medium is at 43.6 against 32.8: its ten builds took 18.4, 20.8, 25, 30.7, 34, 53.3, 64.4, 75.1, 98.1 and 103 minutes. M high is at 54.9 against 41.3: 36.4, 40.3, 50.6, 59.2, 67.3 and 102.5. The longest recent ones, ST220 and ST227, ran in the night of 29 to 30 December, overlapping each other and the S builds ST223 and ST221. Of the 15 gate runs of those four builds, 12 began under a load past the machine's 24 cores (up to 62). The four spent 14.7 to 32.9 minutes each in gates, where ST217 spent 4.6 and ST222 8.7. The drive skill already says to start another build only while the load stays under the cores, so I propose no new rule for that. This proposal takes out the largest single wait I could measure.",
+      "arithmetic": "Time from the start of the round to the design reviewer's own start, which is the drawing (events.jsonl and reader-runs.jsonl): ST213 6.5 min, ST220 8.4, ST223 9.2, ST227 9.4, ST221 14.3. The closing reviewer's look later draws the change alone in a tree already built: 0.8, 1.0, 1.0, 1.3 and 3.5 min in the same builds. So the base's first drawing took about 5.7, 7.4, 8.2, 8.1 and 10.7 min, by subtraction; the two drawings are not timed apart. With the base about as quick as the change, the round then ends with the next slowest thing, often the 20 runs of the browser tests: ST213 7.9 to 6.9 min, ST220 9.9 to 5.3, ST223 13.4 to 8.8, ST227 10.7 to about 3.9, ST221 15.9 to about 8.7. That saves about 1.0, 4.6, 4.6, 6.8 and 7.2 min, 4.8 on average. Each of those rounds ended with findings to answer, so none was waiting for CI. 6 of the window's 20 builds drew screens (the sixth, ST209, I did not time). The M medians do not move, since the M builds that drew are not the middle ones. S medium's median is ST221's own 94.8 min, which would fall by about 7. No agent is added and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/design.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/map.md",
+        ".claude/skills/pinax/drive/start",
+        ".claude/skills/pinax/drive/copy-main",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/design.test.mjs",
+        ".claude/skills/pinax/test/drive-start.test.mjs",
+        "docs/design/decisions/d-047-a-screen-is-judged-by-looking-at-it.md",
+        "docs/design/decisions/d-066-a-build-has-a-worktree-of-its-own.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/design.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/map.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/drive/start",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/drive/copy-main",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/design.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/drive-start.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-047-a-screen-is-judged-by-looking-at-it.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-066-a-build-has-a-worktree-of-its-own.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": -7
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It reverses a cost D-066 accepted, and two things need settling: what to do when main is still compiling or has moved past the base, and that the clone never runs main's own program. No guarantee changes: of the files that enforce one, only config.json is touched, in its `about` text."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P114",
+      "retro": "2026-12-30T02:53:04.363Z",
+      "kind": "check",
+      "title": "A check is noisy when the load passes the machine's cores while its tests run, not only when it begins",
+      "why": "Health flags the no-browser suite at 809.6 CPU s against a median of 381.4, over ST218 and ST221. ST221's figure is mostly other builds' load. Its check began under a load of 15.8, so it was called quiet, but the load was 54 when its tests ended, and they took 312 s of wall where ST218's took 39. `gate.mjs` judges by the load at the start alone, because a check's own work was said to pass the cores every run. Since the gate became quick (D-069) that is no longer so: no check in this window that ran undisturbed passed them. As it stands, a check that other builds overtake halfway raises a false flag, and it enters the medians later builds are judged by.",
+      "arithmetic": "18 of the window's 20 builds ran the tests phase in their last check. The load after that phase, read from the start of the next conformance check, was 22.6 or less in 13 of them, and 27.7 (ST222), 28.3 (ST220), 53.6 (ST223), 54.4 (ST221) and 63.5 (ST227) in the other five. The machine has 24 cores, so the line at the cores parts the two groups cleanly. Four of the five were already noisy by their start; the new rule adds ST221 alone. That ST221's rise is load shows in tests both builds ran: install ac204h 8.3 CPU s in ST218 and 15.9 in ST221, asks_site ac185c 8.4 and 13.4, design_checks ac187b 6.4 and 9.2. Of the 321 CPU s between the two builds, the tests added since explain about 75 (ST222 1.3, ST220 39.8, ST227 26.2, ST223 2.6, ST221 5.3) and load the other 245 or so. It saves no dollars and no minutes; it keeps health and the retro from acting on a false figure.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md",
+        ".claude/skills/pinax/test/speed-gate.test.mjs",
+        ".claude/skills/pinax/test/speed-health.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/speed-gate.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/speed-health.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "One condition over loads the check already records. gate.mjs enforces the gate and the done check, but this verdict only decides what a measure is compared with, never whether a gate passes."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P115",
+      "retro": "2026-12-30T02:53:04.363Z",
+      "kind": "check",
+      "title": "A CI job of the loop's tests that ran no test enters no median",
+      "why": "CI's two loop jobs end in seconds when a change touches no path of the loop, and run for about two minutes when it does. Both kinds go into one median, since the class of a run (`all`) does not tell them apart. The median then falls between the two and describes neither. The closing reviewers of ST218 and ST227 each noted these jobs as about three times their median, and ST218's said it found nothing in the diff to explain it. Health compares a job with the same mixed median, so by its rule it can flag an ordinary run of these jobs. A job's record already lists the tests it ran, so one with none can be left out of the median, and one that ran none is set against nothing.",
+      "arithmetic": "In 7 of the window's 20 builds the loop jobs ended in 4 to 10 s; in the other 13 they took 94 to 185 s. ST227's reviewer was given medians of 50 and 60.5 s for jobs of 152 and 161 s. Those medians are the midpoints of 6 and 94, and of 7 and 114. Over the five runs of that sample that did run tests, as I rebuild it, the medians are 112 and 144 s: the jobs were 36% and 12% over, not three times. It saves no measured dollars or minutes. It removes a false finding seen in 2 of the 11 noted since the last retro, and the reading spent on it.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/ci-health.test.mjs",
+        ".claude/skills/pinax/test/time.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci-health.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/time.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "A filter in the two places that make a job's median, in a file that enforces no guarantee."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P116",
+      "retro": "2026-12-30T02:53:04.363Z",
+      "kind": "story",
+      "title": "One story mends the four faults of the app that ST220 and ST221 landed with",
+      "why": "The closing reviewers noted four faults a person using Pinax can meet. A noted finding asks for no answer, and I found no story in the epics that holds them. (1) ST220 R29: a milestone reached since the last meeting is not told when an older ticked one was removed or reworded, because each one that vanished hides a new one. (2) ST220 R30: a task's screen says 'your 1:1' of a group meeting when only one of its people has a page. (3) ST220 R31: a status that went from `idea` to `planned` is told by `pinax meet --prep` and left off the screen, which can then say 'Nothing new on the work of this meeting.' (4) ST221 R18: after `Show` is pressed on a meeting shown alone, the keyboard's focus sometimes falls to the top of the page, and the test's check of it was removed. I read the code on main: the lines behind the first three are as the findings describe. For the fourth, `kept.tsx` still moves the focus as soon as `showKept` ends, which fits the likely cause the reviewer gave; I could not run it. The first three are what was left of findings answered as fixed.",
+      "arithmetic": "4 of the 11 notes since the last retro are faults in what the app tells or does. The builder of ST221 saw the focus lost in 9 of 40 runs, as R18 reports. ST221's test of the same screen failed 1 of 20 repeated runs before it was changed, though I did not see why it failed. The cost is one build, once: S medium's median is $14.40. It could be less if the four are added to a story that already changes these screens. No saving per build is claimed.",
+      "files": [
+        "crates/pinax-views/src/changed/moved.rs",
+        "crates/pinax-views/src/task_text.rs",
+        "crates/pinax-views/src/page/prepared.rs",
+        "web/src/shared/text/kept.tsx",
+        "web/src/shared/opening/opening.ts",
+        "tests/tests/meet.rs",
+        "tests/tests/asks_prepared.rs",
+        "tests/tests/web_privacy.rs"
+      ],
+      "facts": [
+        {
+          "path": "crates/pinax-views/src/changed/moved.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-views/src/task_text.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-views/src/page/prepared.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "web/src/shared/text/kept.tsx",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "web/src/shared/opening/opening.ts",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/meet.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/asks_prepared.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_privacy.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches no guarantee of the loop, but two answers are a person's to give: how a reworded milestone is told from a new one (by its date, perhaps), and what the screen says of a change between two statuses it words alike. The focus fault has to be reproduced first."
+      },
+      "state": "open"
     }
   ]
 }
