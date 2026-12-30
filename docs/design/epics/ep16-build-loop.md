@@ -4106,10 +4106,11 @@ Small faults of what the loop prints and titles, seen by the driver in the build
 - **AC236b** `test`: a change's scope names what most of it changes, never the type again (`build(build)`, as ST226's was).
 - **AC236c** `test`: the quick gate says that it left the loop's own suite out, when the change touches the loop's paths.
 - **AC236d** `test`: when a job of CI fails and with it the job that only sums it up, `send` asks for an answer on the first alone.
+- **AC236e** `test`: a pull request's description holds, under each commit's title, that commit's body whole, without its trailers. Example: a commit `docs(build): the trial` with the body `Seen: the reminder came whole.` gives its title and that line under it. In ST239 a trial's results stood in such a body and were left out, which cost a round of review.
 
 - **Agreed**: follow-up: what the loop prints and titles
 - **Design**: none: nothing on a screen
-- **Size**: S: four small changes of what is printed.
+- **Size**: S: five small changes of what is printed and titled.
 - **Risk**: medium: the next release's version and its changelog follow from a title's type.
 - **Status**: open
 - **Depends on**: nothing
@@ -4207,7 +4208,7 @@ Who reads what driving cost and how long stories waited reads figures that are r
 The closing read of ST241 noted three ways they can be wrong, and the retro of 2026-12-30 read each in the code (P119).
 
 - **AC246a** `test`: a story whose build was stopped or paused, and whose worktree stayed, is told among those that wait, with its time counted from the build's end.
-- **AC246b** `test`: a request by which the driver ran one of its scripts is counted as that script's kind of work also when the script is quoted, named by a variable set in the same command, or run in a subshell. A session that ran them only so is counted.
+- **AC246b** `test`: a request by which the driver ran one of its scripts is counted as that script's kind of work also when the script is quoted, named by a variable set in the same command, run in a subshell, or run inside a loop or a condition. A session that ran them only so is counted.
 - **AC246c** `test`: a build whose record is kept in its worktree and in the builds' folder too is counted once, and no wait is negative.
 
 - **Agreed**: follow-up: P119, the figures ST241 brought
@@ -4218,4 +4219,23 @@ The closing read of ST241 noted three ways they can be wrong, and the retro of 2
 - **Depends on**: ST241
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST250: The loop's checks and steps end as they should
+
+Three small faults of the loop that the builds of 2026-12-30 met, each of which costs a round or a wait.
+
+- **AC250a** `test`: the gate refuses a file of the loop's tests past the size limit, as CI does. ST232's went through the gate and failed in CI.
+- **AC250b** `test`: a step of the loop that has printed all it had to say ends, with its own status, however slowly its output is read, and also when the reader stops early. The first was tried with the same logic in a script on 2026-12-30: with 65,536 bytes and then 9,000 it never ended. The second was told, and not seen here.
+- **AC250c** `test`: two drawings of the web app's screens from one tree and one store give the same pictures. ST232 met some that differ, `tasks-new` and `inbox-project` among them, so a design reviewer may be told of a change that is none. The difference is shown first, by drawing those two again and again.
+- **AC250d** `doc`: the change's description says what made them differ. When 30 drawings of each show no difference, it says so, and AC250c is taken out.
+
+- **Agreed**: follow-up: faults of the loop met by ST232 and by who drives
+- **Design**: none: nothing looks different
+- **Size**: S: three small faults, the cause of one still to be found.
+- **Risk**: medium: a gate and the pictures a reviewer judges by.
+- **Status**: open
+- **Depends on**: ST232
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
