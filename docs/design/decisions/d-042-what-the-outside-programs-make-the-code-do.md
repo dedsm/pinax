@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067 and D-072
+status: accepted, amended by D-067, D-072 and D-098 (the tasks' folder)
 date: 2026-12-24
 ---
 
