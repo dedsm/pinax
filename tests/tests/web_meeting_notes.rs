@@ -16,6 +16,7 @@ use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::work_changed::PAT;
 use pinax_spec::{Client, Sandbox, fm, path_of_meeting};
 use serde_json::{Value, json};
+use std::fs;
 
 const CLOSE_IT: &str = "Close it";
 
@@ -268,6 +269,174 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
             client.has(asks_before_it_closes(), true);
         },
     );
+}
+
+const HOLDS_THE_ANSWER: &str = "void (() => {
+    const real = globalThis.fetch;
+    globalThis.answered = globalThis.told = false;
+    const held = new Promise((come) => { globalThis.comes = come; });
+    globalThis.fetch = async (at, given) => {
+        const answer = await real(at, given);
+        if (!String(at).includes('/api/meeting')) return answer;
+        globalThis.fetch = real;
+        const said = await answer.text();
+        globalThis.answered = true;
+        await held;
+        const text = async () => {
+            setTimeout(() => { globalThis.told = true; });
+            return said;
+        };
+        return Object.assign(answer, { text });
+    };
+})()";
+
+const AT_THE_FOOT: &str = "(document.querySelector('[data-line]')?.innerText ?? '')";
+
+const NOT_SAVED: &str = "Your notes are not saved";
+
+const A_MINUTE: u32 = 60_000;
+
+#[track_caller]
+fn is_refused_as(client: &mut Client, s: &Sandbox, path: &str, theirs: &str, goes: impl FnOnce()) {
+    client.focuses(&the_notes());
+    client.does(HOLDS_THE_ANSWER);
+    s.write(path, theirs);
+    client.press_on(&the_notes(), "Control+Enter");
+    client.until("globalThis.answered");
+    goes();
+    client.until(&format!("{NOTES_BOX} === undefined"));
+    client.does("globalThis.comes()");
+}
+
+#[track_caller]
+fn is_refused_with_the_box_away(client: &mut Client, s: &Sandbox, path: &str, theirs: &str) {
+    is_refused_as(client, s, path, theirs, || s.write(path, ""));
+}
+
+#[track_caller]
+fn writes_over_them(client: &mut Client, words: &str) {
+    client.focuses(&the_notes());
+    client.press_on(&the_notes(), "Control+a");
+    client.type_on(&the_notes(), words);
+}
+
+#[track_caller]
+fn is_told_at_the_foot(client: &mut Client) {
+    for words in [NOT_SAVED, CHANGED_SINCE] {
+        client.until(&format!("{AT_THE_FOOT}.includes({words:?})"));
+    }
+}
+
+#[test]
+fn ac237a_notes_refused_while_their_box_is_away_are_told_of_beside_it_once_it_is_back() {
+    let path = path_of_meeting(ONE, TODAY);
+    let holds = |words: &str| meeting(TODAY, "planned", &noted(&with(&["The rota"], &[]), words));
+    let theirs = holds("An agent wrote this.");
+    let s = saved_with(&[(&path, holds("Pat is tired."))]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the meeting, on its day", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, &path, TOPICS);
+    });
+    step(client, "its file half written for a minute, nothing is said until the box is back", |client| {
+        client.fill(NOTES, "My words");
+        client.time_stands_still(NOW);
+        is_refused_with_the_box_away(client, &s, &path, &theirs);
+        client.time_passes(A_MINUTE);
+        client.until("globalThis.told");
+        #[expect(clippy::disallowed_methods, reason = "the page took the answer a minute ago")]
+        let foot = client.eval(AT_THE_FOOT);
+        assert_eq!(foot, "", "the box is on its way back");
+        client.time_goes_on();
+        s.write(&path, &theirs);
+        the_notes_hold(client, "My words");
+        beside_the_notes(client, CHANGED_SINCE);
+        beside_the_notes(client, NOT_SAVED);
+        client.has(&is_above("An agent wrote this."), true);
+        client.has_by_then(CHANGED_SINCE, script(AT_THE_FOOT), "");
+        assert_eq!(s.read(&path), theirs);
+    });
+    step(client, "told beside the box, it is not told again by going on and back", |client| {
+        client.follow("Pinax");
+        client.shows(THE_DAY);
+        client.back();
+        beside_the_notes(client, CHANGED_SINCE);
+        client.has_by_then(CHANGED_SINCE, script(AT_THE_FOOT), "");
+    });
+    step(client, "a heading refused so is told of there too", |client| {
+        client.fill(NOTES, "One\n## Later\nTwo");
+        is_refused_with_the_box_away(client, &s, &path, &theirs);
+        client.until("globalThis.told");
+        s.write(&path, &theirs);
+        the_notes_hold(client, "One\n## Later\nTwo");
+        beside_the_notes(client, "“## Later”");
+        beside_the_notes(client, NOT_SAVED);
+        client.has_by_then("“## Later”", script(AT_THE_FOOT), "");
+    });
+}
+
+#[test]
+fn ac237b_notes_refused_are_told_of_at_the_foot_of_another_screen_opened_before_their_box_is_back() {
+    let (path, other) = (path_of_meeting(ONE, TODAY), path_of_meeting(GROUP, TODAY));
+    let holds = |words: &str| meeting(TODAY, "planned", &noted(&with(&["The rota"], &[]), words));
+    let s = saved_with(&[
+        (&path, holds("Pat is tired.")),
+        (HARBOUR, of_the_harbour("1w")),
+        (&other, of_series(GROUP, TODAY, "planned", &noted(EMPTY, "Of the harbour."))),
+    ]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "another meeting, the day, and the meeting", |client| {
+        opens(client, &web, SHAPES[0]);
+        client.follow("Harbour weekly");
+        is_at(client, &other);
+        client.follow("Pinax");
+        client.shows(THE_DAY);
+        client.follow("Pat and me");
+        is_at(client, &path);
+        the_notes_hold(client, "Pat is tired.");
+    });
+    step(client, "its box still away, the browser goes back to the other meeting", |client| {
+        writes_over_them(client, "My words");
+        is_refused_with_the_box_away(client, &s, &path, &holds("An agent wrote this."));
+        client.until("globalThis.told");
+        client.does("history.go(-2)");
+        is_at(client, &other);
+        the_notes_hold(client, "Of the harbour.");
+        is_told_at_the_foot(client);
+        s.write(&path, &holds("An agent wrote this."));
+        client.does("history.go(2)");
+        is_at(client, &path);
+        the_notes_hold(client, "My words");
+    });
+    step(client, "the answer comes once the day is open", |client| {
+        client.does(HOLDS_THE_ANSWER);
+        writes_over_them(client, "My last words");
+        s.write(&path, &holds("A third text."));
+        client.follow("Pinax");
+        client.shows(THE_DAY);
+        client.until("globalThis.answered");
+        client.does("globalThis.comes()");
+        is_told_at_the_foot(client);
+        client.back();
+        the_notes_hold(client, "My last words");
+        assert_eq!(s.read(&path), holds("A third text."));
+    });
+    step_that_complains(client, "its page gone, it is told at the foot at once", &["404"], |client| {
+        client.follow("Pinax");
+        client.shows(THE_DAY);
+        client.back();
+        the_notes_hold(client, "My last words");
+        client.has(script(AT_THE_FOOT).called("what was told before is gone"), "");
+        is_refused_as(client, &s, &path, &holds("A fourth text."), || {
+            fs::remove_file(s.store().join(&path)).expect("the page removed");
+        });
+        client.shows("There is no page here");
+        is_told_at_the_foot(client);
+    });
 }
 
 #[test]

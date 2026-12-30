@@ -3,7 +3,7 @@ import type { Answers } from '../../generated'
 import { write } from '../../network'
 import { addressOf } from '../address'
 import type { Follower } from '../opening/offers'
-import { addressNow, isShownAlone, isWriting, visitsSeen, written } from '../opening/opening'
+import { addressNow, isShownAlone, isWriting, openAt, visitsSeen, written } from '../opening/opening'
 import { type Left, focusNear, headingOf, leftBy } from './settling'
 
 const ON_ITS_WAY = 300
@@ -70,7 +70,7 @@ interface Beside extends Stopping {
   place: string
   title: string
   shuts: number
-  isOfADraft: boolean
+  draft: Draft | null
 }
 
 export interface How {
@@ -164,13 +164,36 @@ export function askedNow<Of extends keyof Boxes>(of: Of): Asked<Of> | null {
   return asked?.of === of ? (asked as Asked<Of>) : null
 }
 
-function stays(how: How, title: string, { said, detail, undo }: Stopping & { undo: string | null }) {
-  const { task = null, leads = null, asked, box, draft } = how
+type Undoable = Stopping & { undo: string | null }
+
+function tellAtTheFoot(how: How, title: string, { said, detail, undo }: Undoable) {
+  const { task = null, leads = null } = how
+  say({ made: false, task, shows: null, leads, draft: null, title, opens: null, said, detail, undo })
+}
+
+const isInItsBox = (box: string) => placesShown().some((at) => at.dataset.changes === box)
+
+const isOnItsPage = (draft: Draft, since: number) =>
+  addressNow() === addressOf(draft.path) && since === visitsSeen().shuts
+
+const isToComeBack = (draft: Draft, since: number) =>
+  isOnItsPage(draft, since) && openAt(addressOf(draft.path)) !== 'missing'
+
+function stays(how: How, since: number, title: string, stopping: Undoable) {
+  const { asked, box, draft } = how
+  const { said, detail, undo } = stopping
   const { shuts } = visitsSeen()
-  if (box !== undefined && undo === null && placesShown().some((at) => at.dataset.changes === box))
-    see({ beside: { place: box, title, said, detail, shuts, isOfADraft: draft !== undefined } })
+  if (box !== undefined && undo === null && (isInItsBox(box) || (draft && isToComeBack(draft, since))))
+    see({ beside: { place: box, title, said, detail, shuts, draft: draft ?? null } })
   else if (asked && seen.asked === asked && isAsked(asked, shuts)) see({ refused: { said, detail } })
-  else say({ made: false, task, shows: null, leads, draft: null, title, opens: null, said, detail, undo })
+  else tellAtTheFoot(how, title, stopping)
+}
+
+function tellWhatNoBoxTold() {
+  const { beside } = seen
+  if (!beside?.draft || isInItsBox(beside.place) || !isOnItsPage(beside.draft, beside.shuts)) return
+  see({ beside: null })
+  tellAtTheFoot({}, beside.title, { ...beside, undo: null })
 }
 
 function shut({ asked }: How) {
@@ -200,7 +223,7 @@ async function makes(write: Write, how: How, turns: number): Promise<boolean> {
   const goesTo = how.goesTo ?? ((path: string | null) => (backTo !== undefined && path ? addressOf(path) : null))
   const { shuts } = visitsSeen()
   const alone = how.asked === undefined ? draft : undefined
-  see({ refused: null, beside: draft === undefined && seen.beside?.isOfADraft ? seen.beside : null })
+  see({ refused: null, beside: draft === undefined && seen.beside?.draft ? seen.beside : null })
   const soon = after(ON_ITS_WAY, () => see(alone ? { keeping: true } : { saving: true }))
   const answered = await written(write, task !== null, goesTo).catch(() => 'refused' as const)
   soon()
@@ -209,17 +232,17 @@ async function makes(write: Write, how: How, turns: number): Promise<boolean> {
   const isShown = shuts === visitsSeen().shuts
   const name = nameOf(task, isShown)
   if (answered === 'refused') {
-    stays(how, alone ? alone.title(true) : titled(task !== null, name), UNHEARD)
+    stays(how, shuts, alone ? alone.title(true) : titled(task !== null, name), UNHEARD)
     return false
   }
   if (answered !== 'already' && 'stopped' in answered) {
     const { stopped } = answered
     if (draft === undefined || stopped.notes === null)
-      stays(how, alone ? alone.title(false) : titled(false, name), stopped)
+      stays(how, shuts, alone ? alone.title(false) : titled(false, name), stopped)
     else {
       draft.met(stopped.notes)
       shut(how)
-      stays({ box: draft.place, draft }, draft.title(false), stopped)
+      stays({ box: draft.place, draft }, shuts, draft.title(false), stopped)
     }
     return false
   }
@@ -334,7 +357,7 @@ function forget() {
   see({ line: null, asked: null, refused: null, beside: null })
 }
 
-export const follower: Follower = { hides: forget, shows: forget }
+export const follower: Follower = { left: tellWhatNoBoxTold, hides: forget, shows: forget }
 
 export const savingSeen = () => seen
 

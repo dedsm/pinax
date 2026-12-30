@@ -1075,7 +1075,7 @@ A run of CI of 2026-12-28 has it: the refusal was told at the foot of the page, 
 - **Design**: none: nothing looks different
 - **Size**: S: one fault to find, in one place.
 - **Risk**: medium: it is what a person typed.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
