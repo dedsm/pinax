@@ -4225,17 +4225,19 @@ The closing read of ST241 noted three ways they can be wrong, and the retro of 2
 
 ### ST250: The loop's checks and steps end as they should
 
-Four small faults of the loop that the builds of 2026-12-30 met, each of which costs a round or a wait.
+Six small faults of the loop that the builds of 2026-12-30 met, each of which costs a round or a wait.
 
 - **AC250a** `test`: the gate refuses a file of the loop's tests past the size limit, as CI does. ST232's went through the gate and failed in CI.
 - **AC250b** `test`: a step of the loop that has printed all it had to say ends, with its own status, however slowly its output is read, and also when the reader stops early. The first was tried with the same logic in a script on 2026-12-30: with 65,536 bytes and then 9,000 it never ended. The second was told, and not seen here.
 - **AC250c** `test`: two drawings of the web app's screens from one tree and one store give the same pictures. ST232 met some that differ, `tasks-new` and `inbox-project` among them, so a design reviewer may be told of a change that is none. The difference is shown first, by drawing those two again and again.
 - **AC250d** `doc`: the change's description says what made them differ. When 30 drawings of each show no difference, it says so, and AC250c is taken out.
 - **AC250e** `doc`: the loop's tests of the turns no longer wait a set time for what they can wait to see, 8 s of it in the test of AC253c; the change's description gives their time before and after. ST253's two files added 33.8 s of tests to CI.
+- **AC250f** `test`: when the design reviewer gives no answer, what `send` says at its end gives the reviewer's reason, not the first lines of the drawing (ST232).
+- **AC250g** `doc`: the idea skill says, as the drive skill does, that a setting outside the repository is no plain fault, and that a person is asked first (ST242).
 
 - **Agreed**: follow-up: faults of the loop met by ST232 and by who drives
 - **Design**: none: nothing looks different
-- **Size**: S: four small faults, the cause of one still to be found.
+- **Size**: S: six small faults, the cause of one still to be found.
 - **Risk**: medium: a gate and the pictures a reviewer judges by.
 - **Status**: open
 - **Depends on**: ST232, ST253
@@ -4284,6 +4286,29 @@ A story's commit and its merge commit carry one title, a Conventional Commit, an
 - **Risk**: medium: the next version is counted from these commits.
 - **Status**: done
 - **Depends on**: ST236
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+- **Build**: 2026-12-30
+
+### ST258: A change of documents and the loop's own files together runs no Rust phase
+
+Who changes the stories of several epics, the loop's among them, waits for the checks that read those files and for no other.
+
+A change of documents alone runs no Rust phase, and one of the loop's own files alone runs none; one of both runs everything, though no Rust phase reads any file of either. On 2026-12-30 three of five changes of the specs were of both, at 3.2 minutes a gate against 1.3, and about 4 minutes more of each CI run (P122).
+
+- **AC258a** `test`: a change whose every file is a document or one of the loop's own runs each check that reads either kind, and no Rust phase, and says what it left out and why. The loop's tests run when it touches a loop path they read, as today.
+- **AC258b** `test`: a change that holds any other file besides runs every check, as today.
+- **AC258c** `test`: in CI the first share runs the checks of the documents for such a change and the other shares end in seconds; the loop's jobs decide for themselves, as today.
+- **AC258d** `test`: the gate takes that check as the change's own and takes no turn of the machine for it.
+- **AC258e** `doc`: AGENTS.md and the loop's README say so, where they say that a change of both runs every check, and which changes take no turn.
+
+- **Agreed**: 2026-12-30: such a change runs the checks that read its files, and no other (P122)
+- **Design**: none: nothing on a screen
+- **Size**: S: one more class of a change, in one place.
+- **Risk**: medium: what a gate leaves out is what it cannot catch.
+- **Status**: open
+- **Depends on**: ST250
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification

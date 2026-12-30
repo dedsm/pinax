@@ -1120,3 +1120,23 @@ A run of CI of 2026-12-30 has it (52744918156, the test of AC183f): the program 
 - **Done when**: `scripts/dev test tests/tests/web_session_moves.rs tests/tests/web_session_large.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side)
 - **Build**: 2026-12-30
+
+### ST256: A refusal of a meeting's notes is told when its page goes
+
+Who writes a meeting's notes and is refused reads why, also when the meeting's page goes away before the box of the notes is back.
+
+Since ST237 a refusal that comes while the page is drawn without the box waits for the box. When the box never returns, because the file was removed, left empty or cannot be read, it is told only on leaving the screen; before, it was told at the foot at once. The words typed are kept in both. Read in the code, not run.
+
+- **AC256a** `test`: a refusal that waits for the box is told at the foot as soon as the page shows that there is no box to wait for: the meeting is gone, or its file cannot be read. The words typed are still there to copy or to save, as today.
+- **AC256b** `test`: when Pinax gives no answer at all while the box is away, that is told beside the box once it is back, and at the foot when it does not come back.
+- **AC256c** `test`: while the box is only away for a moment, an empty file among it, the refusal waits for it and is told beside it, as today.
+
+- **Agreed**: follow-up: what ST237 left (P123)
+- **Design**: none: what is told today, told sooner
+- **Size**: S: one more way the box can go.
+- **Risk**: medium: a person could think that notes are saved.
+- **Status**: open
+- **Depends on**: ST237
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
+- **Contexts**: Web app (the browser's side)
