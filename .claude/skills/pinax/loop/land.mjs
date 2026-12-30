@@ -21,7 +21,7 @@ import {
   writeJson,
 } from './lib.mjs'
 import { fetchBranch, foreignHead, githubRebase, isAncestor, pullOf, quiet, roundBegins, signingOf, trailersOf } from './pull-request.mjs'
-import { describe } from './push.mjs'
+import { CONVENTIONAL, describe } from './push.mjs'
 import { notedOf, owing, reviewRecords, state } from './review-state.mjs'
 
 // The pull request merged, once its checks passed at the head it holds (the ci record's, with the push's), with a merge
@@ -83,9 +83,10 @@ export const land = async () => {
       }
     }
   }
-  const subject = `${pushed.subject || `Merge ${pushed.branch}`} (#${number})`
-  // The merge commit, which `git log --first-parent` shows, says what the story did: its title, a short description, its
-  // trailers (D-028); a push recorded before D-028 has its trailers alone.
+  // The merge commit, which `git log --first-parent` shows, says what the story did: its title without its type and scope,
+  // a short description, its trailers (D-028); a push recorded before D-028 has its trailers alone. It is no Conventional
+  // Commit, so that the next release's pull request lists the story once, by its own commit (D-077).
+  const subject = `Merge #${number}: ${pushed.subject.match(CONVENTIONAL)[4]}`
   const mergeBody = [...(pushed.description ? [pushed.description, ''] : []), ...trailersOf(story, pushed.commits || [])].join('\n')
   // What the closing reviewer noted came after the pull request's text was sent.
   if (notedOf(reviewRecords(root, cfg, story)).length) {

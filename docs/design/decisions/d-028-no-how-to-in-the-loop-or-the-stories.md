@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-040, D-062 (the reviewer of the fixes) , D-066 (who makes a worktree), D-069 (the tests are read while the code is written) and D-077 (the type of a title)
+status: accepted, amended by D-040, D-062 (the reviewer of the fixes) , D-066 (who makes a worktree), D-069 (the tests are read while the code is written) and D-077 (the type of a title, and the title of a merge)
 date: 2026-12-20
 ---
 
@@ -65,8 +65,8 @@ squashed commit was made with `git commit-tree`, which ignores `commit.gpgsign`,
 6. **Push and land say what the story did, signed.** The pull request and the squashed commit are titled with the
    story's own title as a Conventional Commit (`feat`, or `fix`, `refactor`, `docs` or `test` by what the story is; the
    scope what most of it changes, never the type again), and their body gives the outcome and the criteria, what changed by area, the
-   reviews' findings and answers, the size and the risk, and the commits last, each with its body. The merge commit carries the title with
-   `(#n)`, a short description (the outcome and what changed) and the trailers. The squashed commit is signed as `git
+   reviews' findings and answers, the size and the risk, and the commits last, each with its body. The merge commit is titled
+   `Merge #<n>: <the story's title without its type and scope>` (D-077) and carries a short description (the outcome and what changed) and the trailers. The squashed commit is signed as `git
    commit` would sign it (`-S`, with the key `user.signingkey` names, when `commit.gpgsign` is true); a signature that
    fails ends the push, never an unsigned commit in its place. GitHub cannot sign the commit its rebase of a branch
    behind `main` makes, so `land` signs that one again, its tree, parent, message and dates kept, and sends it in its

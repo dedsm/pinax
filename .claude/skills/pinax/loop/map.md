@@ -57,7 +57,7 @@ what says which hardware a machine is (its processor's model, its power state, i
 ## land.mjs
 the landing, which merges a pull request once nothing is owed and its checks passed, and has GitHub rebase one behind the base, its commit signed again here.
 
-- `land` 37–135
+- `land` 37–136
 
 ## lib.mjs
 what the build loop's scripts share.
@@ -246,6 +246,7 @@ the push, which squashes a gated change into one commit and opens its pull reque
 
 - `ready` 35–44
 - `push` 59–188
+- `CONVENTIONAL` 190–190
 - `titleOf` 226–248
 - `describe` 299–328
 

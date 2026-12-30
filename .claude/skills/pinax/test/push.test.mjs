@@ -90,12 +90,12 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.match(gh(), new RegExp(`^pr merge 5 --merge --match-head-commit ${squash} `, 'm'), 'only the head CI passed is merged')
   const merge = w.sh(['git', 'rev-parse', 'main'], w.remote)
   assert.deepEqual(w.sh(['git', 'rev-parse', `${merge}^@`], w.remote).split('\n'), [base, squash], 'a merge commit of the squashed commit')
-  // The merge commit, which git log --first-parent shows, says what the story did: its title, a short description (the
+  // The merge commit, which git log --first-parent shows, says what the story did: its title without its type and scope, a short description (the
   // outcome and what changed), its trailers; the reviews and the commits stay in the pull request.
   const merged = w.sh(['git', 'log', '-1', '--format=%B', merge], w.remote)
-  assert.match(merged, /^feat\(new\): A thing \(#5\)\n\nST01: A thing \(EP1\)\n\nWhat the thing does\.\n\nWhat changed, by area:\n\n- kernel: the thing works \(tests\)\n- new: the thing\n\nStory: ST01$/, merged)
+  assert.match(merged, /^Merge #5: A thing\n\nST01: A thing \(EP1\)\n\nWhat the thing does\.\n\nWhat changed, by area:\n\n- kernel: the thing works \(tests\)\n- new: the thing\n\nStory: ST01$/, merged)
   assert.doesNotMatch(merged, /Commits, squashed|R1 /)
-  assert.match(gh(), /^pr merge 5 --merge --match-head-commit \S+ --subject feat\(new\): A thing \(#5\) --body ST01: A thing/m, 'land passes the subject and the body')
+  assert.match(gh(), /^pr merge 5 --merge --match-head-commit \S+ --subject Merge #5: A thing --body ST01: A thing/m, 'land passes the subject and the body')
   assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), merge, "the checkout's branch is reset to the base")
   assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip, "the story's own commits kept in the clone")
   assert.equal(w.sh(['git', 'status', '--porcelain']), '')

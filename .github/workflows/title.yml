@@ -1,6 +1,6 @@
 name: title
 
-# A pull request's title is a Conventional Commit, which its merge carries and the next version follows from (D-077): the
+# A pull request's title is a Conventional Commit, as the one commit it holds is, which the next version follows from (D-077): the
 # linter and the settings of scripts/check.d/commits, at the version the flake pins. A workflow of its own, so that a title
 # that is edited is read again and no other job is.
 on:
