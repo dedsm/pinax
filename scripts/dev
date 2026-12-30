@@ -113,8 +113,8 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
     # On Linux alone: what the browsers' server runs under (scripts/with-browser), and what a test watches a run's files with (D-082).
     [[ $(uname -s) != Linux ]] || { command -v tini && command -v strace; } >/dev/null || enter=1
     # The browsers the black-box tests open the web app in, the fonts these draw with (none on macOS, whose own they are)
-    # the hc they run its sessions in and the Electron they start the app in: the flake's, never the caller's own.
-    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} || -z ${PINAX_FONTS+set} || -z ${PINAX_ELECTRON+set} ]]; then
+    # the hc they run its sessions in, the Electron they start the app in and its makers' archive: the flake's, never the caller's own.
+    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} || -z ${PINAX_FONTS+set} || -z ${PINAX_ELECTRON+set} || -z ${PINAX_ELECTRON_ARCHIVE:-} ]]; then
         exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
     fi
 fi
@@ -621,7 +621,7 @@ inside_phases() {
 MACHINE_FILES=(/etc/passwd)
 # The variables the check reads of its caller's, and the only ones it is given: the dev shell's tools, its C toolchain's, the
 # sums it pins, and what a person, or CI's compile cache, sets for a run of cargo or of a test: never a token.
-CHECK_VARIABLES='PATH|TERM|COLORTERM|NO_COLOR|SOURCE_DATE_EPOCH|CC|CXX|LD|AR|AS|NM|RANLIB|STRIP|OBJCOPY|OBJDUMP|READELF|SIZE|STRINGS|NIX_(CC|BINTOOLS|CFLAGS|LDFLAGS|HARDENING|ENFORCE)[A-Z0-9_a-z]*|PINAX_(DEV_SHELL|BROWSERS|ELECTRON|FONTS|SPEC_HC)|PLAYWRIGHT_(SKIP_DRIVER_DOWNLOAD|BROWSERS_PATH|DRIVER_PATH)|(GNU_BASH|NODE|HC)_[A-Z0-9_]*SHA256[A-Z0-9_]*|CARGO_(BUILD_JOBS|INCREMENTAL|PROFILE_[A-Z0-9_]+)|RUSTFLAGS|RUST_(BACKTRACE|LOG)|PROPTEST_[A-Z_]+'
+CHECK_VARIABLES='PATH|TERM|COLORTERM|NO_COLOR|SOURCE_DATE_EPOCH|CC|CXX|LD|AR|AS|NM|RANLIB|STRIP|OBJCOPY|OBJDUMP|READELF|SIZE|STRINGS|NIX_(CC|BINTOOLS|CFLAGS|LDFLAGS|HARDENING|ENFORCE)[A-Z0-9_a-z]*|PINAX_(DEV_SHELL|BROWSERS|ELECTRON|ELECTRON_ARCHIVE|FONTS|SPEC_HC)|PLAYWRIGHT_(SKIP_DRIVER_DOWNLOAD|BROWSERS_PATH|DRIVER_PATH)|(GNU_BASH|NODE|HC)_[A-Z0-9_]*SHA256[A-Z0-9_]*|CARGO_(BUILD_JOBS|INCREMENTAL|PROFILE_[A-Z0-9_]+)|RUSTFLAGS|RUST_(BACKTRACE|LOG)|PROPTEST_[A-Z_]+'
 
 # The dev shell's own program of a name, before a machine's own of that name earlier on PATH, which would need more of
 # the machine than the sandbox shows.

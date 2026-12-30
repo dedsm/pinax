@@ -10,6 +10,7 @@ use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_config::resolved::{Said, said_of_the_machine};
+use pinax_electron::release::Release;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::fixed::GITATTRIBUTES;
 use pinax_encryption::keys::give_key;
@@ -26,6 +27,7 @@ use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_lifecycle::app::System;
 use pinax_lifecycle::notes::Installed;
 use pinax_lifecycle::reminders::Service;
 use pinax_web::sessions::{On, Sessions, Spaces};
@@ -44,6 +46,7 @@ pub(crate) const PAGE_VAR: &str = "PINAX_PAGE";
 pub(crate) const TASK_VAR: &str = "PINAX_TASK";
 
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
+const DATA_HOME_VAR: &str = "XDG_DATA_HOME";
 const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
 const ZSH_HOME_VAR: &str = "ZDOTDIR";
 
@@ -54,6 +57,7 @@ const HC_VAR: &str = "PINAX_HC";
 const HERDR_VAR: &str = "PINAX_HERDR";
 const SYSTEMCTL_VAR: &str = "PINAX_SYSTEMCTL";
 const LAUNCHCTL_VAR: &str = "PINAX_LAUNCHCTL";
+const CURL_VAR: &str = "PINAX_CURL";
 
 // D-042
 const TERMINAL_VAR: &str = "HC_TERMINAL_ID";
@@ -88,6 +92,7 @@ struct Environment {
     now_var: Option<OsString>,
     home: Option<PathBuf>,
     config_home: Option<PathBuf>,
+    data_home: Option<PathBuf>,
     state_home: Option<PathBuf>,
     zsh_home: Option<PathBuf>,
     cwd: PathBuf,
@@ -98,6 +103,7 @@ struct Environment {
     herdr_var: Option<OsString>,
     systemctl_var: Option<OsString>,
     launchctl_var: Option<OsString>,
+    curl_var: Option<OsString>,
     terminal: Option<String>,
     started_on: Option<On>,
     path_var: Option<OsString>,
@@ -281,6 +287,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
     let herdr = Tool::find("herdr-app", HERDR_VAR, env.herdr_var.as_deref(), None);
     let spaces: Arc<dyn Spaces> = Arc::new(Herdr::new(herdr, env.path_var.clone(), env.cwd.clone()));
     let (service, timers) = timers(env);
+    let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), None);
+    let electron = Release::new(curl, env.path_var.clone());
     let cx = Context {
         clock,
         store: &store.path,
@@ -305,8 +313,11 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         started_on: env.started_on.as_ref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
+        data_home: env.data_home.as_deref(),
         zsh_home: env.zsh_home.as_deref(),
         timers: (service, &timers),
+        electron: &electron,
+        system: System::of(std::env::consts::OS, std::env::consts::ARCH),
         installed: BAKED_GIT.map_or(Installed::WithoutNix, |_| Installed::WithNix),
         stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
@@ -362,6 +373,7 @@ impl Environment {
             now_var: nonempty(NOW_VAR),
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
+            data_home: nonempty(DATA_HOME_VAR).map(PathBuf::from),
             state_home: nonempty(STATE_HOME_VAR).map(PathBuf::from),
             zsh_home: nonempty(ZSH_HOME_VAR).map(PathBuf::from),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
@@ -372,6 +384,7 @@ impl Environment {
             herdr_var: nonempty(HERDR_VAR),
             systemctl_var: nonempty(SYSTEMCTL_VAR),
             launchctl_var: nonempty(LAUNCHCTL_VAR),
+            curl_var: nonempty(CURL_VAR),
             terminal: nonempty(TERMINAL_VAR).and_then(|terminal| terminal.into_string().ok()),
             started_on: On::started(std::env::var(PAGE_VAR).ok(), std::env::var(TASK_VAR).ok()),
             path_var: nonempty("PATH"),
@@ -493,6 +506,7 @@ mod tests {
             now_var: None,
             home: home.map(PathBuf::from),
             config_home: None,
+            data_home: None,
             state_home: None,
             zsh_home: None,
             cwd: PathBuf::from("/work/dir"),
@@ -503,6 +517,7 @@ mod tests {
             herdr_var: None,
             systemctl_var: None,
             launchctl_var: None,
+            curl_var: None,
             terminal: None,
             started_on: None,
             path_var: None,

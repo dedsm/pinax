@@ -64,8 +64,10 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
+use pinax_lifecycle::app::System;
 use pinax_lifecycle::init::files;
 use pinax_lifecycle::notes::Installed;
+use pinax_lifecycle::ports::Electron;
 use pinax_lifecycle::reminders::Service;
 use pinax_lifecycle::version::{Behind, Build, behind};
 use pinax_links::directory::DIRECTORIES;
@@ -117,8 +119,11 @@ pub struct Context<'a> {
     pub started_on: Option<&'a On>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
+    pub data_home: Option<&'a Path>,
     pub zsh_home: Option<&'a Path>,
     pub timers: (Service, &'a Tool),
+    pub electron: &'a dyn Electron,
+    pub system: Option<System>,
     pub installed: Installed,
     pub stdin_tty: bool,
     pub fixed_clock: bool,

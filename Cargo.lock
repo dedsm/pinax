@@ -1855,6 +1855,7 @@ dependencies = [
  "pinax-clock",
  "pinax-commits",
  "pinax-config",
+ "pinax-electron",
  "pinax-encryption",
  "pinax-exec",
  "pinax-fs",
@@ -1917,6 +1918,17 @@ dependencies = [
  "strum 0.27.2",
  "toml",
  "toml_edit",
+]
+
+[[package]]
+name = "pinax-electron"
+version = "0.5.0"
+dependencies = [
+ "pinax-exec",
+ "pinax-lifecycle",
+ "sha2 0.10.9",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -2130,6 +2142,7 @@ dependencies = [
  "trycmd",
  "walkdir",
  "zbus",
+ "zip",
 ]
 
 [[package]]

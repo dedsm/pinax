@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Sandbox, WORKSPACES, bin, checkout, reminders_files};
+use pinax_spec::{APP, Curl, ENTRY, PROGRAM, RESOURCES, Sandbox, WINDOW, WORKSPACES, bin, checkout, reminders_files};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-07T10:05:00Z";
@@ -97,10 +97,10 @@ fn ac195a_each_folder_is_said_and_asked_for_and_nothing_but_yes_writes_or_takes_
         assert!(place(QUESTION) < place(refused), "then what came of it: {said}");
     };
     let are_there = || folders.iter().map(|folder| Path::new(folder).exists()).collect::<Vec<_>>();
-    let run = s.pinax_at_a_terminal(&["setup"], &["yess", "yess"]).ok();
+    let run = s.pinax_at_a_terminal(&["setup"], &["yess", "yess", "yess"]).ok();
     asks(&run.stdout, NOT_WRITTEN);
     assert_eq!(are_there(), [false, false]);
-    let run = s.pinax_at_a_terminal(&["setup"], &["yes", "yes"]).ok();
+    let run = s.pinax_at_a_terminal(&["setup"], &["yes", "yes", "no"]).ok();
     assert!(!run.stdout.contains(NOT_WRITTEN), "{}", run.stdout);
     assert_eq!(are_there(), [true, true]);
 
@@ -360,7 +360,7 @@ fn ac195f_a_folder_setup_did_not_write_is_left_and_named_with_why_and_the_rest_i
 fn ac195f_a_no_beside_a_folder_left_as_it_is_still_exits_1() {
     let s = sandbox().with_hc();
     by_hand(&s, CLAUDE);
-    let run = s.pinax_at_a_terminal(&["setup"], &["no", "no"]).code(1);
+    let run = s.pinax_at_a_terminal(&["setup"], &["no", "no", "no"]).code(1);
     assert!(run.stdout.contains(NOT_WRITTEN), "{}", run.stdout);
     assert_eq!(text(&at(&s, CLAUDE).join("SKILL.md")), "a skill put there by hand");
     assert!(!at(&s, ANTIGRAVITY).exists());
@@ -390,11 +390,11 @@ fn are_written(s: &Sandbox) -> Vec<bool> {
 #[test]
 fn ac196b_the_reminders_are_asked_for_apart_each_with_a_yes_of_its_own() {
     let s = sandbox().with_hc();
-    let run = s.pinax_at_a_terminal(&["setup"], &["no", "yes"]).ok();
+    let run = s.pinax_at_a_terminal(&["setup"], &["no", "yes", "no"]).ok();
     let folder = shown(&s, CLAUDE);
     let place = |words: &str| run.stdout.find(words).unwrap_or_else(|| panic!("no {words:?} in {}", run.stdout));
     let questions: Vec<usize> = run.stdout.match_indices(QUESTION).map(|(at, _)| at).collect();
-    assert_eq!(questions.len(), 2, "{}", run.stdout);
+    assert_eq!(questions.len(), 3, "the app is the third: {}", run.stdout);
     assert!(place(&folder) < questions[0], "the folders, then their question: {}", run.stdout);
     let asked = &run.stdout[questions[0]..questions[1]];
     assert!(named(asked, &s) && asked.contains(EVERY), "what it would write and start, then its question: {asked}");
@@ -412,7 +412,7 @@ fn ac196b_the_reminders_are_asked_for_apart_each_with_a_yes_of_its_own() {
     assert!(!at(&s, CLAUDE).exists() && s.timers().running().is_some(), "or the agents' folders alone");
     s.pinax(&["setup", "--remove", "--yes"]).ok();
 
-    let run = s.pinax_at_a_terminal(&["setup"], &["yes", "no"]).ok();
+    let run = s.pinax_at_a_terminal(&["setup"], &["yes", "no", "no"]).ok();
     is_connected(&s, CLAUDE);
     assert_eq!((are_written(&s), s.timers().running()), (vec![false], None), "{}", run.stdout);
 }
@@ -623,4 +623,349 @@ fn ac196c_a_timer_that_does_not_start_is_said_and_started_by_the_next_run() {
     s.timers().is_well();
     s.pinax(&["setup", "--yes"]).ok();
     assert!(s.timers().running().is_some());
+}
+
+const ADDS_THE_APP: &str = "Add the Pinax app to your menu? It downloads about ";
+
+const TAKES_THE_APP: &str = "Take the app away?";
+
+const TO_THE_APP_ALONE: [&str; 3] = ["no", "no", "yes"];
+
+fn of_the_app(s: &Sandbox) -> Vec<String> {
+    let is_the_app_s = |path: &String| path.to_lowercase().contains("pinax-app") || path.contains("pinax.desktop");
+    let is_the_app_s = |path: &String| is_the_app_s(path) || path.contains("Pinax.app");
+    s.files_of_home().into_keys().filter(is_the_app_s).collect()
+}
+
+fn lines_of_the_app(said: &str) -> Vec<&str> {
+    said.lines().filter(|line| line.trim_start_matches("pinax: ").starts_with("app: ")).collect()
+}
+
+fn as_it_stands(s: &Sandbox) -> BTreeMap<PathBuf, (u32, u64, Vec<u8>)> {
+    let small = |path: &Path, length| if length < 1 << 20 { fs::read(path).expect("it reads") } else { Vec::new() };
+    let of = |file: walkdir::DirEntry| {
+        let held = file.metadata().expect("a file");
+        let bytes = if held.is_file() { small(file.path(), held.len()) } else { Vec::new() };
+        let length = if held.is_file() { held.len() } else { 0 };
+        (file.path().to_path_buf(), (held.permissions().mode(), length, bytes))
+    };
+    let roots = [APP].into_iter().chain(ENTRY).map(|root| at(s, root));
+    roots.flat_map(|root| walkdir::WalkDir::new(root).into_iter().map(|file| of(file.expect("it is there")))).collect()
+}
+
+fn beside_the_home(s: &Sandbox) -> Vec<String> {
+    let files = fs::read_dir(s.real()).expect("where a program keeps what it needs for a while");
+    let mut names: Vec<_> =
+        files.map(|file| file.expect("a file").file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn ac225a_the_app_is_the_third_question_with_its_size_and_after_a_no_it_is_asked_again() {
+    let s = sandbox().with_hc().with_curl();
+    for _ in 0..2 {
+        let run = s.pinax_at_a_terminal(&["setup"], &["no", "no", "no"]).ok();
+        assert_eq!(run.stdout.matches(QUESTION).count(), 3, "{}", run.stdout);
+        let asked = run.stdout.split(QUESTION).nth(2).expect("the third question");
+        let size = asked.split_once(ADDS_THE_APP).unwrap_or_else(|| panic!("no {ADDS_THE_APP:?} in {asked}")).1;
+        assert_eq!(size.trim(), format!("{} MB.", s.curl().megabytes()));
+        assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]), "a no changes nothing");
+    }
+    let run = s.pinax_at_a_terminal(&["setup"], &["yes", "yes", "yess"]).ok();
+    assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]), "{}", run.stdout);
+    is_connected(&s, CLAUDE);
+    let run = s.pinax_at_a_terminal(&["setup"], &["no"]).ok();
+    assert_eq!(run.stdout.matches(QUESTION).count(), 1, "with the rest in place it alone is asked: {}", run.stdout);
+}
+
+#[test]
+fn ac225a_where_nothing_can_be_asked_the_app_is_not_added_and_how_it_is_is_said() {
+    let s = sandbox().with_curl();
+    for args in [&["setup", "--yes"][..], &["setup"]] {
+        let run = s.pinax(args).ok();
+        let said = lines_of_the_app(&run.stdout);
+        assert_eq!(said.len(), 1, "{args:?}: a line of the app: {}", run.stdout);
+        let size = format!(" {} MB", s.curl().megabytes());
+        let words = ["`pinax setup`", "terminal", &size];
+        assert!(words.iter().all(|word| said[0].contains(word)), "{args:?}: {said:?}");
+        assert_eq!((of_the_app(&s), s.curl().asked()), (vec![], vec![]), "{args:?}");
+    }
+    let help = s.pinax(&["setup", "--help"]).ok().stdout;
+    let of_yes = help.split_once("--yes").expect("its help").1.split_whitespace().collect::<Vec<_>>().join(" ");
+    for says in ["does not add the Pinax app", "up to date"] {
+        assert!(of_yes.contains(says), "{says:?}: {of_yes}");
+    }
+    let run = s.pinax(&["setup", "--remove", "--yes"]).ok();
+    assert!(lines_of_the_app(&run.stdout).is_empty(), "there is none to take away: {}", run.stdout);
+}
+
+#[test]
+fn ac225a_where_home_manager_installed_pinax_the_app_is_not_asked_for() {
+    let s = sandbox().with_hc().with_curl();
+    let run = s.pinax_at_a_terminal(&["setup"], &["no", "no", "no"]).ok();
+    assert!(run.stdout.contains(ADDS_THE_APP), "it is, where it did not: {}", run.stdout);
+    by_home_manager(&s, CLAUDE);
+    let run = s.pinax_at_a_terminal(&["setup"], &["yes"]).code(1);
+    assert_eq!(run.stdout.matches(QUESTION).count(), 1, "the other agent alone: {}", run.stdout);
+    let run = s.pinax(&["setup", "--yes"]).code(1);
+    assert!(lines_of_the_app(&run.stdout).is_empty(), "{}", run.stdout);
+
+    let s = sandbox().with_hc().with_curl();
+    s.pinax(&["setup", "--yes"]).ok();
+    for file in reminders_files(&s) {
+        fs::write(&file, text(&file).replace("pinax setup", "Home Manager")).expect("Home Manager's unit");
+    }
+    let run = s.pinax(&["setup", "--yes"]).code(1);
+    assert!(lines_of_the_app(&run.stdout).is_empty(), "known by the reminders too: {}", run.stdout);
+}
+
+#[test]
+fn ac225b_a_yes_is_answered_at_once_with_what_is_fetched_and_how_large_it_is() {
+    let s = sandbox().with_hc().with_curl();
+    let size = format!("about {} MB", s.curl().megabytes());
+    let fetching = |said: &str| said.matches("app: fetching Electron").count();
+    s.curl().is_offline();
+    let run = s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).code(1);
+    let line = run.stdout.split_once("app: fetching ").unwrap_or_else(|| panic!("no word of it: {}", run.stdout)).1;
+    let line = line.lines().next().expect("what is fetched");
+    assert!(line.contains("Electron") && line.contains(&size), "{line}");
+    s.curl().is_online_again();
+    let run = s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).ok();
+    let (before, _) = run.stdout.split_once(" — written").expect("it is added");
+    assert_eq!(fetching(before), 1, "before it is there: {before}");
+    let run = s.pinax(&["setup", "--yes"]).ok();
+    assert_eq!(fetching(&run.stdout), 0, "with nothing to fetch: {}", run.stdout);
+}
+
+#[test]
+fn ac225b_electron_is_asked_of_its_makers_and_what_is_not_the_one_pinax_was_built_with_is_refused() {
+    let s = sandbox().with_hc().with_curl();
+    s.pinax(&["setup", "--yes"]).ok();
+    let before = (s.files_but_hc_s(), beside_the_home(&s));
+    let spoilt: [fn(&Curl); 2] = [Curl::hands_what_is_no_archive, Curl::hands_the_archive_with_a_byte_more];
+    for (one, spoils) in spoilt.iter().enumerate() {
+        let run = s.pinax_at_a_terminal(&["setup"], &["no"]).ok();
+        assert!(run.stdout.contains(ADDS_THE_APP), "{}", run.stdout);
+        spoils(&s.curl());
+        let run = s.pinax_at_a_terminal(&["setup"], &["yes"]).code(1);
+        let said = lines_of_the_app(&run.stderr).join("\n");
+        assert!(said.contains("left out") && said.contains("SHA-256"), "{}", run.stderr);
+        assert_eq!((s.files_but_hc_s(), beside_the_home(&s)), before, "nothing of it is left");
+        assert_eq!(of_the_app(&s), Vec::<String>::new());
+        assert_eq!(s.curl().asked().len(), one + 1, "once each time: {:?}", s.curl().asked());
+    }
+}
+
+#[test]
+fn ac225b_with_no_network_or_no_curl_that_is_said_and_the_rest_of_setup_stands() {
+    let offline = |s: Sandbox| {
+        s.curl().is_offline();
+        s
+    };
+    let there = [offline(sandbox().with_hc().with_curl()), offline(sandbox().with_hc().with_curl_on_the_path())];
+    let there = there.map(|s| (s, "Could not resolve host", 1));
+    for (s, why, asked) in there.into_iter().chain([(sandbox().with_hc(), "no-curl: not found", 0)]) {
+        let but_the_rest_s = || {
+            let mut files = s.files_but_hc_s();
+            let is_the_rest_s = |path: &str| reminders_files(&s).contains(&at(&s, path));
+            files
+                .retain(|path, _| ![CLAUDE, ANTIGRAVITY].iter().any(|at| path.starts_with(at)) && !is_the_rest_s(path));
+            (files, beside_the_home(&s))
+        };
+        let before = but_the_rest_s();
+        let run = s.pinax_at_a_terminal(&["setup"], &["yes", "yes", "yes"]).code(1);
+        let said = lines_of_the_app(&run.stderr).join("\n");
+        assert!(said.contains("left out") && said.contains(why), "{why}: {}", run.stderr);
+        assert_eq!(s.curl().asked().len(), asked, "{why}");
+        assert_eq!(but_the_rest_s(), before, "{why}");
+        assert_eq!(of_the_app(&s), Vec::<String>::new());
+        is_connected(&s, CLAUDE);
+        assert!(s.timers().running().is_some());
+    }
+}
+
+#[test]
+fn ac225b_no_other_command_of_pinax_fetches_it() {
+    let s = clean_store(NOW).with_timers().with_hc().with_curl();
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    let another = s.root().join("another-store");
+    let commands: [(&[&str], &[i32]); 13] = [
+        (&["health"], &[0]),
+        (&["day"], &[0]),
+        (&["review"], &[0]),
+        (&["sync"], &[0]),
+        (&["check"], &[1]),
+        (&["version"], &[0]),
+        (&["hooks", "--install"], &[0]),
+        (&["session-start", "claude-code"], &[0]),
+        (&["notify", "--claim"], &[0, 3]),
+        (&["setup", "--yes"], &[0]),
+        (&["setup", "--remove"], &[2]),
+        (&["init", "--no-gpg", another.to_str().expect("UTF-8")], &[0]),
+        (&["uninstall", "--yes"], &[1]),
+    ];
+    let ask_nothing = |commands: &[(&[&str], &[i32])], fetched: usize| {
+        for (args, codes) in commands {
+            let run = s.pinax(args);
+            assert!(codes.contains(&run.code), "{args:?}: {}: {}{}", run.code, run.stdout, run.stderr);
+            assert_eq!(s.curl().asked().len(), fetched, "{args:?}: {:?}", s.curl().asked());
+        }
+        s.serve(&[]).interrupt().ok();
+        assert_eq!(s.curl().asked().len(), fetched, "pinax web: {:?}", s.curl().asked());
+    };
+    ask_nothing(&commands, 0);
+    s.pinax_at_a_terminal(&["setup"], &["yes"]).ok();
+    assert_eq!(s.curl().asked().len(), 1, "setup does, once it is told to");
+    s.has_the_app_of_another_electron();
+    let but_setup: Vec<_> = commands.into_iter().filter(|(args, _)| !["setup", "init"].contains(&args[0])).collect();
+    ask_nothing(&but_setup, 1);
+}
+
+#[test]
+fn ac225c_the_app_is_in_the_home_whole_and_nothing_else_is_written() {
+    let s = sandbox().with_hc().with_curl();
+    let but_the_app_s = || {
+        let mut files = s.files_but_hc_s();
+        files.retain(|path, _| !path.starts_with(APP) && Some(path.as_str()) != ENTRY);
+        (files, beside_the_home(&s))
+    };
+    s.pinax_at_a_terminal(&["setup"], &["no", "no", "no"]).ok();
+    let before = but_the_app_s();
+    s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).ok();
+    assert!(at(&s, APP).is_dir(), "the app is in the home: {:?}", of_the_app(&s));
+    assert_eq!(but_the_app_s(), before);
+    let ours = ["Contents/Info.plist", "Contents/Resources/electron.icns"].map(Path::new);
+    let electron = s.curl().electron_s_files();
+    assert!(electron.contains_key(Path::new(PROGRAM)) && electron.len() > 50, "{electron:?}");
+    for (file, (mode, length)) in electron.iter().filter(|(file, _)| !ours.contains(&file.as_path())) {
+        let held = at(&s, APP).join(file).symlink_metadata();
+        let held = held.unwrap_or_else(|why| panic!("{}: {why}", file.display()));
+        assert_eq!((held.is_symlink(), held.len()), (mode & 0o170_000 == 0o120_000, *length), "{}", file.display());
+        assert!(held.is_symlink() || held.permissions().mode() & 0o777 == mode & 0o777, "{}", file.display());
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac225c_its_entry_in_the_menu_starts_it_and_it_starts_the_pinax_that_wrote_it() {
+    let s = sandbox().with_hc().with_curl();
+    let pinax = s.home_dir("a folder").join("pinax");
+    fs::copy(bin(), &pinax).expect("a Pinax of its own");
+    s.at_a_terminal(&pinax, &["setup"], &TO_THE_APP_ALONE).ok();
+    let entry = at(&s, ENTRY.expect("on Linux"));
+    assert!(entry.is_file(), "an entry in the menu: {:?}", of_the_app(&s));
+    let entry = text(&entry);
+    let value = |key: &str| {
+        let line = entry.lines().find_map(|line| line.strip_prefix(&format!("{key}=")));
+        line.unwrap_or_else(|| panic!("no {key} in {entry}")).to_owned()
+    };
+    assert_eq!(
+        (value("Name"), value("Type"), value("StartupWMClass")),
+        ("Pinax".into(), "Application".into(), "pinax".into())
+    );
+    let words = shlex::split(&value("Exec")).expect("its words");
+    let program = shown(&s, &format!("{APP}/{PROGRAM}"));
+    assert_eq!(words, [program], "with no argument, so none that takes its sandbox away");
+    assert!(Path::new(&value("Icon")).starts_with(at(&s, APP)) && Path::new(&value("Icon")).is_file(), "{entry}");
+
+    fs::write(&pinax, "#!/bin/sh\necho 'the one that wrote it' >&2\nexit 1\n").expect("another in its place");
+    let desk = s.desk_of(at(&s, APP).join(RESOURCES).join("app"));
+    let mut app = desk.opens();
+    app.offers("heading", "Pinax did not start");
+    app.shows("the one that wrote it");
+    app.closes();
+}
+
+#[test]
+fn ac225d_run_again_it_brings_the_app_up_to_date_and_fetches_only_another_electron() {
+    let s = sandbox().with_hc().with_curl();
+    s.pinax_at_a_terminal(&["setup"], &["yes", "yes", "yes"]).ok();
+    assert_eq!(s.curl().asked().len(), 1);
+    let written = as_it_stands(&s);
+    let run = s.pinax(&["setup"]).ok();
+    let said = lines_of_the_app(&run.stdout).join("\n");
+    assert!(said.contains("nothing to change") && said.contains(&shown(&s, APP)), "{}", run.stdout);
+    assert_eq!(as_it_stands(&s), written);
+
+    let older = |file: PathBuf| fs::write(&file, text(&file) + " ").expect("what an older Pinax wrote");
+    let app = at(&s, APP).join(RESOURCES).join("app");
+    let is_mended = |args: &[&str], answers: &[&str], fetched: usize| {
+        let run = if answers.is_empty() { s.pinax(args) } else { s.pinax_at_a_terminal(args, answers) }.ok();
+        let said = lines_of_the_app(&run.stdout).join("\n");
+        assert!(said.contains("brought up to date"), "{}", run.stdout);
+        assert_eq!(as_it_stands(&s), written);
+        assert_eq!(s.curl().asked().len(), fetched, "{:?}", s.curl().asked());
+        run
+    };
+    for file in [app.join("main.js"), app.join("package.json")].into_iter().chain(ENTRY.map(|entry| at(&s, entry))) {
+        older(file);
+        is_mended(&["setup", "--yes"], &[], 1);
+    }
+    older(app.join("main.js"));
+    let held = as_it_stands(&s);
+    let run = s.pinax(&["setup"]).code(2);
+    assert!(run.stderr.contains("--yes") && run.stdout.contains(&shown(&s, APP)), "{}{}", run.stdout, run.stderr);
+    assert_eq!(as_it_stands(&s), held, "with no terminal to ask on nothing changes");
+    let run = is_mended(&["setup"], &["yes"], 1);
+    assert!(run.stdout.contains("Bring the Pinax app up to date? [y/N]"), "nothing is downloaded: {}", run.stdout);
+
+    s.has_the_app_of_another_electron();
+    let held = as_it_stands(&s);
+    s.curl().is_offline();
+    let run = s.pinax(&["setup", "--yes"]).code(1);
+    assert!(lines_of_the_app(&run.stderr).join("\n").contains("Could not resolve host"), "{}", run.stderr);
+    assert_eq!(as_it_stands(&s), held, "the one that is there stays, whole");
+    s.curl().is_online_again();
+    s.curl().hands_the_archive_with_a_byte_more();
+    let run = s.pinax(&["setup", "--yes"]).code(1);
+    assert!(lines_of_the_app(&run.stderr).join("\n").contains("SHA-256"), "{}", run.stderr);
+    assert_eq!(as_it_stands(&s), held, "nor does what is refused take its place");
+    s.curl().hands_the_archive();
+    is_mended(&["setup", "--yes"], &[], 4);
+}
+
+#[test]
+fn ac225d_remove_takes_away_all_of_the_app_and_says_so() {
+    let s = sandbox().with_hc().with_curl();
+    let kept = s.home_dir(".local/share/applications").join("another.desktop");
+    fs::write(&kept, "another's").expect("an entry of another program");
+    let before = s.files_but_hc_s();
+    s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).ok();
+    fs::write(s.home_dir(WINDOW).join("window.json"), "{}").expect("where its window was");
+    let run = s.pinax_at_a_terminal(&["setup", "--remove"], &["no"]).ok();
+    assert!(run.stdout.contains(TAKES_THE_APP), "{}", run.stdout);
+    let run = s.pinax(&["setup", "--remove"]).code(2);
+    assert!(run.stderr.contains("--remove --yes"), "{}", run.stderr);
+    let is_there = at(&s, APP).join(PROGRAM).is_file() && ENTRY.is_none_or(|entry| at(&s, entry).is_file());
+    assert!(is_there, "neither a no nor no terminal takes it: {}", run.stdout);
+    let run = s.pinax_at_a_terminal(&["setup", "--remove"], &["yes"]).ok();
+    let said = run.stdout.rsplit(QUESTION).next().expect("what came of it");
+    for path in [APP, WINDOW].into_iter().chain(ENTRY) {
+        let says = |line: &&str| line.contains(&shown(&s, path)) && line.contains("taken away");
+        assert!(lines_of_the_app(said.trim_start()).iter().any(says), "{path}: {}", run.stdout);
+        assert!(!at(&s, path).exists(), "{path}");
+    }
+    assert_eq!(s.files_but_hc_s(), before);
+    let run = s.pinax(&["setup", "--remove"]).ok();
+    assert!(run.stdout.contains("nothing of pinax setup's is there"), "{}", run.stdout);
+}
+
+#[test]
+fn ac225d_an_entry_or_a_folder_of_the_app_s_name_that_setup_did_not_write_is_left_and_named() {
+    let folder = format!("{APP}/mine");
+    for (file, named) in ENTRY.map(|entry| (entry, entry)).into_iter().chain([(folder.as_str(), APP)]) {
+        let s = sandbox().with_hc().with_curl();
+        let file = at(&s, file);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("its folder");
+        fs::write(&file, "of the person's own").expect("a file of the person's");
+        let of_it = |run: &str| {
+            lines_of_the_app(run).iter().any(|line| line.contains(&shown(&s, named)) && line.contains("did not write"))
+        };
+        let run = s.pinax_at_a_terminal(&["setup"], &["yes", "yes"]).code(1);
+        assert!(of_it(&run.stderr) && !run.stdout.contains(ADDS_THE_APP), "{}{}", run.stdout, run.stderr);
+        let run = s.pinax(&["setup", "--remove", "--yes"]).code(1);
+        assert!(of_it(&run.stderr), "{}", run.stderr);
+        assert_eq!((text(&file).as_str(), s.curl().asked()), ("of the person's own", vec![]));
+    }
 }

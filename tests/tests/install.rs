@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::release::{MACHINES, Release};
 use pinax_spec::site::{page, yaml_read};
-use pinax_spec::{Sandbox, checkout};
+use pinax_spec::{APP, Run, Sandbox, checkout};
 use serde_json::Value;
 
 const BY_CURL: &str = "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/";
@@ -228,28 +228,65 @@ fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed
     }
 }
 
-#[test]
-fn ac204h_the_trial_installs_a_release_uses_it_and_takes_it_off_and_fails_when_something_is_left() {
-    let trial = |s: &Sandbox| {
-        let from = Release::built(s).folder();
-        let template = s.home_dir("every-new-repository");
-        fs::write(template.join("config"), "[pinax]\n\tfixedClockCommits = true\n").expect("git's own template");
-        let template = template.to_str().expect("UTF-8");
-        s.runner("git").run(&["config", "--global", "init.templateDir", template]).ok();
-        s.runner(checkout().join("scripts/release-trial")).run(&[from.to_str().expect("UTF-8")])
-    };
-    let s = Sandbox::new().with_timers();
-    let run = trial(&s).ok();
-    assert!(!s.installed().exists() && s.store().join("pinax.toml").is_file(), "{}{}", run.stdout, run.stderr);
+#[track_caller]
+fn tried(s: &Sandbox) -> Run {
+    let from = Release::built(s).folder();
+    let template = s.home_dir("every-new-repository");
+    fs::write(template.join("config"), "[pinax]\n\tfixedClockCommits = true\n").expect("git's own template");
+    let template = template.to_str().expect("UTF-8");
+    s.runner("git").run(&["config", "--global", "init.templateDir", template]).ok();
+    s.runner(checkout().join("scripts/release-trial")).run(&[from.to_str().expect("UTF-8")])
+}
 
-    let s = Sandbox::new();
+#[test]
+fn ac204h_ac225f_the_trial_installs_a_release_with_the_app_uses_it_and_takes_it_off_with_nothing_left() {
+    let s = Sandbox::new().with_timers().with_curl();
+    let run = tried(&s).ok();
+    assert!(!s.installed().exists() && s.store().join("pinax.toml").is_file(), "{}{}", run.stdout, run.stderr);
+    assert_eq!(s.curl().asked().len(), 1, "the app is added, by its question: {}{}", run.stdout, run.stderr);
+    assert!(!s.home().join(APP).exists(), "and taken off");
+}
+
+#[test]
+fn ac225f_the_trial_fails_when_the_app_is_not_added() {
+    let s = Sandbox::new().with_timers().with_curl();
+    s.curl().is_offline();
+    let run = tried(&s);
+    assert_ne!(run.code, 0, "{}", run.stdout);
+    assert!(
+        run.stderr.lines().any(|line| line.starts_with("release-trial: ") && line.contains("app")),
+        "{}",
+        run.stderr
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac225f_the_trial_fails_when_the_app_or_its_entry_in_the_menu_is_not_in_its_place() {
+    let with_no_menu = Sandbox::new().with_timers().with_curl();
+    fs::write(with_no_menu.home_dir(".local/share").join("applications"), "").expect("no folder for its entry");
+    let s = Sandbox::new().with_timers().with_curl();
+    let elsewhere = s.home_dir("elsewhere");
+    let elsewhere = s.with_env("XDG_DATA_HOME", elsewhere.to_str().expect("UTF-8"));
+    for (s, missing) in [(elsewhere, "pinax-app"), (with_no_menu, "pinax.desktop")] {
+        let run = tried(&s);
+        assert_eq!(s.curl().asked().len(), 1, "it was added: {}{}", run.stdout, run.stderr);
+        assert_ne!(run.code, 0, "{}", run.stdout);
+        let says = |line: &str| line.starts_with("release-trial: ") && line.contains(missing);
+        assert!(run.stderr.lines().any(says), "{missing}: {}", run.stderr);
+    }
+}
+
+#[test]
+fn ac204h_the_trial_fails_when_something_is_left() {
+    let s = Sandbox::new().with_curl();
     let leaves = s.root().join("systemctl");
     fs::write(&leaves, "#!/bin/sh\ntouch \"$HOME/left-behind\"\nmkdir -p \"$HOME/left-empty\"\n")
         .expect("a program that leaves a file");
     fs::set_permissions(&leaves, fs::Permissions::from_mode(0o755)).expect("one that runs");
     let leaves = leaves.to_str().expect("UTF-8").to_owned();
     let s = s.with_env("PINAX_SYSTEMCTL", &leaves).with_env("PINAX_LAUNCHCTL", &leaves);
-    let run = trial(&s);
+    let run = tried(&s);
     assert_ne!(run.code, 0, "{}", run.stdout);
     assert!(run.stderr.contains("left-behind") && run.stderr.contains("left-empty"), "{}", run.stderr);
 }

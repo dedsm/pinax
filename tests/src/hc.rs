@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -7,6 +8,8 @@ use std::process::Stdio;
 use serde_json::Value;
 
 use crate::{Run, Sandbox, SetUp, bin, resolved};
+
+const HC_S_STATE: &str = ".local/state/herdr-core";
 
 const AGENT: &str = r#"#!/bin/sh
 {
@@ -298,6 +301,13 @@ impl Sandbox {
     #[track_caller]
     pub fn tell(&self, address: &str, word: &str) {
         self.hc(&[], &["send", "--force", address, word]).set_up();
+    }
+
+    #[track_caller]
+    pub fn files_but_hc_s(&self) -> BTreeMap<String, String> {
+        let files = self.files_of_home().into_iter().filter(|(path, _)| !path.starts_with(HC_S_STATE));
+        let files = files.filter(|(path, _)| !self.home().join(path).is_dir());
+        files.map(|(path, (mode, held))| (path, format!("{mode:o} {}", held.escape_ascii()))).collect()
     }
 
     #[track_caller]

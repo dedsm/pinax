@@ -10,6 +10,7 @@ mod contract;
 mod crypt;
 pub mod day_shown;
 mod desktop;
+mod electron;
 mod env;
 mod figures;
 pub mod filmed;
@@ -65,6 +66,7 @@ pub use crypt::{
     not_here, on_path,
 };
 pub use desktop::{Desktop, Notified};
+pub use electron::{APP, Curl, ENTRY, PROGRAM, RESOURCES, WINDOW};
 pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
 pub use herdr::{HERDR_ON_PATH, Herdr};
@@ -350,6 +352,7 @@ impl Sandbox {
             .env("PINAX_HERDR", root.join("no-herdr"))
             .env("PINAX_SYSTEMCTL", root.join("no-systemctl"))
             .env("PINAX_LAUNCHCTL", root.join("no-launchctl"))
+            .env("PINAX_CURL", root.join("no-curl"))
             .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", root.join("no-desktop").display()))
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")

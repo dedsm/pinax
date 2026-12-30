@@ -6,11 +6,29 @@ description: Have Pinax in the menu of your computer, in a window of its own, wi
 `pinax web` prints an address, which you open in your browser. The app does that for you: you pick Pinax from the menu of
 your computer, and your day is there. It has every screen that `pinax web` has, and it works on the same store as the commands do. It is an extra: everything works without it.
 
-It is a window and nothing more. It starts the Pinax you have installed and stops it when you close it. It brings a browser of its own, Electron, which is a few hundred megabytes. It keeps nothing you read on the disk, only where its window was and how large.
+It is a window and nothing more. It starts the Pinax you have installed and stops it when you close it. It brings a browser of its own, Electron, which is about 125 MB to download and 300 MB on the disk. It keeps nothing you read on the disk, only where its window was and how large.
+
+## Add it
+
+This is for who [installed Pinax](/pinax/tutorials/your-first-store/#install-pinax) without Nix, on Linux or on a Mac. Run it in a terminal:
+
+```sh unrun="it asks before it writes"
+pinax setup
+```
+
+It asks about [your agents and the reminders](/pinax/guides/connect-an-agent/) first, unless you have them. Then it asks `Add the Pinax app to your menu?`. Answer `y`. It fetches Electron from the people who make it, checks that it is the very one this Pinax was made with, and puts the app in your home. It needs no password. Pick Pinax from the menu. On a Mac it is in the `Applications` folder of your home.
+
+`pinax setup --yes` does not add the app, since it asks nothing. After you install a newer Pinax, the same command brings the app up to date, and downloads only when there is a newer Electron.
+
+This takes the app away, after it asks about the rest:
+
+```sh unrun="it asks before it takes anything away"
+pinax setup --remove
+```
 
 ## Add it with Home Manager
 
-For now the app comes with [Home Manager](/pinax/guides/connect-an-agent/#with-home-manager) alone, on Linux and on a Mac. Add a line to the settings you have:
+With [Home Manager](/pinax/guides/connect-an-agent/#with-home-manager), on Linux and on a Mac, add a line to the settings you have:
 
 ```nix
 {
@@ -21,11 +39,13 @@ For now the app comes with [Home Manager](/pinax/guides/connect-an-agent/#with-h
 
 Switch to it, and pick Pinax from the menu. On a Mac it is with the applications of Home Manager, in the `Applications` folder of your home. To take it away, take the line out and switch again.
 
-## On Ubuntu, give it leave first
+## On Ubuntu, give it leave
 
 A browser shuts each page into a sandbox, so that a page cannot reach your computer. Since version 23.10, Ubuntu lets a program make one only when the administrator allows it. Until then you pick Pinax and no window opens. The app is never run without its sandbox.
 
-This allows it to any program that Nix installs in a folder with Electron's name, so that it holds after an update. Whoever can install programs with Nix on this computer could give another program that name, so on a computer you
+**When `pinax setup` added it,** it says so before it asks, and prints the command that gives leave once the app is there. Run that one: it asks for your password, and holds after an update. It names the app's place in your home and no other. You can write there without a password, so a harmful program that already runs as you could put itself in that place and have the leave too. If you do not want that, go on with `pinax web`. Until you ran it, `pinax setup` says it again.
+
+**With Home Manager,** use this one. It allows it to any program that Nix installs in a folder with Electron's name, so that it holds after an update. Whoever can install programs with Nix on this computer could give another program that name, so on a computer you
 share with people you do not trust, leave it, and go on with `pinax web`. It asks for your password:
 
 ```sh unrun="it asks for the administrator's password"
@@ -40,7 +60,7 @@ EOF
 sudo apparmor_parser --replace /etc/apparmor.d/pinax-app
 ```
 
-It holds after you start the computer again too. To take it back, unload it and delete the file:
+It holds after you start the computer again too. To take it back, whichever way you gave it, unload it and delete the file:
 
 ```sh unrun="it asks for the administrator's password"
 sudo apparmor_parser --remove /etc/apparmor.d/pinax-app

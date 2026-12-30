@@ -408,7 +408,7 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "ports"]
+surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "ports"]
 owns = [
   "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
@@ -416,13 +416,14 @@ owns = [
   "the shipped manual and templates (generated tables from ManualTable contributors)",
   "the agents Pinax is connected to; what each one's folder holds and where, and the mark of who wrote it (skills/, which Home Manager reads too); when `pinax setup` writes one, leaves it or takes it away (D-078)",
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
+  "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
   "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080)",
   "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
+  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
@@ -436,9 +437,10 @@ reads = [
   { context = "encryption", surface = ["state", "fixed"] },
   { context = "capture", surface = ["log"] },
   { context = "docs", surface = ["notes"] },
+  { context = "app", surface = ["files"] },
 ]
 uses = []
-ports = ["RepoSetup", "SyncRepo", "PersonHome", "Timer"]
+ports = ["RepoSetup", "SyncRepo", "PersonHome", "Timer", "Electron"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -732,13 +734,15 @@ name = "App"
 kind = "interface"
 pattern = "a window of Electron's around `pinax web`, optional (D-089)"
 paths = ["app/**"]
+surface = ["files"]
 owns = [
   "asking the person's shell for a terminal's variables, starting `pinax web` with them, showing what it serves, and interrupting it when the window is closed",
   "what the window says while Pinax starts, when it did not or has stopped",
   "which addresses the window shows, which it hands to the person's browser, and what a page of it may ask of the computer",
   "the window's keys, its size and its place, and that nothing else of it stays on the disk (D-092)",
+  "its name, its entry in the menu and its icon, and the Electron it is made of, its makers' release with the sum of each archive (app/setup/, D-094)",
 ]
-published = [{ part = "output", paths = ["app/main.js", "app/says.html"] }, { part = "files", paths = ["app/main.js"] }]
+published = [{ part = "output", paths = ["app/main.js", "app/says.html"] }, { part = "files", paths = ["app/main.js", "app/package.json", "app/setup/pinax.desktop", "app/setup/electron.json", "app/setup/bundle.json"] }]
 reads = []
 uses = ["Electron", "processes (`pinax web`, and the person's shell, asked for its variables)", "file system (the app's own folder in the person's settings)", "the person's browser and mail program (a link to another place)"]
 
@@ -758,7 +762,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pa
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
          { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -896,6 +900,19 @@ reads = [{ context = "lifecycle", surface = ["ports"] }, { context = "exec", sur
 uses = ["systemd (the person's own, through `systemctl --user`)", "launchd (the person's own session, through `launchctl`; a machine has one of the two, D-078)", "processes", "the user's id"]
 
 [[context]]
+id = "electron"
+name = "Electron adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-electron"
+paths = ["crates/pinax-electron/**"]
+surface = ["release"]
+implements = ["lifecycle::Electron"]
+published = [{ part = "output", paths = ["crates/pinax-electron/src/release.rs"] }]
+reads = [{ context = "lifecycle", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["Electron's makers' release, through curl (D-089, D-094)", "processes", "file system (the folder it is told to unpack into)"]
+
+[[context]]
 id = "sqlite"
 name = "SQLite adapter"
 kind = "adapter"
@@ -958,7 +975,7 @@ published = [
   { part = "commands", paths = ["nix/app.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089; and its makers' release, which the dev shell has for the tests, D-094)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
 
 [[context]]
 id = "acceptance"
@@ -1117,6 +1134,10 @@ adapters = ["fs"]
 name = "Timer"
 defined_in = "lifecycle"
 adapters = ["timer (systemd or launchd)"]
+[[port]]
+name = "Electron"
+defined_in = "lifecycle"
+adapters = ["electron (curl)"]
 [[port]]
 name = "Secrets"
 defined_in = "web"

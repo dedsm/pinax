@@ -55,6 +55,25 @@
           </fontconfig>
           EOF
         '';
+      # Electron's makers' own archive for this system, as `pinax setup` fetches it (app/setup/electron.json, D-094).
+      electronArchiveFor =
+        pkgs:
+        let
+          declared = pkgs.lib.importJSON ./app/setup/electron.json;
+          system =
+            {
+              x86_64-linux = "linux-x64";
+              aarch64-linux = "linux-arm64";
+              aarch64-darwin = "darwin-arm64";
+            }
+            .${pkgs.stdenv.hostPlatform.system};
+        in
+        pkgs.fetchurl {
+          url =
+            builtins.replaceStrings [ "{{version}}" "{{system}}" ] [ declared.version system ]
+              declared.url;
+          inherit (declared.archives.${system}) sha256;
+        };
       pinaxFor =
         pkgs:
         pkgs.callPackage ./nix/package.nix {
@@ -95,6 +114,8 @@
             PINAX_SPEC_HC = "${pkgs.herdr-core}/bin/hc";
             # What the app runs in, which the black-box tests start on a screen of their own (tests/src/app.rs, D-089).
             PINAX_ELECTRON = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${pkgs.electron}/bin/electron";
+            # What its makers release of it, which the tests' curl hands to `pinax setup` (tests/src/electron.rs, D-094).
+            PINAX_ELECTRON_ARCHIVE = electronArchiveFor pkgs;
             # The fontconfig file of the fonts that browser draws with; macOS's browser reads none and draws with its own.
             PINAX_FONTS = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${fontsFor pkgs}/fonts.conf";
             packages =

@@ -260,15 +260,19 @@ fn ac223d_the_colours_are_made_from_the_primer_in_use_and_a_file_out_of_step_is_
 #[test]
 fn ac223c_an_icon_out_of_step_with_the_approved_one_is_refused() {
     let s = Sandbox::new();
-    let made = ["web/src/ui/icon.svg", "site/public/favicon.svg"];
-    s.write("docs/design/web-app/app-icon-small.svg", "<svg/>");
-    for (web, site) in [("<svg></svg>", "<svg/>"), ("<svg/>", "<svg></svg>")] {
-        s.write(made[0], web);
-        s.write(made[1], site);
+    let made = ["web/src/ui/icon.svg", "site/public/favicon.svg", "app/setup/pinax.svg"];
+    let approved = ["<svg/>", "<svg/>", "<svg id=\"whole\"/>"];
+    s.write("docs/design/web-app/app-icon-small.svg", approved[0]);
+    s.write("docs/design/web-app/app-icon.svg", approved[2]);
+    for (another, held) in [(0, "<svg></svg>"), (1, "<svg></svg>"), (2, "<svg></svg>"), (2, approved[0])] {
+        for (one, icon) in made.iter().enumerate() {
+            s.write(icon, if one == another { held } else { approved[one] });
+        }
         let run = makes(&s, "icon", &[]).code(1);
-        assert_eq!(named(&run, made), [web != "<svg/>", site != "<svg/>"], "{}", run.stderr);
+        assert_eq!(named(&run, made), [0, 1, 2].map(|one| one == another), "{}", run.stderr);
         assert!(run.stderr.contains("scripts/dev conform icon --write"), "what makes it again: {}", run.stderr);
     }
     makes(&s, "icon", &["--write"]).code(0);
     makes(&s, "icon", &[]).code(0);
+    assert_eq!(made.map(|icon| s.read(icon)), approved);
 }

@@ -26,6 +26,8 @@ let
       ../crates
       # What pinax setup writes for each agent, embedded in the binary (pinax-lifecycle).
       ../skills
+      # The Pinax app, which pinax setup puts beside an Electron it fetches (pinax-lifecycle, D-094).
+      ../app
       # What is new in it, which pinax sync tells (pinax-lifecycle).
       ../changelog.d
       ../tools

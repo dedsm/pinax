@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::ports::PersonHome;
 
+use crate::store::store_key;
+
 #[derive(Clone, Debug)]
 pub struct DiskHome {
     root: PathBuf,
@@ -68,5 +70,20 @@ impl PersonHome for DiskHome {
             Err(why) if !is_nothing(&why) && why.kind() != ErrorKind::DirectoryNotEmpty => Err(why),
             _ => Ok(()),
         })
+    }
+
+    fn remove_all(&self, path: &RelPath) -> Result<(), String> {
+        self.at(path, |at| match std::fs::remove_dir_all(at) {
+            Err(why) if !is_nothing(&why) => Err(why),
+            _ => Ok(()),
+        })
+    }
+
+    fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), String> {
+        self.at(to, |at| std::fs::rename(self.shown(from), at))
+    }
+
+    fn real(&self, path: &RelPath) -> PathBuf {
+        store_key(&self.shown(path))
     }
 }

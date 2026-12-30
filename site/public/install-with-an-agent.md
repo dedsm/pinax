@@ -257,12 +257,18 @@ Without a terminal to ask on, it says what it would write, and writes nothing. S
 `pinax setup` in a terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders. When it said that the reminders are left out, tell the person why, in its
 words: the store works without them, and `pinax setup` adds them on another day.
 
-**With Home Manager, ask whether they want the app too.** It is Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it, and it
-brings a browser of a few hundred megabytes. It comes with Home Manager alone for now. When they want it, `programs.pinax.app.enable = true` in their configuration adds it, once they switch to it, and they pick `Pinax`
-from the menu.
+**Ask whether they want the app too.** It is Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it. It
+brings a browser of its own, Electron: about 125 MB to download, and 300 MB on the disk. Say so, and take a no. On Ubuntu 23.10 or later, say this too before they choose: no window opens until the administrator gives the app's browser leave to make
+its sandbox, which keeps a page away from the rest of the computer. Never start the app without its sandbox, and never turn off what Ubuntu holds all programs to.
 
-On Ubuntu 23.10 or later no window opens until the administrator gives the app's browser leave to make its sandbox, which keeps a page away from the rest of the computer. Never start the app without its
-sandbox, and never turn off what Ubuntu holds all programs to. Say what this does: it gives leave to any program that Nix
+- **With the installer,** `pinax setup --yes` does not add it, and says so. When they want it, have them run `pinax setup` in a terminal of their own and answer `y` to `Add the Pinax app to your menu?`. It fetches Electron from its makers, refuses
+  one that is not what this Pinax was made with, and puts the app in their home, with no password. Then they pick `Pinax` from the menu, or on a Mac from `Applications` in their home. When no window can open without leave, it says so before it asks, and prints the one command that
+  gives it once the app is there: they run that themselves, since it asks for their password. Before they run it, say what it does: it gives leave to
+  the program at the app's place in their home, where a harmful program that already runs as them could put itself and have the leave too. If they do not want that, they go on with `pinax web`.
+- **With Nix and no Home Manager,** Pinax does not offer it: they go on with `pinax web`.
+- **With Home Manager,** `programs.pinax.app.enable = true` in their configuration adds it, once they switch to it, and they pick `Pinax` from the menu. On an Ubuntu that needs leave, the command is the one below.
+
+With Home Manager, say what this does: it gives leave to any program that Nix
 installs in a folder with Electron's name, so whoever can install programs with Nix on this computer could give another program that name. On a computer shared with people they do not trust, advise against it. When they want it,
 have them run it in a terminal of their own:
 

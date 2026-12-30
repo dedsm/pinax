@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Pinax
+Comment=Your second brain, in a window of its own
+Exec={{exec}}
+Icon={{icon}}
+Categories=Office;
+StartupWMClass=pinax

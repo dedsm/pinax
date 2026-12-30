@@ -290,8 +290,15 @@ impl Part for Plan<'_> {
         self.change().map(|(would, _)| self.of_all(&would)).into_iter().collect()
     }
 
+    fn is_home_manager_s(&self) -> bool {
+        matches!(&self.stand, Stand::Another(files) if files.iter().any(|(_, left)| *left == Left::HomeManager))
+    }
+
     fn question(&self) -> Question {
-        Question::Reminders
+        match self.act {
+            Act::Write => Question::StartTheReminders,
+            Act::Remove => Question::TakeTheReminders,
+        }
     }
 
     fn refused(&self) -> &'static str {

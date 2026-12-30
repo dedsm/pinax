@@ -57,7 +57,8 @@ pinax setup
 ```
 
 It says which folders it would write, and asks. Then it offers reminders, with a question of their own: a timer looks every 15 minutes whether one is due, and shows it on your desktop.
-Run it again after an update. `pinax setup --remove` stops the reminders and takes away what it wrote. Home Manager does it for you.
+If you installed Pinax without Nix, it last offers [the app](https://dedsm.github.io/pinax/guides/open-pinax-as-an-app/), Pinax in your menu with a window of its own. It is an extra: it downloads about 125 MB, and on an Ubuntu since 23.10 its window opens only once you give it leave, with a command that `pinax setup` prints.
+Run it again after an update. `pinax setup --remove` stops the reminders and takes away what it wrote. Home Manager connects your agents and starts the reminders for you, and adds the app when you ask for it with `programs.pinax.app.enable = true`.
 
 To take Pinax off, when the line that begins with `curl` installed it:
 

@@ -19,10 +19,12 @@ It says which folders it would write, one for each agent, and asks `Write this?`
 used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to, with the live projects under that page. Your
 own settings stay as they are. Then it asks `Start the reminders?`. The [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) are apart: a no to them leaves your agents connected. `pinax setup --yes` does both, and asks nothing.
 
+If you installed Pinax without Nix, it last asks `Add the Pinax app to your menu?`, and says how large the download is. That is [Pinax as an app](/pinax/guides/open-pinax-as-an-app/), an extra: everything works without it, and `n` leaves it out. It asks again the next time. `--yes` does not add it.
+
 A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
 move that folder away and begin again.
 
-Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away, and asks about the reminders apart:
+Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away, and asks about the reminders and the app apart:
 
 ```sh unrun="it asks before it takes anything away"
 pinax setup --remove

@@ -44,7 +44,7 @@ A local-first second brain that coding agents keep
 * `hook` — What the pre-push hook's shim runs, on the repository git runs it in
 * `init` — Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
 * `clone` — Clone a store, install its hooks, then unlock it (--key-file) or say how
-* `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it again after an update
+* `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. And add the Pinax app to your menu, on Linux and on a Mac, but for who installed Pinax with Nix: it downloads Electron. Says what it would write and asks, for each of the three; with --remove, takes away what it wrote. Run it again after an update
 * `uninstall` — Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown, what its installer wrote in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes off only a Pinax the installer put there; no store is changed, and your local.toml stays
 * `session-start` — What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
 * `where` — Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
@@ -587,7 +587,7 @@ Clone a store, install its hooks, then unlock it (--key-file) or say how
 
 ## `pinax setup`
 
-Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it again after an update
+Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. And add the Pinax app to your menu, on Linux and on a Mac, but for who installed Pinax with Nix: it downloads Electron. Says what it would write and asks, for each of the three; with --remove, takes away what it wrote. Run it again after an update
 
 **Usage:** `pinax setup [OPTIONS]`
 
@@ -595,13 +595,16 @@ Connect your agents to the store: the skill and the hook that tells a session of
 
 * `Write this?`
 * `Start the reminders?`
+* `Add the Pinax app to your menu?`
+* `Bring the Pinax app up to date?`
 * `Take this away?`
 * `Take the reminders away?`
+* `Take the app away?`
 
 **Options:**
 
 * `--remove` — Take away what `pinax setup` wrote, and nothing else
-* `--yes` — Do it without asking
+* `--yes` — Do it without asking. It does not add the Pinax app, which `pinax setup` asks for in a terminal, since that downloads Electron; it brings one that is there up to date
 
 
 
