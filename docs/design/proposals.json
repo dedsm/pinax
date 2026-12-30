@@ -1,5 +1,5 @@
 {
-  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with the reason). `loop.mjs retro run` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.",
+  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with the reason). `loop.mjs retro run` adds them, and while the loop's changes are paused the driver adds what it finds (EP16), `loop.mjs retro decide` records each decision, and the next retro reads them all.",
   "proposals": [
     {
       "id": "P1",
@@ -8217,6 +8217,310 @@
         "why": "It changes no behaviour, but the file enforces red, landing, the done check and the risk floor. Where each part goes, and which guarantee each new file is named under, is settled first."
       },
       "state": "open"
+    },
+    {
+      "id": "P125",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "step order",
+      "title": "Each step's rules and each reviewer's mandate stand in a file of their own, and the loop's scripts only schedule",
+      "why": "Asked for by a person on 2026-12-30, to be built first by the other project that shares the loop, and taken from it here once the two are brought together.\n\nToday the ten steps of a builder are in one skill, which sends the builder to the loop's README for the details: 110,000 characters that mix the steps with the loop's insides. What each reviewer looks for is text inside a script, `review-brief.mjs`.\n\nThe change: one short file for each step (what to do, its rules, its special cases) and one for each reviewer. The scripts pick the step, hand over its file with the story's facts and check the result; no instruction to an agent is written in code. The README keeps how the loop works, for who changes it. The file of the red step says which tests count, and what becomes of a criterion that holds already, or that is `doc` or `check`: of the last 8 builds of other epics, 6 opened `red.mjs` or the README's part on red to find that.\n\nThe rules move without a change of meaning: what each agent is told is compared before and after.",
+      "arithmetic": "Counted on 2026-12-30 over the last 20 builds. Carrying printed text costs $2.40 a build. In the 12 builds of the loop, commands that read the loop's own files are at most 66% of it, and in the 8 others at most 10%, about $0.24. So the money is small. What it gives is rules that can be read and changed with no code, and that two projects can share.",
+      "files": [
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/loop/review-brief.mjs",
+        ".claude/skills/pinax/loop/red.mjs",
+        ".claude/skills/pinax/loop/brief.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/red.mjs",
+          "loop": true,
+          "guarantees": [
+            "red"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "What each reviewer is told is what every change is judged by, and the layout is the other project's to settle first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P126",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "fault",
+      "title": "Small faults of the loop that wait for the end of the pause",
+      "why": "Met by the builds of 2026-12-30, none of which stops a build:\n- the web app's two approved icons count as documents, though black-box tests read them, so a change of them alone runs no test (ST258);\n- `send` named a failed job of the loop's tests without its failed test, which had to be found in the job's log (ST258). It names the tests when it can read the job's report and find each one's file; which of the two failed there is not known;\n- a test that failed at a gate and whose file cannot be found is not kept in `failed-tests.txt` (ST260);\n- the documents' test lets some rewordings of the step limit through (ST260);\n- the comparison of drawings leaves out three of the twelve screens (ST250);\n- in a line of shell, a script run by `node --eval` is read as its kind, and a line that cannot be parsed counts as nothing and is not said (ST246).",
+      "arithmetic": "No saving is promised: 0 dollars, 0 minutes. One build of size S mends them all.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/ci.mjs",
+        ".claude/skills/pinax/loop/test-reports.mjs",
+        ".claude/skills/pinax/loop/shell.mjs",
+        "tests/tests/web_pictures.rs",
+        ".claude/skills/pinax/test/once.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/ci.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/test-reports.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/shell.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_pictures.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/once.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Each is a plain fault whose mending gives up nothing."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P127",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "script",
+      "title": "A build that is ready waits less for `main` to be compiled",
+      "why": "`main` is compiled after each merge, and a build starts as a copy of it. Its compiled files are emptied once they pass 30 GB, which happened twice in one evening, after ST246 and ST250. The next build then waits for all of it to be compiled again.\n\nWhat to look at: a larger limit, or fewer kinds of build kept side by side, so that less is stored.",
+      "arithmetic": "On 2026-12-30 the compile after a merge took 602 s once the files had been emptied, and 342 s and 569 s after two merges where they had not. So emptying is not the whole of it: what the merge touched counts too. The machine had 594 GB free. The gain is not known before it is tried.",
+      "files": [
+        ".claude/skills/pinax/drive/compile-main"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/drive/compile-main",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "How much is kept is a choice of disk against waiting, and is measured first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P128",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "measure",
+      "title": "A build says how full its context got, as a measure of its story's size",
+      "why": "An idea out of the comparison with the other project's loop, not tried here. The epics index says already that size is a judgement of what a story risks and holds, never its line count. No figure shows afterwards whether that judgement was right. How much of its context a build filled would be one: kept in its report, and set beside the size its story declared.",
+      "arithmetic": "Of our builds, the dollars for 100 lines fall with size ($2.47 at 150 to 400 lines, $1.66 at 800 to 1,500, medians), while the findings of medium and above rise from 1 to 5. That says size has two sides, not where the bound is. No saving is promised.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "A new measure serves a decision or is not kept: which one, and from which figure on, is settled first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P129",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "reviewer",
+      "title": "The last reader is given the tests changed after red as a diff of their own",
+      "why": "An idea out of the comparison with the other project's loop, not tried here. Where a test can be made weaker is after red. The gate lists such changes and the closing reviewer finds them in the whole diff; a diff of their own would put them before it.",
+      "arithmetic": "Not measured: how many weakened tests it would find that the reviewer does not find today is not known. No saving is promised.",
+      "files": [
+        ".claude/skills/pinax/loop/review-brief.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/review-brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the closing reviewer is told, and wants a trial on changes already read."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P130",
+      "retro": "2026-12-30T21:05:00.000Z",
+      "kind": "config",
+      "title": "A limit on what a command prints to the builder",
+      "why": "Carrying what commands print from step to step costs $2.40 a build, over 20 builds. A limit was to cut it; Claude Code has one (`bashOutputMaxChars`: the rest goes to a file).",
+      "arithmetic": "A limit of 10,000 characters would save at most 32% of it, $0.77 a build, and 20,000 at most 5%, before anything cut is read again.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It hides what a builder asked for."
+      },
+      "state": "dropped",
+      "decided": "2026-12-30T21:05:00.000Z",
+      "reason": "Measured and dropped on 2026-12-30: 236 of the 312 commands that printed more than 10,000 characters read files the builder had asked for, and tests, compiling and checks were 7 of them. A limit would have those files read again."
     }
   ]
 }
