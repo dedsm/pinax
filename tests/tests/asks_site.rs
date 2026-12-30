@@ -831,3 +831,36 @@ fn ac229d_a_store_is_made_its_key_kept_and_all_committed_by_the_commands_the_tex
     let commands = words.windows(2).filter(|pair| pair[1].starts_with("command")).find(counted);
     assert_eq!(commands, None, "nor are its commands counted: {told}");
 }
+
+#[test]
+fn ac231a_a_stick_is_ejected_before_it_is_taken_out_and_may_be_at_another_path_when_it_is_back() {
+    let text = text_for_an_agent();
+    let puts_away = in_a_line(under(&text, "6. Make the store, and put its key away"));
+    let (_, on_a_stick) = puts_away.split_once("- **On a stick or a disk.**").expect("the way with a stick");
+    let (on_a_stick, _) = on_a_stick.split_once("Compare the two").expect("what comes after it");
+    is_said_in_order(
+        on_a_stick,
+        &[
+            "with `cp`",
+            "Have the person eject it, as they do on this computer, before they take it out",
+            "put it in again",
+            "may be at another path",
+            "back.key",
+        ],
+    );
+    let guide = page("guides/keep-the-stores-key.md");
+    let (_, stick) = guide.split_once("\n### A USB stick or a disk\n").expect("the part on a stick");
+    let stick = in_a_line(stick.split("\n## ").next().expect("the part"));
+    is_said_in_order(&stick, &["Copy the file to it", "Eject it before you take it out", "put it in again"]);
+    is_said_in_order(&stick, &["put it in again", "may be at another path"]);
+}
+
+#[test]
+fn ac231b_who_takes_no_remote_is_told_the_pages_are_here_alone_and_the_last_step_says_it_beside_the_key() {
+    let text = text_for_an_agent();
+    let alone = ["no remote", "on this computer alone", "a copy of the key does not bring them back"];
+    let offer = in_a_line(under(&text, "8. Offer a private remote"));
+    is_said_in_order(&offer, &[alone[0], "tell them", alone[1], alone[2]]);
+    let end = in_a_line(under(&text, "10. End with the day"));
+    is_said_in_order(&end, &["where its key is kept", alone[0], alone[1], alone[2], "a new session of their agent"]);
+}

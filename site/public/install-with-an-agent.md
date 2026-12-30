@@ -198,7 +198,8 @@ Put the file away, the way the person chose:
 - **In the manager's window.** Tell the person: make an item `Pinax store key`, attach the file `pinax.key` from the folder `pinax-key` in their home, and save. Then download
   it from there, as `back.key` in the same folder. If their browser saves it elsewhere, ask where, and move it there.
 - **On a stick or a disk.** Ask where it is, and look at the names of what is on it. A `pinax.key` that is there may be the only key of another store: never write over it, and give this one
-  a name of its own. Copy the file to it with `cp`, and have the person take it out and put it in again. Then copy it from there to `~/pinax-key/back.key`.
+  a name of its own. Copy the file to it with `cp`. Have the person eject it, as they do on this computer, before they take it out: until then the copy may not be whole. Then have them put it in again.
+  It may be at another path now, so look where it is. Then copy the file from there to `~/pinax-key/back.key`.
 
 Compare the two. This prints a word, and nothing of the key:
 
@@ -238,6 +239,8 @@ git -C ~/pinax push -u origin --all
 
 From then on, `pinax commit` sends what it commits.
 
+When the person wants no remote, tell them what that leaves: the pages are on this computer alone. If it is lost, so are they, and a copy of the key does not bring them back. They can add a remote on another day.
+
 ## 9. Connect the agents
 
 `pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. It writes
@@ -266,5 +269,5 @@ Show it. It is empty in a new store. Then say, in a few lines:
 - **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. When it is not put away yet, say that
   first: that `~/pinax-key/pinax.key` waits for the disk, and what is lost if this computer is. Give them what to tell their agent once they have it: "Follow https://dedsm.github.io/pinax/install-with-an-agent.md
   at step 6, from 'Put the file away': my store's key waits in ~/pinax-key, and I have the disk now.";
-- whether there is a remote;
+- whether there is a remote. When there is no remote, say again that the pages are on this computer alone, and that a copy of the key does not bring them back;
 - that a new session of their agent knows the store, and that they can say to it: "I want to run a half marathon by June. Note that, and what comes first."
