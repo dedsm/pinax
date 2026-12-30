@@ -1081,3 +1081,41 @@ A run of CI of 2026-12-28 has it: the refusal was told at the foot of the page, 
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side)
 - **Build**: 2026-12-30
+
+### ST248: After an unlock the tasks are readable, wherever they are asked for
+
+Who unlocks the store has their tasks again, in the page that was open and in a terminal.
+
+A run of CI of 2026-12-30 has it (52738651329, the test of AC156h): after `pinax encrypt --unlock` the open day said `tasks unavailable: … did not contain valid UTF-8`, and still did when the test gave up. So the task's file was encrypted on the disk after the unlock. The code leaves one moment for it, by reading and not by a run: an unlock puts the key in place before it sets the filter that decrypts, and a page read between the two makes the tasks' folder with its files encrypted. Nothing looks at that folder again until a lock takes it away. That this is what happened is supposed.
+
+- **AC248a** `test`: after an unlock the tasks are readable by the open page, with nothing done to it, and by `pinax day`, also when a page or a command asked for them at any moment of the unlock. The fault is shown first by asking for them then.
+- **AC248b** `test`: a task's file that is truly broken is told as today.
+
+- **Agreed**: follow-up: a fault of ST156 seen once in CI
+- **Design**: none: a page shows what it should have
+- **Size**: S: one fault, in the order of what an unlock does; the page and the command are where it is seen.
+- **Risk**: high: it is how what is encrypted is locked and unlocked, and a person's tasks.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/unlock.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; git adapter; Web; Command line (composition root)
+
+### ST249: A session's last words are on the page when it has ended
+
+Who watches an agent's session reads all it said, its last line too, once it has ended.
+
+A run of CI of 2026-12-30 has it (52744918156, the test of AC183f): the program printed `bye now` and ended, and the page said `Ended` with that line missing until the test gave up. What a program says last is often why it stopped. A test of AC213e failed once the same day after a session was to end; whether for the same cause is not known. That the end is told before the last of the screen is read is supposed, not shown.
+
+- **AC249a** `test`: when a session's program prints and ends at once, the page shows what it printed last, whether it ended well or badly, beside the page or large. The fault is shown first, by having the last of the screen come after the end.
+- **AC249b** `doc`: the change's description says what lost the line, and whether AC213e's failure had the same cause.
+
+- **Agreed**: follow-up: a fault of the sessions' screen seen once in CI
+- **Design**: none: nothing looks different
+- **Size**: S: one fault to find, in one place.
+- **Risk**: medium: a line that says why a session stopped can be lost.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session_moves.rs tests/tests/web_session_large.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web app (the browser's side)

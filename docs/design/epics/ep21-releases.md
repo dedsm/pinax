@@ -175,3 +175,25 @@ ST224 found that what a person's shell files set is not seen by what no terminal
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Timer adapter; Command line (composition root); Build and verification
 - **Build**: 2026-12-30
+
+### ST251: The trial on a Mac answers what setup asks
+
+A release that works on a Mac passes its trial there, and one that does not is stopped for that alone.
+
+0.6.0 was built on 2026-12-30 and not published: twice, the trial on macOS typed its yes to the app's question through a terminal of `script`, and the log shows an end of input (`^D`) before the first yes, so the app was not added. No Mac had run that step before. That `script` passes on an end of input when its own input is no terminal is supposed from the log; that a person's yes at a terminal is taken there is not shown either.
+
+- **AC251a** `test`: the trial gives each question of `pinax setup` its answer after it is asked, and the app is added.
+- **AC251b** `test`: a trial in which `pinax setup` does not take the yes still fails and says so.
+- **AC251c** `doc`: before the change lands the whole trial has passed on a Mac of CI's, with what the run of 0.6.0 built. That run is started by a workflow on a branch of its own, which never lands and is removed after; no tag is pushed for it, and `release-trial.yml` keeps its one caller. The change's description names the run, and says what the end of input came from.
+- **AC251d** `person`: the next version, 0.6.1, passes its trials and is published. The tag of 0.6.0 holds the old trial, so 0.6.0 stays unpublished.
+
+- **Agreed**: follow-up: the trial of ST225's app, met by the release of 0.6.0
+- **Design**: none: nothing on a screen
+- **Size**: S: how one step of a script answers, and its proof on a Mac.
+- **Risk**: medium: it is the last thing between a broken release and who installs it.
+- **Status**: open
+- **Depends on**: ST225
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/install.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+- **Build**: 2026-12-30
