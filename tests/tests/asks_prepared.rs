@@ -72,6 +72,37 @@ fn ac220g_a_page_of_the_work_says_how_it_stands_and_its_news_and_what_was_done_s
 }
 
 #[test]
+fn ac234c_a_page_planned_since_or_an_idea_again_says_so_as_the_preparation_does() {
+    let s = met(NOW);
+    let cases = [
+        ("a", "idea", "planned", "Not started | Now planned"),
+        ("b", "planned", "idea", "Not started | Now an idea"),
+        ("c", "planned", "active", "Active | Was not started"),
+        ("d", "active", "planned", "Not started | Was active"),
+        ("e", "active", "idea", "Not started | Was active"),
+        ("f", "idea", "done", "Done | Was not started"),
+    ];
+    let stands = |name: &str, status: &str| {
+        let text = of_the_meeting(name, "wait").replace("status: active", &format!("status: {status}"));
+        s.write(&format!("projects/{name}.md"), &text);
+    };
+    for (name, was, ..) in cases {
+        stands(name, was);
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for (name, _, now, _) in cases {
+        stands(name, now);
+    }
+    let web = s.serve(&[]);
+    let told = since_of(&Sheet(web.asked_by(&s).sheet(SERIES)));
+    assert_eq!(told, cases.map(|(name, _, _, says)| format!("{name} | {says}")));
+    let text = s.pinax(&["meet", "pat-doe", "--prep"]).ok().stdout;
+    for (name, _, now, _) in cases {
+        assert!(text.contains(&format!("[[{name}]] {name} · {now}\n    now {now}\n")), "{name}: {text}");
+    }
+}
+
+#[test]
 fn ac220g_the_part_stands_before_between_you_of_a_meeting_not_held_and_of_no_other() {
     let s = met(NOW);
     s.tasks(&json!([promised("aaaaaaaa", "Send the plan", &["they-wait", "pat-doe"], "")]));

@@ -742,6 +742,89 @@ fn ac220b_the_news_of_a_page_is_where_it_stands_what_was_reached_what_was_decide
 }
 
 #[test]
+fn ac234a_a_milestone_ticked_since_is_told_unless_one_ticked_that_day_with_its_date_is_gone() {
+    let s = met(PREPARED_AT);
+    let cases: [(&str, &str, &str, &[&str]); 14] = [
+        (
+            "an older one is tidied away",
+            "[x] 2026-11-01 — A crew",
+            "[x] 2026-12-20 — The first week",
+            &["The first week"],
+        ),
+        (
+            "an older one is tidied away, and it was open",
+            "[x] 2026-11-01 — A crew\n- [ ] 2026-12-20 — The first week",
+            "[x] 2026-12-20 — The first week",
+            &["The first week"],
+        ),
+        (
+            "an older one is reworded beside it",
+            "[x] 2026-11-01 — A crew\n- [ ] 2026-12-20 — The first week",
+            "[x] 2026-11-01 — A crew aboard\n- [x] 2026-12-20 — The first week afloat",
+            &["The first week afloat"],
+        ),
+        (
+            "several are tidied away",
+            "[x] 2026-11-01 — A crew\n- [x] 2026-11-02 — A keel\n- [x] A mast",
+            "[x] 2026-12-20 — The first week\n- [x] 2026-12-21 — A bell",
+            &["The first week", "A bell"],
+        ),
+        ("it is reworded", "[x] 2026-11-01 — A crew", "[x] 2026-11-01 — A crew aboard", &[]),
+        ("it is given another date", "[x] 2026-11-01 — A crew", "[x] 2026-11-03 — A crew", &[]),
+        (
+            "one of the same words and an older date is tidied away",
+            "[x] 2026-11-01 — Report sent\n- [ ] 2026-12-20 — Report sent",
+            "[x] 2026-12-20 — Report sent",
+            &["Report sent"],
+        ),
+        ("one with no date is reworded", "[x] A crew", "[x] A crew aboard", &["A crew aboard"]),
+        ("one with no date comes after one with a date", "[x] 2026-11-01 — A crew", "[x] A bell", &["A bell"]),
+        ("one with a date comes after one with none", "[x] A crew", "[x] 2026-11-01 — A bell", &["A bell"]),
+        (
+            "of two with one date, the one tidied away hides the other",
+            "[x] 2026-11-01 — A crew\n- [ ] 2026-11-01 — A keel",
+            "[x] 2026-11-01 — A keel",
+            &[],
+        ),
+        (
+            "the other of that date is still there",
+            "[x] 2026-11-01 — A crew\n- [ ] 2026-11-01 — A keel",
+            "[x] 2026-11-01 — A crew\n- [x] 2026-11-01 — A keel",
+            &["A keel"],
+        ),
+        (
+            "one reworded hides one alone",
+            "[x] 2026-11-01 — A crew",
+            "[x] 2026-11-01 — A crew aboard\n- [x] 2026-11-01 — A keel",
+            &["A keel"],
+        ),
+        ("one with no date was ticked already", "[x] A crew\n- [ ] A bell", "[x] A crew\n- [x] A bell", &["A bell"]),
+    ];
+    let of = |milestones: &str| format!("\nFor [[n-abc123]].\n\n## Milestones\n\n- {milestones}\n");
+    let path = |n: usize| format!("projects/m{n}.md");
+    let write = |n: usize, what: &str, body: &str| {
+        s.write(&path(n), &work(&format!("{n:02}: {what}"), "project", "active", "wait", &of(body)));
+    };
+    for (n, (what, was, ..)) in cases.iter().enumerate() {
+        write(n, what, was);
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for (n, (what, _, now, _)) in cases.iter().enumerate() {
+        write(n, what, now);
+    }
+    let told: String = cases
+        .iter()
+        .enumerate()
+        .filter(|(_, (.., told))| !told.is_empty())
+        .map(|(n, (what, .., told))| {
+            let reached: String = told.iter().map(|of| format!("\n    reached: {of}")).collect();
+            format!("\n  [[m{n}]] {n:02}: {what} · active{reached}")
+        })
+        .collect();
+    assert_eq!(since(&s, "pat-doe"), format!("Since you last met (2026-12-02){told}"));
+}
+
+#[test]
 fn ac220b_the_page_of_that_day_is_the_last_one_committed_by_its_midnight_and_one_moved_since_is_the_same() {
     let s = met(PREPARED_AT);
     for (path, title) in [

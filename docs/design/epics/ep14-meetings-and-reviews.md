@@ -203,7 +203,7 @@ Four faults that the last read of ST220 and ST221 noted.
 - **Design**: none: a line of words where there was none, on a screen drawn already
 - **Size**: S: four faults, each in one place.
 - **Risk**: medium: it changes what a person is told before a meeting.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST220, ST221
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/meet.rs tests/tests/asks_prepared.rs tests/tests/asks_tasks.rs tests/tests/web_privacy.rs` passes, then `scripts/dev check`

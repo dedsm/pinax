@@ -1,10 +1,10 @@
 use pinax_spec::changing::{FROM_ELSEWHERE, state};
 use pinax_spec::tasks_shown::{
-    BELLS, BERTH, CREW, DOCK, EVIDENCE, JUDGED, KEYS, LEASE, MINE, NOTES, OLD, PAT, PRAISED, REVIEW, SAILS, YARD, YEAR,
-    all, id, open, pages, short, some_of_each, stocked, text,
+    BELLS, BERTH, CREW, DOCK, EVIDENCE, JUDGED, KEYS, LEASE, MINE, NOTES, OLD, PAT, PRAISED, REVIEW, SAILS, SERIES,
+    YARD, YEAR, all, id, open, pages, short, some_of_each, stocked, text,
 };
 use pinax_spec::workload::project;
-use pinax_spec::{Asking, Sandbox, TASKS_BRANCH};
+use pinax_spec::{Asking, Sandbox, TASKS_BRANCH, path_of_meeting, series_page};
 use serde_json::{Value, json};
 
 const PRIVATE: [&str; 4] = [JUDGED, PRAISED, REVIEW, EVIDENCE];
@@ -120,6 +120,29 @@ fn ac184a_every_open_task_is_once_in_the_first_group_that_takes_it_with_whom_it_
     let titles: Vec<&str> = late[0].1.iter().filter_map(|row| row.split(" | ").next()).collect();
     assert_eq!((late.len(), late[0].0.as_str()), (1, "Late"));
     assert_eq!(titles, ["Late since", "Nearer", "Far off", "The oldest", "The older"], "by date, then the oldest");
+}
+
+#[test]
+fn ac234b_a_task_named_on_a_meeting_with_more_than_one_person_names_the_meeting_and_never_says_your_1_1() {
+    let s = stocked();
+    let meeting = path_of_meeting(SERIES, "2026-12-02");
+    s.write(&meeting, &s.read(&meeting).replace("title: 1:1 with Pat — 2026-12-02", "title: The leads that day"));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (with, line, from) in [
+        (&["pat-doe"][..], "your 1:1 on 2 December", "Your 1:1 on 2 December"),
+        (&["pat-doe", "sam-roe"], "The leads that day", "The leads that day"),
+        (&["pat-doe", "kim-lund"], "The leads that day", "The leads that day"),
+        (&["kim-lund", "lee-marsh"], "The leads that day", "The leads that day"),
+    ] {
+        s.write(&format!("resources/{SERIES}.md"), &series_page("Pat and me", with, ""));
+        let late = groups(&listed(&mut app)["open"])[0].1.clone();
+        let row = format!("Send the notes | To Pat Doe, from {line} | Owed for 7 days | [Sent]");
+        assert!(late.contains(&row), "{with:?}: {late:?}");
+        assert_eq!(shown(&mut app, &id(3))["from"]["title"], from, "{with:?}");
+        let day = app.get("/api/day").to_string();
+        assert!(day.contains(&format!("from {line}")), "{with:?}, on the day: {day}");
+    }
 }
 
 #[test]

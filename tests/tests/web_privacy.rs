@@ -738,6 +738,60 @@ fn ac221a_no_meeting_is_prepared_with_an_agent_while_what_is_private_is_hidden_o
     });
 }
 
+const HOLDS_THE_MEETING: &str = "void (() => {
+    const asks = globalThis.fetch;
+    globalThis.held = [];
+    globalThis.fetch = async (...of) => {
+        if (!String(of[0]?.url ?? of[0]).includes('/api/alone')) return asks(...of);
+        const letCome = new Promise((comes) => globalThis.held.push(comes));
+        const answer = await asks(...of);
+        await letCome;
+        return answer;
+    };
+})()";
+
+#[test]
+fn ac234d_the_keyboard_is_on_the_heading_of_the_part_it_showed_and_stays_there_once_it_is_drawn() {
+    let s = store();
+    owes(&s, "Send the chart");
+    s.resolved(&json!([finished("11111111", "Drew the map", &["i-wait", "ines-carvalho"], "", "2026-12-06")]));
+    let web = s.serve(&[]);
+    let path = path_of_meeting(ONE, TODAY);
+    let client = &mut opened_wide(&s, &web);
+    step_that_adds_none(client, "it is shown alone", |client| {
+        at(client, &web, &path, TOPICS);
+        from_the_eye(client, PRIVACY, ONLY_THIS);
+        client.until(&format!("{}.length === 3", show_buttons()));
+        client.does(HOLDS_THE_MEETING);
+    });
+    let parts = [
+        ("what moved, while another writes", SINCE, "Ines: Drew the map", "The buoys"),
+        ("what is between them, while another writes", BETWEEN, "Send the chart", "The ropes"),
+        ("the notes, while another writes", NOTES, "Ines is tired of quiet words.", "The lamps"),
+    ];
+    for (name, part, holds, written) in parts {
+        step_that_adds_none(client, name, |client| {
+            let is_show = format!("{FOCUSED} === {SHOW:?}");
+            tab_to(client, &is_show);
+            client.does("void (globalThis.held = [])");
+            client.press_on(&focus_where(&is_show), "Enter");
+            client.until("globalThis.held.length === 1");
+            client.has(script(FOCUSED).called("the focus, before the part is drawn"), part);
+            s.write(&path, &s.read(&path).replace("## Topics\n", &format!("## Topics\n- [ ] {written}\n")));
+            client.until("globalThis.held.length === 2");
+            client.does("globalThis.held[0]()");
+            client.stands_still();
+            client.does("void (globalThis.held.push = (comes) => comes())");
+            client.does("globalThis.held[1]()");
+            client.shows(written);
+            client.has_by_then(holds, script(FOCUSED).called("the focus"), part);
+            let again = format!("{written}, again");
+            s.write(&path, &s.read(&path).replace(&format!("- [ ] {written}\n"), &format!("- [ ] {again}\n")));
+            client.has_by_then(&again, script(FOCUSED).called("the focus, once it is drawn again"), part);
+        });
+    }
+}
+
 const OVERFLOWS: &str = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
 
 const IN_THE_MENU: &str = "document.activeElement?.closest('[role=menu]') !== null";

@@ -422,6 +422,8 @@ export async function showKept(part: MeetingPart) {
   await follow(null).catch(() => {})
 }
 
+export const isLastShown = (part: MeetingPart) => seen.alone?.shown.at(-1) === part
+
 export async function isAMeeting(path: string) {
   const token = keptToken()
   const said = token && (await thePrivacy(token, path).catch(() => null))

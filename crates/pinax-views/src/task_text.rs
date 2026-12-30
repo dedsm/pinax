@@ -7,7 +7,7 @@ use pinax_links::graph::ancestors;
 use pinax_links::resolved::Files;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
-use pinax_meetings::state::{meeting_of, people_of};
+use pinax_meetings::state::{meeting_of, with_how_many};
 use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
 use pinax_tasks::context::{Contexts, Mention};
@@ -164,7 +164,7 @@ struct Teller<'a> {
 }
 
 pub(crate) fn came_from(node: &Node, on: Option<Date>, index: &RefIndex<'_>, today: Date) -> String {
-    let is_of_two = meeting_of(node, index).is_some_and(|(_, series)| people_of(&series.1, index).len() == 1);
+    let is_of_two = meeting_of(node, index).is_some_and(|(_, (_, series))| with_how_many(series) == 1);
     match on.filter(|_| is_of_two) {
         Some(on) => format!("your 1:1 on {}", dated(on, Some(today.year()))),
         None => title(&node.0, &node.1).to_owned(),
