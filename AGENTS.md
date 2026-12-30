@@ -383,7 +383,7 @@ of the next release gathers the notes into it, and a person merges that one, nev
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs send`
 squashes the story onto `origin/main`'s tip as one signed commit (titled with the story's own title as a Conventional
 Commit, `build` where it would be `feat` or `fix` and it changed nothing a release holds, a change of the root's manifest, lock file or flake counting only with a note for who uses Pinax, or when its notes are all `internal`,
-its body what the story did and its commits last, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
+its body what the story did and its commits last, each with its own body, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
 to `story/<id>`, opens the pull request as a draft with the same title and body, and merges it once its reviewers have
 nothing open and its checks passed on its exact head (D-069). A red run of a draft is ordinary news, fixed with what the
 reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to

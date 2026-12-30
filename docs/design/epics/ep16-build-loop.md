@@ -4112,7 +4112,7 @@ Small faults of what the loop prints and titles, seen by the driver in the build
 - **Design**: none: nothing on a screen
 - **Size**: S: five small changes of what is printed and titled.
 - **Risk**: medium: the next release's version and its changelog follow from a title's type.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

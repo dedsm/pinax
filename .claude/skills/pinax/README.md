@@ -249,7 +249,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   browser and the conformance checks (`scripts/dev check --no-browser`), then, by name, the done check's own tests, the test
   files the story adds or changes, each crate whose changed source holds unit tests, and the tests that failed last, at the
   last gate or in CI. No gate runs a whole suite: a done check's `scripts/dev check` and a folder of the loop's tests are left
-  to CI (`left` in its record), whose run on the exact head proves them. A test file a done check names that HEAD does not
+  to CI (`left` in its record), whose run on the exact head proves them, and a change of what the loop's tests read is told that their suite was left out. A test file a done check names that HEAD does not
   hold, or of which no test ran, fails the gate. A failing gate names each check, each phase and
   each test that failed, a conformance check's own line beside the test whose output holds it.
   The formatter must change nothing, the size is measured (one number, the lines of code and of tests
@@ -386,11 +386,11 @@ rebase, then the gate. It keeps the story's commits
   where it was, never an unsigned commit in its place), pushes it to `story/<id>` and opens the pull request into
   `main`. The pull request is a draft until it lands. HEAD is then the squash, the tree the gate read. The pull request and the squashed commit
   have the story's own title as a Conventional Commit (`feat(<scope>): <the story's title>`; `fix`, `refactor`, `docs`
-  or `test` by what the story is; `build` in place of `feat` or `fix` when it changes nothing a release holds, so that it
+  or `test` by what the story is, `fix` when a commit of it is one and none is `feat`; `build` in place of `feat` or `fix` when it changes nothing a release holds, so that it
   raises no version, a manifest, a lock file or the flake counting only with a note for who uses Pinax, nor when its notes are all `internal` (the config's
-  `release`, D-077); `!` when a commit of it is marked so; its scope the one its code commits name most; a change to the specs alone titled by
+  `release`, D-077); `!` when a commit of it is marked so; its scope what most of the files it changes are under, by what its code commits name, or, where a commit names the type again, `loop` for one of the loop's paths and its folder for any other, the epics and the notes counted nowhere; a change to the specs alone titled by
   its first commit) and a body that says what was done: the story's outcome and its criteria, what changed by area (its
-  commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last; the
+  commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last, each with its body without its trailers; the
   squashed commit's trailers follow (`Story:` and each `Fixes-story:` once). A later push squashes it again and
   replaces `story/<id>` with a lease on the head the loop last pushed, keeping the commit the branch holds when it is
   the same one; a head GitHub's own rebase made of it (one commit, the pushed squash's patch, on a commit `main` holds),
@@ -577,7 +577,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   named, and `send` again takes it up. Each run's jobs are shown, queued, running or done; a job that ended
   before a step of ours ran, with no runner, given up on or cancelled, is GitHub's failure, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". `setUp` is the pattern of GitHub's own steps, which are none of ours; `sums` names the jobs that only say whether others passed, whose failure
-  beside a job that never ran is no fault of the change either. Once a story's pushed head is in the base and the base has moved past
+  beside one of those that failed or never ran is none to answer: those are the jobs of its name up to the comma. Once a story's pushed head is in the base and the base has moved past
   it, `next` says the story landed and points at `drive/next`. The step of a job that names what its
   compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
   loop's tests (`loopJob`, a pattern of their names), and those that are there to run tests, the check's shares and the loop's
