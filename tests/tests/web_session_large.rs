@@ -1,8 +1,8 @@
 use pinax_spec::reading::SHAPES;
 use pinax_spec::session_beside::{
-    CLAUDE, CLOSE, END, FILLS, FOCUSED, HARBOUR, HIDE, KEEP, NAMES_ITSELF, PLANNER, SESSIONS, SHOW, SHOWN, START,
-    TITLED, address_of, ends, hc_has, hide, is_as_wide, is_said_to, machine, opened_at, opens, page, reads_well, start,
-    store, tabs_to, typed, works_on,
+    CLAUDE, CLOSE, END, FILLS, FOCUSED, HARBOUR, HIDE, KEEP, NAMES_ITSELF, PLANNER, SENT_WITH_NO_WORD_OF_THE_PAGE,
+    SESSIONS, SHOW, SHOWN, START, TITLED, address_of, ends, hc_has, hide, is_as_wide, is_said_to, machine, opened_at,
+    opens, page, reads_well, runs_one_that_says, start, store, tabs_to, tells_what_was_said_last, typed, works_on,
 };
 use pinax_spec::waiting::{Part, at, field, named, script, the_page, the_session};
 use pinax_spec::walking::step;
@@ -578,6 +578,30 @@ const WHERE_IT_SAYS_TYPING: &str = "(() => {
     const row = [...document.querySelectorAll('.xterm-rows > *')].find((at) => at.textContent.startsWith('typing'))?.getBoundingClientRect();
     return row ? [row.left, row.right, (row.top + row.bottom) / 2].map(Math.round) : null;
 })()";
+
+#[track_caller]
+fn has_the_last_words_when_large(code: &str) {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    opened_at(client, &web, "projects/x.md", START);
+    let address = runs_one_that_says(&s, SENT_WITH_NO_WORD_OF_THE_PAGE);
+    client.choose("button", SHOW);
+    client.choose("button", LARGER);
+    is_large(client);
+    tells_what_was_said_last(client, &s, &address, code);
+    client.has(LARGE, json!([80, 40, 80, 40]));
+}
+
+#[test]
+fn ac249a_what_a_program_that_ended_well_said_last_is_in_its_large_session() {
+    has_the_last_words_when_large("0");
+}
+
+#[test]
+fn ac249a_what_a_program_that_ended_badly_said_last_is_in_its_large_session() {
+    has_the_last_words_when_large("3");
+}
 
 #[test]
 fn ac213f_ac213g_a_session_s_screen_has_every_key_the_browser_lets_go_but_those_that_paste_and_zoom() {

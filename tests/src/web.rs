@@ -615,6 +615,13 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn is_busy_while(&mut self, happens: impl FnOnce(), then: &str) {
+        self.with_window("isBusy", async |window| window.is_kept_busy(then).await);
+        happens();
+        self.with_window("isFree", async |window| window.is_free_again().await);
+    }
+
+    #[track_caller]
     pub fn is_answered_from(&mut self, site: &str, base: &str, folder: &Path) {
         self.ask("answers", self.window().is_answered_from(site, base, folder));
     }

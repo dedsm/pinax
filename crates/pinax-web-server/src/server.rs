@@ -204,6 +204,8 @@ async fn carry(mut socket: WebSocket, open: Opening) {
                     Some(Message::Text(text)) => socket.send(ws::Message::Text(text.into())).await,
                     None => {
                         let _ = socket.send(ws::Message::Close(None)).await;
+                        // D-042
+                        while let Some(Ok(_)) = socket.recv().await {}
                         return;
                     }
                 };

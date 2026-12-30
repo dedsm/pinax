@@ -1618,8 +1618,8 @@ named `Brain`, which it asks herdr's program for (`herdr-app`, see "Tools") and 
 none (D-071). Whatever herdr answers the session starts. In its space, or with no such program, nothing is said. When herdr's window was closed the session's foot says, until `pinax web` ends, `Not in herdr's window: it was closed when this session
 started.`, or, when the answer is no list of spaces, comes in no three seconds, or no space was made, `Not in herdr's window: herdr did not make its space.`
 
-A session whose program ended with exit 0 is no longer listed, and is removed from hc: at once while `pinax web` runs, else when it next starts. One that ended otherwise, or was lost,
-is listed as `Ended` until it is closed.
+A session whose program ended with exit 0 is no longer listed, and is removed from hc: at once while `pinax web` runs, or, when that run of it started the session, once its screen was opened, so what it
+printed is shown even when it ends as it starts; else when it next starts. One that ended otherwise, or was lost, is listed as `Ended` until it is closed.
 
 On every screen, when there is one, the top bar has a menu of them, kept up to date: `Sessions`, or in amber `1 session waits for you` or `<n>
 sessions wait for you`. Those that wait come first, then the one started last first. Each has two lines (D-085). The first is the title its program set, as Claude Code's `/rename` does, else the program's name (`Claude Code` for `claude`), and
@@ -1635,7 +1635,7 @@ one started last. The menu beside it, `More sessions of this page`, has the othe
 An open session is at the right of the page, from the top bar to the window's foot, 600 px wide until its edge is dragged or moved with
 the arrow keys (no less than 320 px for either side; the width is forgotten when the page is loaded again), and stays while the page scrolls and while other pages are
 opened; what stood beside the page's text is then under it, and the lines about a change are at the foot of the page's own part, over no
-row of the session's. Its bar has the title its program set, cut with an ellipsis when it is long and whole in a tooltip, or the program's name when it set none, on one of the pages just named, and while the titles of the pages are awaited or did not come (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, `End the session` while it has not
+row of the session's. Its bar has the title its program set, cut with an ellipsis when it is long and whole in a tooltip, or the program's name when it set none, on one of the pages just named, and while the titles of the pages are awaited or did not come (`Starting…` until hc lists it, `Session` when hc can no longer be asked, or for one that ended with exit 0 before it was ever listed, whose bar has `Ended` and its cross and does not say what it works on), its state, `End the session` while it has not
 ended, `Open it large` (below), and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's or its task's text, a link to it;
 `Working on your day`; or `Working on a page that cannot be read`, for one that is gone or cannot be. Under the bar is its screen (an ended one's last
 screen, as text), which takes keys and passes every byte both ways as it is, but for a paste and the keys named below; at the foot, `Same session in a
