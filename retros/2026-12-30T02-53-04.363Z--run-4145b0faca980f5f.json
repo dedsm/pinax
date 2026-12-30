@@ -1,0 +1,29 @@
+{
+  "landed": 193,
+  "crossed": [
+    "M medium minutes",
+    "M high dollars",
+    "M high minutes"
+  ],
+  "proposals": [
+    "P113",
+    "P114",
+    "P115",
+    "P116"
+  ],
+  "test_speed": {
+    "none": "One measure is flagged, and most of it is not the suite's. ST221's no-browser suite took 809.6 CPU s against a median of 381.4, but other builds loaded the machine while it ran (a load of 54 on 24 cores at its end). ST218, the last undisturbed run, took 488.7 CPU s. Of that, 190.6 are 174 tests that run listed as new, nearly all of them moved from the browser's files (D-069 counts 164 moved); the rest took about 298, less than the 340 to 354 of the undisturbed runs before it (ST210, ST211, ST212). Since then five builds added 69 tests and about 75 CPU s, 66 of them in ST220 and ST227. The proposal on noisy checks corrects the flag; it makes no suite cheaper. The critical path, install ac204h, was 8.3 CPU s in ST218 and 15.9 under ST221's load. The costliest local tests stay as they are: asks_site ac185c (10.9 CPU s), install ac204h (10.6, a real install of a release), one_reading ac209c_ac220j (10.3, the guard that a command opens no file twice) and asks_meeting_notes ac149c (10.1); the median of each holds loaded runs too. On CI's 4-core Linux runners the costliest are the loop's send (54.2 s) and send-fixes (50.8 s), then the site's colours in two shapes (41.7 and 35.7 s), its failing walk (34 to 41 s) and its keyboard walk (31.5 s). The site's tests that open a browser were about 456 of 2,018 s of test wall in ST223's run, 23%, as at the last retro (24%). The site is already built once a run and shared by its tests, so the 17 s test ST222's reviewer noted (ac222e) is probably mostly the wait for that one build, and moving its check elsewhere would save little. CI's last run took 308 s against a baseline of 315."
+  },
+  "dollars": {
+    "none": "The builder costs most: $181.40 of about $298 over 20 builds (61%), $90.61 of it cache writes, $54.02 cache reads and $36.75 output. Its step from the brief to red is $82.50, of which $53.39 is cache writes: reading the code. What it reads by sed, cat and grep costs $41.58 to carry, about $2.08 a build. The ways to cut this have been tried or turned down: a shorter-lived cache (P18), earlier compaction (P42) and a fresh agent for the fixes (P50, P62) were dropped, and a read guard (P19), reads sent together (P43) and a reader agent (P51) were accepted. I have no new evidence that changes any of those prices. Among the reviewers' first reads, dollars for each medium or higher finding are: tests 0.28, docs 0.58, general 1.02, design 1.06, architecture 1.22, security 1.23, closing 1.48. The closing reviewer is the dearest by that measure, but it raised two high findings after every other read and alone checks the fixes. The architecture reviewer's later reads are dearer still, $5.23 for one high finding in 9 reads, but that is $0.26 a build, and <name> dropped P107, which would have cut them. The rise of M high dollars, $21.22 against $17.08, comes from three of its six builds: ST220 at $35.24 (3,226 lines, five compactions, $25.38 of it the builder), ST207 at $24.61 (2,110 lines) and ST209 at $23.89 (1,002 lines, two compactions). The other three cost $8.71, $14.13 and $18.54. Against their lines the window is 38% up, so size does not explain all of it. ST220 alone spent more than the baseline on its builder, and no single step of the loop accounts for the rest."
+  },
+  "minutes": {
+    "proposal": "P113"
+  },
+  "product": {
+    "none": "Nothing shows a part that would cost less to replace or drop. The code that cites D-042 is 34 citations in 22 files, one more than at the last retro. The most are in crates/pinax-hc/src/sessions.rs (5, was 4), then crates/pinax-cli/src/root.rs and crates/pinax-git/src/setup.rs (3 each). I looked at the five in sessions.rs: each is a small piece (which terminals count, a screen's last lines, a frame's size, the stream of changes, waiting until a session takes a line), not a layer built around hc. The newest came with ST221, which needed it to send a session its first message. The most amended records each gained one amendment since the last retro: D-043, the web app (16), D-042 (13) and D-058, the browser tests' tool (13). D-043 grows with each feature. D-058's last change made the tests' libraries optimised, and does not question the tool. In this window the browser tests that stories changed ran at least 3,700 times over (186 tests, 20 times each) and one run failed, in ST221, so replacing that tool is not justified. The site remains the dearest part to test, 23% of CI's test wall, and I found no part of it that nobody needs. The part to watch is the screen that prepares a meeting (ST220 and ST221, $49.64 together): four of the 11 notes are faults in or beside it. They are ordinary faults to mend, which one of the proposals asks for, and no reason to drop it."
+  },
+  "cleaned": true,
+  "at": "2026-12-30T02:53:04.363Z",
+  "run": "run-4145b0faca980f5f"
+}
