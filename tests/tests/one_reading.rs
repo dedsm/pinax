@@ -1,3 +1,4 @@
+use pinax_spec::prepared::finished;
 use pinax_spec::{
     Sandbox, WORKSPACES, bucket, evidence_page, fm, is_as_git_ignores_or_filters, meeting_with, path_of_meeting,
     review_page, series_page,
@@ -186,10 +187,12 @@ fn unlocked_store() -> Sandbox {
     s.write("workspaces.md", WORKSPACES);
     s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\n");
     s.pinax(&["reindex"]).set_up();
-    s.commit_all("store: 1 file");
+    s.commit_on("2026-12-01", "store: 1 file");
     s.bare_remote();
     s.keeps_task("send the plan", &["owed"], "2026-12-04");
-    s.write(CHANGED, &format!("{}\nchanged, and not committed\n", s.read(CHANGED)));
+    s.resolved(&json!([finished("0000d0e0", "sent the chart", &["owed", "pat"], "", "2026-12-05")]));
+    let changed = s.read(CHANGED).replace("parent: ", "next: go on\nparent: ");
+    s.write(CHANGED, &format!("{changed}\nchanged, and not committed, for [[{SERIES}]]\n"));
     s
 }
 
@@ -204,13 +207,18 @@ fn encrypted_to_a_person(s: &Sandbox) {
 
 #[test]
 #[cfg_attr(not(target_os = "linux"), ignore = "strace, which tells what a run opens, is Linux's alone")]
-fn ac209c_a_command_that_only_reads_opens_no_file_of_the_store_twice() {
+fn ac209c_ac220j_a_command_that_only_reads_opens_no_file_of_the_store_twice() {
     let s = unlocked_store();
     encrypted_to_a_person(&s);
     s.pinax(&["find", "shipped"]).set_up();
     let tip = s.git(&["rev-parse", "HEAD"]).set_up().stdout.trim().to_owned();
     let pushed = format!("refs/heads/main {tip} refs/heads/main {}\n", "0".repeat(40));
     let here = json!({ "cwd": s.home(), "session_id": "s1" }).to_string();
+    let prepared = s.pinax(&["meet", "pat", "--prep"]).ok().stdout;
+    assert!(
+        prepared.contains("    next: go on\n") && prepared.contains("I: sent the chart"),
+        "it has news: {prepared}"
+    );
     let (mut twice, mut unlike) = (Vec::new(), Vec::new());
     for command in commands(&s) {
         let readings = readings(&command);

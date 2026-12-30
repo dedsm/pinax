@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use pinax_kernel::date::Date;
 use pinax_views::change::Changeable;
 use pinax_views::page::{
-    Day, Detail, Entry, Fact, FactOf, MeetingPage, Met, NextStep, Owing, Performance, Reached, Review,
+    Day, Detail, Entry, Fact, FactOf, MeetingPage, Met, NextStep, Performance, Reached, Review, Together,
 };
 use pinax_views::task_text::TasksOfPage;
 use pinax_views::work::{ListRow, PageKind, Under};
@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use super::screen::{FieldShown, fields_since};
 use crate::meetings::{
-    MeetingShown, MeetingToCome, MeetingUnplanned, Shows, Talking, alone, between_stands, moved, talking, to_come,
+    MeetingShown, MeetingToCome, MeetingUndated, MeetingUnplanned, Shows, Talking, alone, between_stands, moved,
+    talking, to_come,
 };
 use crate::reviews::{EvidenceRow, ReviewShown};
 use crate::shared::body::{Piece, body, text};
@@ -35,6 +36,7 @@ pub struct Sheet {
     pub next: Option<Band>,
     pub to_come: Option<MeetingToCome>,
     pub unplanned: Option<MeetingUnplanned>,
+    pub undated: Option<MeetingUndated>,
     pub meeting: Option<MeetingShown>,
     pub summary: Option<Summary>,
     pub body: Vec<Piece>,
@@ -115,7 +117,7 @@ pub struct SheetOf<'a> {
     pub tasks: Option<TasksOfPage>,
     pub met: Met,
     pub meeting: Option<MeetingPage>,
-    pub between: Vec<Owing>,
+    pub together: Together,
     pub review: Option<Review>,
     pub saved: Option<Vec<Entry>>,
     pub performance: Option<Performance>,
@@ -172,9 +174,13 @@ impl Sheet {
             next: of.next.map(|next| Band { said: read.linked(&next.said), is_set: next.is_set, mark: None }),
             to_come,
             unplanned: met.unplanned.take().map(|unplanned| read.unplanned(unplanned)),
+            undated: met
+                .undated
+                .take()
+                .map(|undated| MeetingUndated { label: undated.label, said: undated.said.to_owned() }),
             meeting: of.meeting.as_ref().map(|meeting| read.meeting(meeting, &body)),
             summary,
-            talking: read.talking(met, of.between, stands(true)),
+            talking: read.talking(met, of.together, stands(true)),
             work: of.work.map(|under| WorkUnder {
                 at: stands(under.first),
                 first: under.first,
@@ -218,6 +224,7 @@ impl Sheet {
             next: one(was.next.as_ref(), self.next.as_ref()),
             to_come: to_come(was.to_come.as_ref(), self.to_come.as_ref(), &self.held),
             unplanned: self.unplanned.clone(),
+            undated: self.undated.clone(),
             meeting: self.meeting.as_ref().map(|meeting| meeting.since(was.meeting.as_ref(), &was.body, &body)),
             talking: talking(was.talking.as_ref(), self.talking.as_ref(), stands(true)),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
@@ -248,6 +255,7 @@ impl Sheet {
             next: _,
             to_come: _,
             unplanned: _,
+            undated: _,
             meeting,
             summary: _,
             body,
@@ -263,8 +271,7 @@ impl Sheet {
             mentions: _,
             held: _,
         } = self;
-        let between = talking.map(|talking| talking.between).unwrap_or_default();
-        let (body, between, at, meeting) = alone(meeting?, &body, between, asked);
+        let (body, talking, meeting) = alone(meeting?, &body, talking.unwrap_or_else(Talking::nothing), asked);
         Some(Sheet {
             kind,
             named,
@@ -274,12 +281,13 @@ impl Sheet {
             next: None,
             to_come: None,
             unplanned: None,
+            undated: None,
             meeting: Some(meeting),
             summary: None,
             body,
             work: None,
             tasks: None,
-            talking: (!between.is_empty()).then(|| Talking { at, between, ..Talking::nothing() }),
+            talking: (!talking.is_empty()).then_some(talking),
             review: None,
             saved: None,
             performance: None,

@@ -32,6 +32,7 @@ pub mod setup;
 mod state;
 pub mod sync;
 pub mod task;
+mod that_day;
 mod today;
 pub mod uninstall;
 pub mod version;

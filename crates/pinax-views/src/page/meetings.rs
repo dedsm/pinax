@@ -11,6 +11,7 @@ use pinax_pages::resolve::RefIndex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::prepared::SINCE;
 use super::talks::{AddsTopic, Past, past};
 use super::{Dates, Fact, FactOf};
 use crate::words::{dated, days_to, on_a_line};
@@ -53,6 +54,7 @@ pub enum MeetingPart {
     Notes,
     Decided,
     Between,
+    Since,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,12 +130,13 @@ impl Stage {
         self == Stage::Open
     }
 
-    pub fn parts(self) -> [MeetingPart; 4] {
-        use MeetingPart::{Between, Decided, Notes, Topics};
+    pub fn parts(self) -> &'static [MeetingPart] {
+        use MeetingPart::{Between, Decided, Notes, Since, Topics};
         match self {
-            Stage::Ahead | Stage::Aside => [Topics, Between, Decided, Notes],
-            Stage::Open => [Topics, Between, Notes, Decided],
-            Stage::Held => [Decided, Topics, Notes, Between],
+            Stage::Ahead => &[Topics, Since, Between, Decided, Notes],
+            Stage::Aside => &[Topics, Between, Decided, Notes],
+            Stage::Open => &[Topics, Since, Between, Notes, Decided],
+            Stage::Held => &[Decided, Topics, Notes, Between],
         }
     }
 
@@ -144,6 +147,7 @@ impl Stage {
             MeetingPart::Notes => NOTES,
             MeetingPart::Decided => DECIDED,
             MeetingPart::Between => BETWEEN,
+            MeetingPart::Since => SINCE,
         }
     }
 
@@ -165,6 +169,10 @@ pub fn takes_a_topic(meeting: &Meeting<'_>, series: &Page) -> bool {
 
 pub fn is_open(meeting: &Meeting<'_>, today: Date) -> bool {
     Stage::of(meeting, today).is_open()
+}
+
+pub fn is_prepared(meeting: &Meeting<'_>, today: Date) -> bool {
+    Stage::of(meeting, today).parts().contains(&MeetingPart::Since)
 }
 
 impl Closing {

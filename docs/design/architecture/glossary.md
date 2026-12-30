@@ -768,14 +768,25 @@ cannot be read, `no task tags configured (tasks.owed_tag, tasks.waiting_tag in p
 END generated -->`. On stderr, for each other planned meeting, `note: <path> is still planned — delete it if the meeting
 moved, or `pinax done` it if it was held`, then `unchanged <path>` when nothing changed; on stdout the page's path when
 it was written; exit 0.
-`pinax meet REF --prep` (a page reader; `--json`, a contract read: pinax.prep/3) writes nothing: `<title> — prep
-(<today>)`, `last <date|—> · next <date|—>[ · overdue]`, a blank line, `Open topics (<n>)` and `  - ↩ <id> — <text>`
-each (`  (none)`), a blank line, `Promises` and the region's lines indented two spaces, then with a held meeting a blank
+`pinax meet REF --prep` (a page reader; `--json`, a contract read: pinax.prep/4) writes nothing: `<title> — prep
+(<today>)`, `last <date|—> · next <date|—>[ · overdue]`, with a held meeting a blank line and `Since you last met` (below), a blank line, `Open topics (<n>)` and `  - ↩ <id> — <text>`
+each (`  (none)`), a blank line, `Promises` and the region's lines indented two spaces, of a group those of this meeting alone (below) and, when others are open, `  <n> more with them, not of this meeting: pinax task list --with <person>`, then with a held meeting a blank
 line, `Last decisions (<date>)` and the non-blank lines of its `## Decisions` indented two (`  (none)`), then a blank
 line and the notes, `no ## Topics section on <path>` for the latest held page and each planned one without the section.
 `--list` (likewise; pinax.meetings/1): `<date>  held   |planned  <path>` per meeting, newest first. `--series`
 (likewise, no REF; pinax.series/2): `<stem>  <title>  last <date|—> · next <date|—>[ · overdue]` per series, in the
 document's order, or `(no series)`. `--prep`, `--list` and `--series` are mutually exclusive (a usage error, exit 2).
+
+*Since you last met* (D-088) is `Since you last met (<date>)`, the day of the latest held meeting, which ends at midnight, then the pages with
+news and the tasks done, or `  nothing new`. **The work of a meeting** is the goals, initiatives, projects and areas that the series' page, its
+last held meeting or its planned ones link to, and those that link to the series or to one of its meetings, planned or held; a page linked only to a person is not
+of it. Each with news is `  [[<page>]] <title> · <status>` and its news, a line each: `    new`, a page made since, or `    now <status>`, when it was another that day; `    reached: <milestone>`,
+one ticked since, and not one ticked already whose words alone changed; `    decided <date>: <decision>`, one of its `Decisions` dated after that day and not struck through whole; `    next: <next>`, when it was another. Those `blocked` come first, then those not finished, then the finished, each by title.
+What a page was that day is its last version committed by the end of it, wherever the page was then; when the history does not reach that day only decisions are told. Then `  Done between you`,
+the tasks owed or waited for, of the series' people, finished after that day, the latest first: `    I: <text> (<date>)`, or `    They: …` for one waited for.
+Of a series `with` more than one person, **the promises of a meeting** (and what was done between them) are the tasks one of its meetings names (`task:<id>`, outside what Pinax generates), or put under the series, one of its meetings or its work. One that is another series' in the same way
+(named on its meetings, put under it or under one of them) and not this one's is left out, and not counted. Of a series with one person they are all. What `pinax meet` writes on the page is all that is open with them, of either.
+A review or an evidence page is never of the work; a line that links to one is left out, as is a task tied to one; and of a group, so is a line, or a task, whose words link to a series with one person, or to its meetings.
 `pinax evidence [<person>] "<text>" [--page REF] [--from PERSON] [--date YYYY-MM-DD|today]` (a writer) prepends one
 evidence line to the subject's evidence page and prints the page's path on stdout, exit 0. The words are the text,
 joined by spaces, except that when there are two or more and the first names a person page, that person is the subject;
@@ -1244,6 +1255,7 @@ sent with another page's sheet.
   <date>` or `Next today`, a meeting still planned from today on; then both say `Changed …`. There is no `Details`.
 - The band is the meeting page still planned that comes first: of a person, over every open series that is `with` them. It says
   `Next meeting, in <n> days`, or `Next meeting` with `Today` or `<n> days late`; its date, which opens it; its first four open topics, then `<n> more`. Under it, on a person's page, `Add a topic` (A meeting, below) while the series is active.
+  Of a series' page, when it was held, is active and has neither a next date nor a meeting planned, the band says `Last met <date>, <n> days ago` (`today`, `1 day ago`), then `No next date`.
   When the series has a next date and no meeting planned, the band says `You meet on <date>`, or `You meet today` when that is today or has passed, with the same box. On a person's page the first of
   either kind is the band, by its date. The title of its series is said on a person's page when others are in it, or when two open series are `with` them alone.
 - After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
@@ -1255,6 +1267,7 @@ sent with another page's sheet.
   struck, or `No topics or decisions here`. With one such series it says its
   cadence, unless it has ended, and `All <n> held`, or `None held yet`, opens it; with more, each is named before its own. An ended series nothing was held of is left out.
   `Also in` names the open series that are `with` them and others, by title, each a link.
+- Of a series that is active, before `Held`, `Since you last met` and `Between you`, as on a meeting's page (below).
 - Of a series, `Held` with a count: every meeting held in the same rows, twelve, then `Show <n> more`.
 - `People` is on a series' page alone, without those above its heading. `Mentioned in` leaves out a page that stands on this
   one already, a series or a meeting, when only its fields link here.
@@ -1278,15 +1291,18 @@ sent with another page's sheet.
 *A page of a meeting of a series* is a sheet too (D-064), its icon `Meeting`, with these differences. Its heading is its title without the ` — <date>` it ends in, the date being its own. Above it are the pages above the regular meeting, then the regular meeting as `All meetings`.
 
 - Under it, `To come`, `Today` or `<n> days late` until it is `Held` (`done`) or `Set aside` (`archived`); its date; its series' `cadence` in words. There is no `Details`.
-- Its parts are, before its day and when set aside, `To talk about` (the section `Topics`), `Between you`, `What you decided` (`Decisions`), `Notes`; from its day until it is held, `To talk about`, `Between you`, `Notes`, `What you
+- Its parts are, before its day, `To talk about` (the section `Topics`), `Since you last met`, `Between you`, `What you decided` (`Decisions`), `Notes`, and the same without `Since you last met` when set aside; from its day until it is held, `To talk about`, `Since you last met`, `Between you`, `Notes`, `What you
   decided`; once held, `What you decided`, `What you talked about` (`Topics`), `Notes`, `Between you`. The sections any other heading makes follow, in the page's order; text before the first section stays first. A part with nothing
-  is not there, but `What you decided`, which says `Nothing decided yet.`, `To talk about` while it takes a topic, and `Notes` from its day until it is held. What `pinax meet` keeps between its marks is not shown. A part that only moved, or changed its name with the
+  is not there, but `What you decided`, which says `Nothing decided yet.`, `To talk about` while it takes a topic, `Since you last met` once a meeting was held, and `Notes` from its day until it is held. What `pinax meet` keeps between its marks is not shown. A part that only moved, or changed its name with the
   meeting, is not marked as changed.
 - The band is, from its day until it is held, `Decided last time, <date>` and the first decision of the last one held before it, which opens that one, when it has any not struck; once held, while the series is active, `You meet again`: `Today` or a date, which opens
   the first meeting planned after it, else the first planned, `<n> days late` before it, or, with none planned, the series' next date.
 - `To talk about` counts its open topics, `What you talked about` all but those struck. The topics are in the page's order, those struck last and struck through; one carried says `Carried over from <date>`, and no
   id is shown. What is written further in under a topic stands under it, and what else the section holds after them. From its day until it is held each is a box to tick; before it and after, one ticked is told as `Talked about`.
 - `Between you` is as on a person's page, of the tasks `pinax meet` lists for the series, read now; one tagged as both is on both sides. With one person the sides are named as there, with more `You owe them` and `They owe you`.
+  Of a series with more than one it has the promises of the meeting alone (`pinax meet --prep`), `From this meeting and its work` beside its heading, and `Show <n> more with <first names>`, which shows the others in place, each at the end of its side; each says first which of them it is with, `<first names>: `.
+- `Since you last met` (D-088) has at its right the date of the last meeting held, and what `pinax meet --prep` tells of it: each page its icon, its title, which opens it, its status in words at the right edge, and its news, a line each: `New`, `Was <status>`, its status that day in words, `Reached: <milestone>`, `Decided <date>: <decision>`,
+  `Next: <next>`; six pages, then `Show <n> more`. Then `Done between you`, each task `You: <text>`, or `<first name>: <text>` for one waited for (`They` when it is with nobody or with several), and its date. With nothing to tell it says `Nothing new on the work of this meeting.`; with no meeting held it is not there. It follows the pages it tells of, and what changed there while it is open is marked.
 - `What you decided` has the items of `Decisions`, each what was decided, then, after the first ` — `, why; an item that opens with no line of text stays as it is written.
 - Beside it, `Earlier meetings`: those held (`done`) before its date, the latest first, each its date, which opens it, then `<n> decisions, <n> topics`, or `No topics or decisions here`, those struck and those that link to a review or
   evidence not counted; six, then `Show <n> more`.
@@ -1696,8 +1712,8 @@ from anywhere, a box, a field or a session's screen too, and does it back. While
 - Words in which a name was so hidden are read alone: a step has no `Step done` and no box, a topic no tick, `Notes` no box. A change of them asked for all the same is refused with `This cannot be changed now.`. What a change the gate refuses is told is `The store cannot take this as it stands. Run pinax check to read why.`, since the gate names other pages.
 - Turned on over a private screen, the app goes to the day. A private page opened by its address, and one that is missing, then both say `There is no page here` and `It may have been renamed or removed.`, with no path. A change asked for of a private page, a task or a capture is refused as one of a page that is not there.
 - `Capture` keeps what is typed and says `Captured` alone, with no `Undo` and no way to the Inbox. Notes and the words of a capture that were not kept yet are not drawn, and are back when it is turned off; what was typed in any other box is lost. An open session is hidden and goes on; none is started or shown until it is off.
-- On a meeting's page the menu has `Show only this page` too, and while it is on, over the address of a meeting, `Show this page`. The meeting is then alone in that window: no side bar, no search, no `Capture`, nothing above it, no meeting before or after it and no `Close the meeting`. Those it is with are named, there alone. `Between you` (before its day and on it) and
-  `Notes` have a button, `Show`, and what they hold is asked for when it is pressed; once shown, `Between you` is read alone, and says `Nothing is open between you.` when it holds nothing. The tab says `Pinax`. Another page opened, or a reload, ends it.
+- On a meeting's page the menu has `Show only this page` too, and while it is on, over the address of a meeting, `Show this page`. The meeting is then alone in that window: no side bar, no search, no `Capture`, nothing above it, no meeting before or after it and no `Close the meeting`. Those it is with are named, there alone. `Since you last met` and `Between you` (before its day and on it) and
+  `Notes` have a button, `Show`, and what they hold is asked for when it is pressed; once shown, the first two are read alone, a name in them hidden as anywhere, and `Between you` says `Nothing is open between you.` when it holds nothing. The tab says `Pinax`. Another page opened, or a reload, ends it.
 - It cannot hide a name of someone with no page, a last name alone, what a person wrote about someone without naming them, a name in the path of a page that is shown, the browser's own history and suggestions, which hold the titles of pages opened before, and the address bar, which holds the path of a private page the person opens while it is on.
 
 **Screens with no page.** A screen not there within 300 ms shows its shape, grey boxes where its title, rows and text
@@ -2138,7 +2154,7 @@ The task read opens the files of the open tasks, and `pinax perf` and an ID thos
 when a file cannot be read, its detail `<file>: <why> — <the command that puts it back>`, never "no tasks"; skipped when a command is told not to read it (`day --no-tasks`); ok otherwise, a store that never had a task among them.
 
 ### Contracts
-pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/3, pinax.meetings/1, pinax.evidence/1,
+pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/4, pinax.meetings/1, pinax.evidence/1,
 pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
@@ -2152,15 +2168,16 @@ false; `remedy`). A store that is not there (no directory, or an empty one) is `
 message (`this store is not encrypted: …`); an unlocked one, or a directory that is no git repository yet, remedy null.
 Every key is always present; a store that cannot be read (off, locked) gives the document with nothing in it.
 pinax.series/2: the head, then `series`: each series' entry (its PageRef, then `status`, `with` (the PageRefs of the
-people it is with), `one_to_one`, `cadence`, `cadence_label` (`every <cadence>`), `last`, `next`, `days_until`,
+people it is with), `one_to_one` (its `with` names one, a page there or not), `cadence`, `cadence_label` (`every <cadence>`), `last`, `next`, `days_until`,
 `next_label` (`today`, `in <n>d`, `<n>d ago`), `overdue`, `planned` (the PageRef of its planned meeting on its next
 date, or null), `open_topics` (a count), `owe` and `owed` (the open tasks of its task tags carrying `tasks.owed_tag`,
 and `tasks.waiting_tag` but not the owed tag; 0 unless the tasks were read), `tasks_state` (ok, unavailable, off or
 skipped)), sorted: archived last, then by next meeting (none last), then path; [] when the store cannot be
-read. pinax.prep/3: the head, then `series` (the entry), `topics` (`{id, origin, text, carried}` each still open),
-`promises` (`{state, detail, owe, owed}`, each task `{id, summary, tags, project, priority, since, due, people}`,
-`since` and `due` dates, `people` sorted stems), `last_decisions` (`{date, path, lines}` of the latest held meeting,
-else null), `notes`; a store it cannot read has `series` and `last_decisions` null, every list empty, and
+read. pinax.prep/4: the head, then `series` (the entry, its `owe` and `owed` counting the promises below alone, not a task that is left out of a preparation), `since` (null when no meeting was held, else `{date, pages, done}`: `pages` of `{path, stem, title, kind, status, news}`, each of `news` `{is: new}`,
+`{is: now, status}`, `{is: reached, milestone}`, `{is: decided, date, decision}` or `{is: next, next}`; `done` of `{id, by: me|them, summary, people, date}`), `topics` (`{id, origin, text, carried}` each still open),
+`promises` (`{state, detail, owe, owed}`, each task `{id, summary, tags, project, priority, since, due, people, of_this_meeting}`,
+`since` and `due` dates, `people` sorted stems, `of_this_meeting` false for those the text only counts), `last_decisions` (`{date, path, lines}` of the latest held meeting,
+else null), `notes`; a store it cannot read has `series`, `since` and `last_decisions` null, every list empty, and
 promises `off`. pinax.meetings/1: the head, then `series` (a PageRef, else null) and `meetings` (`{date, status:
 held|planned, path, stem}`, newest first; [] when the store cannot be read).
 pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive`

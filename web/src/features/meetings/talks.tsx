@@ -1,5 +1,14 @@
 import { useId } from 'react'
-import type { HeldRow, MeetingToCome, PromiseShown, RegularShown, Side, Talking, TalksShown } from '../../generated'
+import type {
+  HeldRow,
+  MeetingToCome,
+  OthersShown,
+  PromiseShown,
+  RegularShown,
+  Side,
+  Talking,
+  TalksShown,
+} from '../../generated'
 import { keysOf } from '../../shared/keys'
 import { At, Since } from '../../shared/list/at'
 import { To } from '../../shared/opening/to'
@@ -9,8 +18,9 @@ import sheetStyles from '../../shared/sheet/sheet.module.css'
 import { More, isMarkedItself, useCut } from '../../shared/text/cut'
 import { Marked } from '../../shared/text/mark'
 import { Pieces } from '../../shared/text/pieces'
-import { CommentDiscussionIcon, CounterLabel, Heading, Text } from '../../ui'
+import { Button, CommentDiscussionIcon, CounterLabel, Heading, Text } from '../../ui'
 import { Settle } from '../tasks'
+import { SINCE, SinceMet } from './prepared'
 import styles from './talks.module.css'
 import { TopicBox } from './topic'
 
@@ -69,13 +79,14 @@ export function ToCome({
   )
 }
 
-function Promised({ id, said, path, since, settles, mark }: PromiseShown) {
+function Promised({ id, who, said, path, since, settles, mark }: PromiseShown) {
   const titled = useId()
   return (
     <li className={styles.Promise} data-row={id}>
       <div className={styles.Promised}>
         <Marked mark={mark}>
           <Text as="div" size="medium" id={titled}>
+            {who !== null && `${who}: `}
             {path === null ? said : <To path={path}>{said}</To>}
           </Text>
           {since && (
@@ -220,25 +231,48 @@ function Groups({ of }: { of: RegularShown[] }) {
   )
 }
 
-export const namesOf = ({ between, talks }: Talking): string[] => [
+function Between({ between, caption, others, id }: Pick<Talking, 'between' | 'caption' | 'others'> & { id: string }) {
+  const isMarked = (of: OthersShown) => of.between.some(({ promises }) => promises.some(isMarkedItself))
+  const { shown, hidden, showAll } = useCut(others ? [others] : [], 0, isMarked)
+  const also = (name: string) =>
+    shown.flatMap((of) => of.between).flatMap((side) => (side.name === name ? side.promises : []))
+  return (
+    <section className={sheetStyles.Section}>
+      <Titled id={id} name={BETWEEN}>
+        {caption !== null && (
+          <Text size="small" className={sheetStyles.Caption}>
+            {caption}
+          </Text>
+        )}
+      </Titled>
+      <div className={styles.Sides}>
+        {between.map(({ name, promises }) => (
+          <Owed name={name} promises={[...promises, ...also(name)]} key={name} />
+        ))}
+      </div>
+      {others && hidden > 0 && (
+        <Button variant="invisible" onClick={showAll}>
+          {others.label}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+export const namesOf = ({ since, between, talks }: Talking): string[] => [
+  ...(since ? [SINCE] : []),
   ...(between.length > 0 ? [BETWEEN] : []),
   ...(talks ? [talks.name] : []),
 ]
 
-export function Talked({ between, talks, groups, ids }: Talking & { ids: string[] }) {
+export function Talked({ since, between, caption, others, talks, groups, ids }: Talking & { ids: string[] }) {
   return (
     <>
+      {since && <SinceMet {...since} id={ids[0] ?? ''} />}
       {between.length > 0 && (
-        <section className={sheetStyles.Section}>
-          <Titled id={ids[0] ?? ''} name={BETWEEN} />
-          <div className={styles.Sides}>
-            {between.map((side) => (
-              <Owed {...side} key={side.name} />
-            ))}
-          </div>
-        </section>
+        <Between between={between} caption={caption} others={others} id={ids[since ? 1 : 0] ?? ''} />
       )}
-      {talks && <Talks {...talks} id={ids[between.length > 0 ? 1 : 0] ?? ''} />}
+      {talks && <Talks {...talks} id={ids.at(-1) ?? ''} />}
       {groups.length > 0 && <Groups of={groups} />}
     </>
   )

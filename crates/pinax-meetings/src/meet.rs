@@ -1,8 +1,10 @@
 pub mod change;
 pub mod closing;
 pub mod notes;
+pub mod work;
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use pinax_config::resolved::Resolved;
@@ -19,6 +21,7 @@ use pinax_tasks::people::{People, Tags, carries, own_tag, tag_of};
 use pinax_tasks::task::{Task, TaskRead};
 use regex::{NoExpand, Regex};
 
+use self::work::Since;
 use crate::sensitive::meeting_path;
 use crate::state::{Meeting, Node, OpenTopic, SeriesState, grace, is_active, is_series, open_topics};
 use crate::topics::{
@@ -101,8 +104,12 @@ impl<'a> World<'a> {
     }
 
     pub fn series_tasks(&self, series: &SeriesState<'a>) -> Vec<&'a Task> {
+        self.with_them(series, self.tasks.tasks())
+    }
+
+    fn with_them<'t>(&self, series: &SeriesState<'a>, tasks: &'t [Task]) -> Vec<&'t Task> {
         let tags = task_tags(series);
-        self.tasks.tasks().iter().filter(|t| tags.iter().any(|tag| carries(&t.tags, tag))).collect()
+        tasks.iter().filter(|t| tags.iter().any(|tag| carries(&t.tags, tag))).collect()
     }
 
     pub fn promises(&self, series: &SeriesState<'a>) -> Promises<'a> {
@@ -131,9 +138,8 @@ impl<'a> World<'a> {
         People::of(self.pages, self.config).of_task(task)
     }
 
-    pub fn promises_region(&self, series: &SeriesState<'a>) -> String {
-        let begin = format!("{REGION_OPENS} — open tasks for this series on {} -->", self.today);
-        let body = match self.promises(series) {
+    fn promised(&self, promises: Promises<'_>) -> Vec<String> {
+        match promises {
             Promises::Unread(detail) => vec![format!("tasks unavailable ({detail}) on {}", self.today)],
             Promises::NoTags => {
                 vec!["no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)".to_owned()]
@@ -143,7 +149,12 @@ impl<'a> World<'a> {
                 .chain(std::iter::once("They owe:".to_owned()))
                 .chain(promise_lines(&owed))
                 .collect(),
-        };
+        }
+    }
+
+    pub fn promises_region(&self, series: &SeriesState<'a>) -> String {
+        let begin = format!("{REGION_OPENS} — open tasks for this series on {} -->", self.today);
+        let body = self.promised(self.promises(series));
         std::iter::once(begin).chain(body).chain(std::iter::once(END.to_owned())).collect::<Vec<_>>().join("\n")
     }
 }
@@ -155,11 +166,12 @@ pub enum Promises<'a> {
     Listed { owe: Vec<&'a Task>, owed: Vec<&'a Task> },
 }
 
+fn by_age(task: &Task) -> (Option<Date>, String) {
+    (task.created, task.uuid.clone())
+}
+
 fn sorted(mut tasks: Vec<&Task>) -> Vec<&Task> {
-    tasks.sort_by(|a, b| {
-        (a.created.map(|d| d.to_string()).unwrap_or_default(), &a.uuid)
-            .cmp(&(b.created.map(|d| d.to_string()).unwrap_or_default(), &b.uuid))
-    });
+    tasks.sort_by_cached_key(|task| by_age(task));
     tasks
 }
 
@@ -457,7 +469,9 @@ pub struct Entry<'a> {
 #[derive(Clone, Debug)]
 pub struct Prep<'a> {
     pub entry: Entry<'a>,
+    pub since: Option<Since<'a>>,
     pub promises: Vec<String>,
+    pub others: BTreeSet<String>,
     pub detail: Option<String>,
     pub decisions: Option<(Meeting<'a>, Vec<String>)>,
     pub notes: Vec<String>,
@@ -490,15 +504,27 @@ impl<'a> World<'a> {
         all
     }
 
-    pub fn prep(&self, series: &'a Node) -> Prep<'a> {
-        let entry = self.entry(series);
-        let region = self.promises_region(&entry.state);
-        let lines: Vec<&str> = region.split('\n').collect();
-        let promises = lines[1..lines.len() - 1].iter().map(|l| (*l).to_owned()).collect();
+    pub fn prep(&self, series: &'a Node, finished: &TaskRead) -> Prep<'a> {
+        let mut entry = self.entry(series);
+        let work = self.work(&entry.state);
+        let between = self.between(&entry.state, &work, self.tasks.tasks());
+        let (own, others): (Vec<_>, Vec<_>) = between.into_iter().partition(|between| between.is_of_it);
+        let ids = |of: Vec<work::Between<'_>>| of.iter().map(|of| of.task.uuid.clone()).collect::<BTreeSet<_>>();
+        let (own, mut others) = (ids(own), ids(others));
+        for promised in [&mut entry.owe, &mut entry.owed] {
+            promised.retain(|task| own.contains(&task.uuid) || others.contains(&task.uuid));
+        }
+        others.retain(|id| entry.owe.iter().chain(&entry.owed).any(|task| task.uuid == *id));
+        let of_it = |tasks: Vec<&'a Task>| tasks.into_iter().filter(|task| own.contains(&task.uuid)).collect();
+        let promises = self.promised(match self.promises(&entry.state) {
+            Promises::Listed { owe, owed } => Promises::Listed { owe: of_it(owe), owed: of_it(owed) },
+            unlisted => unlisted,
+        });
+        let since = self.since(&entry.state, work, finished);
         let detail = self.tasks.detail();
         let decisions = entry.state.held().last().map(|m| (*m, decisions_of(m.page.body())));
         let notes = prep_notes(&entry.state);
-        Prep { entry, promises, detail, decisions, notes }
+        Prep { entry, since, promises, others, detail, decisions, notes }
     }
 }
 

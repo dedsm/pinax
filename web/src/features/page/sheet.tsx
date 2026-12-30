@@ -31,6 +31,7 @@ import {
   Talked,
   ToCome,
   TopicBox,
+  Undated,
   Unplanned,
   namesOf,
   ticksOf,
@@ -237,7 +238,7 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 export function SheetPage(props: SheetPageProps) {
   const { address, title, sheet } = props
   const { body, change, history, meeting, next, review, saved, summary, talking, tasks, to_come } = sheet
-  const { unplanned, work } = sheet
+  const { undated, unplanned, work } = sheet
   const base = useId()
   const { opening, before, after, stops, under, stands } = useMemo(() => {
     const at = work?.at ?? talking?.at ?? body.length
@@ -290,6 +291,7 @@ export function SheetPage(props: SheetPageProps) {
         )}
         {to_come && <ToCome {...to_come} address={address} />}
         {unplanned && <Unplanned {...unplanned} address={address} />}
+        {undated && <Undated {...undated} />}
         {meeting?.lead && <MeetingBand {...meeting.lead} />}
         {review?.due && <Due {...review.due} />}
         <div className={`${styles.Text} ${designed}`}>

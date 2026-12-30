@@ -10,8 +10,8 @@ description: >
   to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
   REORGANIZE / lint the store, put a subject or the whole store in order (`--consolidate`), or run `--sync` to bring
   the store to the latest conventions.
-  Also handles a personal task lifecycle (`pinax task`), a people directory, 1:1 meetings, evidence and
-  performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
+  Also handles a personal task lifecycle (`pinax task`), a people directory, 1:1 and group meetings ("prepare a meeting", "what
+  moved since we last met"), evidence and performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
   not touched", "what's blocked") driven by the read-only `pinax review` briefing. For work that belongs in an external issue tracker, link to it rather than duplicating
   (per the active workspace's rules).
 ---
@@ -116,6 +116,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      nor a sensitive page's name, in its text or its notes (the day, a notification and the app show them). A series, its meetings and a review or evidence
      page about another person have neutral `n-` file names: commit the person page before them,
      and never rename one (`pinax mv <stem> --neutral` only for a readable stem).
+     Asked to prepare a meeting, with someone or of a group, follow "Prepare a meeting" of
+     `.agents/rules/meetings-and-reviews.md`: it reads and proposes before it writes anything.
    - **Query** → `pinax review` answers "what's going on" as a whole;
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`

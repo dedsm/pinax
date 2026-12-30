@@ -263,7 +263,7 @@ export type Piece =
 /**
  * The part of a meeting's page a heading opens.
  */
-export type MeetingPart = "topics" | "notes" | "decided" | "between";
+export type MeetingPart = "topics" | "notes" | "decided" | "between" | "since";
 /**
  * What a page says of itself under its title, which its icon says too.
  */
@@ -819,6 +819,7 @@ export interface Sheet {
   talking: Talking | null;
   tasks: TasksOfPage | null;
   to_come: MeetingToCome | null;
+  undated: MeetingUndated | null;
   unplanned: MeetingUnplanned | null;
   work: WorkUnder | null;
 }
@@ -1001,12 +1002,16 @@ export interface Summary {
   said: Piece[];
 }
 /**
- * What stands on the page of a person or of a regular meeting, `at` a place among its sections.
+ * What stands on the page of a person or of a regular meeting, `at` a place among its sections: what moved `since`
+ * they last met, what is open `between` them, with a `caption` when it is not all of it and the `others` then.
  */
 export interface Talking {
   at: number;
   between: Side[];
+  caption: string | null;
   groups: RegularShown[];
+  others: OthersShown | null;
+  since: SinceShown | null;
   talks: TalksShown | null;
 }
 /**
@@ -1017,7 +1022,7 @@ export interface Side {
   promises: PromiseShown[];
 }
 /**
- * An open task one owes the other, and how long it has been.
+ * An open task one owes the other, who of several it is with, and how long it has been.
  */
 export interface PromiseShown {
   id: string;
@@ -1026,6 +1031,7 @@ export interface PromiseShown {
   said: string;
   settles: Settles | null;
   since: AtRight | null;
+  who: string | null;
 }
 /**
  * A regular meeting, and what is said of how many were held.
@@ -1034,6 +1040,40 @@ export interface RegularShown {
   held: string | null;
   mark: Mark | null;
   page: Titled;
+}
+/**
+ * What is open with the same people and is not of this meeting, and what the button that shows it says.
+ */
+export interface OthersShown {
+  between: Side[];
+  label: string;
+}
+/**
+ * What moved since the last meeting held: its day, the pages with news, those blocked first, and the tasks done.
+ */
+export interface SinceShown {
+  day: Day;
+  done: DoneShown[];
+  pages: MovedShown[];
+}
+/**
+ * A task between them that was finished: whose it was and its words, and the day.
+ */
+export interface DoneShown {
+  day: Day;
+  id: string;
+  mark: Mark | null;
+  said: string;
+}
+/**
+ * A page the meeting is about: how it stands, and its news, a line each.
+ */
+export interface MovedShown {
+  kind: PageKind;
+  mark: Mark | null;
+  news: Piece[][];
+  page: Titled;
+  stands: AtRight | null;
 }
 /**
  * The meetings held that are shown, of all that were, and the regular meetings they are of.
@@ -1087,6 +1127,13 @@ export interface MeetingToCome {
   of: string | null;
   path: string;
   topics: Piece[][];
+}
+/**
+ * A regular meeting with no next date: when it was last held, and that it has none.
+ */
+export interface MeetingUndated {
+  label: string;
+  said: string;
 }
 /**
  * The next meeting when it has a day and no page: when, and whose when that is not plain.

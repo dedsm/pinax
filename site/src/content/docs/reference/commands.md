@@ -701,10 +701,10 @@ A meeting of a 1:1 or group series: create or refresh its page (open topics carr
 
 * `--date <YYYY-MM-DD|today>` — The meeting's date (default: today; with --topic, the next meeting)
 * `--topic <TEXT>` — Add a topic to the series' next meeting (the earliest planned page, else the date its cadence gives; created when it does not exist)
-* `--prep` — Read only: last and next, open topics, promises, last decisions
+* `--prep` — Read only: last and next, what moved since the last meeting, open topics, promises, last decisions
 * `--list` — Read only: the series' meetings, newest first
 * `--series` — Read only: every series, with where each stands
-* `--json` — With --series, --prep or --list: the document (pinax.series/2, pinax.prep/3, pinax.meetings/1)
+* `--json` — With --series, --prep or --list: the document (pinax.series/2, pinax.prep/4, pinax.meetings/1)
 
 
 

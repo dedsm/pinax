@@ -683,6 +683,64 @@ pub fn meeting_ahead(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "resources/n-abc123/2026-12-16-n-abc123.md", "To come"));
 }
 
+const LEADS: &str = "resources/n-abc124.md";
+
+fn work_of(series: &str, title: &str, kind: &str, status: &str, next: &str, more: &str) -> String {
+    page(title, kind, status, "2026-10-05", &[("next", next)]) + &format!("\nTalked about in [[{series}]].\n{more}")
+}
+
+fn moved_since(series: &str) -> Sandbox {
+    let s = talked();
+    let reached = |ticked: &str| format!("\n## Milestones\n\n- [{ticked}] The first port plans a whole week\n");
+    let decided = "\n## Decisions\n\n### The old solver stays as a fallback until March — 2026-12-06\n";
+    s.git_init();
+    s.write(ROUTE, &work_of(series, "Route planner rewrite", "project", "active", "Compare the two solvers", ""));
+    s.write("projects/customs.md", &work_of(series, "Customs pilot", "project", "active", "Write to Halmsund", ""));
+    s.write(
+        "goals/delays.md",
+        &work_of(series, "Cut port delays by a third", "goal", "active", "Ask the second port", &reached(" ")),
+    );
+    s.commit_on("2026-12-01", "store: the pages");
+    s.write(ROUTE, &work_of(series, "Route planner rewrite", "project", "active", "Plan one real day", decided));
+    s.write(
+        "projects/customs.md",
+        &work_of(series, "Customs pilot", "project", "blocked", "Halmsund signs the data agreement", ""),
+    );
+    s.write(
+        "goals/delays.md",
+        &work_of(series, "Cut port delays by a third", "goal", "active", "Ask the second port", &reached("x")),
+    );
+    s.commit_on("2026-12-07", "store: what moved");
+    let done = |uuid: &str, summary: &str, tag: &str, on: &str| {
+        let mut task = owed(uuid, summary, tag, "2026-12-02");
+        task["status"] = json!("resolved");
+        task["resolved"] = json!(format!("{on}T10:00:00Z"));
+        task
+    };
+    s.resolved(&json!([
+        done("44444444-4444-4444-8444-444444444444", "The cost of the second port", "they-wait", "2026-12-08"),
+        done("55555555-5555-4555-8555-555555555555", "Who signs for Halmsund", "i-wait", "2026-12-04"),
+    ]));
+    s
+}
+
+pub fn meeting_prepared(draw: Draw<'_>) {
+    let s = moved_since("n-abc123");
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "resources/n-abc123/2026-12-16-n-abc123.md", "Since you last met"));
+}
+
+pub fn regular_meeting_with_no_next_date(draw: Draw<'_>) {
+    let s = moved_since("n-abc124");
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], ""));
+    s.write(LEADS, &series_page("Platform leads", &["pat-doe", "sam-roe"], "").replace("cadence: 1w\n", ""));
+    let met = meeting_with("n-abc124", "2026-12-02", "done", &["How the week went"], &[]);
+    let names = "## Notes\n\nPat asked for the notes (task:11111111), and names two (task:22222222).\n";
+    s.write("resources/n-abc124/2026-12-02-n-abc124.md", &met.replace("## Notes\n", names));
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, LEADS, "No next date"));
+}
+
 pub fn person_unplanned(draw: Draw<'_>) {
     let s = talked();
     s.series("n-abc125", "Harbour weekly", &["pat-doe", "sam-roe"]);

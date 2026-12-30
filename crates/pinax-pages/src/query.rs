@@ -70,9 +70,9 @@ fn has_tag(page: &Page, tag: &str) -> bool {
     }
 }
 
-pub fn dated_milestones(listed: &Listed) -> impl Iterator<Item = &(Date, String)> {
+pub fn dated_milestones(listed: &Listed) -> impl Iterator<Item = (Date, &str)> {
     let works = is_one_of(&listed.page, "kind", WORK_KINDS);
-    listed.milestones.iter().filter(move |m| works && !m.ticked).filter_map(|m| m.dated.as_ref())
+    listed.milestones.iter().filter(move |m| works && !m.ticked).filter_map(|m| Some((m.dated?, m.text.as_str())))
 }
 
 impl Filter {
@@ -96,7 +96,7 @@ impl Filter {
             Some(_) if is_finished(page) => return None,
             Some(days) => {
                 let limit = i64::try_from(days).ok().and_then(|d| today.add_days(d)).unwrap_or(Date::MAX);
-                let dates = date(page, "due").into_iter().chain(dated_milestones(listed).map(|(d, _)| *d));
+                let dates = date(page, "due").into_iter().chain(dated_milestones(listed).map(|(d, _)| d));
                 Some(dates.filter(|d| (today..=limit).contains(d)).min()?)
             }
         };

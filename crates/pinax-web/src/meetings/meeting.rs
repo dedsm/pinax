@@ -7,7 +7,7 @@ use pinax_views::work::AtRight;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::talks::Side;
+use super::talks::Talking;
 use crate::shared::body::{Piece, text};
 use crate::shared::known::{decided_there, inline, through, words};
 use crate::shared::marks::{Block, Mark, compared, one};
@@ -18,6 +18,7 @@ use crate::shared::sheet::{Titled, paragraphs, rearranged};
 pub struct Shows {
     pub notes: bool,
     pub between: bool,
+    pub since: bool,
 }
 
 /// Where a topic typed goes: the meeting's page, or the regular meeting's when the one on that day has none yet.
@@ -33,6 +34,13 @@ pub struct MeetingUnplanned {
     pub label: String,
     pub of: Option<Titled>,
     pub adds: TopicBox,
+}
+
+/// A regular meeting with no next date: when it was last held, and that it has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MeetingUndated {
+    pub label: String,
+    pub said: String,
 }
 
 /// What a meeting's band leads to: what was decided last time, or when they meet again, by its page if it has one.
@@ -99,20 +107,27 @@ impl From<AddsTopic> for TopicBox {
 pub(crate) fn alone(
     of: MeetingShown,
     body: &[Piece],
-    between: Vec<Side>,
+    talking: Talking,
     asked: Shows,
-) -> (Vec<Piece>, Vec<Side>, usize, MeetingShown) {
-    let (mut told, mut at, mut sides) = (Vec::new(), 0, Vec::new());
-    for part in of.stage.parts() {
+) -> (Vec<Piece>, Talking, MeetingShown) {
+    let mut told = Vec::new();
+    let mut shown = Talking::nothing();
+    for part in of.stage.parts().iter().copied() {
         let heading = head(of.stage.named(part), part);
         let is_told = place(body, part).is_some();
         match part {
             MeetingPart::Between if !matches!(of.stage, Stage::Ahead | Stage::Open) => {}
             MeetingPart::Between if !asked.between => told.extend([heading, Piece::Kept { part }]),
-            MeetingPart::Between if between.is_empty() => {
+            MeetingPart::Between if talking.between.is_empty() => {
                 told.extend([heading, Piece::Yet { text: NOTHING_OWED.to_owned() }]);
             }
-            MeetingPart::Between => (at, sides) = (told.len(), between.clone()),
+            MeetingPart::Between => {
+                let Talking { between, caption, others, .. } = talking.clone();
+                shown = Talking { at: told.len(), between, caption, others, ..shown };
+            }
+            MeetingPart::Since if talking.since.is_none() => {}
+            MeetingPart::Since if !asked.since => told.extend([heading, Piece::Kept { part }]),
+            MeetingPart::Since => shown = Talking { at: told.len(), since: talking.since.clone(), ..shown },
             MeetingPart::Notes if is_told && !asked.notes => told.extend([heading, Piece::Kept { part }]),
             MeetingPart::Notes | MeetingPart::Topics | MeetingPart::Decided if is_told => {
                 told.push(heading);
@@ -122,8 +137,8 @@ pub(crate) fn alone(
         }
     }
     let notes = of.notes.clone().filter(|_| asked.notes);
-    let shown = MeetingShown { lead: None, closes: None, earlier: Vec::new(), notes, ..of }.standing_in(&told);
-    (told, sides, at, shown)
+    let meeting = MeetingShown { lead: None, closes: None, earlier: Vec::new(), notes, ..of }.standing_in(&told);
+    (told, shown, meeting)
 }
 
 fn head(name: &str, part: MeetingPart) -> Piece {
@@ -164,12 +179,12 @@ impl Reading<'_> {
         let from = rest.iter().position(|piece| matches!(piece, Piece::Heading { level, .. } if *level <= SECTION));
         let mut body = rest;
         let others = body.split_off(from.unwrap_or(body.len()));
-        for part in of.stage.parts() {
+        for part in of.stage.parts().iter().copied() {
             let mut holds = match part {
                 MeetingPart::Topics => self.topics_written(of),
                 MeetingPart::Notes => self.laid_out(&of.notes),
                 MeetingPart::Decided => decided_there(&of.decisions, self),
-                MeetingPart::Between => continue,
+                MeetingPart::Between | MeetingPart::Since => continue,
             };
             if part == MeetingPart::Decided && holds.is_empty() {
                 holds.push(Piece::Yet { text: NOTHING_DECIDED.to_owned() });
@@ -177,7 +192,7 @@ impl Reading<'_> {
             let is_written_here = match part {
                 MeetingPart::Topics => of.adds.is_some(),
                 MeetingPart::Notes => of.writes.is_some(),
-                MeetingPart::Decided | MeetingPart::Between => false,
+                MeetingPart::Decided | MeetingPart::Between | MeetingPart::Since => false,
             };
             if is_written_here || !holds.is_empty() {
                 body.push(head(of.stage.named(part), part));
@@ -250,7 +265,7 @@ impl Reading<'_> {
 }
 
 pub(crate) fn between_stands(stage: Stage, body: &[Piece]) -> usize {
-    let before: Vec<_> = stage.parts().into_iter().take_while(|part| *part != MeetingPart::Between).collect();
+    let before: Vec<_> = stage.parts().iter().copied().take_while(|part| *part != MeetingPart::Between).collect();
     let is_after = |part: Option<MeetingPart>| part.is_none_or(|part| !before.contains(&part));
     body.iter().position(|piece| opened(piece).is_some_and(is_after)).unwrap_or(body.len())
 }

@@ -14,10 +14,12 @@ export interface Alone {
   shown: MeetingPart[]
 }
 
+const KEPT = ['notes', 'between', 'since'] satisfies MeetingPart[]
+
 export const theMeetingAlone = (token: string, { path, shown }: Alone) =>
   ask<Answers['alone']>(
     'GET',
-    `/api/alone?path=${inAQuery(encodeURIComponent(path))}&notes=${shown.includes('notes')}&between=${shown.includes('between')}`,
+    `/api/alone?path=${inAQuery(encodeURIComponent(path))}${KEPT.map((part) => `&${part}=${shown.includes(part)}`).join('')}`,
     token,
   )
 

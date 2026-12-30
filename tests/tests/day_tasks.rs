@@ -675,7 +675,7 @@ fn ac131e_nothing_a_command_reads_out_names_the_old_program_nor_a_second_id() {
     assert_eq!(day["sections"]["overdue"][0]["id"], json!(format!("task:{}", uuid(1))));
     let review = whole(&["review", "--json"], None, "/overdue/0/task/id");
     assert_eq!((&review["tasks_open"], &review["tasks"]["state"]), (&json!(3), &json!("ok")));
-    whole(&["meet", "n-0000a1", "--prep", "--json"], Some("pinax.prep/3"), "/promises/owe/0/id");
+    whole(&["meet", "n-0000a1", "--prep", "--json"], Some("pinax.prep/4"), "/promises/owe/0/id");
     whole(&["perf", "n-0000b1", "--json"], Some("pinax.perf/2"), "/tasks/owed/0/id");
     let health: Value = serde_json::from_str(&said(&["health", "--no-fetch", "--json"])).expect("JSON");
     assert_eq!((&health["schema"], &health["sources"]["tasks"]["state"]), (&json!("pinax.health/2"), &json!("ok")));

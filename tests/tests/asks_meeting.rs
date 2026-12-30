@@ -8,6 +8,7 @@ use pinax_spec::meeting_open::{
     is_saved, joined, judged, makes, meeting, of_series, of_the_harbour, owed, read_alone, saved_with, sends_the_notes,
     status, takes_back, topics, weekly, with, write,
 };
+use pinax_spec::prepared::SINCE;
 use pinax_spec::sheets::{Sheet, words};
 use pinax_spec::work_changed::{PAT, head};
 use pinax_spec::workload::project;
@@ -136,19 +137,19 @@ fn ac148b_its_parts_stand_in_the_order_of_its_day_and_one_with_nothing_is_not_th
     let sheet = Sheet(app.sheet(&ahead));
     assert_eq!(
         (sheet.names(), sheet.under(DECIDED)),
-        ([TOPICS, BETWEEN, DECIDED].map(str::to_owned).to_vec(), vec!["Go by land".to_owned()])
+        ([TOPICS, SINCE, BETWEEN, DECIDED].map(str::to_owned).to_vec(), vec!["Go by land".to_owned()])
     );
     assert_eq!((lead(&sheet).as_str(), earlier(&sheet).len()), ("", 1), "before its day nothing leads");
     write(&s, AHEAD, "planned", &noted(&with(&["The rota"], &[]), "Written early."));
     let sheet = Sheet(app.sheet(&ahead));
-    assert_eq!(sheet.names(), [TOPICS, BETWEEN, DECIDED, NOTES], "what is written is shown");
+    assert_eq!(sheet.names(), [TOPICS, SINCE, BETWEEN, DECIDED, NOTES], "what is written is shown");
     assert_eq!(sheet.under(NOTES), ["Written early."]);
     write(&s, AHEAD, "planned", EMPTY);
     s.tasks(&json!([]));
     let sheet = Sheet(app.sheet(&ahead));
     assert_eq!(
         (sheet.names(), sheet.under(DECIDED)),
-        ([TOPICS, DECIDED].map(str::to_owned).to_vec(), vec![NOTHING_YET.to_owned()])
+        ([TOPICS, SINCE, DECIDED].map(str::to_owned).to_vec(), vec![NOTHING_YET.to_owned()])
     );
     assert_eq!(
         (sheet.under(TOPICS).len(), &sheet.0["meeting"]["counted"]),
@@ -166,7 +167,7 @@ fn ac148b_its_parts_stand_in_the_order_of_its_day_and_one_with_nothing_is_not_th
         let sheet = Sheet(app.sheet(&write(&s, date, "planned", &told)));
         assert_eq!(lead(&sheet), "Decided last time, 2 December Ostrand waits for The route, and so do we", "{date}");
         assert_eq!(sheet.0["meeting"]["lead"]["path"], last, "{date}");
-        assert_eq!(sheet.names(), [TOPICS, BETWEEN, NOTES, DECIDED], "{date}");
+        assert_eq!(sheet.names(), [TOPICS, SINCE, BETWEEN, NOTES, DECIDED], "{date}");
         assert_eq!(sheet.under(NOTES), ["Pat is tired.", "One", "Two"], "{date}");
     }
     fs::remove_file(s.store().join(path_of_meeting(ONE, "2026-12-05"))).expect("a meeting removed");
@@ -182,7 +183,7 @@ fn ac148b_its_parts_stand_in_the_order_of_its_day_and_one_with_nothing_is_not_th
     write(&s, TODAY, "planned", &with(&["The rota"], &[]));
     s.tasks(&json!([]));
     let sheet = Sheet(app.sheet(&today));
-    assert_eq!(sheet.names(), [TOPICS, NOTES, DECIDED], "notes still to be written have their place");
+    assert_eq!(sheet.names(), [TOPICS, SINCE, NOTES, DECIDED], "notes still to be written have their place");
     assert_eq!(sheet.under(DECIDED), [NOTHING_YET]);
 }
 
@@ -286,8 +287,9 @@ fn ac148c_a_carried_topic_says_since_when_and_between_you_has_the_tasks_pinax_me
 
     let met = path_of_meeting(GROUP, AHEAD);
     s.write(&met, &of_series(GROUP, AHEAD, "planned", EMPTY));
-    let theirs = [side("You owe them", &["Of the harbour 1 day Sent"]), side("They owe you", &[])];
-    assert_eq!(between(&Sheet(app.sheet(&met))), theirs, "its own tag, as pinax meet reads it");
+    let not_of_it = |sheet: Value| between(&Sheet(json!({"talking": sheet["talking"]["others"]})));
+    let theirs = [side("You owe them", &["Pat and Sam: Of the harbour 1 day Sent"]), side("They owe you", &[])];
+    assert_eq!(not_of_it(app.sheet(&met)), theirs, "its own tag, as pinax meet reads it");
     s.write(HARBOUR, &of_the_harbour("1w"));
     s.write(SAM, &fm("Sam Roe", "resource", "active", &["person"], "task_tag: sam\n"));
     s.tasks(&json!([
@@ -296,8 +298,8 @@ fn ac148c_a_carried_topic_says_since_when_and_between_you_has_the_tasks_pinax_me
         owed(3, "By the name of the page", &["they-wait", "sam-roe"], "2026-12-08"),
         owed(4, "Of the harbour", &["they-wait", "harbour"], "2026-12-08"),
     ]));
-    let theirs = side("You owe them", &["Send the notes 1 day Sent", "By the tag Sam has 1 day Sent"]);
-    assert_eq!(between(&Sheet(app.sheet(&met)))[0], theirs, "each person's own tag, else their page's name");
+    let theirs = side("You owe them", &["Pat: Send the notes 1 day Sent", "Sam: By the tag Sam has 1 day Sent"]);
+    assert_eq!(not_of_it(app.sheet(&met))[0], theirs, "each person's own tag, else their page's name");
     s.unreadable_task();
     let sheet = Sheet(app.sheet(&path));
     assert_eq!(sheet.names(), [TOPICS, DECIDED, "Promises"], "what a person wrote there stays");

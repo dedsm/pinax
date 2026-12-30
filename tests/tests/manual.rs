@@ -750,3 +750,37 @@ fn ac212d_a_round_asks_nothing_in_the_middle_and_says_what_is_shown_at_the_end()
     assert!(proposed.contains("you propose") && proposed.contains("asking for a round is that approval"), "{proposed}");
     assert!(proposed.contains("`consolidate.md`"), "{proposed}");
 }
+
+#[test]
+fn ac220l_the_manual_says_how_a_meeting_is_prepared_and_what_is_said_before_anything_is_written() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let rules = read(&s, ".agents/rules/meetings-and-reviews.md");
+    let part = rules.split("\n## ").find(|part| part.starts_with("Prepare a meeting\n"));
+    let part = joined(part.unwrap_or_else(|| panic!("a part on preparing a meeting:\n{rules}")));
+    let steps = [
+        "`pinax meet <ref> --prep`",
+        "Open whole each page it names",
+        "`pinax find`",
+        "at most five topics",
+        "why now",
+        "the page it comes from",
+        "settled already",
+        "`pinax meet <ref> --topic",
+        "those they agree to",
+        "Make no page for the next meeting unless they say when it is",
+    ];
+    let mut rest = part.as_str();
+    for step in steps {
+        rest = rest.split_once(step).unwrap_or_else(|| panic!("{step:?}, in its order: {part}")).1;
+    }
+    for said in [
+        "A meeting the store does not know",
+        "its title and each person who comes",
+        "Nothing of a review, of evidence or of a 1:1 is said for a group's meeting",
+        "a calendar or a chat",
+    ] {
+        assert!(part.contains(said), "{said:?}: {part}");
+    }
+    assert!(joined(&rules).contains("what moved since the last one"), "and what --prep prints: {rules}");
+}

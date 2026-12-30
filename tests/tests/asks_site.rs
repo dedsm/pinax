@@ -526,3 +526,15 @@ fn ac222h_the_agent_s_text_installs_pinax_with_the_lines_of_the_readme() {
     assert_eq!(readme.len(), 2, "the README has one line for each way: {readme:?}");
     assert_eq!(installs(&text_for_an_agent()), readme);
 }
+
+#[test]
+fn ac220m_the_guide_on_a_one_to_one_shows_what_moved_since_the_last_before_the_next() {
+    let guide = page(ONE_TO_ONE);
+    let part = guide.split("\n## ").find(|part| part.starts_with("Before you meet again\n"));
+    let part = part.unwrap_or_else(|| panic!("a part of its own:\n{guide}"));
+    for shown in ["Since you last met", "<Screen of=\"page-meeting-prepared\"", "pinax meet ines-carvalho --prep"] {
+        assert!(part.contains(shown), "{shown:?}: {part}");
+    }
+    let (_, told) = guide.split_once("## Have your agent do it").expect("what to tell the agent");
+    assert!(told.contains("> ") && told.contains("Prepare it"), "{told}");
+}

@@ -11,7 +11,7 @@ use pinax_links::resolved::{Files, Link, To};
 use pinax_meetings::cycles::cycles;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::sensitive::meeting_date;
-use pinax_meetings::state::{Node, meeting_of};
+use pinax_meetings::state::{Node, is_active, is_series, meeting_of};
 use pinax_pages::milestones::scan;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
@@ -19,8 +19,8 @@ use pinax_tasks::people::Tags;
 use pinax_views::change::{Changeable, Is};
 use pinax_views::find::Among;
 use pinax_views::page::{
-    Dated, Dates, Held, MeetingPage, Mention, Met, Performance, Reached, beside, between, fields, is_owed, mentions,
-    next_step, summary, titles, unsaid,
+    Dated, Dates, Held, MeetingPage, Mention, Met, Performance, Reached, Together, beside, between, fields, is_owed,
+    is_prepared, mentions, next_step, summary, titles, unsaid,
 };
 use pinax_views::privacy::Veil;
 use pinax_views::work::{PageKind, Work};
@@ -30,7 +30,7 @@ use pinax_web::shared::sheet::Neighbour;
 
 use crate::cmd::Context;
 use crate::cmd::state::{Ask, briefed};
-use crate::cmd::web::meetings::{between_them, crumbs_of_a_meeting};
+use crate::cmd::web::meetings::{crumbs_of_a_meeting, together};
 use crate::cmd::web::reviews::{Judged, Told, judged};
 use crate::cmd::web::shared::eyes::OnPage;
 use crate::cmd::web::shared::sheet::{Named, TEMPLATES, crumbs, titled};
@@ -44,7 +44,8 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     }
     let is_owed = of.page.is_some_and(is_owed);
     let has_tasks = of.page.is_some_and(|page| of.is_page && Among::Work.holds(page));
-    let may_owe = has_tasks || is_owed || of.is_page && meeting_date(of.path).is_some();
+    let is_regular = of.page.is_some_and(|page| of.is_page && is_series(page) && is_active(page));
+    let may_owe = has_tasks || is_owed || is_regular || of.is_page && meeting_date(of.path).is_some();
     let store = briefed(cx, Ask { no_tasks: !may_owe, no_remote: true, ..Ask::default() });
     if store.locked {
         return None;
@@ -153,12 +154,13 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let around = SheetOf {
         people: sheet.people,
         mentions: sheet.mentions,
-        between: match meeting_of(node, &index) {
-            Some((_, series)) => {
-                let owing = between_them(cx, &store, &index, series, &tags);
-                cx.veil.map_or(owing.clone(), |veil| owing.into_iter().map(|side| veil.between(side)).collect())
+        together: match meeting_of(node, &index) {
+            Some((meeting, series)) => together(cx, &store, &files, series, is_prepared(&meeting, today)),
+            None if is_regular => together(cx, &store, &files, node, true),
+            None => {
+                let (owes, waits) = (tags.owed_tag().is_some(), tags.waiting_tag().is_some());
+                Together { between: between(node, &store.briefing, owes, waits), ..Together::default() }
             }
-            None => between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
         },
         met,
         change: Changeable::of(

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::Write;
 
+use pinax_activity::that_day::Stood;
 use pinax_config::resolved::Resolved;
 use pinax_encryption::refusal::CommandClass;
 use pinax_fs::store::{has_store, store_key};
@@ -8,14 +9,20 @@ use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::store_version;
+use pinax_links::resolved::Files;
 use pinax_meetings::meet::{World, plan, series_named};
 use pinax_meetings::sensitive::set;
 use pinax_meetings::state::Node;
 use pinax_pages::resolve::{RefIndex, store_pages};
+use pinax_tasks::read::{Settings, read_resolved};
 use pinax_tasks::task::TaskRead;
+use pinax_views::changed::Reads;
+use pinax_views::changed::moved::left_out_of;
 use pinax_views::head::{Made, Store, StoreHead};
 use pinax_views::meet::{MeetingList, PrepView, SeriesList};
+use pinax_web::shared::body::parts;
 
+use super::that_day::{of_that_day, stood_on};
 use super::{Context, Ran, apply, json};
 
 #[derive(Debug, clap::Args)]
@@ -29,7 +36,7 @@ pub struct MeetArgs {
     /// when it does not exist).
     #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
     pub topic: Option<String>,
-    /// Read only: last and next, open topics, promises, last decisions.
+    /// Read only: last and next, what moved since the last meeting, open topics, promises, last decisions.
     #[arg(long, group = "meet_read")]
     pub prep: bool,
     /// Read only: the series' meetings, newest first.
@@ -38,7 +45,7 @@ pub struct MeetArgs {
     /// Read only: every series, with where each stands.
     #[arg(long, group = "meet_read")]
     pub series: bool,
-    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/3, pinax.meetings/1).
+    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/4, pinax.meetings/1).
     #[arg(long)]
     pub json: bool,
 }
@@ -70,6 +77,7 @@ fn usage(why: &str) -> Refusal {
 }
 
 struct Read {
+    listed: Vec<RelPath>,
     pages: Vec<Node>,
     config: Resolved,
     tasks: TaskRead,
@@ -79,11 +87,12 @@ struct Read {
 
 impl Read {
     fn of(cx: &Context<'_>, tasks: bool) -> Read {
-        let pages = store_pages(&cx.universe.files(), cx.files);
+        let listed = cx.universe.files();
+        let pages = store_pages(&listed, cx.files);
         let sensitive = set(&pages).into_keys().collect();
         let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
         let tasks = if tasks { cx.task_read() } else { TaskRead::Skipped };
-        Read { pages, config, tasks, sensitive, today: cx.clock.now().date() }
+        Read { listed, pages, config, tasks, sensitive, today: cx.clock.now().date() }
     }
 
     fn world<'a>(&'a self, index: &'a RefIndex<'a>, cx: &'a Context<'_>) -> World<'a> {
@@ -95,6 +104,19 @@ impl Read {
             tasks: &self.tasks,
             today: self.today,
         }
+    }
+
+    fn prepared<'a>(&'a self, world: &World<'a>, series: &'a Node, cx: &Context<'_>) -> PrepView<'a> {
+        let finished = read_resolved(Settings::of(&self.config), false, cx.tasks);
+        let prep = world.prep(series, &finished);
+        let stood = match &prep.since {
+            Some(since) => stood_on(cx, since.on, &since.pages),
+            None => Stood::NotReached,
+        };
+        let files = Files::of(&self.listed);
+        let reads = Reads { files: &files, parts: &parts, today: self.today };
+        let apart = left_out_of(&series.1, &self.pages, world.index);
+        PrepView::of(prep, &|path| of_that_day(cx, &stood, path), &apart, &reads)
     }
 }
 
@@ -132,7 +154,7 @@ pub fn run(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         return Ok(0);
     }
     if args.prep {
-        out.write_all(PrepView { prep: world.prep(series) }.text(read.today).as_bytes())?;
+        out.write_all(read.prepared(&world, series, cx).text(read.today).as_bytes())?;
         return Ok(0);
     }
     let meet = plan(&world, series, args.date.as_deref(), args.topic.as_deref())?;
@@ -190,7 +212,7 @@ fn document(named: &str, prep: bool, cx: &Context<'_>, out: &mut dyn Write) -> R
     };
     let sensitive = |p: &RelPath| read.as_ref().is_some_and(|r| r.sensitive.contains(p));
     let text = if prep {
-        let view = world.as_ref().zip(series).map(|(w, s)| PrepView { prep: w.prep(s) });
+        let view = read.as_ref().zip(world.as_ref()).zip(series).map(|((r, w), s)| r.prepared(w, s, cx));
         json::dumps(&PrepView::document(view.as_ref(), made, head, today, &sensitive))
     } else {
         let view = world.as_ref().zip(series).map(|(w, s)| MeetingList { state: w.state(s) });

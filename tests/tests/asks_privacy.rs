@@ -4,6 +4,8 @@ use pinax_spec::hidden::{
     ROUTE, SAIL, SEA, SERIES, TIDES, TODAY, TOPICS, TRAINING, WEEKLY, files, hides, holds_nothing_private, owes,
     person, store, told_in,
 };
+use pinax_spec::meeting_open::of_series;
+use pinax_spec::prepared::{BLANK, LEADS, SINCE, finished, met, promised, since_of, work};
 use pinax_spec::sheets::{Sheet, words};
 use pinax_spec::workload::project;
 use pinax_spec::{Asking, Sandbox, path_of_meeting, series_page};
@@ -309,7 +311,7 @@ fn ac190e_a_meeting_shown_alone_has_its_own_topics_and_decisions_and_names_the_p
     let sheet = Sheet(answer["page"]["laid"]["sheet"].clone());
     assert_eq!(answer["page"]["title"], "1:1 with Ines Carvalho");
     assert_eq!(sheet.facts(), ["Today", "9 December", "Every week"]);
-    assert_eq!(sheet.names(), [TOPICS, BETWEEN, NOTES, DECIDED]);
+    assert_eq!(sheet.names(), [TOPICS, SINCE, BETWEEN, NOTES, DECIDED]);
     let topics = [
         "The rota",
         "What someone said about a private page",
@@ -365,7 +367,12 @@ fn ac190e_a_meeting_shown_alone_has_its_own_topics_and_decisions_and_names_the_p
 
     for (date, named, facts, says) in [
         (LAST, vec!["What you talked about", NOTES, DECIDED], vec!["Held", "2 December", "Every week"], "Go by sea"),
-        (AHEAD, vec![TOPICS, BETWEEN, NOTES, DECIDED], vec!["Planned", "16 December", "Every week"], "The far pier"),
+        (
+            AHEAD,
+            vec![TOPICS, SINCE, BETWEEN, NOTES, DECIDED],
+            vec!["Planned", "16 December", "Every week"],
+            "The far pier",
+        ),
     ] {
         let answer = alone(&mut app, &path_of_meeting(ONE, date), "&notes=true&between=true");
         let sheet = Sheet(answer["page"]["laid"]["sheet"].clone());
@@ -615,5 +622,92 @@ fn ac190j_the_manual_says_what_the_web_app_hides_and_what_it_cannot() {
     ];
     for said in ["Hide what is private", "Ctrl+Shift+H"].iter().chain(&limits) {
         assert!(manual.contains(said), "the manual of a store does not say {said:?}");
+    }
+}
+
+#[test]
+fn ac220i_what_moved_since_the_last_meeting_is_asked_for_apart_and_nothing_hidden_tells_of_it() {
+    let s = store();
+    let decided = "\n### Go by land with Noor — 2026-12-05\n\n### Read [[n-abc124]] again — 2026-12-04\n";
+    s.write(ROUTE, &(s.read(ROUTE) + decided));
+    s.resolved(&json!([finished("11111111", "Drew Noor a chart", &["i-wait", "ines-carvalho"], "", "2026-12-06")]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let path = path_of_meeting(ONE, TODAY);
+    let told = |answer: &Value| since_of(&Sheet(answer["page"]["laid"]["sheet"].clone()));
+    let whole = Sheet(app.sheet(&path));
+    assert_eq!(
+        since_of(&whole),
+        [
+            "Route planner | Active | Decided 5 December: Go by land with Noor | Decided 4 December: Read Harbour weekly again",
+            "Ines: Drew Noor a chart | 6 December",
+        ]
+    );
+    hides(&mut app, true);
+    for shows in ["", "&notes=true&between=true"] {
+        let answer = alone(&mut app, &path, shows);
+        for word in ["Go by land", "Drew", "\"said\":\"2 December\"", "Someone: ", "Ines: "] {
+            assert!(!answer.to_string().contains(word), "{word:?} is told before it is asked for: {answer}");
+        }
+        assert_eq!(answer["page"]["laid"]["sheet"]["talking"]["since"], Value::Null, "{answer}");
+    }
+    let answer = alone(&mut app, &path, "&since=true");
+    assert_eq!(
+        told(&answer),
+        [
+            "Route planner | Active | Decided 5 December: Go by land with someone | Decided 4 December: Read a private page again",
+            "Ines: Drew someone a chart | 6 December",
+        ]
+    );
+    assert_eq!(answer["page"]["laid"]["sheet"]["talking"]["since"]["day"]["said"], "2 December");
+    assert!(!answer.to_string().contains("Noor") && !answer.to_string().contains("n-abc124"), "{answer}");
+    let (paths, tasks) = (files(&s), ["11111111-1111-4111-8111-111111111111".to_owned()]);
+    let hidden = every_answer(&mut app, &paths, &tasks);
+    holds_nothing_private(&hidden);
+    for word in ["Drew", "Since you last met", "a chart"] {
+        assert_eq!(told_in(&hidden, word), Vec::<&str>::new(), "{word:?} is told while what is private is hidden");
+    }
+}
+
+#[test]
+fn ac220f_ac220i_what_a_meeting_shown_alone_leaves_out_is_what_it_leaves_out_when_nothing_is_hidden() {
+    let s = met("2026-12-09T09:00:00Z");
+    let body = "\nFor [[n-abc123]] and [[n-abc124]].\n\n## Milestones\n\n- [ ] Read [[n-abc126]]\n- [ ] Sail\n";
+    s.write("projects/port.md", &work("The port", "project", "active", "wait", body));
+    s.write(
+        "resources/n-abc126.md",
+        &pinax_spec::review_page("2026-12-20", "active", Some("pat-doe"), "2026-12-05", ""),
+    );
+    s.commit_on("2026-11-26", "store: the work");
+    let decided = "\n## Decisions\n\n### Pay Pat more, from [[2026-12-02-n-abc123]] — 2026-12-05\n\n\
+                   ### As [[n-abc126]] says — 2026-12-05\n\n### By sea, says [[pat-doe]] — 2026-12-05\n";
+    let body = body.replace("[ ]", "[x]") + decided;
+    s.write("projects/port.md", &work("The port", "project", "active", "finish [[n-abc126]]", &body));
+    let mine = ["they-wait", "pat-doe"];
+    s.tasks(&json!([promised("aaaaaaaa", "Do as [[2026-12-02-n-abc123]] settled", &mine, "n-abc124")]));
+    s.resolved(&json!([finished("bbbbbbbb", "Did as [[n-abc123]] settled", &mine, "n-abc124", "2026-12-08")]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let told = |answer: &Value| since_of(&Sheet(answer["page"]["laid"]["sheet"].clone()));
+    let by_sea = "Decided 5 December: By sea, says Pat Doe";
+    let pays = "Decided 5 December: Pay Pat more, from ";
+    for (sid, of_pat, leaves) in [(LEADS, false, &["Pay Pat", "settled", "private page"][..]), (ONE, true, &[])] {
+        let path = path_of_meeting(sid, "2026-12-16");
+        s.write(&path, &of_series(sid, "2026-12-16", "planned", BLANK));
+        hides(&mut app, false);
+        let whole = since_of(&Sheet(app.sheet(&path)));
+        hides(&mut app, true);
+        let answer = alone(&mut app, &path, "&since=true&between=true");
+        let hidden = told(&answer);
+        for lines in [&whole, &hidden] {
+            assert!(lines[0].starts_with("The port | Active | Reached: Sail | Decided"), "{path}: {lines:?}");
+            assert!(lines[0].ends_with(by_sea), "{path}: {lines:?}");
+            assert_eq!(lines[0].contains(pays), of_pat, "{path}: {lines:?}");
+            assert_eq!(lines.len(), if of_pat { 2 } else { 1 }, "{path}: {lines:?}");
+        }
+        for word in ["Read ", "says —", "As ", "finish", "n-abc126"].iter().chain(leaves) {
+            let talking = answer["page"]["laid"]["sheet"]["talking"].to_string();
+            assert!(!talking.contains(word), "{path} tells {word:?}: {talking}");
+        }
     }
 }

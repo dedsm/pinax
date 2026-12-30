@@ -2,6 +2,7 @@ use pinax_spec::person_shown::{
     GROUP, MINE, NESTED, NOW, OF_THE_GROUP, ONE, PAT, REVIEW, ROUTE, SAM, SUMMARY, TAGS, THEIRS, held, known, meeting,
     meets, names_it, of_the_group, owed, person, review, store, talked,
 };
+use pinax_spec::prepared::SINCE;
 use pinax_spec::reading::{
     SHAPES, above, at, bar, blocks, headings, in_order, long_lines, never_says, reads_well, shows_a_block, under,
 };
@@ -246,8 +247,8 @@ fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and
         client.has(above(), json!([["The port", format!("/{PORT}")], ["Pat Doe", format!("/{PAT}")]]));
         client.has(names_of_icon("Meeting"), 1);
         client.has(under("Pat and me"), ["Every week", "Next 16 December", "Changed 8 days ago"]);
-        client.has(bar(), [HELD, "Purpose", "History"]);
-        let all = [HELD, "Purpose", "History", "Mentioned in"];
+        client.has(bar(), [SINCE, BETWEEN, HELD, "Purpose", "History"]);
+        let all = [SINCE, BETWEEN, HELD, "Purpose", "History", "Mentioned in"];
         client.has(headings().called("the one person it is with stands above it already"), all);
         client.has(said("History"), ["6 December began Pat and me"]);
         client.has(items("Mentioned in"), [["Better talks", "It began in our talks."]]);
@@ -329,11 +330,11 @@ fn ac139d_ac139g_a_regular_meeting_s_page_is_drawn_left_and_come_back_to_and_a_s
                 "Four",
                 "1 more",
                 "The crews, together",
-                HELD,
+                SINCE,
             ],
         );
-        client.has(headings().map(|names| first(4, names)), [HELD, "Purpose", "Agreements", "Odds"]);
-        client.has(bar(), [HELD, "Purpose", "Agreements", "Odds"]);
+        client.has(headings().map(|names| first(5, names)), [SINCE, HELD, "Purpose", "Agreements", "Odds"]);
+        client.has(bar(), [SINCE, HELD, "Purpose", "Agreements", "Odds"]);
         client.has(under("Purpose"), ["To hear how it goes."]);
         client.has(said("People"), [format!("Pat Doe {SUMMARY}"), format!("Sam Roe {SUMMARY}")]);
     });
@@ -534,7 +535,7 @@ fn reads(shape: (&'static str, u32)) {
         client.open_as(web.address(), shape.0, (shape.1, 900));
         client.shows(DAY);
         at(client, &web, &format!("resources/{ONE}.md"), HELD);
-        client.has(settles, 0);
+        client.has(settles, 3);
         reads_well(client, "a regular meeting's page", shape);
         holds_eighty(client, "a regular meeting's page");
     });

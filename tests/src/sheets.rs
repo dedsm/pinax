@@ -47,9 +47,15 @@ impl Sheet {
         let mut parts: Vec<Part> = Vec::new();
         let talking = &self.0["talking"];
         for (at, piece) in each(&self.0["body"]).map(Some).chain([None]).enumerate() {
-            if talking["at"].as_u64() == Some(at as u64) && each(&talking["between"]).next().is_some() {
-                let sides = each(&talking["between"]).map(|side| side["name"].as_str().unwrap_or_default().to_owned());
-                parts.push(Part { name: "Between you".to_owned(), holds: sides.collect() });
+            if talking["at"].as_u64() == Some(at as u64) {
+                if talking["since"].is_object() {
+                    parts.push(Part { name: "Since you last met".to_owned(), holds: Vec::new() });
+                }
+                if each(&talking["between"]).next().is_some() {
+                    let named = |side: &Value| side["name"].as_str().unwrap_or_default().to_owned();
+                    let sides = each(&talking["between"]).map(named).collect();
+                    parts.push(Part { name: "Between you".to_owned(), holds: sides });
+                }
             }
             let Some(piece) = piece else { break };
             if is_a_section(piece) {
