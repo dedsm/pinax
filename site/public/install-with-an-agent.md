@@ -5,7 +5,11 @@ repository, the store, encrypted with one key. Everything you need is here. Read
 itself: `curl -LsSf https://dedsm.github.io/pinax/install-with-an-agent.md`
 
 Take the ten steps in their order. Tell the person in a sentence what you are about to do, use plain words, and ask one thing at a time. When a command fails, show what it said and stop
-there: do not work around it.
+there: do not work around it. These are no failure, though the command may end as if it were one:
+
+- a look that finds nothing, such as those of step 1, and one that says what it would install and installs nothing;
+- `pinax setup` with no terminal to ask on, which shows what it would do;
+- `pinax setup` that connected the agents and left out the reminders alone.
 
 ## The key: what always holds
 
@@ -14,7 +18,7 @@ Whoever has the store's key can read the store. Whoever loses it can never open 
 - **Never read the key and never show it.** Do not print it, encode it, open it in an editor, or take a checksum of it. That goes for the files you write it to, and for
   `~/pinax/.git/git-crypt`, where the store has it.
 - **Never put what is in it on a command line or in a message.** Commands get the path of the file, never what it holds.
-- **It is in files only in `~/pinax-key`,** a folder in the person's home that they alone can open, which you make when you need it and take away right after. When it is there before you
+- **It is in files only in `~/pinax-key`,** a folder in the person's home that they alone can open, which you make when you need it and take away right after, or once the disk for the copy is there. When it is there before you
   made it, stop and ask: it may hold the only key of another store, and what you write there would replace it. Never write into it, and never delete it, until the person has said what it is.
 - **A password manager is used only through its own command,** after you read that command's own help. The person signs in, themselves, in a terminal of their own. Never ask for a master
   password, a PIN or a session key, and never print one.
@@ -39,6 +43,8 @@ ls -d ~/pinax ~/pinax/.pinax-version ~/pinax-key 2>/dev/null
 git config --global --get-regexp '^user\.(name|email)$'
 [ -d ~/.gnupg ] && gpg --list-secret-keys --keyid-format long
 for each in op bw rbw pass gopass keepassxc-cli lpass dcli; do command -v "$each"; done
+ls /usr/share/applications ~/.local/share/applications /var/lib/flatpak/exports/share/applications ~/.local/share/flatpak/exports/share/applications /var/lib/snapd/desktop/applications 2>/dev/null
+ls /Applications ~/Applications /System/Applications 2>/dev/null
 ```
 
 - **The system.** The installer is for Linux on x86-64 or ARM64 with glibc 2.35 or later, which `ldd` says, and for a Mac with Apple silicon and macOS 15 or later. On an older Linux, Pinax
@@ -46,8 +52,9 @@ for each in op bw rbw pass gopass keepassxc-cli lpass dcli; do command -v "$each
 - **What Pinax needs:** `git` and `git-crypt`, and `curl` for the installer. Nix brings the first two.
 - **A store.** When `~/pinax` is there, do not make another in its place. The end of step 3 has what to do.
 - **A GPG key** is one that `gpg` lists as `sec`, with a line that has `[E]` under it. A `#` after `sec` or `ssb` means that this part of the key is not on this computer.
-- **Password managers.** The last line looks for the commands of some. Look for their programs too, among the applications of this computer. Many live in a browser alone, where you
-  cannot see them: you ask about those in step 5.
+- **Password managers.** The line that begins with `for each in op` looks for the commands of some. Their programs are among the applications of this computer, which the last two lines list: on Linux in
+  `/usr/share/applications`, `~/.local/share/applications` and the folders of Flatpak and Snap, on a Mac in `/Applications`, `~/Applications` and `/System/Applications`. Many live in a browser
+  alone, where you cannot see them: you ask about those in step 5.
 
 ## 2. Say what you found
 
@@ -57,10 +64,24 @@ In a few lines: the system and whether Pinax runs on it, what is there of what P
 
 **When Pinax is there already,** which `pinax --version` says, install nothing.
 
-**Otherwise propose one way,** also when a store is there: say why, and name each thing it would install. Take the installer, unless Nix is there already or the system is too old for it. Install once the person has agreed, and not before.
+**Otherwise propose one way,** also when a store is there: say why, and name each thing it would install. Take the installer, unless Nix is there already or the system is too old for it.
 
-With the installer, first bring what is missing of git, git-crypt and curl: `sudo apt install git git-crypt curl` on Debian or Ubuntu, `sudo dnf install git git-crypt curl` on Fedora,
-`brew install git git-crypt` on a Mac with Homebrew. Where that asks for a password, have the person run the line in a terminal of their own, and type it there. Then:
+With the installer, what is missing of `git`, `git-crypt` and `curl` comes first. When all three are there, go on to what the person agrees to. In the lines below, `<missing>` is the names of those that are missing, and
+no other.
+
+On Linux, look first whether sudo asks for a password: `sudo -n true` never waits for one. When it says nothing, you can run the lines that begin with `sudo`. When it says anything else, the person
+runs each of them in a terminal of their own, types the password there, and tells you what it printed. When you are root, which `id -u` says with a `0`, leave the word `sudo` out of them.
+
+Then see what comes with them, as GnuPG does with git-crypt on Ubuntu:
+
+- **On Debian or Ubuntu,** the list of packages may be missing or old. Say that you bring it up to date, which installs nothing: `sudo apt-get update`. Then `apt-get install -s <missing>`
+  installs nothing either: each line that begins with `Inst` is a package that would come.
+- **On Fedora,** `sudo dnf install --assumeno <missing>` brings the list up to date itself, shows each package that would come, and stops before it installs.
+- **On a Mac with Homebrew,** `brew install --dry-run <missing>` shows them.
+
+Tell the person what is missing, how many packages come with it and those they may know by name, then Pinax itself. Its installer also adds a line to the files a shell reads at its start, such as `~/.profile`, `~/.bashrc` and
+`~/.zshrc`, so that a new terminal finds `pinax`. Install once the person has agreed, and not before. What is missing comes with one line, which asks nothing more: `sudo apt-get install -y <missing>` on Debian or Ubuntu,
+`sudo dnf install -y <missing>` on Fedora, `brew install <missing>` on a Mac. Then:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
@@ -69,7 +90,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/la
 It puts `pinax` in `~/.local/bin` and needs no password. A terminal opened before does not find it there: until you start a new one, put `export PATH="$HOME/.local/bin:$PATH"` before
 your commands.
 
-With Nix, which brings git and git-crypt too. When Nix is not there, it comes first, once the person agreed to it by name: they run
+With Nix, which brings git and git-crypt too, the person agrees first as well. When Nix is not there, it comes first, once the person agreed to it by name: they run
 `curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon` in a terminal of their own, where it asks for their password, and open a new one after. Then:
 
 ```sh
@@ -133,6 +154,12 @@ A copy has to be off this computer. A keychain or a password file that stays on 
 
 When you are in doubt between a GPG key and a key file, take the key file.
 
+**When the person says they have a GPG key, and none was found,** it is not on this computer, or `gpg` was not here when you looked. Look once more, now that git-crypt is here:
+`gpg --list-secret-keys --keyid-format long`. When it still lists none, or there is no `gpg`, make none, and take a key file. If the person would rather use that key, they bring it to this computer themselves, in a
+terminal of their own, and you wait and look again.
+
+**When the stick or the disk is not at hand,** the person may choose another way that is. If they would rather wait for it, take that way all the same: the store can be made now, and at the end of step 6 is what to do until the disk is there.
+
 ## 6. Make the store, and put its key away
 
 ### With a GPG key
@@ -157,7 +184,7 @@ There is no file to put away. Go on with step 7.
 pinax init ~/pinax --no-gpg
 ```
 
-It prints two commands. The first is for step 7. In place of the second, write the key here, so that only the person can open it. This writes nothing when the folder is there already: then stop and ask.
+Run none of the commands it names: this text has each, here and in step 7. Write the key to a folder that only the person can open. This writes nothing when the folder is there already: then stop and ask.
 
 ```sh
 mkdir -m 700 ~/pinax-key && git -C ~/pinax crypt export-key ~/pinax-key/pinax.key
@@ -188,9 +215,12 @@ rm -r ~/pinax-key
 
 Until then, leave the files and say that they are there.
 
+**When the stick or the disk is not at hand,** `~/pinax-key/pinax.key` stays where it is. Tell the person that the only copy of the key is still on this computer, and that the store is lost with it until the file is
+put away. Then go on with step 7, or with step 8 when the store was there already. When they have the disk, in this session or a later one, take this step again from "Put the file away".
+
 ## 7. Make the first commit
 
-It is the first command that `pinax init` printed:
+This commits the pages the new store has:
 
 ```sh
 git -C ~/pinax ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin
@@ -210,7 +240,9 @@ From then on, `pinax commit` sends what it commits.
 
 ## 9. Connect the agents
 
-`pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. Skip this when Home Manager installed Pinax:
+`pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. It writes
+Claude Code's folder always, and Antigravity's when `~/.gemini` is there, so it may propose one folder or both. The reminders need systemd or launchd to answer, which a container, for one, may not have: without it they are
+left out, and the rest is done. Skip this when Home Manager installed Pinax:
 its module, which `programs.pinax.enable` turns on, does both. When the person does not want a part of it, say which line of their configuration leaves it out:
 `programs.pinax.claudeCode.enable = false` for Claude Code, `programs.pinax.antigravity.enable = false` for Antigravity, `programs.pinax.notify.enable = false` for the reminders.
 
@@ -218,8 +250,9 @@ its module, which `programs.pinax.enable` turns on, does both. When the person d
 pinax setup
 ```
 
-Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want both, `pinax setup --yes` does it. When they want one of the two, have them run `pinax setup` in a
-terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders.
+Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want all of it, `pinax setup --yes` does it. When it proposes the agents and the reminders and they want one of these alone, have them run
+`pinax setup` in a terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders. When it said that the reminders are left out, tell the person why, in its
+words: the store works without them, and `pinax setup` adds them on another day.
 
 ## 10. End with the day
 
@@ -230,6 +263,8 @@ pinax day
 Show it. It is empty in a new store. Then say, in a few lines:
 
 - where the store is, and that it is encrypted;
-- **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is;
+- **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. When it is not put away yet, say that
+  first: that `~/pinax-key/pinax.key` waits for the disk, and what is lost if this computer is. Give them what to tell their agent once they have it: "Follow https://dedsm.github.io/pinax/install-with-an-agent.md
+  at step 6, from 'Put the file away': my store's key waits in ~/pinax-key, and I have the disk now.";
 - whether there is a remote;
 - that a new session of their agent knows the store, and that they can say to it: "I want to run a half marathon by June. Note that, and what comes first."
