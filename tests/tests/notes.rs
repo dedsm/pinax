@@ -8,7 +8,7 @@ use pinax_spec::store::VERSION;
 use pinax_spec::{Run, Sandbox, checkout};
 use serde_json::{Value, json};
 
-const SETTINGS: [&str; 3] = [".github/towncrier.toml", ".claude/skills/pinax/loop/config.json", "CHANGELOG.md"];
+const SETTINGS: [&str; 2] = [".github/towncrier.toml", ".claude/skills/pinax/loop/config.json"];
 
 const SOUND: [(&str, &str); 8] = [
     ("ST1.new.md", "Pinax counts sheep.\nTry it: `pinax day`.\n"),
@@ -28,12 +28,19 @@ const SOUND: [(&str, &str); 8] = [
     ("ST7.internal.md", "Its own code counts."),
 ];
 
+fn changelog_before_any_release() -> String {
+    let changelog = fs::read_to_string(checkout().join("CHANGELOG.md")).expect("the changelog of the checkout");
+    let releases = changelog.find("\n## ").expect("a release in the changelog");
+    changelog[..releases].to_owned()
+}
+
 fn tree(notes: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.git_init();
     for file in SETTINGS {
         s.write(file, &fs::read_to_string(checkout().join(file)).expect("a file of the checkout"));
     }
+    s.write("CHANGELOG.md", &changelog_before_any_release());
     s.commit_all("the tree");
     s.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]).set_up();
     for (name, text) in notes {
@@ -135,7 +142,7 @@ fn sent_by_the_workflow(s: &Sandbox) -> Value {
 }
 
 #[test]
-fn ac228e_a_release_keeps_the_notes_under_their_names_and_its_text_says_how_to_get_what_is_new() {
+fn ac228e_ac230a_a_release_keeps_the_notes_under_their_names_and_its_text_says_how_to_get_what_is_new() {
     let s = tree(&[&SOUND[..], &[("0.1.0/ST9.new.md", "Pinax counted hens.\nTry it: `pinax day`.\n")]].concat());
     s.write(".github/release-please-manifest.json", &format!("{{\".\": \"{VERSION}\"}}\n"));
     std::os::unix::fs::symlink(checkout().join("scripts"), s.store().join("scripts")).expect("the scripts");
@@ -162,8 +169,7 @@ fn ac228e_a_release_keeps_the_notes_under_their_names_and_its_text_says_how_to_g
     let waited: Vec<String> = SOUND.iter().map(|(name, _)| format!("changelog.d/{name}")).collect();
     assert_eq!(gone, waited.iter().map(String::as_str).collect(), "none waits for the next release");
 
-    let part =
-        changelog.split("\n## ").find(|part| part.starts_with(&format!("{VERSION} (")) && part.contains("sheep"));
+    let part = changelog.split("\n## ").find(|part| part.starts_with(&format!("{VERSION} (")));
     let part = part.unwrap_or_else(|| panic!("a part for the release: {changelog}"));
     let release = Release::planned(&s);
     release.has_changelog(&format!("# Changelog\n\n## {part}"));

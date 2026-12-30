@@ -415,7 +415,7 @@ CI is red on the release's branch on the day its changelog is gathered (0.6.0, 2
 - **Size**: XS: one test.
 - **Risk**: low: no product code changes.
 - **Agreed**: follow-up: CI's red run of the release's branch, 2026-12-30
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST228
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/notes.rs` passes, then `scripts/dev check`
