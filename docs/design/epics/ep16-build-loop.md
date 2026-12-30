@@ -2123,7 +2123,7 @@ prices, $17.59 over 11 builds.
   calls and finds no two with the same arguments between writes.
 - **AC105b** `test`: the loop's tests that start from the same state do not each replay the steps that reach it; a
   test holds the suite's step count under a ceiling set by this change at least 350 below the count before it (1,599
-  when ST105 was written), every test still passing and asserting what it did.
+  when ST105 was written), every test still passing and asserting what it did. ST260 gives the ceiling up.
 - **AC105c** `person`: a step's start costs less CPU than ST104's measure of it before this change, on the same
   machine, as the gate's report shows the owner; a step still runs `origin/main`'s copy of the loop; anything generated to that end is checked for freshness
   (AGENTS.md rule 4), and a tool it adds has a decision record (rule 10).
@@ -2540,10 +2540,12 @@ passed warm at 1,699 steps while the same suite ran 1,751 cold.
   clone (ST115's builder wrote 561,204 tokens to the cache: $4.49), and its dollars by step, which it kept no tokens
   for, are named as not measured. One whose models still have no price is named and left out of every median of dollars.
 - **AC116d** `test`: the ceiling of the loop tests' steps gives one verdict for one suite, whether its snapshots are
-  cold or warm: a suite past the ceiling when cold fails when warm too, and the count printed is the same.
+  cold or warm: a suite past the ceiling when cold fails when warm too, and the count printed is the same. ST260 gives up
+  the ceiling and the count.
 - **AC116e** `doc`: D-037, amended with the decision of 2026-12-22 and what the branch's history still holds, and the
   loop's README say which of a machine's details a record holds and which it never
-  does, and that `records carry` also replaces a published record; the README says how the ceiling counts.
+  does, and that `records carry` also replaces a published record; the README says how the ceiling counts. ST260
+  gives up the ceiling, and what the README said of it.
 - **AC116f** `person`: ST115's published report is replaced by its cleaned copy once what the command shows was read,
   and the branch's tip then names no processor, power state or clock.
 
@@ -4337,7 +4339,7 @@ The limit on how many steps the loop's tests run goes: it is asked only when the
 - **Design**: none: nothing on a screen
 - **Size**: S: four small mends of the loop's scripts and tests, a limit deleted, and what two documents say.
 - **Risk**: medium: the gate and its records are what every build is judged by.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST258
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

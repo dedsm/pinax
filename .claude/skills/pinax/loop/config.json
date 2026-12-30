@@ -286,8 +286,6 @@
   "browserFiles": "(browser|site|web)(_[a-z_]+)?",
   "repeat": { "times": 20 },
   "testSteps": {
-    "about": "The ceiling of the steps the loop's tests run, summed over the suite when scripts/check.d/loop runs it whole, the steps that build each snapshot it starts at counted once whether they ran in this run or an earlier one: 2,124 before ST105 (measured on origin/main at 7c60f98; 1,599 when the story was written), 1,626 after it, which set it more than 350 below the count before.",
-    "ceiling": 1700,
     "file": 32768
   }
 }

@@ -757,34 +757,17 @@ export const junitFailures = (dir, since = 0, { lines = 12, checks = [] } = {}) 
     const file = path.join(dir, name)
     if (fs.statSync(file).mtimeMs + 1000 < since) continue
     const check = name.replace(/\.xml$/, '')
-    const found = []
-    let testcase = null
-    let inside = null
-    const parser = sax.parser(true)
-    parser.onopentag = ({ name: tag, attributes }) => {
-      if (tag === 'testcase') testcase = attributes
-      if (tag === 'failure' || tag === 'error') {
-        const where = (testcase && (testcase.file || testcase.classname)) || ''
-        const own = !where || where === check
-        inside = { text: '', message: attributes.message || '', head: own ? '' : `${where}: ${testcase?.name || ''}` }
-        found.push(inside)
-      }
-    }
-    parser.ontext = parser.oncdata = (text) => {
-      if (inside) inside.text += text
-    }
-    parser.onclosetag = (tag) => {
-      if (tag === 'failure' || tag === 'error') inside = null
-      if (tag === 'testcase') testcase = null
-    }
-    try {
-      parser.write(fs.readFileSync(file, 'utf8')).close()
-    } catch {
+    const cases = casesIn(file)
+    if (!cases) {
       out.push({ check, findings: [`its report ${name} could not be read`], more: 0 })
       continue
     }
+    const found = cases.filter((c) => c.failed).map((c) => {
+      const where = c.file || c.classname
+      return { head: !where || where === check ? '' : `${where}: ${c.name}`, text: c.said }
+    })
     if (!found.length) continue
-    const bodies = found.map((f) => ({ head: f.head, body: (f.text.trim() || f.message).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim()) }))
+    const bodies = found.map((f) => ({ head: f.head, body: f.text.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim()) }))
     const loose = bodies.filter((f) => !f.head).flatMap((f) => f.body)
     // Every test that failed is named, however many.
     const tests = bodies
@@ -1001,22 +984,33 @@ export const offText = (briefed, split) => {
   return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
 }
 // Each test case of a JUnit report, its name, class, file (node's reporter gives it), time in seconds and whether it
-// failed: what the gate
-// counts of the loop's tests and the ci step reads of each CI job's tests. None for a report that cannot be read.
-export const junitCases = (file) => {
+// failed: what the gate counts of the loop's tests and the ci step reads of each CI job's tests; and, of one that failed, what
+// it said (`said`) and what it printed (`printed`, which node's reports hold nothing of). Null for a report that cannot be read.
+const casesIn = (file) => {
   const cases = []
+  let into = null
   const parser = sax.parser(true)
   parser.onopentag = ({ name: tag, attributes: a }) => {
-    if ((tag === 'failure' || tag === 'error') && cases.length) cases.at(-1).failed = true
-    if (tag === 'testcase') cases.push({ name: a.name || '', classname: a.classname || '', file: a.file || null, seconds: Number.isFinite(Number(a.time)) ? Number(a.time) : null })
+    const failure = tag === 'failure' || tag === 'error'
+    if (tag === 'testcase') cases.push({ name: a.name || '', classname: a.classname || '', file: a.file || null, seconds: Number.isFinite(Number(a.time)) ? Number(a.time) : null, said: '', printed: '' })
+    if (failure && cases.length) Object.assign(cases.at(-1), { failed: true, message: a.message || '' })
+    into = failure ? 'said' : tag.startsWith('system-') ? 'printed' : null
+  }
+  parser.ontext = parser.oncdata = (text) => {
+    if (into && cases.at(-1)?.failed) cases.at(-1)[into] += text
+  }
+  parser.onclosetag = () => {
+    into = null
   }
   try {
     parser.write(fs.readFileSync(file, 'utf8')).close()
   } catch {
-    return []
+    return null
   }
-  return cases
+  return cases.map(({ message, ...c }) => ({ ...c, said: c.said.trim() || message || '' }))
 }
+// The same, none for a report that cannot be read.
+export const junitCases = (file) => casesIn(file) || []
 
 // A transcript line's request, the one reading of it the report, the tally and `next` share: null unless the line is
 // a request of a real model (a request Claude Code made up itself, model <synthetic>, is none); its key, one request

@@ -21,6 +21,8 @@ It was agreed on 2026-12-30 that the checks take turns, that the turns are share
 4. **Each gate keeps a note in the same folder, `<pid>.json`,** of who it is and which turn it has or that it waits, locked while the gate runs, from which `drive/pulse` names who has a turn. A lock says that a turn is held, not by whom. Another project needs to write none, and is then
    said to be a program of another project; a note that nobody holds is a killed gate's, and says nothing.
 
+As of 2026-12-30 the other project takes no turn: its checks are seen in the machine's load alone. A program that does take one still counts, as above.
+
 `flock` is the tool: it was in use, on Linux and macOS. What is our own is `loop/turns.mjs`, about 90 lines with its comments: the choice among several files and the wait, some 20 of them, and the rest the notes, what `drive/pulse` prints of them, and the locking of one file.
 
 ## Rejected

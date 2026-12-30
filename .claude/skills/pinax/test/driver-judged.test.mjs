@@ -336,14 +336,55 @@ test("AC246b: a script of the driver's is counted as its kind of work however th
   assert.equal(cost.sessions, RUNS.length)
 })
 
-test('AC246b: with no shfmt to read its commands with, the cost of the driver is said not to be known, and the rest is told', () => {
+// The PATH of a shell outside the dev shell: it has nix where `nix` is given, a stand-in whose dev shell has shfmt.
+const outside = (w, { nix } = {}) => {
+  const has = (tool) => (dir) => fs.existsSync(path.join(dir, tool))
+  const dirs = process.env.PATH.split(':')
+  const real = dirs.find(has('shfmt'))
+  assert.ok(real, 'the tests run where shfmt is')
+  // A folder that holds either holds other tools too, so it is seen through links to those.
+  const seen = dirs.filter((d) => has('shfmt')(d) || has('nix')(d)).map((dir, i) => {
+    const at = path.join(w.fake, `seen-${i}`)
+    fs.mkdirSync(at, { recursive: true })
+    for (const n of fs.readdirSync(dir).filter((n) => !['shfmt', 'nix'].includes(n))) fs.symlinkSync(path.join(dir, n), path.join(at, n))
+    return [dir, at]
+  })
+  const links = new Map(seen)
+  w.env.PATH = [path.join(w.fake, 'bin'), ...dirs.map((d) => links.get(d) || d)].join(':')
+  if (!nix) return
+  const shell = path.join(w.fake, 'devshell')
+  fs.mkdirSync(shell, { recursive: true })
+  fs.symlinkSync(path.join(real, 'shfmt'), path.join(shell, 'shfmt'))
+  fs.writeFileSync(path.join(w.fake, 'bin/nix'), `#!/usr/bin/env bash
+echo "$*" >> "$FAKE_DIR/nix-calls"
+[[ $1 == develop ]] || exit 2
+while (($#)) && [[ $1 != -c && $1 != --command ]]; do shift; done
+shift
+PATH="$FAKE_DIR/devshell:$PATH" exec "$@"
+`, { mode: 0o755 })
+}
+
+test('AC246b: with no shfmt to read its commands with, and no dev shell to have it from, the cost of the driver is said not to be known, and the rest is told', () => {
   const w = since('ac246b-unread')
   transcriptAt(w, 'driver.jsonl', morning)
-  w.env.PATH = w.env.PATH.split(':').filter((dir) => !fs.existsSync(path.join(dir, 'shfmt'))).join(':')
+  outside(w)
   const { out, text } = tallied(w)
   assert.match(judged(out).cost.not_known, /shfmt/)
   assert.ok(Array.isArray(judged(out).waits.waiting))
   assert.match(lineOf(text, 'driver', 'cost'), /not known.*shfmt/)
+})
+
+test('AC260b: run outside the dev shell, the tally says what the driver cost all the same, entering that shell once at most', () => {
+  const w = since('ac260b')
+  transcriptAt(w, 'driver.jsonl', morning)
+  outside(w, { nix: true })
+  const { out, text } = tallied(w)
+  assert.equal(judged(out).cost.not_known, undefined)
+  assert.equal(judged(out).cost.dollars, 8)
+  assert.deepEqual(kindsOf(judged(out).cost), { builds: 2, looks: 1, specs: 3, retros: 1, other: 1 })
+  assert.ok(lineOf(text, 'driver', '$8.00'))
+  const calls = path.join(w.fake, 'nix-calls')
+  assert.ok(!fs.existsSync(calls) || fs.readFileSync(calls, 'utf8').trim().split('\n').length === 1, 'a shell takes seconds to enter, and the driver ran hundreds of commands')
 })
 
 test('AC246c: a build whose record is in its worktree and in the folder of the builds is one, and no wait is negative', () => {

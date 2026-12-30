@@ -2,7 +2,7 @@
 // a transcript, and every program it runs, each with its kind, as the driver's figures (driver.mjs) do.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { fault } from './lib.mjs'
+import { fault, top } from './lib.mjs'
 
 // The shell commands that read facts a script could give, by kind.
 const SHELL_READS = new Set([
@@ -33,9 +33,19 @@ export const shellKind = (command) => {
 // tally, which reads every command of every build, looks at a line's first command alone and starts none (shellKind).
 // A line shfmt cannot parse is one the shell refuses, and ran nothing.
 export const shellCommands = (command) => {
-  const parsed = spawnSync('shfmt', ['-ln=zsh', '--to-json'], { input: String(command || ''), encoding: 'utf8', maxBuffer: 1 << 28 })
-  if (parsed.error) fault(`shfmt, which the dev shell has, could not run: ${parsed.error.message}`)
+  const parsed = spawnSync(shfmt(), ['-ln=zsh', '--to-json'], { input: String(command || ''), encoding: 'utf8', maxBuffer: 1 << 28 })
+  if (parsed.error) fault(`shfmt could not run: ${parsed.error.message}`)
   return parsed.status === 0 ? commandsIn(JSON.parse(parsed.stdout)) : []
+}
+// shfmt as PATH has it, else as the dev shell does, which who drives and the retro run outside of. That shell takes seconds to
+// enter, so it is asked once where its own is.
+let formatter = null
+const shfmt = () => {
+  if (formatter) return formatter
+  if (!spawnSync('shfmt', ['--version']).error) return (formatter = 'shfmt')
+  const asked = spawnSync('nix', ['develop', '--quiet', '--option', 'warn-dirty', 'false', top(), '-c', 'bash', '-c', 'command -v shfmt'], { encoding: 'utf8' })
+  if (asked.status !== 0) fault(`shfmt is not on PATH, and the dev shell gave none: ${asked.error?.message || asked.stderr.trim().split('\n').at(-1) || `exit ${asked.status}`}`)
+  return (formatter = asked.stdout.trim().split('\n').at(-1))
 }
 const commandsIn = (tree) => {
   const found = []

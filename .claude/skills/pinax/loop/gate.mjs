@@ -58,7 +58,7 @@ import { keepFailures } from './now-and-then.mjs'
 import { LOOP_CHECK, QUICK, loudIn, noisyIn, powerStateOf, sameConditions } from './records.mjs'
 import { dueBriefs, gapText, glossaryGap } from './review-brief.mjs'
 import { behind, fixBase, reviewRecords, testsFindings } from './review-state.mjs'
-import { casesOf, failedTests } from './test-reports.mjs'
+import { SAID, casesOf, failedTests, keepSaid } from './test-reports.mjs'
 import { takeTurn } from './turns.mjs'
 
 export const gate = async () => {
@@ -70,11 +70,16 @@ export const gate = async () => {
   const spec = isSpec(story)
   const said = spec ? { done_commands: [], story: { size: null } } : readBrief(dir)
   if (!said) refuse(`no brief of ${story}: run brief first`)
+  const from = base(root, cfg)
+  const mine = changeOf(root, cfg, from, story)
+  // Asked first, whatever the tree holds. A refactor may have no test to add, and a story that reshapes the tests alone may
+  // say in its first commit that it is done.
+  if (!spec && (!mine.length || !(said.story.refactor || testsCommitOf(cfg, mine).tests || testsOnly(cfg, mine, said.epic_path)))) {
+    refuse(`the tests of ${story} are not committed yet, so nothing is gated: ${mine.length ? `its first commit, ${mine[0].sha.slice(0, 12)}, holds more than tests` : 'commit them alone, with the Story: trailer'}`)
+  }
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is gated: commit or remove ${changed.join(', ')}`)
   const tip = head(root)
-  const from = base(root, cfg)
-  const mine = changeOf(root, cfg, from, story)
   const why = []
   const before = gatesOf(dir)
   const asked = fetchBase(root, cfg)
@@ -138,7 +143,7 @@ export const gate = async () => {
       const failed = junitFailures(at, 0, { checks })
       why.push(...saidOf(failed), ...(failed.length ? [] : [`${said} exited ${ran.status}`]))
     }
-    return { status: ran.status, failed: failedTests(root, at), ran: failedTests(root, at, 0, { all: true }), cases: casesOf(root, at) }
+    return { status: ran.status, printed: `${ran.stdout}\n${ran.stderr}`, failed: failedTests(root, at), ran: failedTests(root, at, 0, { all: true }), cases: casesOf(root, at) }
   }
   // The tests of the story's own, those the last gate saw fail and those CI's last run of it did.
   const owed = [...new Set([...(before.at(-1)?.failed || []), ...(readJson(path.join(dir, 'ci.json'))?.failed || [])])]
@@ -164,10 +169,13 @@ export const gate = async () => {
   ].sort()
 
   // What failed on this very tree before and passed now fails now and then; what failed now may turn out to.
-  for (const [run, cases] of [['check', casesOf(root, reports, since)], ['tests', part?.cases || []]]) {
+  const checked = casesOf(root, reports, since)
+  for (const [run, cases] of [['check', checked], ['tests', part?.cases || []]]) {
     const passed = (x) => cases.some((c) => !c.failed && c.path === x.path && c.name === x.name)
     keepFailures(root, dir, { tree: treeOf(root, tip), where: 'a gate', run: `${run} ${since}`, failed: cases.filter((c) => c.failed), passed })
   }
+
+  const heard = keepSaid(dir, `gate at ${tip.slice(0, 12)}, ${now()}`, [{ cases: checked }, ...(part ? [part] : [])])
 
   // A story that reshapes the tests alone has no red: its suites passing is its proof.
   const only = !spec && testsOnly(cfg, mine, said.epic_path)
@@ -254,6 +262,7 @@ export const gate = async () => {
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...(asked ? [] : [`  ${cfg.base} was not asked where it is (its remote gave no answer): the push asks it again`]),
     ...why.map((w) => `  - ${w}`),
+    ...(heard ? [`  what each test that failed said and printed: ${path.relative(root, path.join(dir, SAID))}, its last part`] : []),
     ...(only ? ['  the story changes the tests alone: no red, its test lines measured as its code'] : []),
     ...(kept.grown.length ? [`  black-box test files a refactor added lines to, removing none: ${kept.grown.join(', ')}: for the reviewer, each a test of the fix the swap makes`] : []),
     ...(noRed ? [`  a refactor with no red: ${testsCommit?.tests ? 'its tests passed on the code as it was' : 'it has no tests commit'}; it keeps every black-box test and golden it did not add`] : []),

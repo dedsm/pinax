@@ -42,10 +42,10 @@ what the epic reader refuses of a change's epics, which the gate asks of HEAD an
 ## gate.mjs
 the gate, once per commit.
 
-- `gate` 64–277
-- `dependenciesAdded` 363–374
-- `phasesOf` 436–462
-- `lastGated` 483–502
+- `gate` 64–286
+- `dependenciesAdded` 372–383
+- `phasesOf` 445–471
+- `lastGated` 492–511
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -132,64 +132,64 @@ what the build loop's scripts share.
 - `event` 712–717
 - `launch` 721–727
 - `epicsAt` 730–738
-- `junitFailures` 747–796
-- `saidOf` 797–797
-- `measure` 803–823
-- `LEVELS` 827–827
-- `higher` 828–828
-- `riskOf` 829–841
-- `testsCommitOf` 850–880
-- `unprovenOf` 883–883
-- `unprovenWhy` 884–884
-- `correctedWhy` 886–887
-- `namedFor` 891–892
-- `redRecord` 896–909
-- `correctionFile` 912–912
-- `unprovenFixes` 915–925
-- `testsOnly` 931–936
-- `diffRisk` 939–943
-- `riskNow` 950–957
-- `SIZES` 960–960
-- `builderEffort` 964–968
-- `sameModel` 971–975
-- `splitOf` 978–988
-- `offOf` 992–996
-- `splitText` 997–997
-- `offText` 999–1002
-- `junitCases` 1006–1019
-- `requestOfLine` 1025–1029
-- `requestsOf` 1031–1039
-- `priceOf` 1042–1047
-- `KINDS` 1055–1055
-- `kindsAt` 1073–1080
-- `reportToday` 1141–1147
-- `baselineToday` 1179–1186
-- `ciWaitOf` 1193–1205
-- `overlapOf` 1208–1208
-- `sessionFile` 1213–1217
-- `transcriptOf` 1220–1225
-- `projectDir` 1231–1237
-- `sessionId` 1238–1242
-- `options` 1245–1258
-- `treeOf` 1263–1268
-- `recordAt` 1271–1274
-- `recordFile` 1276–1276
-- `gatesOf` 1278–1284
-- `unsquash` 1291–1307
-- `changeOf` 1309–1312
-- `keepCommits` 1315–1324
-- `SEVERITIES` 1328–1328
-- `SEVERE` 1329–1329
-- `TEXT` 1334–1334
-- `OWN_FIELDS` 1336–1336
-- `ownText` 1337–1337
-- `findingsSchema` 1338–1361
-- `readerAgent` 1366–1376
-- `readerTools` 1379–1379
-- `readerAllowed` 1393–1396
-- `READER_RUNS` 1398–1398
-- `readerRuns` 1490–1506
-- `readerEffort` 1511–1511
+- `junitFailures` 747–779
+- `saidOf` 780–780
+- `measure` 786–806
+- `LEVELS` 810–810
+- `higher` 811–811
+- `riskOf` 812–824
+- `testsCommitOf` 833–863
+- `unprovenOf` 866–866
+- `unprovenWhy` 867–867
+- `correctedWhy` 869–870
+- `namedFor` 874–875
+- `redRecord` 879–892
+- `correctionFile` 895–895
+- `unprovenFixes` 898–908
+- `testsOnly` 914–919
+- `diffRisk` 922–926
+- `riskNow` 933–940
+- `SIZES` 943–943
+- `builderEffort` 947–951
+- `sameModel` 954–958
+- `splitOf` 961–971
+- `offOf` 975–979
+- `splitText` 980–980
+- `offText` 982–985
+- `junitCases` 1013–1013
+- `requestOfLine` 1019–1023
+- `requestsOf` 1025–1033
+- `priceOf` 1036–1041
+- `KINDS` 1049–1049
+- `kindsAt` 1067–1074
+- `reportToday` 1135–1141
+- `baselineToday` 1173–1180
+- `ciWaitOf` 1187–1199
+- `overlapOf` 1202–1202
+- `sessionFile` 1207–1211
+- `transcriptOf` 1214–1219
+- `projectDir` 1225–1231
+- `sessionId` 1232–1236
+- `options` 1239–1252
+- `treeOf` 1257–1262
+- `recordAt` 1265–1268
+- `recordFile` 1270–1270
+- `gatesOf` 1272–1278
+- `unsquash` 1285–1301
+- `changeOf` 1303–1306
+- `keepCommits` 1309–1318
+- `SEVERITIES` 1322–1322
+- `SEVERE` 1323–1323
+- `TEXT` 1328–1328
+- `OWN_FIELDS` 1330–1330
+- `ownText` 1331–1331
+- `findingsSchema` 1332–1355
+- `readerAgent` 1360–1370
+- `readerTools` 1373–1373
+- `readerAllowed` 1387–1390
+- `READER_RUNS` 1392–1392
+- `readerRuns` 1484–1500
+- `readerEffort` 1505–1505
 
 ## long-files.mjs
 the files of code that have grown past their limit (the config's `long_files`, D-086), which the tally lists and each retro judges: a proposal to split one, or why it stands whole.
@@ -353,8 +353,8 @@ what a shell command an agent ran is: its kind, whether it only reads and how lo
 
 - `shellKind` 20–29
 - `shellCommands` 35–39
-- `sleepSeconds` 92–105
-- `shellReads` 106–106
+- `sleepSeconds` 102–115
+- `shellReads` 116–116
 
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).
@@ -397,11 +397,13 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `retro` 1435–1447
 
 ## test-reports.mjs
-the tests a run's JUnit reports hold, by path, and whether the gate ran those a CI job saw fail: what the gate, its done check, CI and send each decide by.
+the tests a run's JUnit reports hold, by path, and whether the gate ran those a CI job saw fail: what the gate, its done check, CI and send each decide by; and what those that failed at a gate said, kept in the build's records.
 
 - `failedTests` 25–25
-- `casesOf` 27–35
-- `ranAtGate` 38–47
+- `casesOf` 27–28
+- `SAID` 40–40
+- `keepSaid` 45–54
+- `ranAtGate` 58–67
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents), the loop's own files alone (the config's loopOwn) or both kinds and no other, which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
