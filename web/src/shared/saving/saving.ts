@@ -3,7 +3,7 @@ import type { Answers } from '../../generated'
 import { write } from '../../network'
 import { addressOf } from '../address'
 import type { Follower } from '../opening/offers'
-import { addressNow, isShownAlone, isWriting, openAt, visitsSeen, written } from '../opening/opening'
+import { addressNow, isShownAlone, isWriting, visitsSeen, written } from '../opening/opening'
 import { type Left, focusNear, headingOf, leftBy } from './settling'
 
 const ON_ITS_WAY = 300
@@ -28,6 +28,7 @@ export interface Draft {
   saved: () => void
   met: (theirs: string) => void
   isUnsaved: () => boolean
+  isBoxToCome: () => boolean
 }
 
 interface Shows {
@@ -176,8 +177,9 @@ const isInItsBox = (box: string) => placesShown().some((at) => at.dataset.change
 const isOnItsPage = (draft: Draft, since: number) =>
   addressNow() === addressOf(draft.path) && since === visitsSeen().shuts
 
-const isToComeBack = (draft: Draft, since: number) =>
-  isOnItsPage(draft, since) && openAt(addressOf(draft.path)) !== 'missing'
+const isBoxToCome = (draft: Draft) => visitsSeen().lost !== 'ended' && draft.isBoxToCome()
+
+const isToComeBack = (draft: Draft, since: number) => isOnItsPage(draft, since) && isBoxToCome(draft)
 
 function stays(how: How, since: number, title: string, stopping: Undoable) {
   const { asked, box, draft } = how
@@ -194,6 +196,11 @@ function tellWhatNoBoxTold() {
   if (!beside?.draft || isInItsBox(beside.place) || !isOnItsPage(beside.draft, beside.shuts)) return
   see({ beside: null })
   tellAtTheFoot({}, beside.title, { ...beside, undo: null })
+}
+
+export function tellOnceNoBoxComes() {
+  const { beside } = seen
+  if (beside?.draft && !isBoxToCome(beside.draft)) tellWhatNoBoxTold()
 }
 
 function shut({ asked }: How) {
