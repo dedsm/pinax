@@ -1,0 +1,89 @@
+{
+  "landed": 214,
+  "crossed": [],
+  "proposals": [
+    "P122",
+    "P123",
+    "P124"
+  ],
+  "test_speed": {
+    "proposal": "P122"
+  },
+  "dollars": {
+    "none": "No window has crossed its threshold, and the one with enough builds to judge fell: S medium is at $6.37 over 12 builds against a baseline of $10.63 (-40%, and -31% against its lines). Of the $161.22 the 20 builds cost, the builder took $96.54 (60%). The reviewers took $64.68:\n- general: $19.57, 26 findings of medium or higher;\n- tests: $15.24, 78;\n- closing: $11.06, 5, and it is the only read of the fixes and of the builder's trail;\n- architecture: $8.10, 4;\n- docs: $5.30, 11;\n- design: $2.87, none, with 2 low, over only 3 reads;\n- security: $2.54, 1, over only 3 reads.\n\nWhat buys least is the architecture reviewer's 7 later reads: $3.20 for one medium and two low findings, $0.16 a build. Narrowing them was dropped as P107, and so was sparing some closing reads as P97. The two M high builds cost a median of $26.96, too few to judge; ST224 and ST225 are the only builds whose context filled, five compactions between them."
+  },
+  "minutes": {
+    "proposal": "P122"
+  },
+  "product": {
+    "none": "Nothing measured since the last retro points at a part of the product to replace or drop. D-042 is cited 33 times in 22 files. The most in one file is 5, for the sessions' program, then 3 each for the store's root and for git's setup, so no single outside program stands out.\n\nThe three records amended most (D-043 16 times, D-042 13, D-058 13) were not amended since the last retro. Of the product's records that were, most changed only in wording, when names of people were taken out (ST240). D-077, on releases, changed three times, for that, the Mac trial and the merge titles.\n\nThe release's trial is the costliest thing found near the product: one of its tests is the dearest of the suite that opens no browser (14.6 CPU s), and ST251 added two of about 8 CPU s each. P121, still open, already proposes to make it cheaper."
+  },
+  "long_files": [
+    {
+      "path": ".claude/skills/pinax/loop/lib.mjs",
+      "lines": 1507,
+      "proposal": "P124"
+    }
+  ],
+  "driver": {
+    "cost": {
+      "sessions": 1,
+      "requests": 199,
+      "dollars": 16,
+      "unpriced": 0,
+      "by_kind": {
+        "builds": {
+          "requests": 52,
+          "dollars": 3.98
+        },
+        "looks": {
+          "requests": 32,
+          "dollars": 1.98
+        },
+        "specs": {
+          "requests": 26,
+          "dollars": 2.28
+        },
+        "retros": {
+          "requests": 5,
+          "dollars": 0.38
+        },
+        "main": {
+          "requests": 60,
+          "dollars": 4.63
+        },
+        "other": {
+          "requests": 24,
+          "dollars": 2.76
+        },
+        "agents": {
+          "requests": 0,
+          "dollars": 0
+        }
+      }
+    },
+    "waits": {
+      "started": 11,
+      "median_minutes": 24,
+      "longest_minutes": 271,
+      "waiting": 3,
+      "not_known": 0
+    },
+    "builds": {
+      "builds": 13,
+      "stopped": 0,
+      "still": 0,
+      "longest_minutes": null,
+      "not_known": 0
+    },
+    "spec_rounds": {
+      "read": 5,
+      "rounds": 7,
+      "most": 2,
+      "not_known": 0
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-30T16:52:12.386Z",
+  "run": "run-cc26258ea856a4c4"
+}
