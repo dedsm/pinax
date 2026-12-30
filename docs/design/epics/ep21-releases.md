@@ -247,6 +247,7 @@ Today the text the agent follows sends a person to a terminal for the app, which
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/asks_site.rs tests/tests/site.rs tests/tests/install.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`
+- **Build**: 2026-12-30
 
 ### ST259: A release is rehearsed before its version is made
 
