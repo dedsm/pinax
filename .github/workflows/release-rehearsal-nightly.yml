@@ -1,0 +1,34 @@
+name: release rehearsal, nightly
+
+# Each night, whether a release is rehearsed (release-rehearsal.yml, D-077): it is when what a release holds or is made by has
+# changed since the last rehearsal that passed, and its run says why it is not. A workflow of its own, so that each run of the
+# other is a rehearsal. A run started by GitHub's own token starts no workflow but one asked for by name, as here.
+on:
+  schedule:
+    - cron: '23 2 * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  due:
+    name: whether a release is rehearsed tonight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # All of main's history: what was rehearsed is one of its commits.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+      - id: asked
+        name: what changed since the last that passed
+        run: node .claude/skills/pinax/loop/rehearsed.mjs due
+      - name: a rehearsal of main, asked for
+        if: steps.asked.outputs.due == 'true'
+        run: gh workflow run release-rehearsal.yml --ref main

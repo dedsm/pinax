@@ -271,7 +271,7 @@ Who goes from 0.5.0 to 0.7.0 is told what 0.6.1 held, which was never published.
 - **Design**: none: nothing on a screen
 - **Size**: M: the release's build and trials run without publishing, when a rehearsal is due, a landing that waits for one, a line of the look, the mend of the Ubuntu trials, and one version's notes put back.
 - **Risk**: medium: it is what a person trusts before they release.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST251, ST252
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/install.rs tests/tests/notes.rs tests/tests/health.rs tests/tests/sync.rs .claude/skills/pinax/test` passes, then `scripts/dev check`

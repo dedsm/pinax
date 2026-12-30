@@ -140,7 +140,7 @@ test('ac167a: then each build paused or whose worktree stayed, each open pull re
   assert.match(done.out.split('\n').find((l) => l.includes('#8')), /1 passed/)
   const ci = done.out.split('\n').find((l) => /^main\b/.test(l))
   for (const said of [/failure|failed/, /0123456789ab/, /https:\/\/ci\/1/]) assert.match(ci, said)
-  assert.ok(m.asked('gh').every((l) => l.includes('--branch main')), "main's runs alone")
+  assert.ok(m.asked('gh').every((l) => l.includes('--branch main') || l.includes('--workflow release-rehearsal.yml ')), "main's runs alone, but a release's rehearsals, which a pull request has too")
   assert.ok(m.asked('gh').some((l) => l.includes(`--workflow ${config.ci.workflow} `)), "the workflow the loop's config names")
   const order = ['ST01', 'ST02', '#7', 'main'].map((x) => done.out.split('\n').findIndex((l) => l.includes(x) && (x !== 'main' || /^main\b/.test(l))))
   assert.deepEqual([...order].sort((a, b) => a - b), order, done.out)
@@ -191,7 +191,7 @@ test('ac192f: drive/pulse tells how the last run of each workflow nothing waits 
   assert.match(lineOf(done.out, 'mac package'), /^mac package: last run success at b{12}, begun 4[01] min ago: https:\/\/ci\/5$/)
   assert.match(lineOf(done.out, 'release pull request'), /^release pull request: last run cancelled at c{12}, begun (9|10) min ago: https:\/\/ci\/7$/, 'the last that ended, not the one that runs')
   assert.match(lineOf(done.out, 'main'), /last CI run success at e{12}, .*https:\/\/ci\/8$/)
-  assert.ok(m.asked('gh').every((l) => l.includes('--branch main')), "main's runs alone")
+  assert.ok(m.asked('gh').every((l) => l.includes('--branch main') || l.includes('--workflow release-rehearsal.yml ')), "main's runs alone, but a release's rehearsals, which a pull request has too")
   // Each asks of a workflow this repository has, by its file or its name, as gh takes either.
   const folder = path.join(LOOP, '../../../../.github/workflows')
   const has = fs.readdirSync(folder).flatMap((file) => [file, /^name: (.*)$/m.exec(fs.readFileSync(path.join(folder, file), 'utf8'))[1]])

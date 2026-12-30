@@ -87,7 +87,8 @@ another story's commit, is that run's: `ci` records it (`inherited`) with no ver
 the base's CI passes at a commit that holds this head, for a pull request one past the head it was stacked on
 (`passed_at`), the record still following this head; `land` then finds the branch behind and has GitHub rebase it, its
 checks followed again. `ci` follows, judges and reruns the runs of the one workflow the config's `ci.workflow` names, never
-the Mac package's, which nothing waits for and a commit of the base carries beside CI's.
+the Mac package's, which nothing waits for and a commit of the base carries beside CI's; and, for a pull request that changes how
+a release is made (`release.made`), those of its rehearsal (`release.rehearsal`) with them.
 
 `ci`, run alone, follows GitHub's runs for a story's head, returning within its bound with a run still going reported as still
 running; red reads nextest's JUnit report (`scripts/dev test --junit`), and node's for the loop's own tests, so the
@@ -149,7 +150,7 @@ the file that one leaves in git's folder for the worktree (`pinax-build`).
 (its last request's tokens in its transcript, which `drive/start` names by the session id it gives, against the config's
 `models.window`), its last four steps (`events.jsonl`) and what it changed since it left `origin/main`; then the builds
 paused or whose worktree stayed, the open pull requests with their checks, the last run of the `ci` workflow on `main`, and how
-the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`), `drive/next`'s list, shortened, and last who has each turn of the full checks (a program of
+the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`), which commit a release was last rehearsed at, how that ended (passed, failed, or no machine found) and what of a release changed since (`loop/rehearsed.mjs`, D-077), `drive/next`'s list, shortened, and last who has each turn of the full checks (a program of
 another project is said to be one, unnamed), who waits for one, and the machine's load.
 `drive/watch` ends with the same line of `main`'s, after the report's line and what is due, which it takes from `health`.
 
@@ -383,7 +384,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   going on the older head is left to end, the new head's running apart from it. The push ends
   a run still going, which is no red run and no round. The closing reviewer starts beside the fixes' run and waits for none:
   its brief gives what CI's first run had measured when the fixes replaced it (`ci-first.json`). Only where nothing was fixed
-  does its first read wait for that run's end. At its bound it names what has not answered (exit 0); a reviewer
+  does its first read wait for that run's end, and never for a release's rehearsal beside it. At its bound it names what has not answered (exit 0); a reviewer
   it started goes on, and `send` again takes the round up, starting none twice. Run it in the background. Each head sent is a
   round, kept in `rounds.json` with what caused it.
 - **Ready**: says whether anything but the checks is owed before HEAD may land: its gate passed, every read made, every finding
@@ -405,7 +406,7 @@ rebase, then the gate. It keeps the story's commits
   the same one; a head GitHub's own rebase made of it (one commit, the pushed squash's patch, on a commit `main` holds),
   which no record of the loop's may have seen, is replaced as that head is, and any other head on the branch refuses
   the lease.
-- **CI**: one look at the pull request's checks, every run GitHub made for its head, each time `send` asks; run alone it
+- **CI**: one look at the pull request's checks, CI's run for its head and the rehearsal of a release where the change has one, each time `send` asks; run alone it
   follows them for `ci.timeout` at most. A job that ended before a step of ours ran is rerun once, and the second time `send` ends and says so (`ci`, below). A run read as red is
   looked at again by the next `send`, since a person may have asked for it again. A test that failed and then passed on the same code, here or in a gate,
   is kept (`now-and-then.json`) for the report, the tally and the retro; nothing runs it again by itself. A red run whose failing jobs failed the
@@ -520,7 +521,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
   paths; `release`: what a release holds, which decides a story's title and whether `scripts/check.d/notes` asks for a
-  note (D-077); `loopText`: those of them no loop test reads (the loop's epic; a test holds it), so a change that touches no
+  note, what makes one (`made`: a pull request that changes any of it has a rehearsal, whose workflow takes its paths from here, and `ci` follows it beside CI's run, so the story lands
+  only once both passed on its head; its time is none of CI's) and the workflow that rehearses one (D-077); `loopText`: those of them no loop test reads (the loop's epic; a test holds it), so a change that touches no
   other loop path runs none of the loop's tests; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
   records, the architecture notes, the web app's pictures and guide; never the README, which black-box tests read), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
@@ -919,7 +921,7 @@ A change's checks scale with what it touches. `scripts/dev check` asks `loop/tou
 with `--since`, as CI asks). Three classes run no Rust phase: a change of documents alone (the config's `documents`) runs
 only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck, commits, icon), and a change of the
 loop's own files alone (the config's `loopOwn`, the proposals list among them, so a spec change that records a retro's
-decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, the
+decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, rehearsal, the
 loop's tests, which run only when the change touches a loop path but its epic), and a change of both kinds and no other file those
 of either header, the loop's tests by the same rule; each builds archcheck alone for its own, leaves out
 formatting, clippy, the build, the tests, the doctests and every other conformance check, and says which and why. The

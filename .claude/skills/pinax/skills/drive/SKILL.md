@@ -167,8 +167,8 @@ again is left alone.
 
 `drive/pulse` prints each build with a session (its state, how long it has run, how full its context is, its last steps
 and how long ago each was, whether a review runs, what it changed), each build paused or whose worktree stayed, each open pull request with its
-checks, `main`'s last CI run, how the last run on `main` ended of each workflow nothing waits for, what
-`drive/next` lists, shortened, and last who has each turn, who waits for one, and the machine's load.
+checks, `main`'s last CI run, how the last run on `main` ended of each workflow nothing waits for, which commit a release
+was last rehearsed at, how that ended and what of a release changed since, what `drive/next` lists, shortened, and last who has each turn, who waits for one, and the machine's load.
 
 ### Pausing a build
 
@@ -306,9 +306,20 @@ red run on `main` is fixed before anything else starts.
 ## Pinax's own: releases
 
 The next release is a pull request that stands open (`chore(main): release …`, D-077), renewed at each merge. Merging it is
-the release, and it is merged on a person's word alone. Tell them once that it is ready and what it holds, and do not bring it up again
+the release, and it is merged on a person's word alone. Tell them once that it is ready, what it holds and whether that was rehearsed, and do not bring it up again
 once they have said that they will see to it. A red check on it is mended all the same, unasked but for the build of its story, since it would
 stop them.
+
+A rehearsal builds what a release would and tries it on each system, with nothing published. `drive/pulse` says which commit was last
+rehearsed, how that ended and what changed since. Before you say that a release is ready:
+
+- it passed and nothing changed since: say that what it holds was rehearsed, and at which commit;
+- something changed since, there was none, or no machine was found for the last: start one first,
+  `gh workflow run release-rehearsal.yml --ref main`, and tell them once it ended (about half an hour; builds go on meanwhile);
+- it failed: say so and why, and mend it through a story, as a red job of `main`'s; the release waits for it.
+
+It runs by itself each night when something changed, and on a pull request that changes how a release is made, whose story `send` lands
+once it passed.
 
 How what landed reaches a person, which is told with it:
 

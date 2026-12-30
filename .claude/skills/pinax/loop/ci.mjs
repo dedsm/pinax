@@ -15,6 +15,7 @@ import {
   junitCases,
   landedAs,
   landing,
+  matches,
   now,
   readJson,
   recordsOf,
@@ -49,6 +50,10 @@ import { casesOf, failedTests } from './test-reports.mjs'
 // no answer until ci.appear seconds have passed since. A failed job's tests are read as soon as it ends, from the reports
 // it uploaded, while its run goes on. CI's first run of the change, once it ended, is kept past every later one
 // (CI_FIRST): the time the change adds is read from it.
+//
+// A pull request that changes how a release is made (the config's release.made) has a rehearsal of one beside CI (D-077): its
+// run on the head followed is judged with CI's, one of another head never, and the change passes only with it. Its time is
+// none of CI's: nothing of it is measured, and its programs are not downloaded.
 //
 // `older`, given by send before it pushes over the head the pull request holds, looks at that head's runs, whatever HEAD
 // is: nothing is rerun there, and what its first run measured so far is kept, since the push ends it (D-069).
@@ -110,8 +115,8 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
   }
   // CI's runs alone (ci.workflow), asked of GitHub so: a commit of the base also carries the Mac package's, which
   // nothing waits for and none reruns, more of them each hour it stays the tip.
-  const list = (commit = checked) => {
-    const done = gh(['run', 'list', '--commit', commit, '--workflow', cfg.ci.workflow, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
+  const list = (commit = checked, workflow = cfg.ci.workflow) => {
+    const done = gh(['run', 'list', '--commit', commit, '--workflow', workflow, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
@@ -158,11 +163,15 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     return true
   }
   const appear = (since ?? started) + (cfg.ci.appear || 180) * 1000
-  let runs = list()
-  while (runs.length < (cfg.ci.runs || 1) && Date.now() < appear && wait(appear)) runs = list()
-  if (!runs.length && since !== null && Date.now() < appear) return { status: 0, data: null, text: '', story }
-  if (!runs.length) fault(`no CI run appeared for ${checked.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number})` : ''} within ${Math.round((Date.now() - (since ?? started)) / 1000)} s`)
-  while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
+  const rehearsed = Boolean(viaPr) && changesRelease(root, cfg, checked)
+  const both = () => [...list(), ...(rehearsed ? list(checked, cfg.release.rehearsal).map((r) => ({ ...r, rehearsal: true })) : [])]
+  let runs = both()
+  // What has no run yet, by its name: CI, or the rehearsal the change is to have. An older head's is not waited for.
+  const missing = () => (!runs.some((r) => !r.rehearsal) ? 'CI run' : rehearsed && !older && !runs.some((r) => r.rehearsal) ? 'rehearsal of a release' : null)
+  while ((missing() || runs.filter((r) => !r.rehearsal).length < (cfg.ci.runs || 1)) && Date.now() < appear && wait(appear)) runs = both()
+  if (missing() && since !== null && Date.now() < appear) return { status: 0, data: null, text: '', story }
+  if (missing()) fault(`no ${missing()} appeared for ${checked.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number})` : ''} within ${Math.round((Date.now() - (since ?? started)) / 1000)} s`)
+  while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = both()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
     const badly = (jobs || []).filter((j) => j.status === 'completed' && !GREEN.has(j.conclusion))
@@ -172,12 +181,13 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     const sums = (j) => (cfg.ci.sums || []).includes(j.name)
     const told = (j) => badly.some((o) => !sums(o) && o.name.split(',')[0] === j.name.split(',')[0] && (never.includes(o) || o.conclusion !== 'cancelled'))
     const spared = badly.filter((j) => never.includes(j) || (sums(j) && told(j)))
-    const artifacts = r.status === 'completed' || (older && jobs?.some((j) => j.status === 'completed')) ? artifactsOf(r.databaseId, r.attempt, r.status === 'completed') : null
+    const artifacts = r.rehearsal ? null : r.status === 'completed' || (older && jobs?.some((j) => j.status === 'completed')) ? artifactsOf(r.databaseId, r.attempt, r.status === 'completed') : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
-      const bad = badly.includes(j) && j.conclusion !== 'cancelled' && !spared.includes(j)
-      const reports = artifacts || (bad ? artifactOf(r.databaseId, r.attempt, j.name) : null)
+      // A trial of a rehearsal's cut at its time limit ends cancelled, and failed.
+      const bad = badly.includes(j) && (r.rehearsal || j.conclusion !== 'cancelled') && !spared.includes(j)
+      const reports = artifacts || (bad && !r.rehearsal ? artifactOf(r.databaseId, r.attempt, j.name) : null)
       const { tests, machine, compiled } = jobTestsOf(reports, j.name)
       return {
         name: j.name,
@@ -289,10 +299,11 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
   for (const j of runs.flatMap((r) => r.jobs)) delete j.cases
   writeJson(path.join(dir, 'ci.json'), record)
   const first = readJson(path.join(dir, CI_FIRST))
+  const own = runs.filter((r) => !r.rehearsal)
   const measured = (rs) => rs.some((r) => r.jobs.some((j) => j.tests?.length))
-  const better = !first || (older && first.head === checked) || (first.ended !== false && !measured(first.runs) && measured(runs))
-  const ended = !running.length && !starved.length
-  if ((ended || older) && better) writeJson(path.join(dir, CI_FIRST), { head: checked, ended, runs, at: now() })
+  const better = !first || (older && first.head === checked) || (first.ended !== false && !measured(first.runs) && measured(own))
+  const ended = own.every((r) => r.status === 'completed' && !r.starved)
+  if ((ended || older) && better) writeJson(path.join(dir, CI_FIRST), { head: checked, ended, runs: own, at: now() })
   const verdict =
     ok === true ? `passed${passedAt ? ` at ${passedAt.slice(0, 12)}, the base's head, past ${inherited.by}'s red at ${inherited.head.slice(0, 12)}` : ''}` : ok === false ? 'failed' : open
   const text = [
@@ -303,6 +314,12 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
+}
+
+// Whether the change a pull request's head holds, one commit on its base, changes how a release is made.
+const changesRelease = (root, cfg, sha) => {
+  const files = git(['diff', '--no-renames', '--name-only', '-z', `${sha}^1`, sha], { cwd: root })
+  return files.split('\0').some((f) => f && matches(cfg.release?.made || [], f))
 }
 
 // The tests that failed in CI, kept against the same job's later pass at the same head, asked for again by hand (or, for one
@@ -396,7 +413,7 @@ const cacheOf = (cfg, j) => {
 // config's ci.setUp) are none of ours.
 const NO_RUNNER = 'not run: no runner'
 const NEVER = [NO_RUNNER, 'not run: ended before its first step']
-const neverRan = (cfg, j) =>
+export const neverRan = (cfg, j) =>
   j.status === 'completed' && !GREEN.has(j.conclusion) && !(j.steps || []).some((s) => !new RegExp(cfg.ci.setUp).test(s.name) && ['in_progress', 'completed'].includes(s.status) && s.conclusion !== 'skipped')
 const jobState = (cfg, j) =>
   neverRan(cfg, j) ? NEVER[(j.steps || []).length ? 1 : 0] : j.status === 'completed' ? `done ${j.conclusion || ''}`.trim() : j.status === 'in_progress' ? 'running' : 'queued'

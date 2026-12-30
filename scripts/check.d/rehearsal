@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# check.d: reads the loop's own files
+# The rehearsal of a release (.github/workflows/release-rehearsal.yml, D-077) is written from the release's own workflow, which
+# cargo-dist writes: the jobs that build and try, each step as it is there, with nothing published whatever started it, with leave to read alone, and started by a pull
+# request that changes what makes a release (the loop config's release.made) or by hand. One out of step fails; write it again
+# with: scripts/dev conform rehearsal --write. A job of the release's that this does not know is refused, never passed over.
+# Usage: scripts/check.d/rehearsal [--write] [<root>]   (<root> is the tree that is read and written, this one by default). Run by
+# `scripts/dev check`.
+set -euo pipefail
+
+write=
+if [[ ${1-} == --write ]]; then write=1; shift; fi
+cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
+rehearsal=.github/workflows/release-rehearsal.yml
+written=$(mktemp)
+trap 'rm -f "$written"' EXIT
+node - > "$written" <<'NODE'
+const fs = require('node:fs')
+const RELEASE = '.github/workflows/release.yml'
+const REHEARSED = ['plan', 'build-local-artifacts', 'build-global-artifacts', 'custom-release-trial']
+const PUBLISHES = ['custom-release-notes', 'host', 'announce']
+const stop = (why) => {
+  console.error(`rehearsal: ${why}: say in scripts/check.d/rehearsal what a rehearsal does of it`)
+  process.exit(1)
+}
+const text = fs.readFileSync(RELEASE, 'utf8')
+const jobs = text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length).split(/^(?=  [\w-]+:\n)/m)
+const nameOf = (job) => /^  ([\w-]+):\n/.exec(job)?.[1]
+const known = jobs.filter(nameOf)
+for (const name of [...REHEARSED, ...PUBLISHES]) if (!known.some((job) => nameOf(job) === name)) stop(`${RELEASE} has no job ${name}`)
+for (const job of known) if (![...REHEARSED, ...PUBLISHES].includes(nameOf(job))) stop(`${RELEASE} has a job ${nameOf(job)}`)
+let kept = known.filter((job) => REHEARSED.includes(nameOf(job))).map((job) => `${job.replace(/^  #.*\n/gm, '').trimEnd()}\n`).join('\n')
+// What a tag's run does where cargo-dist's own run of a pull request would not: here nothing is ever published, and all of it is built.
+const instead = [
+  ['!github.event.pull_request', 'false'],
+  ["(needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload')", 'true'],
+  ['    secrets: inherit\n', ''],
+]
+for (const [said, here] of instead) {
+  if (!kept.includes(said)) stop(`${RELEASE} no longer says ${said.trim()}`)
+  kept = kept.replaceAll(said, here)
+}
+const { made } = JSON.parse(fs.readFileSync('.claude/skills/pinax/loop/config.json', 'utf8')).release
+process.stdout.write(`# Written by scripts/check.d/rehearsal --write from release.yml, and never edited.
+#
+# What a release would build, built and tried on each system as a release is (D-077), with nothing published: no tag, no release
+# and no draft, and no leave to make one. It is started by a pull request that changes how a release is made, whose landing the
+# build loop holds until it passed, each night when release-rehearsal-nightly.yml finds it due, and by hand:
+#   gh workflow run release-rehearsal.yml --ref main
+name: release rehearsal
+
+on:
+  pull_request:
+    paths:
+${made.map((path) => `      - ${JSON.stringify(path)}`).join('\n')}
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request's newer head ends the rehearsal of the one before; one of main goes on to its end.
+concurrency:
+  group: release-rehearsal-\${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+${kept}`)
+NODE
+if cmp -s "$written" "$rehearsal"; then exit 0; fi
+if [[ $write ]]; then
+    cat "$written" > "$rehearsal"
+    echo "wrote $rehearsal"
+else
+    echo "rehearsal: $rehearsal is not what .github/workflows/release.yml gives; write it again with: scripts/dev conform rehearsal --write" >&2
+    exit 1
+fi
