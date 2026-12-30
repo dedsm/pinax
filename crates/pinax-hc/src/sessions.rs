@@ -17,6 +17,7 @@ use crate::frame::{self, Frame, Kind, REQUESTS};
 const GENERATION: u32 = 1;
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
 const LISTS_WITHIN: Duration = Duration::from_secs(5);
+const READY_WITHIN: Duration = Duration::from_secs(30);
 
 const HELLO: u32 = 0;
 const ASKED: u32 = 1;
@@ -92,6 +93,18 @@ struct Attached {
 #[derive(Deserialize)]
 struct Screen {
     text: String,
+}
+
+#[derive(Deserialize)]
+struct Waited {
+    ended: bool,
+    reason: String,
+}
+
+impl Waited {
+    fn takes_a_line(self) -> Result<bool, Fault> {
+        if self.reason == "exit" { Err(Fault::Finished) } else { Ok(self.ended) }
+    }
 }
 
 #[derive(Deserialize)]
@@ -454,6 +467,15 @@ impl Sessions for Hc {
         unless_gone(self.ask("terminal.rm", &json!({"terminal": address}))).map_err(|fault| self.named(fault))
     }
 
+    // D-042
+    fn is_ready(&self, address: &str) -> Result<bool, String> {
+        let asked = json!({"terminal": address, "timeout": READY_WITHIN.as_secs()});
+        let waited = self
+            .found()
+            .and_then(|hc| self.ask_by::<Waited>(hc.timeout(READY_WITHIN + ANSWERS_WITHIN), "terminal.wait", &asked));
+        waited.and_then(Waited::takes_a_line).map_err(|fault| self.not_told(fault))
+    }
+
     // D-071
     fn tell(&self, address: &str, text: &str) -> Result<(), String> {
         let asked = json!({"terminal": address, "text": text});
@@ -606,6 +628,16 @@ mod tests {
         assert_eq!(told("finished"), "`hc` refused (the session has ended).");
         assert_eq!(told("other"), "`hc` refused (t5: no).");
         assert!(unless_gone(fault("not_found")).is_ok() && unless_gone(fault("live")).is_err());
+    }
+
+    #[test]
+    fn one_waited_for_takes_a_line_once_it_said_what_it_does_and_not_when_it_ended_or_never_said() {
+        let waited = |ended: bool, reason: &str| {
+            let waited: Waited = serde_json::from_value(json!({"ended": ended, "reason": reason})).expect("an answer");
+            waited.takes_a_line().map_err(|fault| hc("hc").not_told(fault))
+        };
+        assert_eq!((waited(true, "status"), waited(false, "timeout")), (Ok(true), Ok(false)));
+        assert_eq!(waited(true, "exit"), Err("`hc` refused (the session has ended).".to_owned()));
     }
 
     #[test]

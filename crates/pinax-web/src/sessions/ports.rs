@@ -42,6 +42,8 @@ pub trait Sessions: Send + Sync {
 
     fn remove(&self, address: &str) -> Result<(), String>;
 
+    fn is_ready(&self, address: &str) -> Result<bool, String>;
+
     fn tell(&self, address: &str, text: &str) -> Result<(), String>;
 
     fn label(&self, address: &str, label: Label<'_>) -> Result<(), String>;
@@ -73,6 +75,7 @@ pub struct HeldSessions {
     pub said: std::sync::Arc<std::sync::Mutex<Vec<Said>>>,
     pub told: std::sync::Mutex<Vec<String>>,
     pub missing: Option<String>,
+    pub readiness: std::sync::Mutex<Vec<Result<bool, String>>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -119,6 +122,10 @@ impl Sessions for HeldSessions {
     fn remove(&self, address: &str) -> Result<(), String> {
         self.held.lock().expect("one thread").retain(|held| held.address != address);
         Ok(())
+    }
+
+    fn is_ready(&self, _: &str) -> Result<bool, String> {
+        self.readiness.lock().expect("one thread").pop().expect("it is waited for no more than this")
     }
 
     fn tell(&self, address: &str, text: &str) -> Result<(), String> {

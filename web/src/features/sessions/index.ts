@@ -4,6 +4,7 @@ import { followSessions, forgetSessions, forgetTitles, leavePage, readTitles } f
 export {
   NotStarted,
   PageSessions,
+  PrepareButton,
   SessionBeside,
   SessionsLost,
   SessionsMenu,

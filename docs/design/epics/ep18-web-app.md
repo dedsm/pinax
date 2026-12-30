@@ -1029,7 +1029,7 @@ D-085 has the choices.
 - **Size**: S: one button that starts or opens a session as two others do, and one message sent the way another is.
 - **Risk**: medium: it types into a program of the person's that acts on their store, so that it is sent once, and never into a question the program asks, is what matters.
 - **Agreed**: 2026-12-29, D-088
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST220
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_meeting.rs tests/tests/web_privacy.rs tests/tests/site.rs` passes, then `scripts/dev check`

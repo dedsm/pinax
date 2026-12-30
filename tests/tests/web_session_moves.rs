@@ -1,9 +1,9 @@
 use pinax_spec::reading::{SHAPES, never_says, shuts_the_menu};
 use pinax_spec::session_beside::{
     AT_THE_TITLE_S_RIGHT, BUY, CLAUDE, CLOSE, END, HARBOUR, IN_THE_SESSION, KEEP, NOW, PLANNER, ROPE, SESSIONS, SHOW,
-    START, STARTED_FROM, YOUR_DAY, address_of, bare, does_not_start, ends, hc_has, heard, hide, is_as_wide, is_said_to,
-    listed, machine, more_has, names, opened_at, opens, page, picks_another, reads_well, roped, sent, start, store,
-    stored, tabs_to, typed, with, works_on,
+    START, STARTED_FROM, UNDER_THE_BAR, YOUR_DAY, address_of, bare, does_not_start, ends, hc_has, heard, hide,
+    is_as_wide, is_said_to, listed, machine, more_has, names, opened_at, opens, page, picks_another, reads_well, roped,
+    says_under_the_bar, sent, start, store, stored, tabs_to, typed, with, works_on,
 };
 use pinax_spec::waiting::{field, named, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
@@ -16,19 +16,6 @@ const MOVE: &str = "Work on this page";
 const UNREADABLE: &str = "Working on a page that cannot be read";
 
 const NOW_ON_PAT: &str = "I am now on resources/pat.md: \"this page\" means that one from here on.";
-
-const UNDER_THE_BAR: &str = "(says) => {
-    const session = document.querySelector('[aria-label=\"Agent sessions\"]');
-    const is = (text) => (says instanceof RegExp ? says.test(text) : text === says);
-    const said = [...session.querySelectorAll('p')].find((at) => is(at.textContent.trim()));
-    const named = (at) => at.ariaLabel ?? document.getElementById(at.getAttribute('aria-labelledby'))?.textContent;
-    const cross = [...session.querySelectorAll('button')].find((at) => ['Hide the session', 'Close the session'].includes(named(at)));
-    if (!said) return false;
-    const [red, green, blue] = getComputedStyle(said).color.match(/[\\d.]+/g).map(Number);
-    const top = said.getBoundingClientRect().top;
-    const [bar, screen] = [cross, session.querySelector('.xterm')].map((at) => at.getBoundingClientRect());
-    return top >= bar.bottom && top < screen.top && red > green + 60 && red > blue + 60;
-}";
 
 #[track_caller]
 fn never_offers(client: &mut Client, words: &str) {
@@ -50,11 +37,6 @@ fn no_longer_offers_a_move(client: &mut Client) {
     client.waits_for(IN_THE_SESSION, &format!("without {MOVE:?}"), |said| {
         said.as_str().is_some_and(|said| !said.contains(MOVE))
     });
-}
-
-#[track_caller]
-fn says_under_the_bar(client: &mut Client, says: &str) {
-    client.until(&format!("({UNDER_THE_BAR})({says:?})"));
 }
 
 #[test]

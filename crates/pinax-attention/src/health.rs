@@ -63,6 +63,15 @@ pub fn started_from(page: &str) -> Option<String> {
     })
 }
 
+pub fn prepares(series: &str) -> Option<String> {
+    is_told_as_it_is(series).then(|| {
+        format!(
+            "Prepare me for this meeting: run pinax meet {series} --prep and follow \"Prepare a meeting\" in \
+             .agents/rules/meetings-and-reviews.md."
+        )
+    })
+}
+
 pub fn now_on_task(id: &PermanentId) -> String {
     let task = reference(id.as_str());
     format!("I am now on {task}: \"this task\" means that one from here on. pinax task show {task} reads it.")

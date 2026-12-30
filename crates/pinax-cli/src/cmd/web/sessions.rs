@@ -1,15 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use pinax_attention::health::{now_on, now_on_task};
+use pinax_attention::health::{now_on, now_on_task, prepares};
 use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
 use pinax_fs::store::has_store;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::sensitive::{Outward, outward};
+use pinax_meetings::state::{is_series, meeting_of};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::stem;
+use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::task::reference;
 use pinax_views::page::named;
 use pinax_web::sessions::{Agent, Asks, On, StoreSessions, Titles};
@@ -30,7 +32,22 @@ pub fn asks(served: Served<'_>, sessions: StoreSessions) -> Asks<'_> {
             On::Page(page) => there(cx, page).then(|| now_on(page)).flatten(),
             On::Task(id) => known(cx, id).map(|_| now_on_task(id)),
         }),
+        prepares: Box::new(|page| prepares(&regular_meeting(cx, page)?)),
     }
+}
+
+fn regular_meeting(cx: &Context<'_>, page: &str) -> Option<String> {
+    let read = |cx: &Context<'_>| {
+        if shut_store(cx).is_some() {
+            return None;
+        }
+        let pages = store_pages(&cx.universe.files(), cx.files);
+        let node = pages.iter().find(|(path, _)| path.as_str() == page)?;
+        let index = RefIndex::of(&pages);
+        let series = if is_series(&node.1) { node } else { meeting_of(node, &index)?.1 };
+        Some(stem(series.0.as_str()).to_owned())
+    };
+    read_unless_unlocking(cx, |_| None, read)
 }
 
 fn there(cx: &Context<'_>, page: &str) -> bool {

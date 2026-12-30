@@ -135,6 +135,11 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   change its title many times a second.
 - Since 0.1.23 a server that hc starts by itself has the login environment and not its caller's, so a session is given
   every variable Pinax means it to have.
+- `terminal.send` types into a program that never said what it does once its output rests, which may be before it reads a line, or while it
+  asks something it did not report. `terminal.wait` answers when the program first reports that it does not work (`idle`, or `blocked`
+  when it asks), or that it ended, or that the time given ran out. Claude Code and Antigravity report as soon as they draw their prompt or
+  question, so a session just started is waited for the first time it is asked to prepare a meeting. What happens when it reports
+  nothing is in D-088.
 - An attached terminal's stream begins with its screen and history, cut into frames of 16384 bytes, and the modes the
   program set (whether it asked for pastes to be marked) are at its end. The protocol does not say where that end is, so
   the first frame shorter than a full one is it, or a full one that holds the mode hc writes last (`ESC[?9001l`, or

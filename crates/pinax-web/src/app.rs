@@ -471,6 +471,7 @@ mod tests {
                     titles: Box::new(titles),
                     agent: Box::new(agent),
                     now_on: Box::new(now_on),
+                    prepares: Box::new(|_| None),
                 },
                 tasks: tasks::Asks {
                     tasks: Box::new(absent),

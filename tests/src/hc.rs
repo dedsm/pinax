@@ -61,6 +61,21 @@ printf '\033[?2004hmarks asked\r\n'
 exec cat -t
 "#;
 
+const SLOW_AGENT: &str = r#"#!/bin/sh
+stty -echo
+read -r then < "$HOME/slow-agent-may"
+stty -icanon min 0 time 0
+early=$(cat)
+stty icanon min 1 time 0 echo
+[ -z "$early" ] || printf 'too early: %s\n' "$early" >> "$HOME/agent-heard"
+case $then in
+    take) printf '\033]7501;state=idle\033\\' ;;
+    ask) printf '\033]7501;state=blocked:kind=question\033\\' ;;
+    end) echo "bye now"; exit 3 ;;
+esac
+exec claude
+"#;
+
 const OTHER_GENERATION: &str = r#"#!/bin/sh
 while read -r asked; do
     id=$(printf '%s' "$asked" | sed 's/.*"id": *\([0-9]*\).*/\1/')
@@ -87,6 +102,11 @@ esac
 printf '%s\n' "$asked" >> "$HOME/hc-asked"
 silent=$(cat "$HOME/hc-is-silent-at" 2>/dev/null)
 if [ "$silent" ] && printf '%s' "$asked" | grep -q "\"$silent\""; then exit 3; fi
+if [ -e "$HOME/hc-tires-of-waiting" ] && printf '%s' "$asked" | grep -q '"terminal.wait".*"timeout":[1-9]'; then
+    echo '{"jsonrpc":"2.0","id":0,"result":{}}'
+    echo '{"jsonrpc":"2.0","id":1,"result":{"terminal":"t1","ended":false,"reason":"timeout","status":null,"turn":0,"children":[]}}'
+    exit 0
+fi
 refused=$(cat "$HOME/hc-refuses" 2>/dev/null)
 if [ "$refused" ] && printf '%s' "$asked" | grep -q "\"$refused\""; then
     echo '{"jsonrpc":"2.0","id":0,"result":{}}'
@@ -194,6 +214,34 @@ impl Sandbox {
     #[track_caller]
     pub fn has_hc_fall_silent_at(&self, method: &str) {
         fs::write(self.home().join("hc-is-silent-at"), method).set_up("what hc is silent at");
+    }
+
+    #[track_caller]
+    pub fn has_hc_tire_of_waiting(&self) {
+        fs::write(self.home().join("hc-tires-of-waiting"), "").set_up("that hc waits no longer");
+    }
+
+    #[track_caller]
+    pub fn waits_with_hc_again(&self) {
+        fs::remove_file(self.home().join("hc-tires-of-waiting")).set_up("that hc waits again");
+    }
+
+    #[track_caller]
+    pub fn runs_the_slow_agent(&self) {
+        script(&self.programs().join("slow-agent"), SLOW_AGENT);
+        self.shell("mkfifo \"$HOME/slow-agent-may\"", &[]).set_up();
+        self.write_local(&format!("[stores.\"{}\".web]\nagent = \"slow-agent\"\n", self.store().display()));
+    }
+
+    #[track_caller]
+    pub fn lets_the_slow_agent(&self, then: &str) {
+        fs::write(self.home().join("slow-agent-may"), format!("{then}\n")).set_up("what the slow agent does next");
+    }
+
+    #[track_caller]
+    pub fn hc_is_asked(&self, method: &str) {
+        let is_asked = || self.hc_was_asked().iter().any(|asked| asked.contains(&format!("\"{method}\"")));
+        assert!((0..20000).any(|_| is_asked()), "hc was never asked {method}: {:?}", self.hc_was_asked());
     }
 
     #[track_caller]

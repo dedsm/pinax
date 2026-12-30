@@ -265,10 +265,15 @@ export const namesOf = ({ since, between, talks }: Talking): string[] => [
   ...(talks ? [talks.name] : []),
 ]
 
-export function Talked({ since, between, caption, others, talks, groups, ids }: Talking & { ids: string[] }) {
+interface TalkedProps extends Talking {
+  ids: string[]
+  address: string
+}
+
+export function Talked({ since, between, caption, others, talks, groups, ids, address }: TalkedProps) {
   return (
     <>
-      {since && <SinceMet {...since} id={ids[0] ?? ''} />}
+      {since && <SinceMet {...since} id={ids[0] ?? ''} address={address} />}
       {between.length > 0 && (
         <Between between={between} caption={caption} others={others} id={ids[since ? 1 : 0] ?? ''} />
       )}

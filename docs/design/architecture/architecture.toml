@@ -280,7 +280,7 @@ owns = [
   "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
   "page hygiene for briefings: unverified, oversized, a history its page does not link to, undigested raw, digest drift, unreadable, focus pointer, now_rot",
-  "health exit rules and hook text; the message that tells a session the page or the task it is on now (D-071, D-073); review briefing; notify slots, repeat rules, token ids",
+  "health exit rules and hook text; the two messages a session is sent: the page or the task it is on now (D-071, D-073), and to prepare a meeting (D-088); review briefing; notify slots, repeat rules, token ids",
   "the frame of what a session is told at its start, and each agent's form of it: what is read of its hook's input, what it answers (D-078)",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
 ]
@@ -604,7 +604,7 @@ paths = ["crates/pinax-web/**"]
 surface = ["app", "changed", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
            "tasks", "work"]
 owns = [
-  "Sessions port: the terminals that carry a label, started, followed, opened, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
+  "Sessions port: the terminals that carry a label, started, followed, opened, known to be ready, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
   "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
   "which sessions are the app's, and of which page or task: the labels `pinax.store`, `pinax.page` and `pinax.task`, the store and the page or the task they name (D-073), what a session is called and the order they are listed in (D-057); the space they are put in, and that one that ended well is removed (D-071)",
   "Secrets port: an unguessable value",

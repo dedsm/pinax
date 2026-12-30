@@ -8,6 +8,15 @@ use crate::{Sandbox, path_of_meeting, series_page, task};
 
 pub const SINCE: &str = "Since you last met";
 
+pub const PREPARE: &str = "Prepare with an agent";
+
+pub fn prepares(series: &str) -> String {
+    format!(
+        "Prepare me for this meeting: run pinax meet {series} --prep and follow \"Prepare a meeting\" in \
+         .agents/rules/meetings-and-reviews.md."
+    )
+}
+
 pub const LEADS: &str = "n-abc124";
 
 pub const CREW: &str = "n-abc125";

@@ -24,11 +24,14 @@ type Agents<'a> = dyn Fn(&On) -> Option<Result<Agent, String>> + 'a;
 
 type NowOn<'a> = dyn Fn(&On) -> Option<String> + 'a;
 
+type Prepares<'a> = dyn Fn(&str) -> Option<String> + 'a;
+
 pub struct Asks<'a> {
     pub sessions: StoreSessions,
     pub titles: Box<Names<'a>>,
     pub agent: Box<Agents<'a>>,
     pub now_on: Box<NowOn<'a>>,
+    pub prepares: Box<Prepares<'a>>,
 }
 
 fn given(request: &Request, name: &str) -> Result<String, Status> {
@@ -61,6 +64,7 @@ impl<'a> Asks<'a> {
                     .with_no_body()
             }
             "/api/session/page" => Offer::takes(|run, asked| self.moves(run, asked)).with_no_body(),
+            "/api/session/prepare" => Offer::takes(|run, asked| self.prepares(run, asked)).with_no_body(),
             _ => return None,
         };
         Some(answers.private())
@@ -103,5 +107,10 @@ impl<'a> Asks<'a> {
         let to = On::named(&given(asked.request, "to")?);
         let told = (self.now_on)(&to).ok_or(Status::NotFound)?;
         Ok(settles(run, self.sessions.moves(given(asked.request, "at")?, to, told)))
+    }
+
+    fn prepares(&self, run: &Run<'_>, asked: &Asked<'_>) -> Result<Reply, Status> {
+        let told = (self.prepares)(&given(asked.request, "for")?).ok_or(Status::NotFound)?;
+        Ok(settles(run, self.sessions.prepares(given(asked.request, "at")?, told)))
     }
 }

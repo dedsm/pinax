@@ -53,7 +53,9 @@ What of the map changes. Meetings and reviews owns which work a meeting is about
 Views owns what a regular meeting's page gathers, which has the new part too. It owns already what is news between two versions of a page, its words and their order, and owns it here too, with a
 milestone reached and a decision dated since. Activity owns already where a page was moved, by the commits that moved it,
 and comes to own which version of a page was the last of a day, which the same commits tell; the git adapter reads those
-versions, all in one run. Attention words the second message to a session, as it does the first (D-071, point 7). The
+versions, all in one run. Attention words the second message to a session, as it does the first (D-071, point 7).
+Web's Sessions port comes to tell when a session just started takes a line, which hc knows by what the program reports (D-042). A
+program that reports nothing is sent the message when the button is pressed again, since nothing else tells it from one that asks something. The
 declaration's reads follow in the stories that build it.
 
 ## Rejected

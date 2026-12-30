@@ -22,6 +22,11 @@ export const moveSession = (token: string, address: string, page: string) => {
   return ask<Answers['settled']>('POST', `/api/session/page?at=${at}&to=${to}`, token)
 }
 
+export const prepareSession = (token: string, address: string, page: string) => {
+  const [at, meeting] = [address, page].map(encodeURIComponent)
+  return ask<Answers['settled']>('POST', `/api/session/prepare?at=${at}&for=${meeting}`, token)
+}
+
 export const theSessions = (token: string, heard: (said: Answers['listed']) => void, ended: () => void) =>
   line(token, '/api/sessions', (said) => heard(JSON.parse(String(said))), ended)
 

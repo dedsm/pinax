@@ -3,7 +3,7 @@ use pinax_spec::hidden::{
     BETWEEN, DECIDED, GROUP, INES, NOOR, NOTES, NOW, ONE, PRIVATE, ROUTE, TODAY, TOPICS, WEEKLY, files, hides,
     holds_nothing_private, owes, store, store_of,
 };
-use pinax_spec::prepared::{SINCE, finished};
+use pinax_spec::prepared::{PREPARE, SINCE, finished};
 use pinax_spec::reading::{SHAPES, at, headings, never_says, opened, reads_well, shuts_the_menu};
 use pinax_spec::waiting::{field, focus_where, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
@@ -685,6 +685,7 @@ fn ac190b_ac213e_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_sh
         "/api/session?from=projects/route.md&cols=80&rows=24",
         "/api/session/end?at=t1",
         "/api/session/page?at=t1&to=projects/route.md",
+        "/api/session/prepare?at=t1&for=resources/n-abc123.md",
     ] {
         assert_eq!(app.answer("POST", at, "").status, 404, "{at}");
     }
@@ -712,6 +713,29 @@ fn ac190b_ac213e_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_sh
             client.has(large, false);
         },
     );
+}
+
+#[test]
+fn ac221a_no_meeting_is_prepared_with_an_agent_while_what_is_private_is_hidden_or_one_is_shown_alone() {
+    let s = store_of(Sandbox::new().at(NOW).with_hc());
+    let web = s.serve(&[]);
+    let client = &mut opened_wide(&s, &web);
+    let path = path_of_meeting(ONE, TODAY);
+    step_that_adds_none(client, "shown alone it has what moved, and no button", |client| {
+        at(client, &web, &path, SINCE);
+        client.offers("button", PREPARE);
+        from_the_eye(client, PRIVACY, ONLY_THIS);
+        client.offers("button", PRIVACY_ON);
+        client.until(&format!("{}.length === 3", show_buttons()));
+        never_says(client, SINCE, &[PREPARE, "session"]);
+        client.does(&format!("{}[0].click()", show_buttons()));
+        never_says(client, "Nothing new on the work of this meeting.", &[PREPARE]);
+    });
+    step_to_nothing(client, "hidden, the page is not there and nothing offers it", |client| {
+        client.reload();
+        client.shows(NOTHING_HERE);
+        never_says(client, NOTHING_HERE, &[PREPARE]);
+    });
 }
 
 const OVERFLOWS: &str = "document.documentElement.scrollWidth - document.documentElement.clientWidth";

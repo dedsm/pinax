@@ -11,6 +11,7 @@ import { More, isMarkedItself, useCut } from '../../shared/text/cut'
 import { Marked } from '../../shared/text/mark'
 import { Pieces } from '../../shared/text/pieces'
 import { CheckCircleIcon, CommentDiscussionIcon, Heading, Text } from '../../ui'
+import { PrepareButton } from '../sessions'
 import styles from './prepared.module.css'
 
 export const SINCE = 'Since you last met'
@@ -82,7 +83,7 @@ function Done({ of }: { of: DoneShown[] }) {
   )
 }
 
-export function SinceMet({ day, pages, done, id }: SinceShown & { id: string }) {
+export function SinceMet({ day, pages, done, id, address }: SinceShown & { id: string; address: string }) {
   const { shown, ...more } = useCut(pages, PAGES, isMarkedItself)
   return (
     <section className={sheetStyles.Section}>
@@ -90,6 +91,7 @@ export function SinceMet({ day, pages, done, id }: SinceShown & { id: string }) 
         <Text size="small" className={sheetStyles.Caption}>
           {day.said}
         </Text>
+        <PrepareButton address={address} />
       </Titled>
       {pages.length > 0 && (
         <ul aria-labelledby={id} className={styles.List}>
