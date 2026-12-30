@@ -216,3 +216,23 @@ The trials of ST229 (2026-12-30) went to the end with nothing done beyond the te
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Site
+
+### ST247: Five small faults the builds of 2026-12-30 left are mended
+
+Each was noted by a build's last read, or failed once, and was left; the retro of 2026-12-30 gathered them (P120).
+
+- **AC247a** `test`: as today, `pinax setup` says that it fetches the app only after the yes to the app's question. The behaviour stands; its proof did not hold it, and does.
+- **AC247b** `doc`: the change's description says what made the test of AC224c fail once in a gate of ST225, or that it is not known, and that after the mend it passed 50 runs. That the key was pressed before the question was the active window is supposed, not shown.
+- **AC247c** `test`: the check of the notes refuses a command Pinax does not have inside `$(…)`, and lets through `pinax day; pinax health`, `pinax day > day.txt`, and an option every command has named alone, `--help` and `--version`.
+- **AC247d** `test`: the drawn screen of what is new says the same when a note is added to those Pinax holds.
+- **AC247e** `doc`: the text an agent installs from has a later session, come back only to put the key away, stop there and commit nothing. The guide for who writes the site says that this text depends on what the commands print.
+
+- **Agreed**: follow-up: P120, faults left by ST224, ST225, ST228 and ST229
+- **Design**: none: nothing looks different
+- **Size**: S: five small mends in five places.
+- **Risk**: medium: one is in the text by which a store's key is put away.
+- **Status**: open
+- **Depends on**: ST225
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notes.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/web_pictures.rs` passes, then `scripts/dev check`
+- **Contexts**: Command line (composition root); Build and verification; Site
