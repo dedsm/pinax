@@ -32,7 +32,7 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     let pinax = program(cx)?;
     let timer = timer(cx, &home, pinax);
     let agents = agents::Plan::new(act, &home, pinax);
-    let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax, &timed(cx));
+    let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed(cx));
     let of_the_app = AppHomes::new(cx, root);
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
     let is_nix_s = app::is_nix_s_to_add(cx.installed, &parts);
@@ -105,7 +105,7 @@ pub(super) fn timer(cx: &Context<'_>, home: &DiskHome, pinax: &str) -> Box<dyn T
     match service {
         Service::Systemd => Box::new(Systemd::new(tool.clone(), reminders::name())),
         Service::Launchd => {
-            let agent = service.files(pinax).first().map(|(path, _)| home.shown(path)).unwrap_or_default();
+            let agent = service.files(pinax, &[]).first().map(|(path, _)| home.shown(path)).unwrap_or_default();
             Box::new(Launchd::new(tool.clone(), reminders::name(), agent))
         }
     }

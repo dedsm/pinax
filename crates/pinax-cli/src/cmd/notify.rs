@@ -2,10 +2,11 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 
 use clap::ArgGroup;
-use pinax_attention::notify::{FAILED, Schedule, claim, status_lines};
+use pinax_attention::notify::{FAILED, NO_GIT, Schedule, claim, status_lines};
 use pinax_attention::ports::Notifier;
 use pinax_attention::session::Vitals;
 use pinax_config::resolved::Resolved;
+use pinax_encryption::ports::Checkout;
 use pinax_fs::store::store_key;
 use pinax_notifier::command::Sender;
 use pinax_notifier::desktop::Desktop;
@@ -68,6 +69,7 @@ pub fn run(args: &NotifyArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     if args.show {
         let message = match claim(cx.ledger, &key, &schedule, now) {
             Ok(false) => return Ok(0),
+            Ok(true) if matches!(cx.repo.checkout(), Checkout::NoGit(_)) => Ok(NO_GIT.to_owned()),
             Ok(true) => health::news(cx).map_or_else(
                 |why| {
                     writeln!(err, "{}", health::broken(&why))?;

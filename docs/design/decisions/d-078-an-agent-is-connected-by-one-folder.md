@@ -30,7 +30,7 @@ root and `hooks/hooks.json`: copied, linked whole, and with each file linked as 
 6. **Two adapters are new.** One shows a message by the crate, or by the command the person gave in its place, which it starts through the process toolkit: both are `Notifier`. The other starts and stops a timer, by systemd or by launchd: AGENTS.md's rule 3 asks for one adapter for each outside program, and here a machine has one of the two and never both, for one port.
    They are the crates `pinax-notifier` and `pinax-timer`. The timer's one file is `skills/reminders.json`: its name, its description and every how many minutes it runs. From it each side makes `OnCalendar` for systemd and the minutes
    for launchd, and the units have the same name whoever writes them, so that `setup` finds Home Manager's and leaves it.
-   Whichever starts it, it looks after the store in `~/pinax` alone, since a timer sees no `PINAX_DIR` of a shell, and `setup` says so.
+   Whichever starts it, it looks after the store that `local.toml` names, else `~/pinax` (D-093), since a timer sees no `PINAX_DIR` of a shell, and `setup` says so. Nor does it see a shell's `PATH` (D-095).
    `uses` of Acceptance tests gains D-Bus: a test's desktop is a bus of its own, served by the crate `zbus` that `notify-rust` brings, so that what the desktop is sent is read with no message shown.
 
 7. **The mark is the manifest's `installedBy`**, a field of Pinax's own. `claude plugin validate` (2.1.358) says of such a field that it is ignored at load. A folder with no such mark, or with Home Manager's, is never written to nor

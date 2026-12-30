@@ -45,7 +45,7 @@ If you keep your programs with [Home Manager](https://github.com/nix-community/h
 ```
 
 It installs Pinax, connects both agents, and sends you [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you).
-It looks after the store in `~/pinax`. To leave a part out, turn it off:
+It looks after the store in `~/pinax`, or the one that [`local.toml`](/pinax/guides/look-after-the-store/#when-it-reminds-you) names. To leave a part out, turn it off:
 
 ```nix
 programs.pinax.claudeCode.enable = false;    # nothing for Claude Code

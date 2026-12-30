@@ -338,35 +338,51 @@ in
     else
       throw "the Home Manager module: ${lib.concatStringsSep "; " failed}";
 
-  # The activation step, run against a pinax that records each command and the store it was given: a store with a
-  # repository gets its hooks installed and its filter re-pointed; a home with none is told how to make one.
+  # The activation step, with this pinax and stores it made: the store that local.toml names, or the one at ~/pinax when it
+  # names none, gets its hooks and its filter again, whatever PINAX_DIR says, and no other store does; a home with no store is
+  # told how to make one.
   activation =
     let
-      recorder = pkgs.writeShellScriptBin "pinax" ''printf '%s %s\n' "$*" "$PINAX_DIR" >> "$CALLS"'';
-      recording = recorder // {
-        inherit (pinax) git-crypt;
-      };
-      step = (home { package = recording; }).home.activation.pinax.data;
+      step = (home { }).home.activation.pinax.data;
     in
-    pkgs.runCommand "pinax-activation" { } ''
-      export CALLS=$PWD/calls
-      run() { "$@"; }
-      step=${lib.escapeShellArg step}
-      export HOME=$PWD/with
-      mkdir -p "$HOME/pinax/.git"
-      eval "$step" 2>err
-      want="hooks --install $HOME/pinax
-      encrypt --repoint $HOME/pinax"
-      [ "$(cat "$CALLS")" = "$want" ] || { echo "with a store: ran '$(cat "$CALLS")'"; exit 1; }
-      [ ! -s err ] || { echo "with a store: said $(cat err)"; exit 1; }
-      rm "$CALLS"
-      export HOME=$PWD/without
-      mkdir -p "$HOME"
-      eval "$step" 2>err
-      [ ! -e "$CALLS" ] || { echo "without a store: ran $(cat "$CALLS")"; exit 1; }
-      grep -qF 'pinax init ~/pinax' err || { echo "without a store: said '$(cat err)'"; exit 1; }
-      touch $out
-    '';
+    pkgs.runCommand "pinax-activation"
+      {
+        nativeBuildInputs = [
+          pinax
+          pinax.git-crypt
+          pkgs.git
+        ];
+      }
+      ''
+        set -euo pipefail
+        export HOME=$PWD/home GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b
+        mkdir -p "$HOME/.config/pinax"
+        run() { "$@"; }
+        step=${lib.escapeShellArg step}
+        fail() { echo "$1: $(cat err)" >&2; exit 1; }
+        filter() { git -C "$1" config filter.git-crypt.clean; }
+        spoil() { rm -f "$1"/.git/hooks/pre-*; git -C "$1" config filter.git-crypt.clean '"/gone/git-crypt" clean'; }
+        is_mended() { [ -x "$1/.git/hooks/pre-commit" ] && [ -x "$1/.git/hooks/pre-push" ] && filter "$1" | grep -qF ${pinax.git-crypt}/bin/git-crypt; }
+        is_spoiled() { [ ! -e "$1/.git/hooks/pre-commit" ] && filter "$1" | grep -qF /gone/git-crypt; }
+
+        (eval "$step") 2>err || fail "with no store the step fails"
+        grep -qF 'run `pinax init`' err || fail "with no store it says"
+        [ ! -e "$HOME/pinax" ] || fail "it made a store"
+
+        for store in pinax notes; do pinax init "$HOME/$store" --no-gpg; spoil "$HOME/$store"; done
+        (PINAX_DIR=$HOME/notes; export PINAX_DIR; eval "$step") 2>err || fail "with ~/pinax the step fails"
+        [ ! -s err ] || fail "with ~/pinax it says"
+        is_mended "$HOME/pinax" || fail "~/pinax was not looked after"
+        is_spoiled "$HOME/notes" || fail "a store that only PINAX_DIR names was changed"
+
+        spoil "$HOME/pinax"
+        echo 'store = "~/notes"' > "$HOME/.config/pinax/local.toml"
+        (eval "$step") 2>err || fail "with local.toml's store the step fails"
+        [ ! -s err ] || fail "with local.toml's store it says"
+        is_mended "$HOME/notes" || fail "the store local.toml names was not looked after"
+        is_spoiled "$HOME/pinax" || fail "~/pinax was changed, though local.toml names another"
+        touch $out
+      '';
 
   # The end of a switch, with this pinax and a store it made: it says one line when the store's manual is not this pinax's,
   # and nothing when it is, when the store is locked and when there is none.
@@ -420,6 +436,13 @@ in
         git -C "$HOME/pinax" checkout -- .pinax-synced
         echo "# An older manual" > "$HOME/pinax/AGENTS.md"
         says "an older manual" ${lib.escapeShellArg line}
+        mkdir -p "$HOME/.config/pinax"
+        mv "$HOME/pinax" "$HOME/notes"
+        says "an older manual where nothing says it is" ""
+        echo 'store = "~/notes"' > "$HOME/.config/pinax/local.toml"
+        says "an older manual in the store local.toml names" ${lib.escapeShellArg line}
+        rm "$HOME/.config/pinax/local.toml"
+        mv "$HOME/notes" "$HOME/pinax"
         git -C "$HOME/pinax" checkout -- AGENTS.md
         git -C "$HOME/pinax" crypt export-key "$PWD/key"
         echo "version = \"99.0.0\"" > "$HOME/pinax/.pinax-synced"

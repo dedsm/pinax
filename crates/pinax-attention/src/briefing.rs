@@ -924,6 +924,9 @@ pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     let fix = crypt.remedy();
     let remedy = fix.as_ref().map(ToString::to_string).unwrap_or_default();
     let detail = match fix.as_ref().and_then(Remedy::run) {
+        Some(run) if let Some(program) = crypt.missing_program() => {
+            format!("git-crypt is not at {program}, where the store looks for it — run {run}")
+        }
         Some(run) => format!("store is locked (git-crypt): pages are ciphertext here — run {run}"),
         None => crypt.message().unwrap_or_default(),
     };

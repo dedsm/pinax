@@ -92,6 +92,8 @@ The simplest thing that does what was asked, and nothing more.
    out again. Before writing a reader, a walk or a cache, look for the one that is there, and use it or widen it: a
    second way to do what the program already does is a high finding (D-082), and an option, a fallback or a mode is such
    a way too. One exception stands: a person's answer that asks for it, dated, in the story or the decision record.
+   Every setting of Pinax's has its place in a configuration file, `pinax.toml` or `local.toml`, and a variable only overrides
+   it for a run: what no terminal starts sees no variable of a shell. No path of a program Pinax runs is written there (D-093).
    `tests/tests/one_reading.rs` fails when a command that only reads opens a file of the store twice, but where D-082 excepts it.
 5. **Invalid states cannot be written.** Newtypes and enums for page references, slugs, dates, statuses, store
    states and refusal codes; parse at the edge, never re-validate inside. Outcomes are typed results; a refusal is a

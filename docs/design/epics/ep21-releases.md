@@ -169,7 +169,7 @@ ST224 found that what a person's shell files set is not seen by what no terminal
 - **Design**: none: nothing on a screen
 - **Size**: S: the timer's command, the module's activation, and a rule.
 - **Risk**: medium: a rebuild acts on another store than today where `local.toml` names one.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST224
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs` passes, then `scripts/dev check --nix`

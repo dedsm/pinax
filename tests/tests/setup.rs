@@ -625,6 +625,98 @@ fn ac196c_a_timer_that_does_not_start_is_said_and_started_by_the_next_run() {
     assert!(s.timers().running().is_some());
 }
 
+const TOOLS: [&str; 3] = ["git", "git-crypt", "gpg"];
+
+fn a_terminal_with(s: &Sandbox, folders: &[(&str, &[&str])]) -> (String, Vec<String>) {
+    let of_the_system = s.folder_of_programs(&format!("beside {}", folders[0].0), &["cat", "rm"]);
+    let folders: Vec<String> = folders.iter().map(|(name, programs)| s.folder_of_programs(name, programs)).collect();
+    let found = TOOLS.iter().filter_map(|tool| {
+        let mut held = folders.iter().map(|folder| format!("{folder}/{tool}"));
+        held.find(|program| Path::new(program).exists())
+    });
+    let found = found.collect();
+    ([&folders[..], &[of_the_system]].concat().join(":"), found)
+}
+
+struct Shown {
+    message: String,
+    tools: Vec<String>,
+    path: String,
+}
+
+fn what_the_timer_shows(s: &Sandbox) -> Shown {
+    let sender = s.root().join("sender");
+    let [message, tools, path] = ["message", "tools", "path"].map(|name| s.root().join(name));
+    let does = format!(
+        "#!/bin/sh\nprintf %s \"$1\" > '{}'\nfor one in {}; do command -v $one; done > '{}'\nprintf %s \"$PATH\" > '{}'\n",
+        message.display(),
+        TOOLS.join(" "),
+        tools.display(),
+        path.display()
+    );
+    fs::write(&sender, does).expect("a sender");
+    fs::set_permissions(&sender, fs::Permissions::from_mode(0o755)).expect("a sender's mode");
+    s.the_timer_runs_with(&["--", sender.to_str().expect("UTF-8")]).ok();
+    Shown { message: text(&message), tools: text(&tools).lines().map(str::to_owned).collect(), path: text(&path) }
+}
+
+fn with_one_overdue() -> Sandbox {
+    let s = clean_store(NOW).with_timers();
+    s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
+    s
+}
+
+#[test]
+fn ac239a_the_timer_finds_each_tool_where_the_terminal_that_ran_setup_does() {
+    let cases: [&[(&str, &[&str])]; 3] = [
+        &[("a git of 100%", &["git"]), ("a git-crypt", &["git-crypt"]), ("a gpg", &["gpg"])],
+        &[("first", &["gpg"]), ("second", &["git", "gpg"]), ("third", &["git-crypt", "git"])],
+        &[("no gpg", &["git"]), ("nor here", &["git-crypt"])],
+    ];
+    for folders in cases {
+        let s = with_one_overdue();
+        let (path, finds) = a_terminal_with(&s, folders);
+        s.pinax_env(&[("PATH", &path)], &["setup", "--yes"]).ok();
+        let shown = what_the_timer_shows(&s);
+        assert_eq!((shown.message.as_str(), shown.tools), ("1 overdue", finds), "{folders:?}");
+        for folder in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+            assert!(shown.path.split(':').any(|one| one == folder), "{folder}, the system's: {}", shown.path);
+        }
+    }
+}
+
+#[test]
+fn ac239a_the_timer_finds_the_git_a_variable_of_the_terminal_names() {
+    let s = with_one_overdue();
+    let (path, _) = a_terminal_with(&s, &[("on path", &["git-crypt", "git"])]);
+    let named = format!("{}/git", s.folder_of_programs("named", &["git"]));
+    s.pinax_env(&[("PATH", &path), ("PINAX_GIT", &named)], &["setup", "--yes"]).ok();
+    let shown = what_the_timer_shows(&s);
+    assert_eq!((shown.message.as_str(), shown.tools.first()), ("1 overdue", Some(&named)));
+}
+
+#[test]
+fn ac239a_a_timer_that_looks_where_the_tools_are_no_more_is_brought_up_to_date_and_no_other_is() {
+    let s = with_one_overdue();
+    let (before, _) = a_terminal_with(&s, &[("before", &TOOLS)]);
+    s.pinax_env(&[("PATH", &before)], &["setup", "--yes"]).ok();
+    let written = s.files_of_home();
+    let another_terminal = format!("{}:{before}:/nowhere/at/all", s.folder_of_programs("of-another", &["sh"]));
+    let run = s.pinax_env(&[("PATH", &another_terminal)], &["setup", "--yes"]).ok();
+    let said = |said: &str| said.lines().filter(|line| named(line, &s)).map(str::to_owned).collect::<String>();
+    assert!(said(&run.stdout).contains("nothing to change"), "{}", run.stdout);
+    assert_eq!(s.files_of_home(), written, "a terminal that finds the same tools");
+
+    let (after, finds) = a_terminal_with(&s, &[("after", &TOOLS)]);
+    let run = s.pinax_env(&[("PATH", &after)], &["setup"]).code(2);
+    let would = "not as this Pinax writes it, would be brought up to date";
+    assert!(said(&run.stdout).contains(would), "this same Pinax wrote it: {}", run.stdout);
+    let run = s.pinax_env(&[("PATH", &after)], &["setup", "--yes"]).ok();
+    assert!(said(&run.stdout).contains("brought up to date"), "{}", run.stdout);
+    let shown = what_the_timer_shows(&s);
+    assert_eq!((shown.message.as_str(), shown.tools), ("1 overdue", finds));
+}
+
 const ADDS_THE_APP: &str = "Add the Pinax app to your menu? It downloads about ";
 
 const TAKES_THE_APP: &str = "Take the app away?";
