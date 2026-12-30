@@ -28,7 +28,7 @@
 [project]
 name = "pinax"
 binary = "pinax"
-store_format = 23
+store_format = 24
 env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"
@@ -54,7 +54,7 @@ owns = [
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
   "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003)",
-  "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. the brain forms an adopted history holds",
+  "commit message language: mechanical subjects, Pinax-Mechanical trailer, the line that names the tips a move of the tasks moved (Pinax-Tasks-Moved, D-098), recognisers incl. the brain forms an adopted history holds",
   "ManualTable trait (contexts contribute generated tables to the manual)",
   "an id that is derived: how it is made from what it is of, its letters, and the next one while it is taken (D-101)",
   "Python's str where store text rests on it: isspace and repr, written once (D-003, D-022)",
@@ -197,7 +197,7 @@ owns = [
   "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
   "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (those an adopted history holds included)",
   "command-class refusal table (writers, page readers, contract reads) by crypt state",
-  "that a lock leaves no word of a page readable in the repository's own folder: what a search keeps there goes first (D-081)",
+  "that a lock leaves no word of a page readable in the repository's own folder: what a search keeps there goes first (D-081); and that it is refused while a task's file is not committed, which it would leave readable (D-098)",
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
 ]
 published = [
@@ -210,7 +210,7 @@ published = [
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal", "py"] }]
 uses = []
-ports = ["RepoProbe", "GitCrypt", "Keyring", "CheckoutsBeside", "WordsBeside"]
+ports = ["RepoProbe", "GitCrypt", "Keyring", "WordsBeside"]
 
 [[context]]
 id = "commits"
@@ -226,6 +226,7 @@ owns = [
   "a log past its limit archived by the commit that adds an entry to it, when nothing nobody committed stands in the log or in those archives (D-097)",
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
   "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
+  "files that are no page, a task's, each written whole or taken away, committed apart at once: no log entry and no generated file with them, no check of the pages, and refused when one of them is staged (D-098)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
   "which milestones a commit gives their codes, and which committed text settles one that is there twice: that of HEAD, or of the pages the commit takes away; written in the commit and in the page as it stands (D-101)",
   "generated files list; staged reindex",
@@ -388,14 +389,14 @@ crate = "crates/pinax-tasks"
 paths = ["crates/pinax-tasks/**"]
 surface = ["task", "read", "people", "context", "retag", "ports", "change", "edit", "list", "file"]
 owns = [
-  "a task's file, its format and its names on the tasks' branch, and that branch's name (D-060)",
+  "a task's file, its format, its name and the two folders of the store it is in, and which files a change of one makes (D-060, D-098)",
   "the task read: Ok/Unavailable/Off/Skipped; task dates and age",
   "owed and waiting classification; person tags (task_tag); owed alert thresholds",
   "task mentions and context; the tasks a renamed page's tag moves to; a capture item's project page",
   "the task's id as a person names it; adding, changing, finishing and reopening one, and taking back what one such change did while nothing changed the task since (D-073); the open tasks filtered and ordered, and the finished ones, the latest first",
 ]
 reads = [
-  { context = "kernel", surface = ["date", "relpath", "message"] },
+  { context = "kernel", surface = ["date", "relpath"] },
   { context = "pages", surface = ["page", "schema", "resolve"] },
   { context = "links", surface = ["graph", "inherit"] },
   { context = "config", surface = ["resolved"] },
@@ -417,9 +418,9 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "ports"]
+surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
 owns = [
-  "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
+  "store format version (24), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
   "which notes of what is new a store was told, and in what words a sync tells the others (D-091)",
   "the shipped manual and templates (generated tables from ManualTable contributors)",
@@ -427,6 +428,7 @@ owns = [
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
   "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
   "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080)",
+  "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
   "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
 published = [
@@ -434,7 +436,7 @@ published = [
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
   { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
-                              "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
+                              "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs", "crates/pinax-lifecycle/src/tasks_move.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
   { part = "environment", paths = ["crates/pinax-lifecycle/src/version.rs"] },
@@ -447,9 +449,10 @@ reads = [
   { context = "capture", surface = ["log"] },
   { context = "docs", surface = ["notes"] },
   { context = "app", surface = ["files"] },
+  { context = "tasks", surface = ["ports"] },
 ]
 uses = []
-ports = ["RepoSetup", "SyncRepo", "PersonHome", "Timer", "Electron"]
+ports = ["RepoSetup", "SyncRepo", "TasksBranch", "PersonHome", "Timer", "Electron"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -772,7 +775,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pa
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
          { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -782,23 +785,23 @@ pattern = "adapter"
 crate = "crates/pinax-git"
 paths = ["crates/pinax-git/**"]
 surface = ["repo", "snapshot", "staged", "diff", "index", "objects", "history", "seen", "activity_cache",
-           "hooks_dir", "remote", "probe", "setup", "tasks"]
+           "hooks_dir", "remote", "probe", "setup", "tasks", "tasks_branch"]
 implements = ["kernel::Revisions", "encryption::RepoProbe", "gate::StagedTree",
               "gate::PushRange", "gate::History", "commits::Index", "commits::HoldIndex", "commits::HeldIndex", "commits::SeenNote", "commits::HooksDir", "commits::Remote",
               "activity::History", "activity::ActivityCache", "activity::Landings", "activity::OneByOne", "workspaces::DirProbe", "lifecycle::RepoSetup",
-              "lifecycle::SyncRepo", "encryption::CheckoutsBeside", "tasks::Tasks"]
+              "lifecycle::SyncRepo", "lifecycle::TasksBranch", "tasks::Tasks"]
 published = [
-  { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs", "crates/pinax-git/src/seen.rs", "crates/pinax-git/src/tasks.rs"] },
+  { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs", "crates/pinax-git/src/seen.rs"] },
   { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/draft.rs", "crates/pinax-git/src/history.rs",
-                              "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs", "crates/pinax-git/src/setup.rs", "crates/pinax-git/src/tasks.rs"] },
+                              "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs", "crates/pinax-git/src/setup.rs", "crates/pinax-git/src/tasks.rs", "crates/pinax-git/src/tasks_branch.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
-         { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
+         { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports", "tasks_move"] },
          { context = "tasks", surface = ["ports", "task"] },
          { context = "exec", surface = ["run", "tool", "stamp"] }]
-uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch is checked out in, .git/pinax/tasks, its files read, written and put back, D-060)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
+uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch of a store of before 24 is checked out in, .git/pinax/tasks, looked for, and taken away through git, D-098)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
 
 [[context]]
 id = "gitcrypt"
@@ -1119,11 +1122,11 @@ adapters = ["fs (XDG_STATE_HOME/pinax/notify.json + notify.lock)"]
 [[port]]
 name = "Tasks"
 defined_in = "tasks"
-adapters = ["git (the branch pinax-tasks, checked out in .git/pinax/tasks)"]
+adapters = ["git (the store's own files under tasks/, and its history)"]
 [[port]]
-name = "CheckoutsBeside"
-defined_in = "encryption"
-adapters = ["git"]
+name = "TasksBranch"
+defined_in = "lifecycle"
+adapters = ["git (the branch pinax-tasks of a store of 23 or of one never stamped, here and on origin)"]
 [[port]]
 name = "DirProbe"
 defined_in = "workspaces"

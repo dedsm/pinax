@@ -53,7 +53,7 @@ fn overdue(s: &Sandbox) {
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
 }
 
-const DRIFT: &str = "store v22 < cli v23 — run pinax sync";
+const DRIFT: &str = "store v22 < cli v24 — run pinax sync";
 
 #[test]
 fn a_clean_store_prints_nothing_and_exits_0() {
@@ -84,7 +84,7 @@ fn the_hook_lines() {
     s.write(".pinax-version", "22\n");
     let run = hook(&s).code(1);
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), DRIFT]);
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
 
     overdue(&s);
     let run = hook(&s).code(1);
@@ -131,7 +131,7 @@ fn class_filters() {
     assert!(run.stdout.contains("overdue") && !run.stdout.contains("v22"), "{}", run.stdout);
     let run = health(&s, &["--no-fetch", "--class", "workload", "--json"]).code(1);
     assert_eq!(keys(&run.json()), ["overdue"]);
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     health(&s, &["--no-fetch", "--class", "store"]).ok();
     let run = health(&s, &["--no-fetch", "--class", "other"]).code(2);
     assert_eq!(run.stdout, "");
@@ -227,7 +227,7 @@ fn the_locked_documents() {
     s.locked_store();
     let day = s.day(&[]);
     let path = s.store().display().to_string();
-    assert_eq!(day["store"], json!({"path": path, "version": null, "cli_version": 23}));
+    assert_eq!(day["store"], json!({"path": path, "version": null, "cli_version": 24}));
     assert_eq!(day["config"], json!({"ok": null, "errors": []}));
     assert_eq!(day["sources"]["tasks"], json!({"state": "skipped", "detail": "store locked"}));
     assert_eq!(day["sources"]["git"], json!({"state": "ok", "detail": null}));
@@ -368,7 +368,7 @@ fn version_drift_names_the_stamp_and_is_no_remedy_of_a_plain_store() {
     let s = clean();
     fs::remove_file(s.store().join(".pinax-version")).expect("setting up the test: the stamp removed");
     let d = doc(&s, &[]);
-    assert_eq!(detail(&d, "version_drift"), "store unstamped < cli v23 — run pinax sync");
+    assert_eq!(detail(&d, "version_drift"), "store unstamped < cli v24 — run pinax sync");
     assert_eq!(token(&d, "version_drift").expect("drift")["remedy"], "run `pinax sync`");
     s.write(".pinax-version", "22\n");
     assert_eq!(detail(&doc(&s, &[]), "version_drift"), DRIFT);
@@ -608,8 +608,7 @@ fn ac156a_tasks_unreadable_while_tagged_are_a_token() {
     s.unreadable_task();
     let t = token(&doc(&s, &[]), "tasks").expect("the tasks' token");
     assert!(t["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{t}");
-    let folder = s.tasks_folder().canonicalize().expect("the folder");
-    assert_eq!(t["remedy"], json!(format!("git -C {} checkout -- open/broken.toml", folder.display())));
+    assert_eq!(t["remedy"], json!(format!("git -C {} checkout -- tasks/open/broken.toml", resolved(&s))));
     s.write("pinax.toml", "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n");
     assert_eq!(token(&doc(&s, &[]), "tasks"), None, "no tag says whose a task is");
 }
@@ -837,27 +836,12 @@ fn ac119b_brain_s_untouched_personal_md_gives_no_owner_s_instructions_line() {
 fn ac119a_a_store_stamped_by_brain_version_alone_drifts_as_one_never_stamped() {
     let s = clean();
     fs::remove_file(s.store().join(".pinax-version")).expect("the stamp deleted");
-    s.write(".brain-version", "23\n");
-    assert_eq!(detail(&doc(&s, &[]), "version_drift"), "store unstamped < cli v23 — run pinax sync");
+    s.write(".brain-version", "24\n");
+    assert_eq!(detail(&doc(&s, &[]), "version_drift"), "store unstamped < cli v24 — run pinax sync");
 }
 
 #[test]
-fn ac156f_tasks_none_of_which_was_ever_sent_are_told_of_too() {
-    let s = Sandbox::new().at(NOW);
-    s.hooked_store();
-    s.bare_remote();
-    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
-    std::fs::rename(&remote, &away).expect("the remote gone");
-    s.pinax(&["task", "add", "a"]).ok();
-    std::fs::rename(&away, &remote).expect("the remote back");
-    let ahead = token(&doc(&s, &[]), "ahead").expect("the ahead token");
-    assert_eq!((&ahead["count"], &ahead["detail"]), (&json!(1), &json!("1 unpushed task change(s)")));
-    s.shell(ahead["remedy"].as_str().expect("the remedy"), &[]).ok();
-    assert_eq!(token(&doc(&s, &[]), "ahead"), None);
-}
-
-#[test]
-fn ac156f_a_change_of_a_task_not_sent_is_told_with_how_to_send_it() {
+fn ac261i_the_commits_not_sent_are_counted_once_a_task_s_among_them() {
     let s = Sandbox::new().at(NOW);
     s.hooked_store();
     s.bare_remote();
@@ -867,24 +851,22 @@ fn ac156f_a_change_of_a_task_not_sent_is_told_with_how_to_send_it() {
     std::fs::rename(&remote, &away).expect("the remote gone");
     s.pinax(&["task", "add", "b"]).ok();
     s.pinax(&["task", "add", "c"]).ok();
-    std::fs::rename(&away, &remote).expect("the remote back");
-    let ahead = token(&doc(&s, &[]), "ahead").expect("the ahead token");
-    let way = format!("git -C {} push origin pinax-tasks", resolved(&s));
-    assert_eq!(
-        ahead,
-        json!({"key": "ahead", "class": "store", "count": 2, "detail": "2 unpushed task change(s)", "remedy": way})
-    );
+    let way = format!("git -C {} push", resolved(&s));
+    let of = |count: u32| {
+        let detail = format!("{count} unpushed commit(s)");
+        Some(
+            json!({"key": "ahead", "class": "store", "count": count, "detail": detail, "remedy": format!("push: {way}")}),
+        )
+    };
+    assert_eq!(token(&doc(&s, &[]), "ahead"), of(2));
     s.write("index.md", "# Index\n\nmore\n");
     s.commit_all("store: 1 file");
-    let both = token(&doc(&s, &[]), "ahead").expect("the ahead token");
-    assert_eq!(
-        (&both["count"], &both["detail"]),
-        (&json!(3), &json!("1 unpushed commit(s), 2 unpushed task change(s)"))
-    );
-    assert_eq!(both["remedy"], json!(format!("push: git -C {} push && {way}", resolved(&s))));
+    assert_eq!(token(&doc(&s, &[]), "ahead"), of(3));
+    let said = health(&s, &["--no-fetch"]).stdout;
+    assert!(said.contains("3 unpushed commit(s)") && !said.contains("task change"), "{said}");
+    std::fs::rename(&away, &remote).expect("the remote back");
     s.shell(&way, &[]).ok();
-    let left = token(&doc(&s, &[]), "ahead").expect("the store's own commit");
-    assert_eq!(left["detail"], "1 unpushed commit(s)");
+    assert_eq!(token(&doc(&s, &[]), "ahead"), None);
 }
 
 type Change = (&'static str, fn(&Sandbox));
@@ -946,7 +928,7 @@ fn ac227a_a_store_behind_in_its_format_or_plain_has_its_own_token_alone() {
     assert_eq!(keys(&doc(&s, &["--class", "store"])), ["version_drift"]);
     let plain = Sandbox::new().at(NOW);
     plain.git_init();
-    plain.write(".pinax-version", "23\n");
+    plain.write(".pinax-version", "24\n");
     plain.write("index.md", "# Index\n");
     plain.commit_on("2026-12-01", "store");
     let told = keys(&doc(&plain, &["--class", "store"]));
@@ -1011,7 +993,7 @@ fn ac228c_what_is_new_is_not_said_beside_a_token_that_asks_for_the_sync_or_the_u
     s.write("AGENTS.md", &manual);
     s.write(".pinax-version", "22\n");
     assert_eq!(keys(&doc(&s, &["--class", "store"])), ["version_drift", "links"], "its manual as this Pinax's");
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
     s.was_told([]);
     assert_eq!(keys(&doc(&s, &["--class", "store"])), ["pinax_behind", "links"], "its manual as this Pinax's");

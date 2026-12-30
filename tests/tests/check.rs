@@ -365,7 +365,7 @@ fn an_error_a_pending_migration_is_about_is_deferred_until_the_store_is_stamped(
     let run = check(&s, &[]).code(1);
     assert_eq!(run.warnings(), [deferred(kind), deferred(progress)], "an unstamped store is not synced");
     s.write("projects/l.md", &good("L"));
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     let run = check(&s, &[]).code(1);
     assert_eq!(run.warnings(), Vec::<&str>::new());
     assert_eq!(run.errors(), [kind, progress]);
@@ -377,10 +377,10 @@ fn ac119a_a_store_stamped_by_brain_version_alone_is_checked_as_one_never_stamped
     let s = store(&[("projects/l.md", &good("L"))]);
     std::fs::remove_file(s.store().join(".pinax-version")).expect("the stamp deleted");
     let never = check(&s, &[]);
-    s.write(".brain-version", "23\n");
+    s.write(".brain-version", "24\n");
     let run = check(&s, &[]);
     assert_eq!((run.code, run.said(), &run.stdout), (never.code, never.said(), &never.stdout));
-    assert!(run.stderr.contains("note: store is unstamped, CLI expects v23 — run `pinax sync`"), "{}", run.stderr);
+    assert!(run.stderr.contains("note: store is unstamped, CLI expects v24 — run `pinax sync`"), "{}", run.stderr);
 }
 
 fn near_miss(key: &str) -> String {
@@ -431,7 +431,7 @@ fn ac227a_a_manual_that_is_not_this_pinax_s_is_a_note_and_the_check_passes() {
     s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
     assert_eq!(check(&s, &[]).ok().said(), [format!("note: {PINAX_BEHIND}")]);
     s.write(".pinax-version", "22\n");
-    assert_eq!(check(&s, &[]).ok().said(), ["note: store is v22, CLI expects v23 — run `pinax sync`"], "alone");
+    assert_eq!(check(&s, &[]).ok().said(), ["note: store is v22, CLI expects v24 — run `pinax sync`"], "alone");
 }
 
 #[test]

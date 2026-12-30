@@ -1,8 +1,9 @@
 use std::fmt;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_kernel::relpath::RelPath;
 
-use crate::ports::{CheckoutsBeside, GitCrypt, RepoProbe, WordsBeside};
+use crate::ports::{GitCrypt, RepoProbe, WordsBeside};
 use crate::state::CryptState;
 
 // D-042
@@ -17,14 +18,19 @@ impl fmt::Display for Locked {
     }
 }
 
+fn not_committed<'t>(tasks: &'t [RelPath], repo: &dyn RepoProbe) -> Option<&'t RelPath> {
+    let committed = if tasks.is_empty() { Vec::new() } else { repo.tracked_files() };
+    tasks.iter().find(|path| !committed.contains(path))
+}
+
 pub fn lock(
     state: &CryptState,
     repo: &dyn RepoProbe,
     gitcrypt: &dyn GitCrypt,
-    beside: &dyn CheckoutsBeside,
     words: &dyn WordsBeside,
+    tasks: &[RelPath],
+    once_locked: &dyn Fn() -> Result<(), Refusal>,
 ) -> Result<Locked, Refusal> {
-    let left = |why: String| Refusal::new(RefusalCode::BadValue, format!("the tasks are still readable here: {why}"));
     let words_left = |why: String| {
         Refusal::new(
             RefusalCode::BadValue,
@@ -33,7 +39,6 @@ pub fn lock(
     };
     if matches!(state, CryptState::Locked(_)) {
         words.take_away().map_err(words_left)?;
-        beside.take_away().map_err(left)?;
     }
     let code = match state {
         CryptState::Unlocked => None,
@@ -43,6 +48,13 @@ pub fn lock(
     };
     if let Some(code) = code {
         return Err(Refusal::new(code, format!("nothing to lock: the store is {}", state.name())));
+    }
+    if let Some(path) = not_committed(tasks, repo) {
+        let why = format!(
+            "{path} is not committed, and a lock would leave it readable: commit it (`pinax commit {path}`) or take it \
+             away first"
+        );
+        return Err(Refusal::new(RefusalCode::DirtyTree, why));
     }
     if repo.is_true(CACHE_TEXTCONV) {
         return Err(Refusal::new(
@@ -56,14 +68,11 @@ pub fn lock(
     }
     let locked = |message: String| Refusal::new(RefusalCode::StoreLocked, message);
     gitcrypt.program().map_err(locked)?;
-    if let Some(unsaved) = beside.unsaved().map_err(left)? {
-        return Err(Refusal::new(RefusalCode::DirtyTree, unsaved));
-    }
     words.take_away().map_err(words_left)?;
-    beside.take_away().map_err(left)?;
     gitcrypt.lock_checkout().map_err(|why| locked(format!("git-crypt lock failed: {why}")))?;
-    words.take_away().map_err(words_left)?;
-    Ok(Locked)
+    let has_no_words = words.take_away().map_err(words_left);
+    once_locked()?;
+    has_no_words.map(|()| Locked)
 }
 
 #[cfg(test)]
@@ -82,13 +91,31 @@ mod tests {
         }
     }
 
-    impl CheckoutsBeside for NothingBeside {
-        fn unsaved(&self) -> Result<Option<String>, String> {
-            Ok(None)
-        }
+    fn nothing_more() -> Result<(), Refusal> {
+        Ok(())
+    }
+
+    struct Stays(RefCell<usize>);
+
+    impl WordsBeside for Stays {
         fn take_away(&self) -> Result<(), String> {
-            Ok(())
+            *self.0.borrow_mut() += 1;
+            if *self.0.borrow() == 1 { Ok(()) } else { Err("busy".to_owned()) }
         }
+    }
+
+    #[test]
+    fn what_goes_once_it_is_locked_goes_though_the_words_of_a_search_beside_stay() {
+        let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
+        let gc = MemoryGitCrypt { locks: true, ..MemoryGitCrypt::default() };
+        let gone = RefCell::new(false);
+        let goes = || {
+            *gone.borrow_mut() = true;
+            Ok(())
+        };
+        let refused =
+            lock(&CryptState::Unlocked, &repo, &gc, &Stays(RefCell::default()), &[], &goes).expect_err("words");
+        assert!(refused.to_string().contains("still readable here") && *gone.borrow(), "{refused}");
     }
 
     #[test]
@@ -96,7 +123,7 @@ mod tests {
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
         let gc = MemoryGitCrypt::default();
         let refused =
-            |state: CryptState| lock(&state, &repo, &gc, &NothingBeside, &NothingBeside).expect_err("refused");
+            |state: CryptState| lock(&state, &repo, &gc, &NothingBeside, &[], &nothing_more).expect_err("refused");
         let off = refused(CryptState::Off);
         assert_eq!(
             (off.code(), off.to_string()),
@@ -110,60 +137,53 @@ mod tests {
         );
     }
 
-    struct Beside<'t> {
-        what: &'static str,
-        fails: bool,
-        told: &'t RefCell<Vec<&'static str>>,
+    #[test]
+    fn a_task_that_git_does_not_have_keeps_the_store_open_and_says_which() {
+        let path = |name: &str| RelPath::new(name).expect("a path");
+        let [kept, new] = [path("tasks/open/kept.toml"), path("tasks/open/new.toml")];
+        let repo = MemoryRepo::new(Checkout::Repository { has_key: true }).tracking(kept.clone());
+        let gc = MemoryGitCrypt { locks: true, ..MemoryGitCrypt::default() };
+        let locks = |tasks: &[RelPath]| lock(&CryptState::Unlocked, &repo, &gc, &NothingBeside, tasks, &nothing_more);
+        let refused = locks(&[kept.clone(), new]).expect_err("refused");
+        assert_eq!(refused.code(), RefusalCode::DirtyTree);
+        assert!(refused.to_string().starts_with("tasks/open/new.toml is not committed"), "{refused}");
+        assert!(locks(&[kept]).is_ok());
     }
 
-    impl Beside<'_> {
-        fn goes(&self) -> Result<(), String> {
-            self.told.borrow_mut().push(self.what);
-            if self.fails { Err("busy".into()) } else { Ok(()) }
-        }
-    }
+    struct Told<'t>(&'t RefCell<usize>);
 
-    impl WordsBeside for Beside<'_> {
+    impl WordsBeside for Told<'_> {
         fn take_away(&self) -> Result<(), String> {
-            self.goes()
+            *self.0.borrow_mut() += 1;
+            Ok(())
         }
     }
 
-    impl CheckoutsBeside for Beside<'_> {
-        fn unsaved(&self) -> Result<Option<String>, String> {
-            Ok(None)
-        }
-        fn take_away(&self) -> Result<(), String> {
-            self.goes()
-        }
-    }
-
-    fn goes(state: &CryptState, tasks_fail: bool) -> (bool, Vec<&'static str>) {
+    fn goes(state: &CryptState) -> (bool, usize) {
         let told = RefCell::default();
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
-        let tasks = Beside { what: "tasks", fails: tasks_fail, told: &told };
-        let words = Beside { what: "words", fails: false, told: &told };
         let gitcrypt = MemoryGitCrypt { locks: true, ..MemoryGitCrypt::default() };
-        let is_locked = lock(state, &repo, &gitcrypt, &tasks, &words).is_ok();
+        let is_locked = lock(state, &repo, &gitcrypt, &Told(&told), &[], &nothing_more).is_ok();
         (is_locked, told.into_inner())
     }
 
     #[test]
     fn the_words_go_first_and_again_once_it_is_locked_for_a_search_that_ran_beside() {
-        assert_eq!(goes(&CryptState::Unlocked, false), (true, vec!["words", "tasks", "words"]));
+        assert_eq!(goes(&CryptState::Unlocked), (true, 2));
     }
 
     #[test]
-    fn a_locked_store_has_no_words_left_even_when_its_tasks_cannot_go() {
+    fn a_locked_store_has_no_words_left() {
         let locked = CryptState::Locked(LockedState { cause: Cause::NoKey, hooks: true });
-        assert_eq!(goes(&locked, true), (false, vec!["words", "tasks"]));
+        assert_eq!(goes(&locked), (false, 1));
     }
 
     #[test]
     fn a_store_that_keeps_decrypted_diffs_is_refused_before_git_crypt_is_looked_for() {
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true }).with_config(CACHE_TEXTCONV, "true");
-        let refused = lock(&CryptState::Unlocked, &repo, &MemoryGitCrypt::default(), &NothingBeside, &NothingBeside)
-            .expect_err("refused");
+        let refused =
+            lock(&CryptState::Unlocked, &repo, &MemoryGitCrypt::default(), &NothingBeside, &[], &nothing_more)
+                .expect_err("refused");
         assert_eq!(refused.code(), RefusalCode::BadValue);
         assert!(refused.to_string().starts_with("diff.git-crypt.cachetextconv is true: "));
     }

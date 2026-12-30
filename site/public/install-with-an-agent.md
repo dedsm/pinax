@@ -270,7 +270,7 @@ Have the person make an empty private repository where they keep others, with no
 
 ```sh
 git -C ~/pinax remote add origin <address>
-git -C ~/pinax push -u origin --all
+git -C ~/pinax push -u origin main
 ```
 
 From then on, `pinax commit` sends what it commits.

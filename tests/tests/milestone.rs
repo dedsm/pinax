@@ -292,7 +292,7 @@ fn ac264c_the_document_matches_its_golden() {
             "\n## Milestones\n\n- [x] 2027-01-31 — Report sent ^maaaa\n- [ ] Somewhen ^mbbbb\n- [ ] 2027-03-01 — Afloat\n",
         ),
     )]);
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     let at = s.store().canonicalize().expect("the store").display().to_string();
     let doc = milestone(&s, &["list", "p", "--json"]).ok().stdout;
     golden("milestones", &doc.replace(&at, "<store>").replace("2026-12-09T09:00:00+00:00", "<generated_at>"));

@@ -1,6 +1,6 @@
 use std::fs;
 
-use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, Run, Sandbox, TASKS_BRANCH, fm, golden, review_page, series_page, task};
+use pinax_spec::{CRYPT_HEADER, Run, Sandbox, TASKS_BRANCH, fm, golden, review_page, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -240,14 +240,11 @@ fn ac129a_tasks_that_cannot_be_reached_say_why_and_how_to_mend_it() {
     for args in [&["list"][..], &["done", &id], &["show", &id]] {
         let said = refuses(&broken, args);
         assert!(said.starts_with(&format!("pinax: tasks unavailable: {name}: ")), "{said}");
-        let remedy = format!(
-            "git -C {} checkout -- {name}",
-            broken.tasks_folder().canonicalize().expect("the folder").display()
-        );
+        let store = broken.store().canonicalize().expect("the store");
+        let remedy = format!("git -C {} checkout -- tasks/{name}", store.display());
         assert!(said.contains(&remedy), "{said}");
     }
-    let folder = broken.tasks_folder();
-    broken.git_in(&folder, &["checkout", "--", &name]).ok();
+    broken.git(&["checkout", "--", &format!("tasks/{name}")]).ok();
     assert_eq!(says(&broken, &["list"]), format!("task:{id}  a"));
 }
 
@@ -548,9 +545,14 @@ fn ac129e_an_owed_task_with_nobody_is_still_owed() {
 }
 
 #[test]
-fn ac129a_no_command_writes_the_store() {
+fn ac129a_no_command_writes_a_file_of_the_store_that_is_no_task_s() {
     let s = store();
-    let before = s.tree();
+    let but_tasks = |s: &Sandbox| {
+        let mut tree = s.tree();
+        tree.retain(|path, _| !path.starts_with("tasks/"));
+        tree
+    };
+    let before = but_tasks(&s);
     let id = add(&s, "a", &["--with", "pat-doe", "--page", "atlas"]);
     says(&s, &["list"]);
     says(&s, &["start", &id]);
@@ -558,7 +560,7 @@ fn ac129a_no_command_writes_the_store() {
     says(&s, &["set", &id, "--page", "none"]);
     says(&s, &["done", &id]);
     says(&s, &["reopen", &id]);
-    assert_eq!(s.tree(), before);
+    assert_eq!(but_tasks(&s), before);
 }
 
 #[test]
@@ -606,109 +608,156 @@ fn whole(s: &Sandbox, id: &str) -> String {
     held(s, id)["id"].as_str().expect("an id").to_owned()
 }
 
-fn on_the_branch(s: &Sandbox) -> Vec<String> {
-    let run = s.git(&["ls-tree", "-r", "--name-only", TASKS_BRANCH]).ok();
-    run.stdout.lines().map(str::to_owned).collect()
+fn head(s: &Sandbox) -> String {
+    s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
 }
 
 #[test]
-fn ac156b_each_task_is_an_encrypted_file_on_a_branch_that_shares_nothing_with_the_store() {
+fn ac261a_each_task_is_an_encrypted_file_of_the_store_open_or_done() {
     let s = store();
+    s.commit_all("store: 5 files");
+    let start = head(&s);
     let a = add(&s, "Ring the notary", &["--with", "pat-doe", "--page", "atlas", "--note", "about the attic"]);
     let b = add(&s, "Buy a rope", &[]);
     let (one, two) = (whole(&s, &a), whole(&s, &b));
-    let mut open = vec![".gitattributes".to_owned(), format!("open/{one}.toml"), format!("open/{two}.toml")];
+    let mut open = vec![format!("open/{one}.toml"), format!("open/{two}.toml")];
     open.sort();
-    assert_eq!(on_the_branch(&s), open);
-    assert_ne!(s.git(&["merge-base", TASKS_BRANCH, "HEAD"]).code, 0, "no commit in common");
-    assert_eq!(s.task_file(".gitattributes"), GITATTRIBUTES);
-    assert!(s.task_file(&format!("open/{one}.toml")).contains("Ring the notary"), "plain in the folder");
+    assert_eq!(s.committed_tasks(), open);
+    assert!(s.task_file(&format!("open/{one}.toml")).contains("Ring the notary"), "plain in an open store");
     says(&s, &["start", &a]);
     says(&s, &["done", &a]);
-    let mut moved = vec![".gitattributes".to_owned(), format!("done/{one}.toml"), format!("open/{two}.toml")];
-    moved.sort();
-    assert_eq!(on_the_branch(&s), moved);
-    let objects = s.git(&["rev-list", "--objects", TASKS_BRANCH]).ok().stdout;
+    assert_eq!(s.committed_tasks(), [format!("done/{one}.toml"), format!("open/{two}.toml")]);
+    assert!(!s.tasks_folder().join(format!("open/{one}.toml")).exists());
+    let objects = s.git(&["rev-list", "--objects", &format!("{start}..HEAD")]).ok().stdout;
     let files: Vec<&str> = objects.lines().filter(|l| l.ends_with(".toml")).collect();
     assert_eq!(files.len(), 4, "{objects}");
     for line in files {
         let id = line.split(' ').next().expect("an object");
-        let raw = s.object(id);
-        assert!(raw.starts_with(CRYPT_HEADER), "{line}");
+        assert!(s.object(id).starts_with(CRYPT_HEADER), "{line}");
     }
     says(&s, &["reopen", &a]);
-    assert_eq!(on_the_branch(&s), open);
-    let messages = s.task_commits().join("\n").to_lowercase();
-    let names = on_the_branch(&s).join("\n").to_lowercase();
+    assert_eq!(s.committed_tasks(), open);
+    let messages = s.git(&["log", "--format=%B", &format!("{start}..HEAD")]).ok().stdout.to_lowercase();
+    let names = open.join("\n");
     for word in ["ring", "notary", "attic", "rope", "pat", "atlas"] {
         assert!(!messages.contains(word) && !names.contains(word), "{word}: {messages}\n{names}");
     }
+    assert_ne!(s.git(&["rev-parse", "--verify", "-q", TASKS_BRANCH]).code, 0, "no branch of their own");
+    assert!(!s.branch_folder().exists());
 }
 
 #[test]
-fn ac156b_nothing_that_lists_the_store_s_files_meets_the_tasks() {
+fn ac261c_nothing_that_lists_the_store_s_pages_meets_a_task_and_no_command_of_tasks_writes_the_log() {
     let s = store();
+    s.pinax(&["reindex"]).ok();
     s.commit_all("store: 5 files");
-    let id = add(&s, "Ring the notary", &[]);
+    let (log, index) = (fs::read(s.store().join("log.md")).ok(), s.read("index.md"));
+    let id = add(&s, "Ring the notary", &["--page", "atlas"]);
+    let file = whole(&s, &id);
+    says(&s, &["start", &id]);
+    says(&s, &["done", &id]);
+    assert!(s.tasks_folder().join("done").join(format!("{file}.toml")).is_file());
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
-    assert!(s.tasks_folder().join("open").join(format!("{}.toml", whole(&s, &id))).is_file());
+    assert_eq!((fs::read(s.store().join("log.md")).ok(), s.read("index.md")), (log, index));
+    s.pinax(&["reindex", "--check"]).ok();
     let check = s.pinax(&["check"]);
-    assert!(!format!("{}{}", check.stdout, check.stderr).contains("toml:"), "{}", check.stderr);
-    let found = s.pinax(&["q", "--json"]).ok().stdout;
-    assert!(!found.contains("notary") && !found.contains("open/"), "{found}");
+    let said = [
+        check.stdout + &check.stderr,
+        s.pinax(&["q", "--json"]).ok().stdout,
+        s.pinax(&["activity", "--json"]).ok().stdout,
+        s.pinax(&["find", "notary", "--json"]).ok().stdout.replace("\"notary\"", ""),
+    ];
+    for said in said {
+        assert!(!said.contains("notary") && !said.contains("tasks/") && !said.contains(".toml\""), "{said}");
+    }
 }
 
 #[test]
-fn ac156c_a_change_is_one_commit_and_the_store_stays_as_it_was() {
+fn ac261b_a_change_is_one_commit_of_that_task_alone_and_the_rest_of_the_store_stays_as_it_was() {
     let s = store();
+    let other = "tasks/open/ffffffff-0000-4000-8000-000000000001.toml";
+    s.write(other, "text = \"Theirs\"\nstate = \"open\"\n");
     s.commit_all("store: 5 files");
-    s.write("staged.md", "# staged\n");
-    s.git(&["add", "staged.md"]).ok();
+    s.write("projects/staged.md", &fm("Staged", "project", "active", &[], ""));
+    s.git(&["add", "projects/staged.md"]).ok();
     s.write("projects/atlas.md", "half written\n");
+    s.write(other, "text = \"Theirs, by hand\"\nstate = \"open\"\n");
     let of_the_store = |s: &Sandbox| {
-        [
-            &["rev-parse", "HEAD"][..],
-            &["symbolic-ref", "HEAD"],
-            &["status", "--porcelain"],
-            &["diff", "--cached", "--raw"],
-        ]
-        .map(|args| s.git(args).ok().stdout)
+        let asked =
+            [&["symbolic-ref", "HEAD"][..], &["status", "--porcelain"], &["diff", "--cached", "--raw"], &["diff"]];
+        asked.map(|args| s.git(args).ok().stdout)
+    };
+    let but_the_task = |s: &Sandbox, id: &str| {
+        let mut tree = s.tree();
+        tree.retain(|path, _| !path.contains(id));
+        tree
     };
     let (tree, before) = (s.tree(), of_the_store(&s));
     let id = add(&s, "a", &[]);
-    let changes: [&[&str]; 6] = [
-        &["start", &id],
-        &["stop", &id],
-        &["set", &id, "--tag", "x", "--page", "atlas"],
-        &["done", &id],
-        &["reopen", &id],
-        &["set", &id, "--note", "more"],
+    let file = whole(&s, &id);
+    let (open, done) = (format!("tasks/open/{file}.toml"), format!("tasks/done/{file}.toml"));
+    let changes: [(&[&str], &[&str]); 6] = [
+        (&["start", &id], &[&open]),
+        (&["stop", &id], &[&open]),
+        (&["set", &id, "--tag", "x", "--page", "atlas"], &[&open]),
+        (&["done", &id], &[&done, &open]),
+        (&["reopen", &id], &[&done, &open]),
+        (&["set", &id, "--note", "more"], &[&open]),
     ];
-    for (at, args) in changes.iter().enumerate() {
+    for (args, files) in changes {
+        let was = head(&s);
         says(&s, args);
-        let messages = s.task_commits();
-        assert_eq!(messages.len(), at + 2, "{args:?}: {messages:?}");
-        assert!(messages.iter().all(|m| m.starts_with("tasks: 1 file")), "{messages:?}");
+        assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), was, "{args:?}: one commit");
+        let commit = s.git(&["show", "--no-renames", "--format=%B", "--name-only", "HEAD"]).ok().stdout;
+        let (message, named) = commit.trim_end().split_once("\n\n").expect("a message and its files");
+        assert_eq!(message, "tasks: 1 file", "{args:?}");
+        assert_eq!(named.trim().lines().collect::<Vec<_>>(), files, "{args:?}");
+        assert_eq!((but_the_task(&s, &file), of_the_store(&s)), (tree.clone(), before.clone()), "{args:?}");
     }
+    let last = head(&s);
     assert_eq!(says(&s, &["stop", &id]), format!("task:{id} is not started"));
-    assert_eq!(s.task_commits().len(), 7, "what changes nothing commits nothing");
-    assert_eq!((s.tree(), of_the_store(&s)), (tree, before));
+    assert_eq!(head(&s), last, "what changes nothing commits nothing");
+}
+
+#[test]
+fn ac261b_a_task_changed_before_the_store_s_first_commit_is_a_commit_too() {
+    let s = Sandbox::new().at(NOW);
+    s.initialised_store().ok();
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    let id = add(&s, "a", &[]);
+    assert_eq!(s.task_commits(), ["tasks: 1 file"]);
+    assert_eq!(s.git(&["ls-files"]).ok().stdout, format!("tasks/open/{}.toml\n", whole(&s, &id)));
+    assert_eq!(says(&s, &["done", &id]), format!("done task:{id} a"));
+}
+
+#[test]
+fn ac261b_a_store_written_by_a_newer_pinax_takes_no_change_of_a_task() {
+    let s = store();
+    let id = add(&s, "a", &[]);
+    s.write(".pinax-version", "99\n");
+    s.commit_all("store: 6 files");
+    let before = (head(&s), s.tree());
+    for args in [&["add", "b"][..], &["done", &id], &["set", &id, "--tag", "x"]] {
+        let said = refuses(&s, args);
+        assert!(said.contains("store v99 is newer than this CLI (v24)"), "{args:?}: {said}");
+    }
+    assert_eq!((head(&s), s.tree()), before);
 }
 
 #[test]
 fn ac156c_a_change_that_cannot_be_committed_changes_nothing_and_says_why() {
     let s = store();
     let id = add(&s, "a", &[]);
-    let before = (kept(&s), on_the_branch(&s), s.task_commits());
+    let status = |s: &Sandbox| s.git(&["status", "--porcelain", "-uall"]).ok().stdout;
+    let before = (s.tree(), head(&s), status(&s));
     s.git(&["config", "commit.gpgsign", "true"]).ok();
     s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
     let changes: [&[&str]; 4] = [&["add", "b"], &["start", &id], &["done", &id], &["set", &id, "--text", "c"]];
     for args in changes {
         let said = refuses(&s, args);
         assert!(said.contains("gpg"), "{args:?}: {said}");
-        assert_eq!((kept(&s), on_the_branch(&s), s.task_commits()), before, "{args:?}");
-        let folder = s.tasks_folder();
-        assert_eq!(s.git_in(&folder, &["status", "--porcelain"]).ok().stdout, "", "{args:?}");
+        assert!(said.ends_with("Put that right, then try again."), "{args:?}: {said}");
+        assert_eq!((s.tree(), head(&s), status(&s)), before, "{args:?}");
     }
     s.git(&["config", "commit.gpgsign", "false"]).ok();
     assert_eq!(says(&s, &["done", &id]), format!("done task:{id} a"));
@@ -722,21 +771,61 @@ fn ac156c_a_first_task_that_cannot_be_committed_leaves_nothing_behind() {
     let said = refuses(&s, &["add", "a"]);
     assert!(said.contains("gpg") && said.ends_with("Put that right, then try again."), "{said}");
     assert!(!s.tasks_folder().exists());
-    assert_ne!(s.git(&["rev-parse", "--verify", "-q", TASKS_BRANCH]).code, 0);
-    s.pinax(&["encrypt", "--lock"]).ok();
 }
 
 #[test]
 fn ac156c_git_s_lock_taken_says_to_run_it_again() {
     let s = store();
     let id = add(&s, "a", &[]);
-    let lock = s.git_dir_of(&s.tasks_folder()).join("index.lock");
+    let lock = s.store().join(".git/index.lock");
     fs::write(&lock, "").expect("the lock taken");
     let said = refuses(&s, &["done", &id]);
     assert!(said.contains("index.lock") && said.contains("try again"), "{said}");
     assert_eq!(open_ids(&s), std::slice::from_ref(&id));
     fs::remove_file(&lock).expect("the lock given back");
     assert_eq!(says(&s, &["done", &id]), format!("done task:{id} a"));
+}
+
+const EVERY: [&[&str]; 8] = [
+    &["list"],
+    &["add", "x"],
+    &["done", "aaaaaaaa"],
+    &["start", "aaaaaaaa"],
+    &["stop", "aaaaaaaa"],
+    &["reopen", "aaaaaaaa"],
+    &["show", "aaaaaaaa"],
+    &["set", "aaaaaaaa", "--tag", "a"],
+];
+
+#[test]
+fn ac261d_until_they_are_moved_what_reads_or_changes_tasks_says_so_names_the_sync_and_changes_nothing() {
+    for has_tasks in [true, false] {
+        let s = store();
+        if has_tasks {
+            let ring = "text = \"Ring the notary\"\nstate = \"open\"\ntags = [\"owed\", \"pat-doe\"]\n";
+            s.keeps_on_the_branch(&[("open/aaaaaaaa-0000-4000-8000-000000000001.toml", Some(ring))]);
+        }
+        s.is_of_23();
+        s.commit_all("store: 5 files");
+        let refs = |s: &Sandbox| s.git(&["for-each-ref"]).ok().stdout;
+        let before = (s.tree(), refs(&s));
+        let waits = |said: &str| said.contains("tasks unavailable: ") && said.contains("wait to be moved");
+        for args in EVERY {
+            let said = refuses(&s, args);
+            assert!(waits(&said) && said.contains("`pinax sync`"), "{has_tasks} {args:?}: {said}");
+        }
+        let day = s.pinax(&["day", "--json"]).ok().json();
+        assert_eq!(day["sources"]["tasks"]["state"], "unavailable", "{day}");
+        let detail = day["sources"]["tasks"]["detail"].as_str().expect("a detail");
+        assert!(detail.contains("wait to be moved") && detail.contains("pinax sync"), "{detail}");
+        let health = s.pinax(&["health", "--no-fetch"]).stdout;
+        assert!(waits(&health) && health.contains("pinax sync"), "{health}");
+        assert_eq!((s.tree(), refs(&s)), before, "{has_tasks}");
+        let run = s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok();
+        assert!(run.stderr.contains("tasks tagged +pat-doe could not be read"), "{}", run.stderr);
+        assert!(run.stderr.contains("pinax sync"), "{}", run.stderr);
+        assert_eq!(refs(&s), before.1, "{has_tasks}");
+    }
 }
 
 #[test]

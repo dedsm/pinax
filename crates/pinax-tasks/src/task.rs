@@ -20,8 +20,6 @@ pub struct Task {
     pub fields: BTreeMap<String, String>,
 }
 
-pub const TASKS_BRANCH: &str = "pinax-tasks";
-
 const PRIORITY: &str = "priority";
 
 pub(crate) const PREFIX: &str = "task:";

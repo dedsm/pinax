@@ -12,7 +12,7 @@ use toml::value::Datetime;
 
 use crate::{manual, notes};
 
-pub const CLI_VERSION: i64 = 23;
+pub const CLI_VERSION: i64 = 24;
 
 pub const STAMP: RelPath = RelPath::from_static(".pinax-version");
 
@@ -347,9 +347,9 @@ mod tests {
     #[test]
     fn only_the_clis_version_is_current() {
         let report = |bytes: &[u8]| VersionReport::read(&stamped(bytes));
-        assert!(report(b"23\n").current());
-        assert!(report(b"0_23\n").current());
-        for r in [report(b"22\n"), report(b"24\n"), report(b"x"), VersionReport { store: StoreVersion::Locked }] {
+        assert!(report(b"24\n").current());
+        assert!(report(b"0_24\n").current());
+        for r in [report(b"23\n"), report(b"25\n"), report(b"x"), VersionReport { store: StoreVersion::Locked }] {
             assert!(!r.current(), "{r}");
         }
     }
@@ -357,8 +357,8 @@ mod tests {
     #[test]
     fn the_report_is_one_line() {
         let line = |store| VersionReport { store }.to_string();
-        assert_eq!(line(StoreVersion::Stamped(Stamp::of(23))), "cli v23, store v23");
-        assert_eq!(line(StoreVersion::Unstamped), "cli v23, store unstamped");
-        assert_eq!(line(StoreVersion::Locked), "cli v23, store unknown (locked)");
+        assert_eq!(line(StoreVersion::Stamped(Stamp::of(24))), "cli v24, store v24");
+        assert_eq!(line(StoreVersion::Unstamped), "cli v24, store unstamped");
+        assert_eq!(line(StoreVersion::Locked), "cli v24, store unknown (locked)");
     }
 }

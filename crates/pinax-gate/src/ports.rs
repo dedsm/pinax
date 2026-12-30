@@ -99,7 +99,7 @@ impl fmt::Display for RemoteRef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PushLine {
     Delete,
-    Send { remote_ref: RemoteRef, local: ObjectId, remote: Option<ObjectId> },
+    Send { from: String, remote_ref: RemoteRef, local: ObjectId, remote: Option<ObjectId> },
     Unreadable { remote_ref: RemoteRef, local: String },
 }
 

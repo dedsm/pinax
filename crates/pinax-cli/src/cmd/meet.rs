@@ -14,7 +14,7 @@ use pinax_meetings::meet::{World, plan, series_named};
 use pinax_meetings::sensitive::set;
 use pinax_meetings::state::Node;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_tasks::read::{Settings, read_resolved};
+use pinax_tasks::read::read_resolved;
 use pinax_tasks::task::TaskRead;
 use pinax_views::changed::Reads;
 use pinax_views::changed::moved::left_out_of;
@@ -107,7 +107,7 @@ impl Read {
     }
 
     fn prepared<'a>(&'a self, world: &World<'a>, series: &'a Node, cx: &Context<'_>) -> PrepView<'a> {
-        let finished = read_resolved(Settings::of(&self.config), false, cx.tasks);
+        let finished = read_resolved(cx.task_settings(&self.config), false, cx.tasks);
         let prep = world.prep(series, &finished);
         let stood = match &prep.since {
             Some(since) => stood_on(cx, since.on, &since.pages),

@@ -12,6 +12,7 @@ pub mod seen;
 pub mod setup;
 pub mod staged;
 pub mod tasks;
+pub mod tasks_branch;
 
 mod cmd;
 mod draft;

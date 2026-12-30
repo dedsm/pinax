@@ -1,11 +1,13 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 
 use pinax_spec::coded::{codes_in, without_codes};
 use pinax_spec::noted::{NEWS, Note, every_note, news, news_told};
 use pinax_spec::store::{NEWER, PINAX_BEHIND, SOURCE, SYNCED, VERSION};
 use pinax_spec::{
-    BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm, series_page,
+    BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, CRYPT_HEADER, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, TASKS_BRANCH,
+    fm, series_page,
 };
 
 const TRAILER: &str = "\n\nPinax-Mechanical: true";
@@ -66,7 +68,7 @@ fn commit_unchecked(s: &Sandbox) {
 fn older_manual_store(s: &Sandbox) {
     s.committed_store();
     let agents = s.read("AGENTS.md");
-    s.write("AGENTS.md", &agents.replace("pinax-template v23", "pinax-template of an older CLI"));
+    s.write("AGENTS.md", &agents.replace("pinax-template v24", "pinax-template of an older CLI"));
     commit_unchecked(s);
 }
 
@@ -90,7 +92,7 @@ fn ac1a_a_dry_run_prints_each_action_of_the_plan_and_changes_nothing() {
     assert_eq!(
         run.stdout,
         format!(
-            "pinax sync (dry run, v23 → v23):\n  fixed    .gitattributes\n  fixed    .gitignore\n  exclude  drafts/\n  \
+            "pinax sync (dry run, v24 → v24):\n  fixed    .gitattributes\n  fixed    .gitignore\n  exclude  drafts/\n  \
              replace  AGENTS.md\n  create   CLAUDE.md\n  mkdir    goals\n  create   goals/.gitkeep\n  remove   \
              .agents/rules/retired.md\n{THEN}"
         )
@@ -106,7 +108,7 @@ fn ac1a_a_dry_run_of_a_current_store_plans_nothing() {
     let run = sync(&s, &["--dry-run"]).ok();
     assert_eq!(
         run.stdout,
-        format!("pinax sync (dry run, v23 → v23):\n  noop     template files all present and current\n{THEN}")
+        format!("pinax sync (dry run, v24 → v24):\n  noop     template files all present and current\n{THEN}")
     );
     assert_eq!(snapshot(&s), before, "the dry run changed the store");
 }
@@ -119,7 +121,7 @@ fn ac1a_a_folder_on_disk_that_holds_no_file_git_sees_is_not_made_again() {
     commit_unchecked(&s);
     assert!(s.store().join("areas").is_dir(), "areas/ stays on disk, empty");
     let run = sync(&s, &["--dry-run"]).ok();
-    assert_eq!(run.stdout, format!("pinax sync (dry run, v23 → v23):\n  create   areas/.gitkeep\n{THEN}"));
+    assert_eq!(run.stdout, format!("pinax sync (dry run, v24 → v24):\n  create   areas/.gitkeep\n{THEN}"));
 }
 
 #[test]
@@ -182,7 +184,7 @@ fn ac1b_a_deleted_template_stub_is_no_dirt_and_sync_puts_it_back() {
         let run = sync(&s, &[]).ok();
         assert_eq!(
             run.stdout,
-            "committed mechanical refresh: 1 template action(s), 1 file(s), 0 untracked\nstore already stamped v23\n"
+            "committed mechanical refresh: 1 template action(s), 1 file(s), 0 untracked\nstore already stamped v24\n"
         );
         assert_eq!(s.read("PERSONAL.md"), personal);
         assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
@@ -204,14 +206,14 @@ fn ac1c_a_store_whose_gate_is_not_installed_is_refused_and_left_as_it_was() {
 fn ac1b_a_store_stamped_ahead_of_the_binary_is_refused_and_left_as_it_was() {
     let s = Sandbox::new();
     s.committed_store();
-    for version in ["24", "99"] {
+    for version in ["25", "99"] {
         s.write(".pinax-version", &format!("{version}\n"));
         let before = snapshot(&s);
         for args in [&[][..], &["--dry-run"]] {
             let run = sync(&s, args).code(1);
             assert_eq!(
                 run.said(),
-                [format!("pinax: store is v{version}, ahead of cli v23 — rebuild this machine first")],
+                [format!("pinax: store is v{version}, ahead of cli v24 — rebuild this machine first")],
                 "{args:?}"
             );
             assert_eq!(run.stdout, "", "{args:?}");
@@ -263,14 +265,14 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_and_warms_the_activity
     let run = sync(&s, &[]).ok();
     assert_eq!(
         run.stdout,
-        "committed mechanical refresh: 3 template action(s), 5 file(s), 1 untracked\nstore already stamped v23\n"
+        "committed mechanical refresh: 3 template action(s), 5 file(s), 1 untracked\nstore already stamped v24\n"
     );
     assert_eq!(count(&s), n + 1, "the refresh alone, the stamp being right");
     assert_eq!(
         s.git(&["log", "-1", "--format=%B"]).ok().stdout.trim_end(),
-        format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}")
+        format!("pinax sync: mechanical refresh (v24 → v24){TRAILER}")
     );
-    assert_eq!(s.read(".pinax-version"), "23\n");
+    assert_eq!(s.read(".pinax-version"), "24\n");
     assert_eq!((s.read("AGENTS.md"), s.read("CLAUDE.md")), (agents, claude), "the manual is the template's");
     assert!(!s.store().join(".agents/rules/retired.md").exists());
     assert!(s.read("projects/tracked.md").contains("\nstatus: planned\n"), "the tracked page normalized");
@@ -278,7 +280,7 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_and_warms_the_activity
     assert!(tracked(&s).contains(&"areas/.gitkeep".to_owned()));
     assert!(!tracked(&s).contains(&"tmp/scratch.md".to_owned()), "the ignored file untracked");
     assert_eq!(s.read("tmp/scratch.md"), "scratch, ignored since\n", "and kept on disk");
-    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v23 → v23\n"));
+    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v24 → v24\n"));
     assert!(cache.is_file(), "the activity cache warmed");
     let index = s.read("index.md");
     assert!(index.contains("[[tracked]]") && !index.contains("[[draft]]"), "reindexed from the staged tree: {index}");
@@ -287,7 +289,7 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_and_warms_the_activity
 
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
     let again = sync(&s, &[]).ok();
-    assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
     fs::remove_file(s.store().join("projects/draft.md")).expect("the draft removed");
     s.pinax(&["reindex", "--check"]).ok();
@@ -297,7 +299,7 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_and_warms_the_activity
 fn ac1c_sync_writes_the_fixed_files_moves_an_extra_ignore_line_to_info_exclude_and_makes_the_missing_scaffold() {
     let s = Sandbox::new();
     older_manual_store(&s);
-    let agents = s.read("AGENTS.md").replace("pinax-template of an older CLI", "pinax-template v23");
+    let agents = s.read("AGENTS.md").replace("pinax-template of an older CLI", "pinax-template v24");
     s.write(".gitattributes", BRAIN_GITATTRIBUTES);
     fs::remove_dir_all(s.store().join("goals")).expect("goals/ removed");
     commit_unchecked(&s);
@@ -309,7 +311,7 @@ fn ac1c_sync_writes_the_fixed_files_moves_an_extra_ignore_line_to_info_exclude_a
         run.stdout,
         format!(
             "moved to {}: drafts/\ncommitted mechanical refresh: 6 template action(s), 4 file(s), 0 untracked\nstore \
-             already stamped v23\n",
+             already stamped v24\n",
             exclude.display()
         )
     );
@@ -324,7 +326,7 @@ fn ac1c_sync_writes_the_fixed_files_moves_an_extra_ignore_line_to_info_exclude_a
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
     assert_eq!(
         sync(&s, &["--dry-run"]).ok().stdout,
-        format!("pinax sync (dry run, v23 → v23):\n  noop     template files all present and current\n{THEN}")
+        format!("pinax sync (dry run, v24 → v24):\n  noop     template files all present and current\n{THEN}")
     );
 }
 
@@ -336,15 +338,15 @@ fn ac1c_a_store_never_stamped_is_refreshed_but_not_stamped_and_sync_says_why() {
     s.git(&["rm", "-q", ".pinax-version", "CLAUDE.md"]).set_up();
     s.commit_past_hooks("store: 2 files");
     let dry = sync(&s, &["--dry-run"]).ok();
-    assert_eq!(dry.stdout, format!("pinax sync (dry run, v? → v23):\n  create   CLAUDE.md\n{THEN}"));
+    assert_eq!(dry.stdout, format!("pinax sync (dry run, v? → v24):\n  create   CLAUDE.md\n{THEN}"));
     let n = count(&s);
 
     let run = sync(&s, &[]).code(1);
     assert_eq!(run.stdout, "committed mechanical refresh: 1 template action(s), 1 file(s), 0 untracked\n");
     assert_eq!(run.said(), [NOT_STAMPED, UNSTAMPED]);
     assert_eq!(count(&s), n + 1, "the refresh alone");
-    assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v23)\n");
-    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v? → v23\n"));
+    assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v24)\n");
+    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v? → v24\n"));
     assert_eq!(s.read("CLAUDE.md"), claude);
     assert!(!s.store().join(".pinax-version").exists());
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
@@ -391,7 +393,7 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     );
 
     let run = sync(&s, &[]).ok();
-    assert!(run.stdout.ends_with("store already stamped v23\n"), "{}", run.stdout);
+    assert!(run.stdout.ends_with("store already stamped v24\n"), "{}", run.stdout);
     assert_eq!(s.read("goals/.gitkeep"), GITKEEP);
     assert_eq!(s.read("areas/.gitkeep"), GITKEEP);
     assert!(!s.store().join(".agents/rules/mine.md").exists());
@@ -430,7 +432,7 @@ fn ac1c_a_manual_file_is_replaced_in_place_its_mode_kept_even_when_read_only() {
     fs::set_permissions(&agents, fs::Permissions::from_mode(0o444)).expect("read-only");
     let run = sync(&s, &[]).ok();
     assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s)"), "{}", run.stdout);
-    assert!(s.read("AGENTS.md").contains("pinax-template v23"));
+    assert!(s.read("AGENTS.md").contains("pinax-template v24"));
     let mode = fs::metadata(&agents).expect("AGENTS.md").permissions().mode() & 0o777;
     fs::set_permissions(&agents, fs::Permissions::from_mode(0o644)).expect("writable again");
     assert_eq!(mode, 0o444);
@@ -466,7 +468,7 @@ fn ac1b_the_fixed_clock_refuses_a_sync_unless_the_store_opts_in_and_never_its_dr
              config pinax.fixedClockCommits true`)"]
     );
     assert_eq!(whole(&s), before);
-    assert!(sync(&s, &["--dry-run"]).ok().stdout.starts_with("pinax sync (dry run, v23 → v23):\n"));
+    assert!(sync(&s, &["--dry-run"]).ok().stdout.starts_with("pinax sync (dry run, v24 → v24):\n"));
 }
 
 #[test]
@@ -512,7 +514,7 @@ fn ac1c_a_tracked_file_the_ignore_rules_now_cover_is_untracked_and_never_rewritt
     let run = sync(&s, &[]).ok();
     assert_eq!(
         run.stdout,
-        "committed mechanical refresh: 0 template action(s), 0 file(s), 2 untracked\nstore already stamped v23\n"
+        "committed mechanical refresh: 0 template action(s), 0 file(s), 2 untracked\nstore already stamped v24\n"
     );
     assert_eq!((s.read("tmp/.gitkeep"), s.read("projects/old/x.md")), (String::new(), page));
     let now = tracked(&s);
@@ -532,7 +534,7 @@ fn ac1e_the_untracking_takes_a_path_git_quotes_as_any_other() {
     let run = sync(&s, &[]).ok();
     assert_eq!(
         run.stdout,
-        "committed mechanical refresh: 0 template action(s), 0 file(s), 2 untracked\nstore already stamped v23\n"
+        "committed mechanical refresh: 0 template action(s), 0 file(s), 2 untracked\nstore already stamped v24\n"
     );
     let now = tracked(&s);
     assert!(!now.iter().any(|p| p.starts_with("tmp/")), "{now:?}");
@@ -550,7 +552,7 @@ fn ac95b_sync_fills_a_current_store_s_empty_raw_gitkeep_and_commits_it() {
     let run = sync(&s, &[]).ok();
     assert_eq!(
         run.stdout,
-        "committed mechanical refresh: 0 template action(s), 1 file(s), 0 untracked\nstore already stamped v23\n"
+        "committed mechanical refresh: 0 template action(s), 1 file(s), 0 untracked\nstore already stamped v24\n"
     );
     assert_eq!(count(&s), n + 1);
     assert_eq!(s.read("raw/.gitkeep"), GITKEEP);
@@ -692,14 +694,14 @@ fn ac119a_a_store_stamped_by_brain_version_alone_is_refreshed_as_one_never_stamp
     let claude_and_toml = "  create   CLAUDE.md\n  create   pinax.toml\n";
     assert_eq!(
         sync(&s, &["--dry-run"]).ok().stdout,
-        format!("pinax sync (dry run, v? → v23):\n{claude_and_toml}{THEN}")
+        format!("pinax sync (dry run, v? → v24):\n{claude_and_toml}{THEN}")
     );
     let n = count(&s);
     let run = sync(&s, &[]).code(1);
     assert_eq!(run.stdout, "committed mechanical refresh: 2 template action(s), 2 file(s), 0 untracked\n");
     assert_eq!(run.said(), [NOT_STAMPED, UNSTAMPED]);
     assert_eq!(count(&s), n + 1, "the refresh alone");
-    assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v23)\n");
+    assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v24)\n");
     assert_eq!((s.read("brain.toml").as_str(), s.read(".brain-version").as_str()), (toml, "22\n"), "left as they were");
     assert!(!s.read("pinax.toml").contains("\nfocus = 5\n"), "the scaffold, not brain.toml's settings");
     assert!(!s.store().join(".pinax-version").exists());
@@ -718,10 +720,10 @@ fn ac119a_a_current_store_s_sync_names_no_file_of_brain_s_in_the_store_or_the_ho
     let plan = sync(&s, &["--dry-run"]).ok();
     assert_eq!(
         plan.stdout,
-        format!("pinax sync (dry run, v23 → v23):\n  noop     template files all present and current\n{THEN}")
+        format!("pinax sync (dry run, v24 → v24):\n  noop     template files all present and current\n{THEN}")
     );
     let run = sync(&s, &[]).ok();
-    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
     assert_eq!((plan.said(), run.said()), (Vec::<&str>::new(), Vec::<&str>::new()));
     assert_eq!((snapshot(&s), homes(&s)), before);
 }
@@ -759,7 +761,7 @@ fn ac119b_the_sync_of_an_adopted_store_that_is_current_finds_nothing_to_do() {
     s.adopted_store();
     let before = whole(&s);
     let run = sync(&s, &[]).ok();
-    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
     assert_eq!(run.said(), Vec::<&str>::new());
     assert_eq!(whole(&s), before);
     assert_eq!(s.read("PERSONAL.md"), BRAIN_PERSONAL, "sync replaces no PERSONAL.md");
@@ -811,7 +813,7 @@ fn ac182b_sync_renames_no_field_and_makes_one_commit() {
     let run = sync(&s, &[]).ok();
     assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s), "), "{}", run.stdout);
     assert_eq!(count(&s), before + 1);
-    assert_eq!(message(&s, "HEAD"), format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}"));
+    assert_eq!(message(&s, "HEAD"), format!("pinax sync: mechanical refresh (v24 → v24){TRAILER}"));
     let files = s.git(&["show", "--format=", "--name-only", "HEAD"]).ok().stdout;
     assert_eq!(files.lines().collect::<Vec<_>>(), ["AGENTS.md", "log.md"]);
     assert_eq!((s.read("resources/pat-doe.md"), s.read("resources/n-0000a1.md")), (person, series));
@@ -833,7 +835,7 @@ fn ac182c_the_person_pages_commit_of_a_store_s_history_is_sent_and_leaves_the_sy
     let run = s.pinax_with_input(&["check", "--pre-push", "origin", &remote], &line).ok();
     assert_eq!(run.said(), Vec::<&str>::new());
     let run = sync(&s, &[]).ok();
-    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
 }
 
 #[test]
@@ -876,7 +878,7 @@ fn ac227b_a_sync_records_which_pinax_it_was_in_its_commit_and_once() {
         }
         commit_unchecked(&s);
         let plan = sync(&s, &["--dry-run"]).ok().stdout;
-        let planned = format!("pinax sync (dry run, v23 → v23):\n  {action:8} .pinax-synced\n{THEN}");
+        let planned = format!("pinax sync (dry run, v24 → v24):\n  {action:8} .pinax-synced\n{THEN}");
         assert!(plan.starts_with(&planned), "{which}: {plan}");
         let n = count(&s);
         let run = sync(&s, &[]).ok();
@@ -890,9 +892,9 @@ fn ac227b_a_sync_records_which_pinax_it_was_in_its_commit_and_once() {
         assert_eq!(kept.matches("source").count(), SOURCE.iter().count(), "{which}: {kept}");
         let before = snapshot(&s);
         let another_day = s.pinax_with_env(&["sync"], "PINAX_NOW", "2027-03-04").ok();
-        assert_eq!(another_day.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n", "{which}");
+        assert_eq!(another_day.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n", "{which}");
         let again = sync(&s, &[]).ok();
-        assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n", "{which}");
+        assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n", "{which}");
         assert_eq!(snapshot(&s), before, "{which}: written once");
     }
 }
@@ -1042,9 +1044,9 @@ fn tells(s: &Sandbox, expected: &str, when: &str) {
         assert_eq!(snapshot(s), before, "{when}: a dry run marks none as told");
     }
     let run = sync(s, &[]).ok().stdout;
-    assert!(run.ends_with(&format!("store already stamped v23\n{expected}")), "{when}: {run}");
+    assert!(run.ends_with(&format!("store already stamped v24\n{expected}")), "{when}: {run}");
     let again = sync(s, &[]).ok().stdout;
-    assert_eq!(again, "mechanical phase: nothing to do\nstore already stamped v23\n", "{when}: told once");
+    assert_eq!(again, "mechanical phase: nothing to do\nstore already stamped v24\n", "{when}: told once");
 }
 
 #[test]
@@ -1214,11 +1216,11 @@ fn ac264e_a_sync_gives_the_milestones_there_are_their_codes_once_in_its_own_comm
     let n = count(&s);
     let said = sync(&s, &[]).ok().stdout;
     let made =
-        "committed mechanical refresh: 0 template action(s), 2 file(s), 0 untracked\nstore already stamped v23\n";
+        "committed mechanical refresh: 0 template action(s), 2 file(s), 0 untracked\nstore already stamped v24\n";
     assert_eq!(said, made);
     assert_eq!(count(&s), n + 1, "in the one commit of its refresh");
     let message = s.git(&["log", "-1", "--format=%B"]).ok().stdout;
-    assert_eq!(message.trim_end(), format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}"));
+    assert_eq!(message.trim_end(), format!("pinax sync: mechanical refresh (v24 → v24){TRAILER}"));
     for (path, was, given) in [("projects/a.md", &was[0], 3), ("goals/b.md", &was[1], 1)] {
         let now = s.read(path);
         assert_eq!(&without_codes(&now), was, "the codes alone, and `updated` as it was: {path}");
@@ -1230,7 +1232,7 @@ fn ac264e_a_sync_gives_the_milestones_there_are_their_codes_once_in_its_own_comm
     assert_eq!(dated(&s), dates, "the activity of each page stays");
 
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
-    assert_eq!(sync(&s, &[]).ok().stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(sync(&s, &[]).ok().stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
     assert!(!sync(&s, &["--dry-run"]).ok().stdout.contains("  codes "), "once");
 }
@@ -1252,4 +1254,576 @@ fn ac264e_a_page_the_sync_brings_to_its_form_and_gives_codes_has_both_and_what_t
     assert!(now.contains("\nstatus: planned\n"), "{now}");
     assert_eq!(codes_in(&now).len(), 2, "{now}");
     assert_eq!(warnings(&s), before, "as it was warned of before, its code no part of the line");
+}
+
+const OPEN: &str = "open/aaaaaaaa-0000-4000-8000-000000000001.toml";
+
+const DONE: &str = "done/bbbbbbbb-0000-4000-8000-000000000002.toml";
+
+const LATER: &str = "open/cccccccc-0000-4000-8000-000000000003.toml";
+
+const RING: &str = "text = \"Ring the notary\"\nstate = \"open\"\n";
+
+const SENT: &str =
+    "# by hand\nnotes = \"À la main\"\ntext   = \"Send the rota\"\nstate = \"open\"\ndone = 2026-01-05T10:00:00Z";
+
+const ROPE: &str = "text = \"Buy a rope\"\nstate = \"open\"\n";
+
+fn of_before(s: &Sandbox) {
+    s.committed_store();
+    s.keeps_on_the_branch(&[(OPEN, Some(RING)), (DONE, Some(SENT))]);
+    s.is_of_23();
+}
+
+fn sends_the_branch(s: &Sandbox, dir: &Path) {
+    s.git_in(dir, &["push", "-q", "--no-verify", "origin", TASKS_BRANCH]).ok();
+}
+
+fn sent_before(s: &Sandbox) {
+    of_before(s);
+    s.bare_remote();
+    sends_the_branch(s, &s.store());
+}
+
+fn tip_in(s: &Sandbox, dir: &Path) -> Option<String> {
+    let run = s.git_in(dir, &["rev-parse", "-q", "--verify", &format!("refs/heads/{TASKS_BRANCH}")]);
+    (run.code == 0).then(|| run.stdout.trim().to_owned())
+}
+
+fn tip_on_origin(s: &Sandbox) -> Option<String> {
+    tip_in(s, &s.root().join("remote.git"))
+}
+
+fn head(s: &Sandbox) -> String {
+    s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
+}
+
+#[track_caller]
+fn nothing_of_the_branch_is_left_in(s: &Sandbox, dir: &Path, of_the_folder: &Path) {
+    assert_eq!(tip_in(s, dir), None, "the branch");
+    assert!(!s.branch_folder_of(dir).exists(), "its folder");
+    assert!(!of_the_folder.exists(), "its key, in git's part of the folder");
+}
+
+#[test]
+fn ac261d_ac261f_a_sync_moves_the_tasks_and_the_stamp_in_one_commit_and_the_branch_its_folder_and_its_key_go() {
+    let s = Sandbox::new();
+    of_before(&s);
+    let (before, of_the_folder) = (head(&s), s.git_dir_of(&s.branch_folder()));
+    let planned = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(planned.starts_with("pinax sync (dry run, v23 → v24):\n"), "{planned}");
+    assert!(planned.contains("\n  move     pinax-tasks → tasks/\n"), "{planned}");
+    assert!(planned.contains("\n  stamp    .pinax-version\n"), "{planned}");
+    assert_eq!((head(&s), tip_in(&s, &s.store()).is_some(), s.committed_tasks()), (before.clone(), true, Vec::new()));
+
+    let run = sync(&s, &[]).ok();
+    assert!(run.stdout.contains("moved 2 task(s) to tasks/\n"), "{}", run.stdout);
+    assert!(run.stdout.contains("store stamped v24\n"), "{}", run.stdout);
+    assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), before, "one commit");
+    assert!(message(&s, "HEAD").starts_with("pinax sync: mechanical refresh (v23 → v24)\n"), "{}", message(&s, "HEAD"));
+    let files = s.git(&["show", "--format=", "--name-only", "HEAD"]).ok().stdout;
+    let moved = [format!("tasks/{DONE}"), format!("tasks/{OPEN}")];
+    assert_eq!(files.lines().collect::<Vec<_>>(), [".pinax-version", "log.md", &moved[0], &moved[1]]);
+    for (at, bytes) in moved.iter().zip([SENT, RING]) {
+        assert_eq!(s.read(at), bytes);
+        assert!(s.blob(&format!("HEAD:{at}")).starts_with(CRYPT_HEADER), "{at}");
+    }
+    assert_eq!(
+        (s.read(".pinax-version").as_str(), s.git(&["status", "--porcelain"]).ok().stdout),
+        ("24\n", String::new())
+    );
+    assert!(!s.read("log.md").contains("task"), "{}", s.read("log.md"));
+    nothing_of_the_branch_is_left_in(&s, &s.store(), &of_the_folder);
+    assert_eq!(s.pinax(&["task", "list"]).ok().stdout, "task:aaaaaaaa  Ring the notary\n");
+    assert_eq!(s.kept_task("bbbbbbbb-0000-4000-8000-000000000002")["notes"], "À la main");
+    let again = sync(&s, &[]).ok();
+    assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
+}
+
+#[test]
+fn ac261d_a_store_with_no_tasks_is_stamped_alone() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.is_of_23();
+    let before = head(&s);
+    let planned = sync(&s, &["--dry-run"]).ok().stdout;
+    assert_eq!(planned, format!("pinax sync (dry run, v23 → v24):\n  stamp    .pinax-version\n{THEN}"));
+    let run = sync(&s, &[]).ok();
+    assert!(!run.stdout.contains("task") && run.stdout.contains("store stamped v24\n"), "{}", run.stdout);
+    assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), before);
+    assert_eq!(message(&s, "HEAD"), format!("pinax sync: mechanical refresh (v23 → v24){TRAILER}"));
+    assert_eq!(s.git(&["show", "--format=", "--name-only", "HEAD"]).ok().stdout, ".pinax-version\nlog.md\n");
+    assert_eq!(s.read(".pinax-version"), "24\n");
+    assert_eq!(s.pinax(&["task", "list"]).ok().stdout, "no open tasks\n");
+}
+
+#[test]
+fn ac261d_a_store_whose_folder_is_gone_or_whose_tasks_are_on_origin_alone_has_them_moved() {
+    for is_here in [true, false] {
+        let s = Sandbox::new();
+        sent_before(&s);
+        let folder = s.branch_folder();
+        s.git(&["worktree", "remove", "--force", folder.to_str().expect("UTF-8")]).ok();
+        if !is_here {
+            s.git(&["branch", "-q", "-D", TASKS_BRANCH]).ok();
+        }
+        sync(&s, &[]).ok();
+        assert_eq!((s.read(&format!("tasks/{OPEN}")), s.read(&format!("tasks/{DONE}"))), (RING.into(), SENT.into()));
+        assert_eq!((tip_in(&s, &s.store()), tip_on_origin(&s)), (None, None), "{is_here}");
+    }
+}
+
+#[test]
+fn ac261d_what_another_machine_sent_and_what_was_not_sent_here_are_moved_together() {
+    let s = Sandbox::new();
+    sent_before(&s);
+    let clone = s.other_machine();
+    s.keeps_on_the_branch_of(&clone, &[(LATER, Some(ROPE))]);
+    sends_the_branch(&s, &clone);
+    let changed = RING.replace("notary", "bank");
+    s.keeps_on_the_branch(&[(OPEN, Some(&changed))]);
+    let run = sync(&s, &[]).ok();
+    assert!(run.stdout.contains("moved 3 task(s) to tasks/\n"), "{}", run.stdout);
+    assert_eq!(s.committed_tasks(), [DONE, OPEN, LATER]);
+    assert_eq!((s.read(&format!("tasks/{OPEN}")), s.read(&format!("tasks/{LATER}"))), (changed, ROPE.to_owned()));
+    assert_eq!((tip_in(&s, &s.store()), tip_on_origin(&s)), (None, None));
+    assert_eq!(s.remote_head(), head(&s));
+}
+
+fn git_that_writes(s: &Sandbox, task: &str, does: &str) -> String {
+    let (at, ran, program) = (s.store().join("tasks").join(task), s.root().join("ran"), s.root().join("others"));
+    let script = format!(
+        "#!/bin/sh\nat='{}'\nif [ -f \"$at\" ] && [ ! -e '{ran}' ]; then : > '{ran}'; {does}; fi\nexec git \"$@\"\n",
+        at.display(),
+        ran = ran.display()
+    );
+    fs::write(&program, script).expect("the program");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("executable");
+    program.display().to_string()
+}
+
+fn each_has_one_more(s: &Sandbox) {
+    s.bare_remote();
+    sends_the_branch(s, &s.store());
+    let clone = s.other_machine();
+    s.keeps_on_the_branch_of(&clone, &[(LATER, Some(ROPE))]);
+    sends_the_branch(s, &clone);
+    s.keeps_on_the_branch(&[(&LATER.replace("open", "done").replace('c', "d"), Some(SENT))]);
+}
+
+fn both_changed(s: &Sandbox) {
+    s.bare_remote();
+    sends_the_branch(s, &s.store());
+    let clone = s.other_machine();
+    s.keeps_on_the_branch_of(&clone, &[(OPEN, Some(&RING.replace("notary", "port")))]);
+    sends_the_branch(s, &clone);
+    s.keeps_on_the_branch(&[(OPEN, Some(&RING.replace("notary", "bank")))]);
+}
+
+type Stopping = (&'static str, fn(&Sandbox) -> Option<String>, &'static [&'static str]);
+
+#[test]
+fn ac261e_a_move_that_is_stopped_changes_nothing_and_says_what_stopped_it() {
+    let cases: [Stopping; 11] = [
+        (
+            "the folder tasks holds a file",
+            |s| {
+                s.write("tasks/notes.md", "# Mine\n");
+                commit_unchecked(s);
+                None
+            },
+            &["tasks/notes.md"],
+        ),
+        (
+            "the folder tasks holds a file git does not see",
+            |s| {
+                s.write("tasks/open/mine.toml", "text = \"mine\"\n");
+                let exclude = s.store().join(".git/info/exclude");
+                fs::write(exclude, "tasks/\n").expect("what git leaves out");
+                None
+            },
+            &["tasks/open/mine.toml"],
+        ),
+        (
+            "both branches changed one task",
+            |s| {
+                both_changed(s);
+                None
+            },
+            &["cannot be joined", TASKS_BRANCH],
+        ),
+        ("git refuses the commit", |s| Some(refusing_git(s, "")), &["refused by the gate"]),
+        (
+            "git refuses the commit of what both branches had",
+            |s| {
+                each_has_one_more(s);
+                Some(refusing_git(s, ""))
+            },
+            &["refused by the gate"],
+        ),
+        ("a task has other bytes", |s| Some(git_that_writes(s, OPEN, "echo '# theirs' >> \"$at\"")), &[OPEN]),
+        ("a task is not there", |s| Some(git_that_writes(s, OPEN, "rm \"$at\"")), &[OPEN]),
+        ("a finished one has other bytes", |s| Some(git_that_writes(s, DONE, "echo '#' >> \"$at\"")), &[DONE]),
+        ("a finished one is not there", |s| Some(git_that_writes(s, DONE, "rm \"$at\"")), &[DONE]),
+        (
+            "a task is there twice",
+            |s| {
+                s.keeps_on_the_branch(&[(&OPEN.replace("open", "done"), Some(RING))]);
+                None
+            },
+            &["aaaaaaaa-0000-4000-8000-000000000001", "twice"],
+        ),
+        (
+            "a change no command made is in the branch's folder",
+            |s| {
+                fs::write(s.branch_folder().join(OPEN), ROPE).expect("a change by hand");
+                None
+            },
+            &["holds changes no command made"],
+        ),
+    ];
+    for (why, plants, says) in cases {
+        let s = Sandbox::new();
+        of_before(&s);
+        let git = plants(&s);
+        let as_it_is = |s: &Sandbox| {
+            let held = [OPEN, DONE].map(|at| fs::read(s.branch_folder().join(at)).expect("the task, where it was"));
+            let on_origin = s.root().join("remote.git").exists().then(|| tip_on_origin(s));
+            (whole(s), tip_in(s, &s.store()), on_origin, held)
+        };
+        let before = as_it_is(&s);
+        let env: Vec<(&str, &str)> = git.iter().map(|git| ("PINAX_GIT", git.as_str())).collect();
+        let run = s.pinax_env(&env, &["sync"]).code(1);
+        for word in says {
+            assert!(run.stderr.contains(word), "{why}: {word:?} in {}", run.stderr);
+        }
+        assert_eq!(as_it_is(&s), before, "{why}");
+        assert!(s.pinax(&["task", "list"]).code(1).stderr.contains("wait to be moved"), "{why}");
+    }
+}
+
+#[test]
+fn ac261f_the_branch_on_origin_goes_once_the_move_is_there_and_never_before() {
+    let s = Sandbox::new();
+    sent_before(&s);
+    let tip = tip_on_origin(&s);
+    assert!(tip.is_some());
+    for n in 1..=2 {
+        let run = s.pinax_env(&[("PINAX_HOOK_PUSH", "defer")], &["sync"]).ok();
+        assert_eq!(tip_on_origin(&s), tip, "{n}: the move is not on origin: {}", run.stdout);
+        assert_eq!(tip_in(&s, &s.store()), None, "{n}");
+    }
+    s.git(&["push", "-q", "origin", "main"]).ok();
+    let run = sync(&s, &[]).ok();
+    assert_eq!(tip_on_origin(&s), None, "{}{}", run.stdout, run.stderr);
+    assert_eq!(s.remote_head(), head(&s));
+    let again = sync(&s, &[]).ok();
+    assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
+}
+
+#[test]
+fn ac261f_a_sync_that_sends_the_move_deletes_the_branch_on_origin_and_one_that_cannot_reach_it_leaves_it_to_the_next() {
+    for is_reached in [true, false] {
+        let s = Sandbox::new();
+        sent_before(&s);
+        let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
+        if !is_reached {
+            fs::rename(&remote, &away).expect("the remote gone");
+            sync(&s, &[]).ok();
+            assert_eq!(tip_in(&s, &s.store()), None, "what is here goes");
+            fs::rename(&away, &remote).expect("the remote back");
+            assert!(tip_on_origin(&s).is_some());
+        }
+        sync(&s, &[]).ok();
+        assert_eq!((tip_on_origin(&s), s.remote_head()), (None, head(&s)), "{is_reached}");
+        assert_eq!(s.committed_tasks(), [DONE, OPEN], "{is_reached}");
+    }
+}
+
+#[test]
+fn ac261f_a_push_that_origin_refused_leaves_the_branch_there_though_origin_answers() {
+    for is_moved_on in [true, false] {
+        let s = Sandbox::new();
+        sent_before(&s);
+        if is_moved_on {
+            s.push_from(&s.other_machine(), "log.md", "# Log\n\n- 2026-01-14 — theirs\n", "log");
+        } else {
+            let takes_no_page = s.root().join("remote.git/hooks/update");
+            fs::create_dir_all(takes_no_page.parent().expect("a folder")).expect("origin's hooks");
+            fs::write(&takes_no_page, "#!/bin/sh\n[ \"$1\" != refs/heads/main ]\n").expect("origin's hook");
+            fs::set_permissions(&takes_no_page, fs::Permissions::from_mode(0o755)).expect("executable");
+        }
+        let (tip, main) = (tip_on_origin(&s), s.remote_head());
+        for n in 1..=2 {
+            let run = sync(&s, &[]).ok();
+            let said = if is_moved_on { "not pushed" } else { "the push failed" };
+            assert!(run.stderr.contains(said), "{is_moved_on} {n}: {}", run.stderr);
+            assert_eq!((tip_on_origin(&s), s.remote_head()), (tip.clone(), main.clone()), "{is_moved_on} {n}");
+            assert_eq!((tip_in(&s, &s.store()), s.committed_tasks()), (None, vec![DONE.into(), OPEN.into()]));
+        }
+    }
+}
+
+#[test]
+fn ac261f_the_move_is_found_on_origin_under_later_commits_and_rebased_over_another_machine_s() {
+    let s = Sandbox::new();
+    sent_before(&s);
+    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
+    fs::rename(&remote, &away).expect("the remote gone");
+    sync(&s, &[]).ok();
+    fs::rename(&away, &remote).expect("the remote back");
+    assert_eq!(s.pinax(&["task", "add", "Buy a rope"]).ok().said(), Vec::<&str>::new());
+    assert!(s.remote_head() == head(&s) && tip_on_origin(&s).is_some(), "a task alone deletes no branch");
+    sync(&s, &[]).ok();
+    assert_eq!(tip_on_origin(&s), None);
+
+    let s = Sandbox::new();
+    sent_before(&s);
+    s.push_from(&s.other_machine(), "projects/theirs.md", "# Theirs\n", "projects: 1 file");
+    let run = sync(&s, &[]).ok();
+    assert!(run.stderr.contains("rebased"), "{}", run.stderr);
+    assert_eq!((tip_on_origin(&s), s.remote_head()), (None, head(&s)));
+    assert_eq!(s.committed_tasks(), [DONE, OPEN]);
+}
+
+#[test]
+fn ac261f_a_branch_that_holds_no_task_goes_as_one_that_does() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.keeps_on_the_branch(&[(OPEN, Some(RING))]);
+    s.keeps_on_the_branch(&[(OPEN, None)]);
+    s.is_of_23();
+    let of_the_folder = s.git_dir_of(&s.branch_folder());
+    let run = sync(&s, &[]).ok();
+    assert_eq!(run.said(), Vec::<&str>::new());
+    assert!(!run.stdout.contains("task(s)"), "{}", run.stdout);
+    assert_eq!(s.read(".pinax-version"), "24\n");
+    assert_eq!(s.committed_tasks(), Vec::<String>::new());
+    nothing_of_the_branch_is_left_in(&s, &s.store(), &of_the_folder);
+}
+
+fn elsewhere(s: &Sandbox) -> (PathBuf, PathBuf) {
+    sent_before(s);
+    let clone = s.other_machine();
+    s.git_in(&clone, &["config", "pinax.fixedClockCommits", "true"]).set_up();
+    s.git_in(&clone, &["config", "--unset", "core.hooksPath"]).ok();
+    on(s, &clone, &["hooks", "--install"]).ok();
+    let folder = s.branch_checked_out_at(&clone);
+    (clone, s.git_dir_of(&folder))
+}
+
+fn on(s: &Sandbox, dir: &Path, args: &[&str]) -> Run {
+    s.pinax_env(&[("PINAX_DIR", dir.to_str().expect("UTF-8"))], args)
+}
+
+#[track_caller]
+fn shows(s: &Sandbox, said: &str, words: &[&str]) {
+    let ways: Vec<&str> = said.split('`').filter(|words| words.starts_with("git -C ")).collect();
+    let [way] = ways[..] else { panic!("one command that shows them: {said}") };
+    let shown = s.shell(way, &[]).ok().stdout;
+    assert_eq!(shown.lines().filter(|line| line.starts_with("commit ")).count(), words.len(), "{way}: {shown}");
+    for word in words {
+        assert!(shown.contains(word), "{way}: {word:?} in {shown}");
+    }
+}
+
+#[test]
+fn ac261g_a_clone_of_a_store_moved_elsewhere_loses_its_own_branch_folder_and_key_at_its_next_sync() {
+    for is_behind in [false, true] {
+        let s = Sandbox::new();
+        let (clone, of_the_folder) = elsewhere(&s);
+        if is_behind {
+            s.keeps_on_the_branch(&[(LATER, Some(ROPE))]);
+            sends_the_branch(&s, &s.store());
+        }
+        sync(&s, &[]).ok();
+        assert_eq!(tip_on_origin(&s), None);
+        s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+        let run = on(&s, &clone, &["sync"]).ok();
+        assert_eq!(run.said(), Vec::<&str>::new(), "{is_behind}");
+        nothing_of_the_branch_is_left_in(&s, &clone, &of_the_folder);
+        let listed = on(&s, &clone, &["task", "list"]).ok().stdout;
+        assert!(listed.contains("Ring the notary") && listed.contains("Buy a rope") == is_behind, "{listed}");
+        let again = on(&s, &clone, &["sync"]).ok();
+        assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
+    }
+}
+
+#[test]
+fn ac261g_a_clone_that_did_not_take_the_move_in_yet_takes_it_in_and_makes_no_second_one() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    sync(&s, &[]).ok();
+    let moved = head(&s);
+    on(&s, &clone, &["sync"]).ok();
+    assert_eq!(s.git_in(&clone, &["rev-parse", "HEAD"]).ok().stdout.trim(), moved, "the move there is");
+    assert_eq!(s.remote_head(), moved);
+    nothing_of_the_branch_is_left_in(&s, &clone, &of_the_folder);
+    assert_eq!(on(&s, &clone, &["task", "list"]).ok().stdout, "task:aaaaaaaa  Ring the notary\n");
+}
+
+#[test]
+fn ac261h_a_lock_of_a_clone_that_took_the_move_in_and_was_not_synced_leaves_no_task_readable() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    sync(&s, &[]).ok();
+    s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+    assert!(s.branch_folder_of(&clone).join(OPEN).exists());
+    on(&s, &clone, &["encrypt", "--lock"]).ok();
+    assert!(!s.branch_folder_of(&clone).exists() && !of_the_folder.exists(), "the folder and its key");
+    assert!(fs::read(clone.join("tasks").join(OPEN)).expect("the task").starts_with(CRYPT_HEADER));
+}
+
+#[test]
+fn ac261g_a_branch_here_with_changes_the_move_did_not_have_is_left_and_the_sync_says_how_many_and_what_shows_them() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    s.keeps_on_the_branch_of(&clone, &[(LATER, Some(ROPE))]);
+    let tip = s.keeps_on_the_branch_of(&clone, &[(OPEN, Some(&RING.replace("notary", "bank")))]);
+    sync(&s, &[]).ok();
+    s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+    for n in 1..=2 {
+        let run = on(&s, &clone, &["sync"]).ok();
+        assert!(run.stderr.contains("2 change(s) of tasks that the move did not have"), "{n}: {}", run.stderr);
+        shows(&s, &run.stderr, &["Buy a rope", "Ring the bank"]);
+        assert_eq!(tip_in(&s, &clone), Some(tip.clone()), "{n}");
+        assert!(
+            !s.branch_folder_of(&clone).exists() && !of_the_folder.exists(),
+            "{n}: what a lock would leave readable"
+        );
+    }
+    let listed = on(&s, &clone, &["task", "list"]).ok().stdout;
+    assert_eq!(listed, "task:aaaaaaaa  Ring the notary\n");
+}
+
+#[test]
+fn ac261g_a_branch_on_origin_with_changes_the_move_did_not_have_is_left_and_the_sync_says_so() {
+    let s = Sandbox::new();
+    let (clone, _) = elsewhere(&s);
+    s.pinax_env(&[("PINAX_HOOK_PUSH", "defer")], &["sync"]).ok();
+    let tip = s.keeps_on_the_branch_of(&clone, &[(LATER, Some(ROPE))]);
+    sends_the_branch(&s, &clone);
+    s.git(&["push", "-q", "origin", "main"]).ok();
+    for n in 1..=2 {
+        let run = sync(&s, &[]).ok();
+        assert!(run.stderr.contains("1 change(s) of tasks that the move did not have"), "{n}: {}", run.stderr);
+        shows(&s, &run.stderr, &["Buy a rope"]);
+        assert_eq!(tip_on_origin(&s), Some(tip.clone()), "{n}");
+    }
+}
+
+#[test]
+fn ac261g_a_folder_with_a_change_no_command_made_is_left_with_its_branch_and_said() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    let by_hand = s.branch_folder_of(&clone).join(OPEN);
+    fs::write(&by_hand, ROPE).expect("a change by hand");
+    sync(&s, &[]).ok();
+    s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+    let run = on(&s, &clone, &["sync"]).ok();
+    assert!(run.stderr.contains("holds changes no command made, not committed"), "{}", run.stderr);
+    assert_eq!(fs::read_to_string(&by_hand).expect("what was written by hand"), ROPE);
+    assert!(tip_in(&s, &clone).is_some() && of_the_folder.exists());
+}
+
+#[test]
+fn ac261d_the_tasks_of_a_store_never_stamped_wait_and_are_moved_and_a_stamp_by_hand_is_refused_until_then() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.keeps_on_the_branch(&[(OPEN, Some(RING)), (DONE, Some(SENT))]);
+    s.git(&["rm", "-q", ".pinax-version"]).set_up();
+    s.commit_past_hooks("store: 1 file");
+    for args in [&["task", "list"][..], &["task", "add", "a"], &["version", "--stamp"]] {
+        let said = s.pinax(args).code(1).stderr;
+        assert!(said.contains("wait to be moved") && said.contains("`pinax sync`"), "{args:?}: {said}");
+    }
+    assert!(!s.store().join("tasks").exists() && !s.store().join(".pinax-version").exists());
+    let run = sync(&s, &[]).code(1);
+    assert!(run.stdout.ends_with("moved 2 task(s) to tasks/\n"), "{}", run.stdout);
+    assert_eq!(run.said(), [NOT_STAMPED, UNSTAMPED], "and nothing of a change the move did not have");
+    assert_eq!((s.read(&format!("tasks/{OPEN}")), s.read(&format!("tasks/{DONE}"))), (RING.into(), SENT.into()));
+    assert_eq!((tip_in(&s, &s.store()), s.branch_folder().exists()), (None, false));
+    assert_eq!(s.pinax(&["task", "list"]).ok().stdout, "task:aaaaaaaa  Ring the notary\n");
+    s.pinax(&["version", "--stamp"]).ok();
+    assert_eq!(sync(&s, &[]).ok().stdout, "mechanical phase: nothing to do\nstore already stamped v24\n");
+}
+
+#[test]
+fn ac261g_a_clone_that_does_not_have_what_was_moved_says_that_it_cannot_tell_and_counts_nothing() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    s.keeps_on_the_branch(&[(LATER, Some(ROPE))]);
+    sends_the_branch(&s, &s.store());
+    sync(&s, &[]).ok();
+    s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
+    fs::rename(&remote, &away).expect("the remote gone");
+    let run = on(&s, &clone, &["sync"]).ok();
+    assert!(!run.stderr.contains("change(s) of tasks"), "{}", run.stderr);
+    assert!(run.stderr.contains("cannot be told"), "{}", run.stderr);
+    assert!(!run.stderr.contains("branch -D"), "no word of how to lose what may not be moved: {}", run.stderr);
+    assert!(tip_in(&s, &clone).is_some(), "it is left");
+    fs::rename(&away, &remote).expect("the remote back");
+    assert_eq!(on(&s, &clone, &["sync"]).ok().said(), Vec::<&str>::new());
+    nothing_of_the_branch_is_left_in(&s, &clone, &of_the_folder);
+}
+
+#[test]
+fn ac261g_a_sync_that_is_refused_takes_in_nothing_of_a_move_made_elsewhere() {
+    for (says, is_so) in [
+        (
+            "commit gate not installed",
+            (|s, dir| {
+                fs::remove_file(dir.join(".git/hooks/pre-commit")).expect("the pre-commit hook removed");
+                s.git_in(dir, &["status", "--porcelain"]).ok()
+            }) as fn(&Sandbox, &Path) -> Run,
+        ),
+        ("AGENTS.md", |s, dir| {
+            fs::write(dir.join("AGENTS.md"), "half written\n").expect("a change");
+            s.git_in(dir, &["status", "--porcelain"]).ok()
+        }),
+    ] {
+        let s = Sandbox::new();
+        let (clone, _) = elsewhere(&s);
+        sync(&s, &[]).ok();
+        is_so(&s, &clone);
+        let at = |s: &Sandbox| s.git_in(&clone, &["rev-parse", "HEAD"]).ok().stdout;
+        let before = at(&s);
+        let run = on(&s, &clone, &["sync"]).code(1);
+        assert!(run.stderr.contains(says) && !run.stderr.contains("cannot be taken in"), "{}", run.stderr);
+        assert_eq!(at(&s), before, "{says}");
+    }
+}
+
+#[test]
+fn ac261g_a_page_that_came_with_a_move_made_elsewhere_is_given_codes_as_it_was_sent() {
+    let s = Sandbox::new();
+    let (clone, of_the_folder) = elsewhere(&s);
+    sync(&s, &[]).ok();
+    let page = of_work("A", "project", HELD);
+    s.write("projects/a.md", &page);
+    s.git(&["add", "projects/a.md"]).set_up();
+    s.commit_past_hooks("projects: 1 file");
+    s.git(&["push", "-q", "origin", "HEAD"]).ok();
+    let run = on(&s, &clone, &["sync"]).ok();
+    assert!(!run.stdout.contains("moved"), "{}", run.stdout);
+    let now = fs::read_to_string(clone.join("projects/a.md")).expect("the page");
+    assert_eq!((without_codes(&now), codes_in(&now).len()), (page, 3));
+    nothing_of_the_branch_is_left_in(&s, &clone, &of_the_folder);
+}
+
+#[test]
+fn ac261g_what_a_clone_never_sent_is_counted_though_the_other_computer_moved_what_it_never_sent_either() {
+    let s = Sandbox::new();
+    let (clone, _) = elsewhere(&s);
+    s.keeps_on_the_branch(&[(OPEN, Some(&RING.replace("notary", "port")))]);
+    let tip = s.keeps_on_the_branch_of(&clone, &[(LATER, Some(ROPE))]);
+    sync(&s, &[]).ok();
+    s.git_in(&clone, &["pull", "-q", "origin", "main"]).ok();
+    for n in 1..=2 {
+        let run = on(&s, &clone, &["sync"]).ok();
+        assert!(run.stderr.contains("1 change(s) of tasks that the move did not have"), "{n}: {}", run.stderr);
+        shows(&s, &run.stderr, &["Buy a rope"]);
+        assert_eq!(tip_in(&s, &clone), Some(tip.clone()), "{n}");
+    }
 }

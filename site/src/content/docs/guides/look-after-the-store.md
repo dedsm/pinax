@@ -56,14 +56,19 @@ Whichever way, a newer Pinax may bring a newer manual for your agent. `pinax hea
 
 ```console
 $ pinax sync --dry-run
-pinax sync (dry run, v23 → v23):
+pinax sync (dry run, v24 → v24):
 ...
 $ pinax sync
 mechanical phase: nothing to do
-store already stamped v23
+store already stamped v24
 ```
 
 In the pages you wrote it puts the fields in order, and gives [each milestone](/pinax/guides/plan-the-quarter/#choose-the-new-ones) that has no code yet its code. It changes nothing else in them.
+
+A store made before Pinax kept tasks among its files has them on a branch of its own, `pinax-tasks`. Until you sync, the day says that they
+`wait to be moved into the store`, and nothing changes them. The sync moves them all to the folder `tasks`, in one commit, and then takes the branch away.
+When the branch holds a change that the move did not have, from another computer for instance, the sync says so with the command that shows it, and leaves the branch.
+On each of your computers, install the newer Pinax before you sync there.
 
 When the manual changed, the last lines are `check against the new manual:` and the files where you wrote something for your agent, such as `PERSONAL.md`.
 What you wrote there may now go against the manual. Read them, or have your agent do it:

@@ -337,7 +337,7 @@ mod tests {
                 "state"
             ]
         );
-        assert_eq!(store.read_raw(&STAMP).expect("the stamp"), b"23\n");
+        assert_eq!(store.read_raw(&STAMP).expect("the stamp"), b"24\n");
         assert!(store.read_raw(&RelPath::from_static("AGENTS.md")).is_ok());
     }
 
@@ -403,7 +403,7 @@ mod tests {
     fn the_first_commit_names_the_store_unless_a_bare_pinax_reaches_it() {
         let dest = Path::new("/s/my store");
         let line = initialised(dest, Some(dest));
-        assert!(line.starts_with("initialised /s/my store (branch main, v23, encrypted, hooks installed);"));
+        assert!(line.starts_with("initialised /s/my store (branch main, v24, encrypted, hooks installed);"));
         assert!(line.ends_with(
             "git -C '/s/my store' ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin"
         ));

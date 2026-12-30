@@ -79,7 +79,7 @@ pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,
 };
 pub use store::ADOPTED_PAGES;
-pub use tasks::{TASKS_BRANCH, task};
+pub use tasks::{TASKS, TASKS_BRANCH, task};
 pub use timers::{Timers, reminders_files};
 pub use watched::WatchedGit;
 pub use web::{Client, Heard, Serving, broken, stays_though_it_opens_no_browser, undecided};

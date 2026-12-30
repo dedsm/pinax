@@ -421,7 +421,7 @@ fn the_hook_warns_from_inside_another_store() {
     let s = store();
     let other = s.root().join("other");
     std::fs::create_dir_all(other.join("projects")).expect("another store");
-    std::fs::write(other.join(".pinax-version"), "23\n").expect("its stamp");
+    std::fs::write(other.join(".pinax-version"), "24\n").expect("its stamp");
     let text = where_at(&s, &other.join("projects"), &["--hook"]);
     let lines: Vec<&str> = text.lines().collect();
     let (other, here) = (resolved(&other), resolved(&s.store()));
@@ -441,7 +441,7 @@ fn ac119a_a_folder_stamped_by_brain_version_alone_is_no_store_the_hook_warns_fro
     let s = store();
     let other = s.root().join("other");
     std::fs::create_dir_all(other.join("projects")).expect("a folder");
-    std::fs::write(other.join(".brain-version"), "23\n").expect("a stamp pinax does not read");
+    std::fs::write(other.join(".brain-version"), "24\n").expect("a stamp pinax does not read");
     let text = where_at(&s, &other.join("projects"), &["--hook"]);
     assert!(!text.contains("this folder is the pinax store"), "{text}");
 }

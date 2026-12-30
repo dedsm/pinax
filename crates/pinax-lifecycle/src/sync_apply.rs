@@ -4,15 +4,18 @@ use std::io::{self, Write};
 use pinax_capture::log;
 use pinax_config::scaffold::{self, STORE_FILE};
 use pinax_kernel::clock::Clock;
-use pinax_kernel::message::{Mechanical, mechanical};
+use pinax_kernel::message::{Mechanical, mechanical, with_tasks_moved};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
+use pinax_tasks::ports::TASKS;
 
 use crate::init::cannot_be;
-use crate::ports::{Commit, SyncRepo};
+use crate::ports::{Commit, SyncRepo, TasksBranch};
+use crate::stamp;
 use crate::sync_plan::{Action, Codes, Plan};
-use crate::version::CLI_VERSION;
+use crate::tasks_move::{Moving, settles};
+use crate::version::{CLI_VERSION, STAMP};
 
 pub struct Owners<'a> {
     pub hooks: &'a dyn Fn() -> Result<(), Refusal>,
@@ -62,30 +65,38 @@ pub struct Store<'a> {
     pub writer: &'a dyn StoreWriter,
     pub clock: &'a dyn Clock,
     pub is_dir: &'a dyn Fn(&RelPath) -> bool,
+    pub under: &'a dyn Fn(&str) -> Vec<RelPath>,
+}
+
+pub fn may_begin(plan: &Plan, repo: &dyn SyncRepo, hooks: &dyn Fn() -> Result<(), Refusal>) -> Result<(), Refusal> {
+    if !repo.has_head() {
+        return Err(Refusal::new(
+            RefusalCode::NothingToCommit,
+            "no commit yet: commit the store's files first (the manual's 'First commit')",
+        ));
+    }
+    hooks()?;
+    plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))
 }
 
 pub fn sync(
     plan: &Plan,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
+    branch: &dyn TasksBranch,
     owners: &Owners<'_>,
     out: &mut dyn Write,
     notes: &mut dyn Write,
 ) -> Result<Synced, Stopped> {
-    if !repo.has_head() {
-        return Err(Refusal::new(
-            RefusalCode::NothingToCommit,
-            "no commit yet: commit the store's files first (the manual's 'First commit')",
-        )
-        .into());
-    }
-    (owners.hooks)()?;
-    plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))?;
-    let has_committed = refresh(plan, store, repo, owners, out)?;
+    may_begin(plan, repo, owners.hooks)?;
+    let moving = if plan.moves_tasks() { Some(Moving::of(branch, &(store.under)(TASKS))?) } else { None };
+    let has_committed = refresh(plan, moving.as_ref(), store, repo, owners, out)?;
     let synced = stamped(plan, out, notes)?;
     if has_committed {
         (owners.sends)(notes);
     }
+    let sends_what_was_not: &dyn Fn(&mut dyn Write) = if has_committed { &|_| {} } else { owners.sends };
+    settles(branch, sends_what_was_not, notes)?;
     (owners.warm)();
     Ok(synced)
 }
@@ -231,17 +242,19 @@ fn guarded(
 
 fn refresh(
     plan: &Plan,
+    moving: Option<&Moving>,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
     owners: &Owners<'_>,
     out: &mut dyn Write,
 ) -> Result<bool, Stopped> {
-    guarded(store, repo, |journal| apply(plan, store, repo, owners, journal, out))
+    guarded(store, repo, |journal| apply(plan, moving, store, repo, owners, journal, out))
 }
 
 // D-042
 fn apply(
     plan: &Plan,
+    moving: Option<&Moving>,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
     owners: &Owners<'_>,
@@ -252,6 +265,16 @@ fn apply(
     for step in &plan.steps {
         match step.action {
             Action::Mkdir => {}
+            Action::Move => {
+                for (path, bytes) in moving.iter().flat_map(|moving| &moving.files) {
+                    journal.put(path, bytes)?;
+                    changed.push(path.clone());
+                }
+            }
+            Action::Stamp => {
+                journal.put(&STAMP, stamp::text().as_bytes())?;
+                changed.push(STAMP);
+            }
             Action::Clear => {
                 let text =
                     store.files.read_text_anew(&STORE_FILE).map_err(|why| cannot_be(&STORE_FILE, "read", &why))?;
@@ -320,19 +343,40 @@ fn apply(
     repo.stage(std::slice::from_ref(&log_path)).map_err(git)?;
     (owners.judge)().map_err(Failed::Commit)?;
     let subject = Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION };
-    if let Commit::Refused(said) = repo.commit(&mechanical(&subject.to_string())).map_err(git)? {
+    let mut message = mechanical(&subject.to_string());
+    if let Some(moving) = moving {
+        is_whole(moving, store, repo)?;
+        message = with_tasks_moved(&message, &moving.tips);
+    }
+    if let Commit::Refused(said) = repo.commit(&message).map_err(git)? {
         return Err(Failed::Commit(said));
     }
     let files = changed.len();
     writeln!(
         out,
         "committed mechanical refresh: {} template action(s), {files} file(s), {untracked} untracked",
-        plan.steps.len()
+        plan.steps.iter().filter(|step| !step.action.is_of_the_format()).count()
     )?;
+    if let Some(Moving { files, .. }) = moving.filter(|moving| !moving.files.is_empty()) {
+        writeln!(out, "moved {} task(s) to {TASKS}/", files.len())?;
+    }
     Ok(true)
 }
 
+fn is_whole(moving: &Moving, store: &Store<'_>, repo: &dyn SyncRepo) -> Result<(), Refusal> {
+    let paths: Vec<RelPath> = moving.files.iter().map(|(path, _)| path.clone()).collect();
+    let staged = repo.staged(&paths).map_err(git)?;
+    moving.is_whole(&repo.tracked().map_err(git)?, |path, bytes| {
+        let file = store.files.read_raw_anew(path);
+        Ok(file.is_ok_and(|file| file == bytes) && staged.get(path).is_some_and(|staged| staged == bytes))
+    })
+}
+
 fn stamped(plan: &Plan, out: &mut dyn Write, notes: &mut dyn Write) -> io::Result<Synced> {
+    if plan.gap.is_behind() {
+        writeln!(out, "store stamped v{CLI_VERSION}")?;
+        return Ok(Synced::Current);
+    }
     if let Some(version) = plan.gap.from {
         writeln!(out, "store already stamped v{version}")?;
         return Ok(Synced::Current);
@@ -356,6 +400,7 @@ mod tests {
     use pinax_pages::schema::GITKEEP;
 
     use crate::sync_plan::{Gap, Step};
+    use crate::tasks_move::tests::{HERE, MemoryBranch, ORIGINS};
     use crate::version::STAMP;
 
     fn path(p: &str) -> RelPath {
@@ -367,8 +412,11 @@ mod tests {
         head: RefCell<Vec<String>>,
         staged: RefCell<Vec<String>>,
         did: RefCell<Vec<String>>,
+        messages: RefCell<Vec<String>>,
         refuse: Option<&'static str>,
         dirty: Vec<Change>,
+        stages: &'static [u8],
+        branch: MemoryBranch,
     }
 
     impl Repo {
@@ -413,6 +461,7 @@ mod tests {
         }
 
         fn commit(&self, message: &str) -> Result<Commit, String> {
+            self.messages.borrow_mut().push(message.to_owned());
             self.did(format!("commit {}", message.lines().next().unwrap_or_default()));
             match self.refuse {
                 Some(said) => Ok(Commit::Refused(said.to_owned())),
@@ -428,6 +477,11 @@ mod tests {
             self.did(format!("reset the index to [{}]", tree.replace('\0', ",")));
             *self.staged.borrow_mut() = tree.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect();
             Ok(())
+        }
+
+        fn staged(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, Vec<u8>>, String> {
+            self.head.borrow_mut().extend(paths.iter().map(|path| path.as_str().to_owned()));
+            Ok(paths.iter().map(|path| (path.clone(), self.stages.to_vec())).collect())
         }
     }
 
@@ -445,19 +499,20 @@ mod tests {
             warm: &|| repo.did("warm"),
         };
         let clock = StoppedClock::on("2026-01-15", 9);
-        let store = Store { files, writer: files, clock: &clock, is_dir: &|_| false };
+        let store = Store { files, writer: files, clock: &clock, is_dir: &|_| false, under: &|_| Vec::new() };
         let (mut out, mut notes) = (Vec::new(), Vec::new());
-        let synced = sync(plan, &store, repo, &owners, &mut out, &mut notes).map_err(|stopped| match stopped {
-            Stopped::Refused(refusal) => refusal.to_string(),
-            Stopped::Output(error) => error.to_string(),
-        });
+        let synced =
+            sync(plan, &store, repo, &repo.branch, &owners, &mut out, &mut notes).map_err(|stopped| match stopped {
+                Stopped::Refused(refusal) => refusal.to_string(),
+                Stopped::Output(error) => error.to_string(),
+            });
         (synced, String::from_utf8(out).expect("UTF-8"), String::from_utf8(notes).expect("UTF-8"))
     }
 
     fn plan(from: Option<i64>, steps: &[(Action, &str)]) -> Plan {
         let template =
             vec![(path("goals/.gitkeep"), GITKEEP.as_bytes().to_vec()), (path("AGENTS.md"), b"a\n".to_vec())];
-        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false);
+        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false, false);
         plan.steps =
             steps.iter().map(|(action, target)| Step { action: *action, target: (*target).to_owned() }).collect();
         plan
@@ -468,7 +523,7 @@ mod tests {
         let repo = Repo { head: RefCell::new(vec!["projects/p.md".into(), "AGENTS.md".into()]), ..Repo::default() };
         let files = MemoryStore::new().with(path("log.md"), "# Log\n");
         let plan = plan(
-            Some(23),
+            Some(24),
             &[(Action::Exclude, "drafts/"), (Action::Mkdir, "goals"), (Action::Create, "goals/.gitkeep")],
         );
         let (synced, out, _) = run(&repo, &plan, &files);
@@ -476,25 +531,58 @@ mod tests {
         assert_eq!(
             out,
             "moved to /s/.git/info/exclude: drafts/\ncommitted mechanical refresh: 3 template action(s), 1 file(s), 0 \
-             untracked\nstore already stamped v23\n"
+             untracked\nstore already stamped v24\n"
         );
         assert_eq!(files.read_text(&path("goals/.gitkeep")).as_deref(), Ok(GITKEEP));
         assert_eq!(files.read_raw(&STAMP), Err(ReadError::Missing), "the stamp is not sync's to write");
         assert_eq!(
             files.read_text(&path("log.md")).as_deref(),
-            Ok("# Log\n\n- 2026-01-15 — pinax sync: mechanical refresh, v23 → v23\n")
+            Ok("# Log\n\n- 2026-01-15 — pinax sync: mechanical refresh, v24 → v24\n")
         );
         assert_eq!(
             *repo.did.borrow(),
             [
                 "exclude drafts/",
                 "normalize projects/p.md,AGENTS.md,goals/.gitkeep",
-                "commit pinax sync: mechanical refresh (v23 → v23)",
+                "commit pinax sync: mechanical refresh (v24 → v24)",
                 "send",
                 "warm"
             ]
         );
         assert_eq!(*repo.staged.borrow(), ["goals/.gitkeep", "log.md"]);
+    }
+
+    const TASK: &str = "tasks/open/a-1.toml";
+
+    fn of_23(stages: &'static [u8]) -> (Repo, Plan, MemoryStore) {
+        let branch = MemoryBranch::with(&[("open/a-1.toml", "text = \"a\"\n")]);
+        let plan = plan(Some(23), &[(Action::Move, "pinax-tasks → tasks/"), (Action::Stamp, ".pinax-version")]);
+        let files = MemoryStore::new().with(path("log.md"), "# Log\n").with(STAMP, "23\n");
+        (Repo { stages, branch, ..Repo::default() }, plan, files)
+    }
+
+    #[test]
+    fn a_store_of_23_moves_its_tasks_and_is_stamped_in_one_commit() {
+        let (repo, plan, files) = of_23(b"text = \"a\"\n");
+        let (synced, out, notes) = run(&repo, &plan, &files);
+        assert_eq!((synced, notes.as_str()), (Ok(Synced::Current), ""));
+        assert!(out.ends_with("moved 1 task(s) to tasks/\nstore stamped v24\n"), "{out}");
+        assert_eq!(files.read_text(&path(TASK)).as_deref(), Ok("text = \"a\"\n"));
+        assert_eq!(files.read_text(&STAMP).as_deref(), Ok("24\n"));
+        assert_eq!(*repo.staged.borrow(), [TASK, ".pinax-version", "log.md"]);
+        let trailer = format!("\nPinax-Tasks-Moved: {HERE} {ORIGINS}");
+        assert!(repo.messages.borrow()[0].ends_with(&trailer), "{:?}", repo.messages);
+    }
+
+    #[test]
+    fn a_task_that_is_not_staged_as_it_was_stops_the_move_and_puts_all_back() {
+        let (repo, plan, files) = of_23(b"text = \"b\"\n");
+        let (synced, out, _) = run(&repo, &plan, &files);
+        assert!(synced.is_err_and(|why| why.contains(TASK)), "{out}");
+        assert_eq!(files.read_raw(&path(TASK)), Err(ReadError::Missing));
+        assert_eq!(files.read_text(&STAMP).as_deref(), Ok("23\n"));
+        assert_eq!(*repo.did.borrow(), ["normalize ", "reset the index to []"]);
+        assert_eq!(repo.branch.did(), Vec::<String>::new());
     }
 
     #[test]
@@ -510,7 +598,7 @@ mod tests {
             .with(path("AGENTS.md"), "old\n")
             .with(path(".agents/rules/mine.md"), "mine\n");
         let plan = plan(
-            Some(23),
+            Some(24),
             &[
                 (Action::Replace, "AGENTS.md"),
                 (Action::Create, "goals/.gitkeep"),
@@ -541,7 +629,7 @@ mod tests {
         let files = MemoryStore::new()
             .with(path("AGENTS.md"), "old\n")
             .with_unreadable(path(".agents/rules/mine.md"), "permission denied");
-        let plan = plan(Some(23), &[(Action::Replace, "AGENTS.md"), (Action::Remove, ".agents/rules/mine.md")]);
+        let plan = plan(Some(24), &[(Action::Replace, "AGENTS.md"), (Action::Remove, ".agents/rules/mine.md")]);
         let (synced, _, _) = run(&repo, &plan, &files);
         assert_eq!(
             synced,
@@ -555,10 +643,10 @@ mod tests {
     #[test]
     fn nothing_to_do_on_a_current_store_and_an_unstamped_one_is_left_unstamped() {
         let files = MemoryStore::new();
-        let (synced, out, notes) = run(&Repo::default(), &plan(Some(23), &[]), &files);
+        let (synced, out, notes) = run(&Repo::default(), &plan(Some(24), &[]), &files);
         assert_eq!(
             (synced, out.as_str(), notes.as_str()),
-            (Ok(Synced::Current), "mechanical phase: nothing to do\nstore already stamped v23\n", "")
+            (Ok(Synced::Current), "mechanical phase: nothing to do\nstore already stamped v24\n", "")
         );
         let repo = Repo::default();
         let (synced, out, notes) = run(&repo, &plan(None, &[]), &files);
@@ -578,7 +666,7 @@ mod tests {
         let dirty = Change { index: State::Unchanged, worktree: State::Modified, path: path("a b.md") };
         let repo = Repo { dirty: vec![dirty], ..Repo::default() };
         let files = MemoryStore::new();
-        let (synced, _, _) = run(&repo, &plan(Some(23), &[(Action::Create, "goals/.gitkeep")]), &files);
+        let (synced, _, _) = run(&repo, &plan(Some(24), &[(Action::Create, "goals/.gitkeep")]), &files);
         assert!(synced.is_err_and(|why| why.ends_with(":\n   M a b.md")));
         assert_eq!(files.read_raw(&path("goals/.gitkeep")), Err(ReadError::Missing));
         assert!(repo.did.borrow().is_empty());

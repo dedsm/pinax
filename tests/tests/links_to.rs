@@ -15,7 +15,7 @@ fn to(s: &Sandbox, to: &str, args: &[&str]) -> Run {
 
 fn store(others: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     s.write("projects/p.md", &page("P", ""));
     for (rel, text) in others {
         s.write(rel, text);
@@ -150,7 +150,7 @@ fn a_page_not_found_prints_no_document() {
 #[test]
 fn the_document_matches_its_golden() {
     let s = Sandbox::new().at("2026-12-09T09:00:00Z");
-    s.write(".pinax-version", "23\n");
+    s.write(".pinax-version", "24\n");
     s.write(
         "projects/project-x.md",
         "---\ntitle: Project X\nkind: project\nstatus: active\nowner: me\nparent: \"[[example-goal]]\"\n---\n\n# X\n",
@@ -195,7 +195,7 @@ fn the_head_is_the_contract_the_date_the_time_and_the_store() {
     assert_eq!(doc["generated_at"], "2026-01-15T09:00:00+00:00");
     assert_eq!(
         doc["store"],
-        json!({"path": store_path(&s), "version": 23, "cli_version": 23, "state": "unlocked", "interrupted": false,
+        json!({"path": store_path(&s), "version": 24, "cli_version": 24, "state": "unlocked", "interrupted": false,
                "remedy": null})
     );
 }
@@ -258,7 +258,7 @@ fn a_locked_store_answers_with_an_empty_document_and_the_text_form_refuses() {
     assert_eq!(doc["schema"], "pinax.links/1");
     assert_eq!(
         doc["store"],
-        json!({"path": store_path(&s), "version": null, "cli_version": 23, "state": "locked", "interrupted": false,
+        json!({"path": store_path(&s), "version": null, "cli_version": 24, "state": "locked", "interrupted": false,
                "remedy": "pinax encrypt --unlock (needs your GPG key)"})
     );
     assert_eq!((&doc["to"], &doc["from"]), (&Value::Null, &json!([])));
@@ -275,7 +275,7 @@ fn a_plain_store_is_read_and_says_so() {
     let doc = to(&s, "p", &["--json"]).ok().json();
     assert_eq!(
         doc["store"],
-        json!({"path": store_path(&s), "version": 23, "cli_version": 23, "state": "plain", "interrupted": false,
+        json!({"path": store_path(&s), "version": 24, "cli_version": 24, "state": "plain", "interrupted": false,
                "remedy": "this store is not encrypted: create an encrypted store with `pinax init` and copy its \
                           content in"})
     );
@@ -295,7 +295,7 @@ fn no_store_is_state_off() {
         let path = root.join("store").to_str().expect("UTF-8").to_owned();
         assert_eq!(
             doc["store"],
-            json!({"path": path, "version": null, "cli_version": 23, "state": "off", "interrupted": false,
+            json!({"path": path, "version": null, "cli_version": 24, "state": "off", "interrupted": false,
                    "remedy": format!("no pinax store at {path}: `pinax init` or `pinax clone <url>`")}),
             "an empty directory: {make}"
         );

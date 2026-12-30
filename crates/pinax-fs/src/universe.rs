@@ -30,6 +30,17 @@ fn listed(root: &Path) -> Vec<RelPath> {
         .collect()
 }
 
+pub fn under(root: &Path, folder: &str) -> Vec<RelPath> {
+    WalkBuilder::new(root.join(folder))
+        .standard_filters(false)
+        .sort_by_file_name(Ord::cmp)
+        .build()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_some_and(|kind| !kind.is_dir()))
+        .filter_map(|entry| RelPath::new(entry.path().strip_prefix(root).ok()?.to_str()?).ok())
+        .collect()
+}
+
 fn is_the_store_s(entry: &DirEntry) -> bool {
     let is_another_repository = entry.depth() > 0
         && entry.file_type().is_some_and(|kind| kind.is_dir())

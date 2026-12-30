@@ -30,6 +30,14 @@ pub struct Recorded {
     pub stderr: String,
 }
 
+impl Recorded {
+    pub fn what_it_said(&self) -> String {
+        let stdout = String::from_utf8_lossy(&self.stdout);
+        let said = [self.stderr.trim(), stdout.trim()].into_iter().find(|said| !said.is_empty());
+        said.unwrap_or("The commit failed.").to_owned()
+    }
+}
+
 pub trait Index {
     fn tracks(&self, path: &RelPath) -> Result<bool, IndexError>;
 
@@ -160,8 +168,6 @@ pub trait Remote {
     fn fetch(&self, branch: &str, limit: Duration);
 
     fn counts(&self, branch: &str) -> Option<(u64, u64)>;
-
-    fn unsent(&self, branch: &str) -> u64;
 
     fn fetched(&self) -> Option<i64>;
 }

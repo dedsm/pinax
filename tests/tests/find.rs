@@ -788,3 +788,13 @@ fn ac211d_how_to_read_what_is_found_is_said_once_before_the_groups_and_nowhere_e
     let none = found(&s, &["submarine"]);
     assert_eq!(none, "nothing found\nleft out: 1 review or evidence page about a person\n");
 }
+
+#[test]
+fn ac261c_the_words_of_a_task_are_in_no_search() {
+    let s = encrypted();
+    let asked = ["notary"];
+    let before = found(&s, &asked);
+    s.pinax(&["task", "add", "Ring the notary", "--note", "The notary waits."]).ok();
+    assert_eq!(s.committed_tasks().len(), 1);
+    assert_eq!(as_if_made_anew(&s, &asked), before);
+}

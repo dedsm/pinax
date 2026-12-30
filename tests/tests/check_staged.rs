@@ -9,7 +9,7 @@ const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW 
 const REMEDY: &str = "The tracker holds the standings; this page holds the design. Cite the id without the status, \
                       move it under `## Tracker`, or mark a genuine citation with <!-- state-ok -->";
 
-const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before committing";
+const NEWER: &str = "store v99 is newer than this CLI (v24): rebuild before committing";
 
 const FORM: &str = "- [ ] YYYY-MM-DD — <text>";
 
@@ -364,37 +364,37 @@ fn a_raw_file_is_added_or_removed_never_modified() {
 fn the_gate_judges_the_staged_stamp() {
     let s = store();
     let drop = format!(
-        ".pinax-version: the commit would drop the store's stamp (HEAD has v23): restore it (git -C {} restore \
+        ".pinax-version: the commit would drop the store's stamp (HEAD has v24): restore it (git -C {} restore \
          --staged --worktree .pinax-version)",
         store_arg(&s)
     );
     s.stage(STAMP.0, "22\n");
     let run = gate(&s).ok();
-    assert_eq!(run.said(), ["note: store is v22, CLI expects v23 — run `pinax sync`"]);
+    assert_eq!(run.said(), ["note: store is v22, CLI expects v24 — run `pinax sync`"]);
     s.stage(STAMP.0, "99\n");
     let run = gate(&s).code(1);
     assert_eq!(
         run.said(),
-        [format!("error: {NEWER}"), "note: store is v99, CLI expects v23 — rebuild this machine".to_owned(), count(1)]
+        [format!("error: {NEWER}"), "note: store is v99, CLI expects v24 — rebuild this machine".to_owned(), count(1)]
     );
     s.stage(STAMP.0, "v20x\n");
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), [drop.as_str()]);
     s.git(&["rm", "-q", "--cached", STAMP.0]).ok();
-    s.write(STAMP.0, "23\n");
+    s.write(STAMP.0, "24\n");
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), [drop.as_str()]);
-    assert_eq!(run.said()[1], "note: store is unstamped, CLI expects v23 — run `pinax sync`");
+    assert_eq!(run.said()[1], "note: store is unstamped, CLI expects v24 — run `pinax sync`");
 }
 
 #[test]
 fn a_newer_stamp_in_the_index_or_the_working_tree_alone_is_refused() {
     let s = store();
     s.stage(STAMP.0, "99\n");
-    s.write(STAMP.0, "23\n");
+    s.write(STAMP.0, "24\n");
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), [NEWER], "the index's stamp");
-    s.stage(STAMP.0, "23\n");
+    s.stage(STAMP.0, "24\n");
     s.write(STAMP.0, "99\n");
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), [NEWER], "the working stamp");

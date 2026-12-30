@@ -45,14 +45,13 @@ unlocked clone stages plaintext and pushes it); then
 ## Commits: generated messages only
 
 A commit message is plaintext on the remote forever, so only generated ones are accepted
-(`projects: 2 files, log`, `pinax sync: mechanical refresh (v23 → v23)`). `pinax commit <paths…>` with **no `-m`**
+(`projects: 2 files, log`, `pinax sync: mechanical refresh (v23 → v24)`). `pinax commit <paths…>` with **no `-m`**
 writes it; the narrative goes in `--log "<entry>"`, which lands in the encrypted `log.md`. A
 `-m` with free text, a merge commit and git's own messages (a plain `git revert`'s) are refused:
 rebase, never merge. **Every commit is `pinax commit`'s**: it alone checks the pages, and a
 `git commit` made by hand is refused. **Never `--no-verify`** on a commit or a push, and never name
-a sensitive page in a task, neither in its text nor in its notes, nor any page outside the store. The tasks are encrypted as the pages are, on the
-branch `pinax-tasks`, checked out inside the repository's own directory: a lock takes that folder and its key away, and
-only `pinax task` and the app commit there.
+a sensitive page in a task, neither in its text nor in its notes, nor any page outside the store. The tasks are files of the store under
+`tasks/`, encrypted as the pages are. `pinax task` and the app write them, and commit each change at once, alone.
 
 In every block of this file `$STORE` is the store's path (`<store>`: set it first, `STORE=<path>`).
 
@@ -109,10 +108,7 @@ Whether what is stored is encrypted is looked at once, before a push, whoever pu
 it. A page in the clear among what would be sent stops the push, and nothing is sent. What it prints
 names the page, the first commit that holds it, and the way back: put the encryption right (`pinax
 encrypt --status` says what is wrong), take the commits back with the `git` command it prints (the
-files stay as they are), then make them again with `pinax commit <paths>`, which may ask for `--checked` again. For a **task** in the clear
-the command also throws away every task's change from that commit on (all the tasks, when it removes
-the branch), and leaves the store's own branch and files alone. So first note them all (`pinax task
-list --json`, and `pinax task show <id>` for notes), then make them again with `pinax task`. Until then the page is
+files stay as they are), then make them again with `pinax commit <paths>`, which may ask for `--checked` again. A task's file (`tasks/…`) is put right the same way. Until then the page is
 readable in this computer's git, and nowhere else. `pinax encrypt --deep` looks at the whole history.
 
 ## Changed here and on the remote

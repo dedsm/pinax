@@ -368,7 +368,7 @@ fn a_locked_store_still_answers_the_commands_that_read_no_page() {
     s.locked_store();
     s.pinax(&["config", "--defaults"]).ok();
     assert_eq!(s.pinax(&["today"]).ok().stdout, "2026-01-15\n");
-    assert_eq!(s.pinax(&["version"]).code(1).stdout, "cli v23, store unknown (locked)\n");
+    assert_eq!(s.pinax(&["version"]).code(1).stdout, "cli v24, store unknown (locked)\n");
     s.pinax(&["encrypt", "--status"]).ok();
 }
 

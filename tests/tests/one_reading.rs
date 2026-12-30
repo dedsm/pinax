@@ -413,7 +413,7 @@ fn ac227g_no_program_is_started_to_say_whether_the_manual_is_behind() {
         s.started_by(args)
     };
     for args in [&["health", "--no-fetch"][..], &["day", "--json"], &["check"], &["check", "--staged"]] {
-        let (run, asked) = stamped("23", args);
+        let (run, asked) = stamped("24", args);
         let said = format!("{}{}", run.stdout, run.stderr);
         assert!(said.contains(MANUAL_BEHIND) || said.contains("\"manual_behind\""), "{args:?}: {said}");
         let of_the_manual: Vec<_> = asked.iter().filter(|started| started.contains("AGENTS.md")).collect();

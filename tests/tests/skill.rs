@@ -53,7 +53,7 @@ fn ac162h_the_skill_makes_every_commit_with_pinax_commit_and_leaves_a_page_chang
 fn ac156k_the_skill_says_where_tasks_are_and_runs_no_other_program_for_them() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["encrypted, on a branch of their own", "only `pinax task` and the app change them"] {
+    for words in ["store under `tasks/`, encrypted", "only `pinax task` and the app change them"] {
         assert!(text.contains(words), "the skill says {words:?}");
     }
 }

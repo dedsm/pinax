@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::waiting::{Reading, page_text, script, text_of, texts};
-use crate::{Client, Heard, Sandbox};
+use crate::{Client, Heard, Sandbox, TASKS};
 
 pub const GENERATED: [&str; 3] = ["index.md", "mocs/people.md", "mocs/orgs.md"];
 
@@ -39,6 +39,14 @@ pub fn state(s: &Sandbox) -> State {
         index: s.git(&["ls-files", "-s"]).ok().stdout,
         files: s.tree(),
     }
+}
+
+pub fn beside_the_tasks(s: &Sandbox) -> State {
+    let State { index, mut files, .. } = state(s);
+    let is_a_task_s = |path: &str| path.split('/').next() == Some(TASKS);
+    files.retain(|path, _| !is_a_task_s(path));
+    let kept = index.lines().filter(|line| line.split_once('\t').is_none_or(|(_, path)| !is_a_task_s(path)));
+    State { head: String::new(), index: kept.collect::<Vec<_>>().join("\n"), files }
 }
 
 pub const SAID: &str =

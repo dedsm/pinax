@@ -3,12 +3,10 @@ use std::io::{self, Write};
 
 use pinax_commits::hooks::{require, runs};
 use pinax_commits::ports::Remote;
-use pinax_commits::post_commit::{push, push_tasks, pushes};
+use pinax_commits::post_commit::{push, push_looked_at, pushes};
 use pinax_config::value::Value;
 use pinax_exec::run::Command;
-use pinax_gate::push::TasksBranch;
 use pinax_kernel::refusal::Refusal;
-use pinax_tasks::task::TASKS_BRANCH;
 
 use super::activity::ActivityArgs;
 use super::{Context, Ran, activity, check};
@@ -27,13 +25,8 @@ const WARM: &str = "hooks.warm";
 pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     runs(&args.name)?;
     let remote = args.rest.first().map_or("origin", String::as_str);
-    let tasks = TasksBranch {
-        name: TASKS_BRANCH,
-        folder: check::quoted(&cx.tasks.folder().unwrap_or_default()),
-        repository: check::quoted(&cx.repo.common_dir().unwrap_or_default()),
-    };
     let refused = check::push(remote, cx, err)?;
-    for line in refused.way_back(&check::quoted(cx.store), &tasks) {
+    for line in refused.way_back(&check::quoted(cx.store), cx.git.branch().as_deref()) {
         writeln!(err, "{line}")?;
     }
     Ok(u8::from(!refused.findings.is_empty()))
@@ -45,19 +38,17 @@ pub(super) fn after_a_commit(cx: &Context<'_>, err: &mut dyn Write) {
 }
 
 pub(super) fn after_a_change_of_tasks(cx: &Context<'_>, err: &mut dyn Write) {
-    if let Some(repo) = cx.tasks.repo() {
-        sends_tasks(&repo, require(cx.git), cx.hook_push, err);
-    }
+    sends_looked_at(cx.git, require(cx.git), cx.hook_push, err);
 }
 
-pub(super) fn sends_tasks(
+pub(super) fn sends_looked_at(
     remote: &dyn Remote,
     look: Result<(), Refusal>,
     hook_push: Option<&str>,
     err: &mut dyn Write,
 ) {
     if pushes(hook_push) {
-        push_tasks(remote, TASKS_BRANCH, look, &mut |said| drop(writeln!(err, "{said}")));
+        push_looked_at(remote, look, &mut |said| drop(writeln!(err, "{said}")));
     }
 }
 

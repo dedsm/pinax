@@ -196,7 +196,7 @@ fn ac224m_local_toml_names_the_store_and_pinax_dir_and_the_flag_win_over_it() {
     s.write_local(&format!("store = '{named}'\nfetch_timeout = 9\n"));
     for store in [&named, &set, &flagged, &s.home().join("notes").display().to_string()] {
         std::fs::create_dir_all(store).expect("a store");
-        std::fs::write(format!("{store}/.pinax-version"), "23\n").expect("a store");
+        std::fs::write(format!("{store}/.pinax-version"), "24\n").expect("a store");
     }
     let store = |run: Run| run.stdout.lines().find_map(|line| line.strip_prefix("store: ").map(str::to_owned));
     let asks = ["where", "--hook", "--dir", "/"];

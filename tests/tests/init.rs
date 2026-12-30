@@ -41,7 +41,7 @@ fn initialised_as(dest: &Path, quoted: &str, prefix: &str) -> String {
 
 fn made_as(dest: &Path, quoted: &str, prefix: &str) -> String {
     format!(
-        "initialised {d} (branch main, v23, encrypted, hooks installed); nothing is committed yet. First commit:\n  \
+        "initialised {d} (branch main, v24, encrypted, hooks installed); nothing is committed yet. First commit:\n  \
          git -C {quoted} ls-files -z --cached --others --exclude-standard | {prefix}pinax commit --paths-from-stdin\n",
         d = dest.display()
     )
@@ -66,7 +66,7 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
     assert_eq!(git(&["symbolic-ref", "--short", "HEAD"]), "main");
     assert_eq!(git(&["rev-list", "--all", "--count"]), "0");
     let read = |rel: &str| fs::read_to_string(dest.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
-    assert_eq!(read(".pinax-version"), "23\n");
+    assert_eq!(read(".pinax-version"), "24\n");
     for moc in ["mocs/now.md", "mocs/goals.md", "mocs/people.md"] {
         assert!(!read(moc).contains("1970-01-01"), "{moc}: {}", read(moc));
         assert!(read(moc).contains("created: 2026-01-15\n"), "{moc}: {}", read(moc));
@@ -110,7 +110,7 @@ fn init_with_no_directory_makes_the_store_pinax_names() {
     let s = Sandbox::new();
     let run = s.initialised_store().ok();
     assert_eq!(run.stdout, initialised(&s.store(), ""));
-    assert_eq!(s.pinax(&["version"]).ok().stdout, "cli v23, store v23\n");
+    assert_eq!(s.pinax(&["version"]).ok().stdout, "cli v24, store v24\n");
 }
 
 #[test]

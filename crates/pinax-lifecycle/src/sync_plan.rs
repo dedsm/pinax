@@ -7,9 +7,11 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::schema::PERSONAL_FILE;
+use pinax_tasks::ports::TASKS;
 
 use crate::manual;
 use crate::ports::Change;
+use crate::tasks_move::TASKS_BRANCH;
 use crate::version::{Behind, Build, CLI_VERSION, STAMP, SYNCED, Stamp, StoreVersion, is_synced_by_newer};
 
 pub const OLDEST: i64 = 23;
@@ -21,6 +23,12 @@ const AGENTS_DIRS: [&str; 2] = [".agents/", ".claude/"];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gap {
     pub from: Option<i64>,
+}
+
+impl Gap {
+    pub fn is_behind(&self) -> bool {
+        self.from.is_some_and(|from| from < CLI_VERSION)
+    }
 }
 
 impl fmt::Display for Gap {
@@ -74,9 +82,15 @@ pub enum Action {
     Replace,
     Remove,
     Clear,
+    Move,
+    Stamp,
 }
 
 impl Action {
+    pub fn is_of_the_format(self) -> bool {
+        matches!(self, Action::Move | Action::Stamp)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Action::Fixed => "fixed",
@@ -86,6 +100,8 @@ impl Action {
             Action::Replace => "replace",
             Action::Remove => "remove",
             Action::Clear => "clear",
+            Action::Move => "move",
+            Action::Stamp => "stamp",
         }
     }
 }
@@ -135,6 +151,7 @@ impl Plan {
         files: &dyn StoreFiles,
         present: &[RelPath],
         is_dir: &dyn Fn(&RelPath) -> bool,
+        moves_the_tasks: bool,
     ) -> Plan {
         let step = |action, target: &str| Step { action, target: target.to_owned() };
         let mut steps = Vec::new();
@@ -181,11 +198,21 @@ impl Plan {
             let names = cleared.names.join(", ");
             steps.push(step(Action::Clear, &format!("{STORE_FILE} ({names}, no setting)")));
         }
+        if moves_the_tasks {
+            steps.push(step(Action::Move, &format!("{TASKS_BRANCH} → {TASKS}/")));
+        }
+        if gap.is_behind() {
+            steps.push(step(Action::Stamp, STAMP.as_str()));
+        }
         Plan { gap, steps, codes: Vec::new(), template }
     }
 
     pub fn giving(self, codes: Vec<Codes>) -> Plan {
         Plan { codes, ..self }
+    }
+
+    pub fn moves_tasks(&self) -> bool {
+        self.steps.iter().any(|step| step.action == Action::Move)
     }
 
     pub fn template(&self, path: &str) -> Option<&[u8]> {
@@ -309,12 +336,12 @@ mod tests {
     #[test]
     fn the_gap_is_refused_past_either_bound() {
         let stamped = |v: &str| StoreVersion::Stamped(Stamp::parse(v).expect("a stamp"));
-        assert_eq!(gap(&stamped("23")).map(|g| g.to_string()), Ok("v23 → v23".to_owned()));
-        assert_eq!(gap(&stamped("23")).map(|g| g.from), Ok(Some(23)));
-        assert_eq!(gap(&StoreVersion::Unstamped).map(|g| g.to_string()), Ok("v? → v23".to_owned()));
+        assert_eq!(gap(&stamped("24")).map(|g| g.to_string()), Ok("v24 → v24".to_owned()));
+        assert_eq!(gap(&stamped("24")).map(|g| g.from), Ok(Some(24)));
+        assert_eq!(gap(&StoreVersion::Unstamped).map(|g| g.to_string()), Ok("v? → v24".to_owned()));
         for (v, says) in [
-            ("24", "store is v24, ahead of cli v23 — rebuild this machine first"),
-            ("99999999999999999999", "store is v99999999999999999999, ahead of cli v23 — rebuild this machine first"),
+            ("25", "store is v25, ahead of cli v24 — rebuild this machine first"),
+            ("99999999999999999999", "store is v99999999999999999999, ahead of cli v24 — rebuild this machine first"),
             ("22", "store is v22, and pinax sync starts at v23"),
             ("-1", "store is v-1, and pinax sync starts at v23"),
         ] {
@@ -327,9 +354,21 @@ mod tests {
     #[test]
     fn a_current_store_plans_nothing() {
         let (store, present) = current();
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(24) }, template(), &store, &present, &on_disk(&present), false);
         assert_eq!(said(&plan), Vec::<String>::new());
         assert!(plan.dry_run().contains("\n  noop     template files all present and current\n"));
+    }
+
+    #[test]
+    fn a_store_of_23_is_stamped_and_its_tasks_move_when_it_has_their_branch() {
+        let (store, present) = current();
+        let gap = || Gap { from: Some(23) };
+        let plan = |has_branch| Plan::make(gap(), template(), &store, &present, &on_disk(&present), has_branch);
+        assert_eq!(said(&plan(true)), ["move pinax-tasks → tasks/", "stamp .pinax-version"]);
+        assert_eq!(said(&plan(false)), ["stamp .pinax-version"]);
+        assert_eq!((plan(true).moves_tasks(), plan(false).moves_tasks()), (true, false));
+        let unstamped = Plan::make(Gap { from: None }, template(), &store, &present, &on_disk(&present), true);
+        assert_eq!(said(&unstamped), ["move pinax-tasks → tasks/"], "no step stamps a store that never was");
     }
 
     #[test]
@@ -344,7 +383,7 @@ mod tests {
         store.remove(&path("goals/.gitkeep")).expect("removed");
         present.retain(|p| !["CLAUDE.md", "goals/.gitkeep"].contains(&p.as_str()));
         present.push(path(".agents/rules/old.md"));
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(24) }, template(), &store, &present, &on_disk(&present), false);
         assert_eq!(
             said(&plan),
             [
@@ -360,7 +399,7 @@ mod tests {
         );
         assert_eq!(
             plan.dry_run(),
-            "pinax sync (dry run, v23 → v23):\n  fixed    .gitignore\n  exclude  drafts/\n  replace  AGENTS.md\n  \
+            "pinax sync (dry run, v24 → v24):\n  fixed    .gitignore\n  exclude  drafts/\n  replace  AGENTS.md\n  \
              create   CLAUDE.md\n  mkdir    goals\n  create   goals/.gitkeep\n  remove   .agents/rules/old.md\n  then: \
              normalize, reindex, untrack newly-ignored, commit\n"
         );
@@ -380,7 +419,7 @@ mod tests {
         store.remove(&path("PERSONAL.md")).expect("removed");
         store.remove(&path("pinax.toml")).expect("removed");
         present.retain(|p| !["PERSONAL.md", "pinax.toml"].contains(&p.as_str()));
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(24) }, template(), &store, &present, &on_disk(&present), false);
         let stub_in_head = |p: &RelPath, bytes: &[u8]| p.as_str() == "PERSONAL.md" && bytes == b"personal\n";
         let status = [change(" M", ".gitignore"), change("D ", "PERSONAL.md")];
         assert_eq!(plan.check_clean(&status, &stub_in_head), Ok(()));

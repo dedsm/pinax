@@ -4,12 +4,20 @@ use pinax_pages::schema::ShapeTag;
 use crate::change::{Keeper, TaskError};
 use crate::edit::Modification;
 use crate::people::{carries, own_tag};
+use crate::ports::FileEdit;
 use crate::task::Task;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Retag {
     old: String,
     new: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Retagging {
+    Nothing,
+    Unread(String),
+    Files(Vec<FileEdit>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -25,30 +33,35 @@ impl Retag {
         (old != new && shaped && own_tag(page).is_none()).then_some(Retag { old, new })
     }
 
-    pub fn run(&self, keeper: Keeper<'_>) -> Retagged {
+    pub fn planned(&self, keeper: Keeper<'_>) -> Retagging {
         let tagged = match keeper.open() {
             Ok(open) => self.tagged(open),
             Err(TaskError::Unread(why)) => {
-                return Retagged {
-                    out: None,
-                    err: Some(self.unfinished(&format!("tasks tagged +{} could not be read ({why})", self.old))),
-                };
+                let what = format!("tasks tagged +{} could not be read ({why})", self.old);
+                return Retagging::Unread(self.unfinished(&what));
             }
-            Err(_) => return Retagged::default(),
+            Err(_) => return Retagging::Nothing,
         };
         if tagged.is_empty() {
-            return Retagged::default();
+            return Retagging::Nothing;
         }
         let modification =
             Modification { tags: vec![self.new.clone()], untags: vec![self.old.clone()], ..Modification::default() };
-        let n = tagged.len();
         match keeper.change_each(&tagged, &modification) {
-            Ok(()) => Retagged { out: Some(format!("{n} task(s) now tagged +{}", self.new)), err: None },
-            Err(why) => Retagged {
-                out: None,
-                err: Some(self.unfinished(&format!("{n} task(s) still tagged +{} ({why})", self.old))),
-            },
+            Ok(files) => Retagging::Files(files),
+            Err(why) => Retagging::Unread(self.still(tagged.len(), &why)),
         }
+    }
+
+    pub fn said(&self, tasks: usize, kept: Result<(), TaskError>) -> Retagged {
+        match kept {
+            Ok(()) => Retagged { out: Some(format!("{tasks} task(s) now tagged +{}", self.new)), err: None },
+            Err(why) => Retagged { out: None, err: Some(self.still(tasks, &why)) },
+        }
+    }
+
+    fn still(&self, tasks: usize, why: &TaskError) -> String {
+        self.unfinished(&format!("{tasks} task(s) still tagged +{} ({why})", self.old))
     }
 
     fn tagged(&self, open: Vec<Task>) -> Vec<Task> {

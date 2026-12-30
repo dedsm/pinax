@@ -269,10 +269,6 @@
           "defined_in": "encryption"
         },
         {
-          "name": "CheckoutsBeside",
-          "defined_in": "encryption"
-        },
-        {
           "name": "WordsBeside",
           "defined_in": "encryption"
         }
@@ -617,6 +613,10 @@
           "defined_in": "lifecycle"
         },
         {
+          "name": "TasksBranch",
+          "defined_in": "lifecycle"
+        },
+        {
           "name": "PersonHome",
           "defined_in": "lifecycle"
         },
@@ -665,6 +665,7 @@
             "crates/pinax-lifecycle/src/clone.rs",
             "crates/pinax-lifecycle/src/sync_plan.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs",
+            "crates/pinax-lifecycle/src/tasks_move.rs",
             "crates/pinax-lifecycle/src/ports.rs"
           ]
         },
@@ -1049,8 +1050,7 @@
           "what": "store and machine files and their format",
           "paths": [
             "crates/pinax-git/src/activity_cache.rs",
-            "crates/pinax-git/src/seen.rs",
-            "crates/pinax-git/src/tasks.rs"
+            "crates/pinax-git/src/seen.rs"
           ]
         },
         {
@@ -1063,7 +1063,8 @@
             "crates/pinax-git/src/objects.rs",
             "crates/pinax-git/src/index.rs",
             "crates/pinax-git/src/setup.rs",
-            "crates/pinax-git/src/tasks.rs"
+            "crates/pinax-git/src/tasks.rs",
+            "crates/pinax-git/src/tasks_branch.rs"
           ]
         },
         {

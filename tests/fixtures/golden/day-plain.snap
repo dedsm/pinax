@@ -9,7 +9,7 @@ expression: actual
   "store": {
     "path": "<store>",
     "version": 19,
-    "cli_version": 23
+    "cli_version": 24
   },
   "config": {
     "ok": true,

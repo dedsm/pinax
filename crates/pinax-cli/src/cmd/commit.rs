@@ -63,6 +63,10 @@ pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
 pub(super) fn may_commit(cx: &Context<'_>) -> Result<(), Refusal> {
     cx.repository()?;
     require(cx.git)?;
+    is_no_newer_store(cx)
+}
+
+pub(super) fn is_no_newer_store(cx: &Context<'_>) -> Result<(), Refusal> {
     let newer = skew::verdicts(&stamps(cx.git, cx), "").into_iter().find(|s| matches!(s, Skew::Newer(_)));
     newer.map_or(Ok(()), |newer| Err(Refusal::new(RefusalCode::VersionSkew, newer.to_string())))
 }

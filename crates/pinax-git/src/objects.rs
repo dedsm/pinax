@@ -18,13 +18,18 @@ use crate::staged::{Object, Unsmudged, failure};
 pub fn push_lines(text: &str) -> Vec<PushLine> {
     text.lines()
         .filter_map(|line| {
-            let [_, local, remote_ref, remote] = line.split_whitespace().collect::<Vec<_>>()[..] else { return None };
+            let [from, local, remote_ref, remote] = line.split_whitespace().collect::<Vec<_>>()[..] else {
+                return None;
+            };
             let remote_ref = RemoteRef(remote_ref.to_owned());
             Some(match ObjectId::parse(local) {
                 Some(id) if id.is_zero() => PushLine::Delete,
-                Some(local) => {
-                    PushLine::Send { remote_ref, local, remote: ObjectId::parse(remote).filter(|id| !id.is_zero()) }
-                }
+                Some(local) => PushLine::Send {
+                    from: from.to_owned(),
+                    remote_ref,
+                    local,
+                    remote: ObjectId::parse(remote).filter(|id| !id.is_zero()),
+                },
                 None if local.bytes().all(|b| b == b'0') => PushLine::Delete,
                 None => PushLine::Unreadable { remote_ref, local: local.to_owned() },
             })
@@ -318,8 +323,18 @@ mod tests {
             push_lines(&text),
             [
                 PushLine::Delete,
-                PushLine::Send { remote_ref: to("refs/heads/main"), local: id(&one), remote: None },
-                PushLine::Send { remote_ref: to("refs/heads/x"), local: id(&one), remote: Some(id(&two)) },
+                PushLine::Send {
+                    from: "refs/heads/main".into(),
+                    remote_ref: to("refs/heads/main"),
+                    local: id(&one),
+                    remote: None
+                },
+                PushLine::Send {
+                    from: "refs/heads/x".into(),
+                    remote_ref: to("refs/heads/x"),
+                    local: id(&one),
+                    remote: Some(id(&two))
+                },
                 PushLine::Unreadable { remote_ref: to("refs/tags/t"), local: "nothex".into() },
             ]
         );

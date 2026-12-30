@@ -1,7 +1,7 @@
 use pinax_config::resolved::Resolved;
 use pinax_kernel::date::Date;
 use pinax_pages::resolve::store_pages;
-use pinax_tasks::change::{Keeper, Made, TaskError, Undoing};
+use pinax_tasks::change::{Keeper, Made, Planned, TaskError, Undoing};
 use pinax_tasks::edit::{Edit, Modification, Wanted, new_task, project_name};
 use pinax_tasks::people::{People, Tags};
 use pinax_tasks::task::{PermanentId, Task};
@@ -19,7 +19,8 @@ use pinax_web::tasks::OfATask;
 use crate::cmd::Context;
 use crate::cmd::perf::config;
 use crate::cmd::task::refusal;
-use crate::cmd::web::shared::writing::{no_change_half_written, send_tasks};
+use crate::cmd::tasks_kept::{TasksKept, keep};
+use crate::cmd::web::shared::writing::{and_what_is_left, no_change_half_written, send_tasks};
 use crate::cmd::web::shared::{read_unless_unlocking, shut_store};
 
 type Node = (pinax_kernel::relpath::RelPath, pinax_pages::page::Page);
@@ -68,14 +69,14 @@ fn not_undone(error: TaskError) -> Undone {
 }
 
 struct Said {
-    made: Made,
+    made: Planned<Made>,
     said: String,
     undone: String,
     path: Option<String>,
 }
 
 impl Said {
-    fn new(made: Made, said: String, undone: String) -> Said {
+    fn new(made: Planned<Made>, said: String, undone: String) -> Said {
         Said { made, said, undone, path: None }
     }
 }
@@ -95,7 +96,7 @@ type Changed = Result<Option<Said>, Halt>;
 
 fn finish(keeper: Keeper<'_>, tags: &Tags, id: &PermanentId) -> Changed {
     Ok(keeper.finish(id)?.map(|made| {
-        let (task, text) = (&made.task, made.task.summary.clone());
+        let (task, text) = (&made.then.task, made.then.task.summary.clone());
         let said = settled(settled_as(tags.owed(task), tags.waiting(task)), &text);
         Said::new(made, said, unsettled(&text))
     }))
@@ -103,7 +104,7 @@ fn finish(keeper: Keeper<'_>, tags: &Tags, id: &PermanentId) -> Changed {
 
 fn reopen(keeper: Keeper<'_>, id: &PermanentId) -> Changed {
     Ok(keeper.open_again(id)?.map(|made| {
-        let text = made.task.summary.clone();
+        let text = made.then.task.summary.clone();
         Said::new(made, opened_again(&text), done_again(&text))
     }))
 }
@@ -144,8 +145,17 @@ fn add(keeper: Keeper<'_>, text: &str, under: Option<&str>, due: Option<Date>, p
     };
     let wanted = Wanted { project, due: due.map_or(Edit::Keep, Edit::To), ..Wanted::default() };
     let made = keeper.adds(&new_task(text, &wanted, tags)?)?;
-    let path = Some(task_path(&made.task.uuid));
+    let path = Some(task_path(&made.then.task.uuid));
     Ok(Some(Said { made, said: added(text), undone: taken_away_again(text), path }))
+}
+
+fn kept<T>(planned: Planned<T>, cx: &Context<'_>) -> Result<(T, Option<String>), TaskError> {
+    let (then, kept) = keep(planned, cx)?;
+    let left = kept.and_then(|TasksKept { left, push }| {
+        send_tasks(push, cx);
+        left
+    });
+    Ok((then, left))
 }
 
 pub fn change_task<'c>(cx: &'c Context<'_>, change: &OfATask) -> Outcome<'c> {
@@ -162,10 +172,13 @@ pub fn change_task<'c>(cx: &'c Context<'_>, change: &OfATask) -> Outcome<'c> {
         match changed {
             Ok(None) => Outcome::Already,
             Err(Halt::Says(said)) => Outcome::Stopped(said),
-            Ok(Some(Said { made, said, undone, path })) => {
-                send_tasks(cx);
-                Outcome::Made { said, path, undo: made.undo.map(|undoing| undo(cx, undoing, undone)) }
-            }
+            Ok(Some(Said { made, said, undone, path })) => match kept(made, now) {
+                Ok((made, left)) => {
+                    let undo = made.undo.map(|undoing| undo(cx, undoing, undone));
+                    Outcome::Made { said: and_what_is_left(said, left), path, undo }
+                }
+                Err(error) => stopped(error),
+            },
             Err(Halt::Task(error)) => stopped(error),
         }
     })
@@ -173,11 +186,9 @@ pub fn change_task<'c>(cx: &'c Context<'_>, change: &OfATask) -> Outcome<'c> {
 
 fn undo<'c>(cx: &'c Context<'_>, undoing: Undoing, undone: String) -> Undo<'c> {
     Box::new(move || {
-        asked(cx, Undone::Stopped, |_, _, keeper| match keeper.take_back(&undoing) {
-            Ok(()) => {
-                send_tasks(cx);
-                Undone::Made(undone.clone())
-            }
+        let take_back = |now: &Context<'_>, keeper: Keeper<'_>| kept(keeper.take_back(&undoing)?, now);
+        asked(cx, Undone::Stopped, |now, _, keeper| match take_back(now, keeper) {
+            Ok(((), left)) => Undone::Made(and_what_is_left(undone.clone(), left)),
             Err(error @ (TaskError::ChangedSince { .. } | TaskError::OpenAlready(_) | TaskError::NoTask(_))) => {
                 Undone::ChangedSince(why(error))
             }

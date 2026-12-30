@@ -19,7 +19,8 @@ const INDEX_ONLY: [&str; 6] = ["-s", "--stage", "-z", "-c", "--cached", "--error
 
 const CONFIG_READS: [&str; 5] = ["--get", "--get-all", "--get-regexp", "-l", "--list"];
 
-const PASSING_VERBS: [&str; 4] = ["diff", "ls-files", "hash-object", "write-tree"];
+const PASSING_VERBS: [&str; 7] =
+    ["diff", "ls-files", "ls-remote", "hash-object", "merge-base", "merge-tree", "write-tree"];
 
 const HISTORY_VERBS: [&str; 6] = ["ls-tree", "cat-file", "rev-list", "log", "symbolic-ref", "for-each-ref"];
 

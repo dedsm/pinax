@@ -1,6 +1,6 @@
 use crate::{Run, Sandbox};
 
-pub const STAMP: (&str, &str) = (".pinax-version", "23\n");
+pub const STAMP: (&str, &str) = (".pinax-version", "24\n");
 
 pub const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
 

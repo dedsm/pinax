@@ -14,7 +14,7 @@ use pinax_spec::{GITKEEP, PAGE, Run, STAMP, Sandbox, fm};
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
                            in, with `git config pinax.fixedClockCommits true`)";
 
-const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before committing";
+const NEWER: &str = "store v99 is newer than this CLI (v24): rebuild before committing";
 
 const TODAY: &str = "2026-01-15";
 
@@ -284,7 +284,7 @@ fn a_store_newer_than_the_binary_is_refused() {
 fn a_newer_stamp_in_the_index_alone_is_refused() {
     let s = store();
     s.stage(STAMP.0, "99\n");
-    s.write(STAMP.0, "23\n");
+    s.write(STAMP.0, "24\n");
     s.write("projects/p2.md", &project("P2"));
     refused(&s, &["projects/p2.md"], &format!("pinax: {NEWER}"));
 }

@@ -100,7 +100,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      tick them and add decisions. It leaves your other uncommitted
      edits and what you staged alone, and refuses to change a page you have staged, or to write
      such a line, or take it back, while you have log.md staged. They add, finish, reopen and date tasks there
-     too, and put them under a page, which commits on the branch of the tasks alone: read a task
+     too, and put them under a page, which commits that task alone: read a task
      again before you change it. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
      started there is told its page or its task: "this page" or "this task" is that one, until it
@@ -180,8 +180,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      recurs across pages gets `pinax new resource <slug> --org`, its "Where they appear" cell is
      generated, and you `[[link]]` it where it appears. Event and digest pages are also out of
      `index.md`; they are reached from their `parent`.
-3. **Personal tasks** (`pinax task`): kept in the store, encrypted, on a branch of their own, and
-   sent with it; only `pinax task` and the app change them.
+3. **Personal tasks** (`pinax task`): kept in the store under `tasks/`, encrypted;
+   only `pinax task` and the app change them, each change a commit made at once.
    - `pinax task add "<what>" [--with <person>] [--page <page>] [--due <date>]` · `list` ·
      `start|stop|done|reopen <id>` · `set <id> [--text …]`.
    - The text says what; the rest goes in the task's notes (`--note`), which
@@ -260,8 +260,10 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    missing bucket dirs / scaffold files (**never overwriting an existing one**: `pinax.toml`,
    `PERSONAL.md`, `mocs/meetings.md` among them; `.gitattributes` and `.gitignore` are fixed bytes
    the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
-   give each milestone that has none its code (`^m…` at the end of its line), `reindex`, untrack newly-ignored files — as one mechanical commit. It never
-   writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
+   give each milestone that has none its code (`^m…` at the end of its line), `reindex`, untrack newly-ignored files — as one mechanical commit. A store of v23
+   has its tasks moved from the branch `pinax-tasks` to `tasks/` and is stamped v24, in that commit; what the branch
+   holds that the move did not have is said, with the command that shows it: tell the person, and leave the branch. It never
+   stamps a store with no stamp: that one is told to run `pinax check`, then `pinax version --stamp`. It
    refuses a dirty tree (commit first), a plain store, a store below v23, and one that a newer
    Pinax synced: then this machine's Pinax is brought up to date first.
 2. **Read what the owner wrote for agents against the new manual.** When the manual changed, the sync ends with

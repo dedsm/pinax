@@ -1,4 +1,6 @@
-use pinax_spec::changing::{FOCUSED, SAID, UNDO, answers, commits, committed, done, press_in, state, stopped, tab_to};
+use pinax_spec::changing::{
+    FOCUSED, SAID, UNDO, answers, beside_the_tasks, commits, committed, done, press_in, state, stopped, tab_to,
+};
 use pinax_spec::inbox::{ROUTE, is_there};
 use pinax_spec::meeting_open::{
     ADD, AHEAD, BETWEEN, CLOSE, COUNTS_ANSWERS, DECIDED, DIALOG, EMPTY, GROUP, HARBOUR, LAST, MARKS, NOTES,
@@ -335,7 +337,7 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         assert_eq!(committed(&s, &format!("HEAD:{path}")), was);
     });
     step(client, "a promise is settled there and comes back, and a new one appears by itself", |client| {
-        let before = s.tree();
+        let before = beside_the_tasks(&s);
         client.choose("button", "Sent: Send the notes");
         done(client, "Sent: Send the notes");
         client.waits_for(headings(), &format!("without {BETWEEN:?}"), |headings| {
@@ -344,7 +346,7 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         client.choose("button", UNDO);
         answers(client, "Undone");
         client.has(said("You owe Pat"), ["Send the notes 1 day Sent"]);
-        assert_eq!(s.tree(), before);
+        assert_eq!(beside_the_tasks(&s), before);
         s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
         client.shows("Bring the rope");
     });

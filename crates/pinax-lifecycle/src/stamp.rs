@@ -66,13 +66,13 @@ mod tests {
     #[test]
     fn only_a_stamp_that_differs_earns_a_note() {
         let stamped = |t: &str| StoreVersion::Stamped(Stamp::parse(t).expect("a number"));
-        assert_eq!(said(stamped("23")), None);
+        assert_eq!(said(stamped("24")), None);
         assert_eq!(said(StoreVersion::Locked), None);
-        assert_eq!(said(stamped("22")).as_deref(), Some("store is v22, CLI expects v23 — run `pinax sync`"));
-        assert_eq!(said(stamped("24")).as_deref(), Some("store is v24, CLI expects v23 — rebuild this machine"));
+        assert_eq!(said(stamped("22")).as_deref(), Some("store is v22, CLI expects v24 — run `pinax sync`"));
+        assert_eq!(said(stamped("25")).as_deref(), Some("store is v25, CLI expects v24 — rebuild this machine"));
         assert_eq!(
             said(StoreVersion::Unstamped).as_deref(),
-            Some("store is unstamped, CLI expects v23 — run `pinax sync`")
+            Some("store is unstamped, CLI expects v24 — run `pinax sync`")
         );
     }
 }

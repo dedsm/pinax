@@ -116,6 +116,39 @@ impl Unfinished {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotKept {
+    Taken,
+    Failed(String),
+}
+
+impl From<HoldError> for NotKept {
+    fn from(error: HoldError) -> NotKept {
+        match error {
+            HoldError::Taken => NotKept::Taken,
+            HoldError::Git(why) => NotKept::Failed(why),
+            HoldError::Unfinished(what) => {
+                let (named, verb) = what.named();
+                NotKept::Failed(format!(
+                    "{named} is not finished in this store: finish it, or drop it with `git {verb} --abort`"
+                ))
+            }
+        }
+    }
+}
+
+impl From<Undone> for NotKept {
+    fn from(Undone { halted, stay }: Undone) -> NotKept {
+        if !stay.is_empty() {
+            return NotKept::Failed(format!("what it wrote is still there: {}", stay.join("; ")));
+        }
+        NotKept::Failed(match halted {
+            Halted::Refused(refusal) => refusal.message().to_owned(),
+            Halted::Said(recorded) => recorded.what_it_said(),
+        })
+    }
+}
+
 pub(crate) fn not_held(error: HoldError) -> Refusal {
     match error {
         HoldError::Taken => Refusal::new(
@@ -284,11 +317,7 @@ impl From<Undone> for Refusal {
     fn from(Undone { halted, stay }: Undone) -> Refusal {
         let refusal = match halted {
             Halted::Refused(refusal) => refusal,
-            Halted::Said(recorded) => {
-                let stdout = String::from_utf8_lossy(&recorded.stdout);
-                let said = [recorded.stderr.trim(), stdout.trim()].into_iter().find(|said| !said.is_empty());
-                right_then_again(&Refusal::new(RefusalCode::GateFailed, said.unwrap_or("The commit failed.")))
-            }
+            Halted::Said(recorded) => right_then_again(&Refusal::new(RefusalCode::GateFailed, recorded.what_it_said())),
         };
         and_what_stays(&refusal, &stay)
     }
@@ -306,6 +335,7 @@ pub(crate) struct Change<'a> {
     pub(crate) files: Vec<Written<'a>>,
     pub(crate) is_staged: bool,
     pub(crate) written: usize,
+    pub(crate) is_of_no_page: bool,
 }
 
 impl<'a> Change<'a> {
@@ -316,7 +346,9 @@ impl<'a> Change<'a> {
     fn paths(&self, store: &Store<'_>) -> Vec<RelPath> {
         let written = self.files.iter().map(|file| &file.path);
         let mut paths: Vec<RelPath> = self.committed().chain(written).cloned().collect();
-        paths.extend(generated_files(store.generated));
+        if !self.is_of_no_page {
+            paths.extend(generated_files(store.generated));
+        }
         paths.sort();
         paths.dedup();
         paths
@@ -472,7 +504,8 @@ impl<'a> Change<'a> {
         let (mut last, pages): (Vec<_>, Vec<_>) = self.texts.iter().cloned().partition(|(path, _)| *path == log);
         commit.place(&pages).map_err(git_refusal)?;
         self.gone.iter().try_for_each(|path| commit.remove(path)).map_err(git_refusal)?;
-        for Regenerated { path, text, file } in regenerated(store.generated, commit, store.files).unwrap_or_default() {
+        let made = (!self.is_of_no_page).then(|| regenerated(store.generated, commit, store.files).ok()).flatten();
+        for Regenerated { path, text, file } in made.unwrap_or_default() {
             if let Some(was) = file {
                 let (named, now) = (format!("`{path}`"), Some(text.clone()));
                 self.files.push(Written { path: path.clone(), named, was, now, in_the_log: None });
@@ -663,6 +696,68 @@ pub fn commit_whole<E: From<Refusal> + From<EntryGone> + From<Differs>>(
                 let _ = held.follow(&paths);
             }
             Err(refusal.into())
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Becoming {
+    pub path: RelPath,
+    pub text: Option<String>,
+}
+
+impl Becoming {
+    fn planned(self, change: &mut Change<'_>, store: &Store<'_>, held: &dyn HeldIndex) -> Result<(), NotKept> {
+        let Becoming { path, text: now } = self;
+        let stands = held.stands(&path).map_err(|why| NotKept::Failed(why.to_string()))?;
+        if stands == Stands::Staged {
+            return Err(NotKept::Failed(format!("{path} is staged, and not committed yet")));
+        }
+        let was = match store.files.read_text_anew(&path) {
+            Ok(text) => Some(text),
+            Err(ReadError::Missing) => None,
+            Err(why) => return Err(NotKept::Failed(format!("{path}: cannot be read ({why})"))),
+        };
+        match &now {
+            Some(text) => change.texts.push((path.clone(), text.clone())),
+            None if stands == Stands::Committed => change.gone.push(path.clone()),
+            None => {}
+        }
+        if was != now {
+            change.files.push(Written { named: format!("`{path}`"), path, was, now, in_the_log: None });
+        }
+        Ok(())
+    }
+}
+
+fn leaves_no_folder(paths: &[RelPath], store: &Store<'_>) {
+    for path in paths {
+        let folders = path.as_str().rmatch_indices('/').map(|(at, _)| RelPath::new(&path.as_str()[..at]));
+        for folder in folders.flatten() {
+            let _ = store.writer.remove_empty_dir(&folder);
+        }
+    }
+}
+
+// D-098
+pub fn commit_files(
+    files: Vec<Becoming>,
+    message: &str,
+    store: &Store<'_>,
+    index: &dyn HoldIndex,
+) -> Result<Kept, NotKept> {
+    let held = index.hold(Holds::TheLastCommit)?;
+    let mut change = Change { is_of_no_page: true, ..Change::default() };
+    for file in files {
+        file.planned(&mut change, store, held.as_ref())?;
+    }
+    change.files.sort_by_key(|file| file.now.is_none());
+    let paths = change.paths(store);
+    match change.carried_out(message, store, held.as_ref()) {
+        Ok(_) => Ok(followed(held, &paths)),
+        Err(undone) => {
+            leaves_no_folder(&paths, store);
+            Err(undone.into())
         }
     }
 }

@@ -196,6 +196,15 @@ impl SyncRepo for Repo {
     fn reset_index(&self, tree: &str) -> Result<(), String> {
         self.staging(["read-tree", "--reset", tree], Vec::new()).map_err(said)
     }
+
+    fn staged(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, Vec<u8>>, String> {
+        let snap = self.snapshot().map_err(unlisted).map_err(said)?;
+        let entry = |path: &'_ RelPath| Some((path.as_str().to_owned(), snap.entry(path.as_str())?.1.to_owned()));
+        let entries: Vec<(String, String)> = paths.iter().filter_map(entry).collect();
+        let entries: Vec<(&str, &str)> = entries.iter().map(|(path, id)| (path.as_str(), id.as_str())).collect();
+        let texts = self.texts_of(&entries).map_err(unlisted).map_err(said)?;
+        Ok(texts.into_iter().filter_map(|(path, text)| Some((RelPath::new(path).ok()?, text))).collect())
+    }
 }
 
 fn change(record: &[u8]) -> Result<Change, String> {

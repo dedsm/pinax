@@ -312,6 +312,17 @@ fn an_empty_promises_region_says_why() {
 }
 
 #[test]
+fn ac261d_the_promises_of_a_meeting_wait_for_the_tasks_to_be_moved_and_say_so() {
+    let s = store();
+    s.write("pinax.toml", OWED);
+    s.write(".pinax-version", "23\n");
+    meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
+    let text = s.read(&path("2026-12-23"));
+    assert!(text.contains("tasks unavailable (") && text.contains("wait to be moved"), "{text}");
+    assert!(text.contains("pinax sync") && !text.contains("I owe:"), "{text}");
+}
+
+#[test]
 fn a_topic_goes_on_the_next_meeting() {
     let s = store();
     let run = meet(&s, &["pat-doe", "--topic", "  agree   the date "]).ok();

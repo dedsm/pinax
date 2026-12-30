@@ -555,7 +555,7 @@ fn ac92b_the_text_is_unchanged_by_the_flag() {
     let ctx = item(&doc, "owed", &format!("task:{uuid}"))["context"].clone();
     assert_eq!(ctx["sources"][0]["page"]["sensitive"], true, "{ctx}");
     insta::assert_snapshot!(s.pinax(&["day", "--full"]).ok().stdout, @r"
-    pinax day — Wed 2026-12-09 · store v23 · tasks ok
+    pinax day — Wed 2026-12-09 · store v24 · tasks ok
     deep on platform-direction (active 8d ago) · 2 owed past 3d
 
     Pick
@@ -681,7 +681,7 @@ fn ac131e_nothing_a_command_reads_out_names_the_old_program_nor_a_second_id() {
     assert_eq!((&health["schema"], &health["sources"]["tasks"]["state"]), (&json!("pinax.health/2"), &json!("ok")));
     assert!(health["tokens"].to_string().contains("\"tasks_unmatched\""), "{health:#}");
 
-    assert!(said(&["day"]).starts_with("pinax day — Wed 2026-12-09 · store v23 · tasks ok\n"));
+    assert!(said(&["day"]).starts_with("pinax day — Wed 2026-12-09 · store v24 · tasks ok\n"));
     said(&["day", "--full"]);
     assert!(said(&["day", "--no-tasks"]).contains("\ntasks skipped (--no-tasks)"));
     let review = said(&["review"]);

@@ -1,6 +1,11 @@
 use std::fmt;
 
+use pinax_kernel::relpath::RelPath;
+
 use crate::task::Unread;
+
+// D-098
+pub const TASKS: &str = "tasks";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
@@ -29,6 +34,19 @@ impl fmt::Display for Place {
     }
 }
 
+impl Place {
+    pub fn parse(rel: &str) -> Option<Place> {
+        let (folder, name) = rel.split_once('/')?;
+        let folder = [Folder::Open, Folder::Done].into_iter().find(|one| one.to_string() == folder)?;
+        let id = name.strip_suffix(SUFFIX).filter(|id| !id.is_empty() && !id.contains('/'))?;
+        Some(Place { folder, id: id.to_owned() })
+    }
+
+    pub fn path(&self) -> RelPath {
+        RelPath::new(&format!("{TASKS}/{self}")).expect("a task's file is at a path of the store")
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileEdit {
     pub place: Place,
@@ -36,13 +54,13 @@ pub struct FileEdit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RecordError {
-    Taken(String),
-    Failed(String),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LastChange(pub usize);
+
+impl LastChange {
+    pub(crate) fn and_one_more(self) -> LastChange {
+        LastChange(self.0 + 1)
+    }
+}
 
 pub trait Tasks {
     fn ids(&self, folder: Folder) -> Result<Vec<String>, Unread>;
@@ -50,8 +68,6 @@ pub trait Tasks {
     fn text(&self, place: &Place) -> Result<String, Unread>;
 
     fn put_back(&self, place: &Place) -> String;
-
-    fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError>;
 
     fn last_change(&self, place: &Place) -> Result<LastChange, Unread>;
 }
@@ -62,13 +78,13 @@ pub(crate) mod memory {
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::change::Planned;
 
     #[derive(Default)]
     pub(crate) struct MemoryTasks {
         pub(crate) files: RefCell<BTreeMap<Place, (String, LastChange)>>,
-        pub(crate) messages: RefCell<Vec<String>>,
+        commits: Cell<usize>,
         pub(crate) reads: Cell<usize>,
-        pub(crate) refuses: Option<RecordError>,
         pub(crate) forgets: Cell<bool>,
     }
 
@@ -76,6 +92,23 @@ pub(crate) mod memory {
         pub(crate) fn holds(&self, folder: Folder, id: &str, text: &str) {
             let place = Place { folder, id: id.to_owned() };
             self.files.borrow_mut().insert(place, (text.to_owned(), LastChange(0)));
+        }
+
+        pub(crate) fn commits(&self) -> usize {
+            self.commits.get()
+        }
+
+        pub(crate) fn keep<T>(&self, planned: Planned<T>) -> T {
+            let Planned { files, then } = planned;
+            self.commits.set(self.commits.get() + usize::from(!files.is_empty()));
+            for FileEdit { place, text } in files {
+                let before = self.last_change(&place).map_or(0, |LastChange(before)| before);
+                match text {
+                    Some(text) => self.files.borrow_mut().insert(place, (text, LastChange(before + 1))),
+                    None => self.files.borrow_mut().remove(&place),
+                };
+            }
+            then
         }
     }
 
@@ -93,24 +126,11 @@ pub(crate) mod memory {
             format!("put {place} back")
         }
 
-        fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError> {
-            if let Some(refused) = &self.refuses {
-                return Err(refused.clone());
-            }
-            self.messages.borrow_mut().push(message.to_owned());
-            let commit = LastChange(self.messages.borrow().len());
-            for FileEdit { place, text } in edits.iter().cloned() {
-                match text {
-                    Some(text) => self.files.borrow_mut().insert(place, (text, commit.clone())),
-                    None => self.files.borrow_mut().remove(&place),
-                };
-            }
-            Ok(())
-        }
-
         fn last_change(&self, place: &Place) -> Result<LastChange, Unread> {
-            let known = self.files.borrow().get(place).map(|(_, commit)| commit.clone());
-            known.filter(|_| !self.forgets.get()).ok_or(Unread { why: "no answer".to_owned(), remedy: None })
+            if self.forgets.get() {
+                return Err(Unread { why: "no answer".to_owned(), remedy: None });
+            }
+            Ok(self.files.borrow().get(place).map_or(LastChange(0), |(_, last)| last.clone()))
         }
     }
 }
