@@ -107,7 +107,8 @@ KeePassXC keeps its passwords in that file and nowhere else. Only when the file 
 
 ### A USB stick or a disk
 
-Copy the file to it. Take it out and put it in again, so that you read what is really there, and copy it back. Your stick has another name than this one, and on a Mac it is under `/Volumes`.
+Copy the file to it. Eject it before you take it out: until then the copy may not be whole. Then put it in again, so that you read what is really there, and copy it back. It may be at another path when it is back, so
+look where it is before the second line. Your stick has another name than this one, and on a Mac it is under `/Volumes`.
 If the first line asks whether to overwrite a file, answer `n`: that one may be the key of another store. Give this one another name there, such as `pinax-2.key`, in both lines.
 
 ```sh unrun="it needs a USB stick"

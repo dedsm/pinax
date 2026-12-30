@@ -211,7 +211,7 @@ The trials of ST229 (2026-12-30) went to the end with nothing done beyond the te
 - **Size**: XS: three sentences in two pages.
 - **Risk**: medium: it changes the step by which the only copy of a store's key is kept.
 - **Agreed**: follow-up: ST229's trials of 2026-12-30
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST229
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`
