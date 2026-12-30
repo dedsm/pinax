@@ -42,6 +42,7 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Web app (the browser's side); Build and verification; Site
 - **Design**: app-icon.png, approved 2026-12-30
+- **Owed**: AC224l
 
 ### ST225: `pinax setup` offers the app to who installed Pinax without Nix
 

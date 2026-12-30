@@ -4179,3 +4179,23 @@ Who has an idea brings it to any session and gets the simplest design that serve
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 - **Build**: 2026-12-30
+
+### ST245: A look at the builds answers at once, and calls no ended build paused
+
+Who asks what builds is answered in seconds, while `main` compiles too, and is told truly how a build ended.
+
+Since ST235 `drive/pulse` and `drive/next` read the epics by a program compiled in `main`'s own folder, which cargo keeps to one user at a time. After a landing `main` is compiled there for several minutes: on 2026-12-30 a look had waited over two when it was read why, with nothing said of it. And the notes of a pause stay when the session answers late: once it has ended, the build is called paused, and a start would go on from the old notes. That is read in the scripts, not met.
+
+- **AC245a** `test`: `drive/pulse` and `drive/next` answer while `main` is being compiled, and no compile waits for them.
+- **AC245b** `test`: as today, what they print is of the specs on `origin/main`, compiled or not. When the stories cannot be read, `drive/pulse` prints the builds and the pull requests all the same and says so of the list.
+- **AC245c** `test`: a paused build that was taken up again, whose session answered only after `drive/start` had stopped waiting, and has ended since, is told by how it ended, landed, stopped or with no report, and not as paused. One whose session never answered stays paused, its notes kept.
+
+- **Agreed**: follow-up: the list ST235 added to the look, and the notes of a pause it leaves
+- **Design**: none: nothing on a screen
+- **Size**: S: where the reader the look uses comes from, and when one file is put aside.
+- **Risk**: medium: what is started is read from it.
+- **Status**: open
+- **Depends on**: ST235
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification

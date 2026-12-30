@@ -1061,16 +1061,17 @@ The pictures hold but for two things: in a session, `>` and the chosen `1. Yes` 
 - **Contexts**: Web; Web app (the browser's side); Build and verification; Site
 - **Commands**: `pinax web`
 
-### ST237: A meeting's notes are saved the same way every time
+### ST237: Why a meeting's notes were not saved is said beside them
 
-Who leaves the box of a meeting's notes finds them saved, whatever else the page was doing.
+Who leaves the box of a meeting's notes and is refused, because the notes were changed meanwhile, reads why where their words are.
 
-The test of AC149a, notes kept as the box is left, has failed now and then and passed when run again. The cause is not known; that a change kept waiting is saved late is suspected, not shown.
+A run of CI of 2026-12-28 has it: the refusal was told at the foot of the page, and the box had no word of it. The app tells it beside the box only when it finds the box shown at the instant the answer comes, and at the foot otherwise. That the box was gone for that instant because the page was being drawn again is supposed, not shown. The test of AC149a, repeated 200 times on 2026-12-30, never failed; the story was to end there, and goes on because this run of CI, found since, shows a fault. The words themselves are kept as typed, by the code as it reads.
 
-- **AC237a** `test`: notes typed and left are kept, once, when what the page follows changes or is drawn again while they are being saved, before and after.
-- **AC237b** `doc`: the cause is found first, by repeating the test of AC149a on a loaded machine, and the description says whether what was typed could have been lost or only the test was wrong. When 200 runs show nothing, the build stops and says so, and the story is taken out.
+- **AC237a** `test`: notes refused while their part of the page is being drawn again are told of beside their box once it is there, with the words typed still in it, and nothing is said at the foot. The fault is shown first by holding the answer until the box is away.
+- **AC237b** `test`: when the box does not come back, because another screen was opened, it is told at the foot, as today.
+- **AC237c** `doc`: the change's description says what takes the box away. When nothing a person or the server does can be made to, the build stops and says so.
 
-- **Agreed**: follow-up: a test of ST149 that fails now and then
+- **Agreed**: follow-up: a refusal ST149 can tell in the wrong place
 - **Design**: none: nothing looks different
 - **Size**: S: one fault to find, in one place.
 - **Risk**: medium: it is what a person typed.
@@ -1079,4 +1080,3 @@ The test of AC149a, notes kept as the box is left, has failed now and then and p
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side)
-- **Build**: 2026-12-30
