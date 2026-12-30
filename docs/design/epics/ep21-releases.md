@@ -197,3 +197,24 @@ A release that works on a Mac passes its trial there, and one that does not is s
 - **Done when**: `scripts/dev test tests/tests/install.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 - **Build**: 2026-12-30
+
+### ST252: What 0.6.0 held is told by 0.6.1
+
+Who goes from 0.5.0 to 0.6.1 is told what is new since 0.5.0, on the release's page and by `pinax sync`.
+
+0.6.0 has its tag and was never published (ST251). Its notes were gathered for it all the same, so 0.6.1's changelog would hold what landed after it alone. A store that was never told anything is told the notes of the running release and no others (D-091), so after 0.5.0 a sync to 0.6.1 would say nothing of 0.6.0's. The same leaves 0.6.1's pull request red: a test of AC228d counts on the running release having something new, and one that only mends has not.
+
+- **AC252a** `check`: the notes of 0.6.0 wait for the next release again, under the names they had. A store that kept no record is then told each of them once, and one that was told them by 0.6.0 is not told again, as the tests of AC228a and AC228d hold today.
+- **AC252b** `doc`: the changelog has no part for 0.6.0, so that the one the next release's pull request writes for 0.6.1 holds all since 0.5.0. D-077 says what is done with the notes and the changelog's part of a version that was tagged and never published, and AGENTS.md's rule never to edit the changelog names that one case.
+- **AC252c** `check`: the suite passes, as it is, on a tree whose version was given one note that only mends. It is shown on such a tree, made for it and thrown away; the change's description says so.
+- **AC252d** `person`: 0.6.1's page lists the Pinax app and the preparation of meetings.
+
+- **Agreed**: follow-up: 0.6.0 was tagged and not published
+- **Design**: none: nothing on a screen
+- **Size**: S: the notes of one version put back, and one test that leaned on them.
+- **Risk**: medium: what is told once is not told again, so a wrong record hides news for good.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/sync.rs tests/tests/notes.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Build and verification
