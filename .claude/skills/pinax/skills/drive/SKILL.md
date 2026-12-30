@@ -74,9 +74,9 @@ why: in the story's `Agreed` line, in a decision record where it holds beyond on
 (`drive/spec retro decide <id> --drop "<why>"`). An order they settled goes into the stories, as their dependencies and
 open decisions.
 
-- A design is shown on one page before a story of it is written: what is kept where, what each command reads and writes,
-  each second way to do one thing, and what was left out. What is agreed, and the day, is each story's `Agreed` line. A
-  plain fault needs none: its line is `follow-up: <what it mends>`, or `proposal: <id>`.
+- An idea, a person's or the driver's own, goes the way `/pinax:idea` says before a story of it is written: from what it
+  is for to a design on one page that a person agreed to. What is agreed, and the day, is each story's `Agreed` line. A
+  plain fault takes none of that way: its line is `follow-up: <what it mends>`, or `proposal: <id>`.
 - A design is settled before it goes to review: a reviewer reads what was agreed, not what is still asked.
 - What is meant to change what agents do is tried with it and without it, on the same requests, before the next story is
   built on it.
