@@ -1,0 +1,87 @@
+{
+  "landed": 204,
+  "crossed": [
+    "M medium minutes",
+    "S medium minutes"
+  ],
+  "proposals": [
+    "P117",
+    "P118",
+    "P119",
+    "P120",
+    "P121"
+  ],
+  "test_speed": {
+    "proposal": "P121"
+  },
+  "dollars": {
+    "none": "No window crossed its threshold in dollars. Against what its lines predict, M medium is 10% under its baseline and S medium 1% under. The builder is the largest part, $150.19 of the $240.23 of the 20 builds. $46.77 of the $69.95 its tool results cost to carry comes from before red, where it reads what it builds on. The two ways to make that context smaller, compacting earlier (P42) and a separate fixer (P50, P62), were priced again on 2026-12-29 at today's rates, found to save about nothing, and dropped. The reviewers cost $90.04 and raised 12 high and 136 medium findings, about $0.61 for each of those. The tests reviewer gives the most for its cost: 8 high and 70 medium for $16.24. What gives least is the architecture reviewer called again: 11 reads, $5.53, 1 medium and 4 low. Three proposals to cut that were dropped (P76, P82, P107), the last because a second look at the boundaries is wanted, and these figures bring nothing new against that. The driver's own cost is outside these dollars, and is answered under the driver."
+  },
+  "minutes": {
+    "proposal": "P117"
+  },
+  "product": {
+    "none": "Nothing measured since the last retro points at a part that costs more to keep than to replace. The code that works around outside programs cites D-042 32 times in 22 files, at most 5 times in one (`crates/pinax-hc/src/sessions.rs`). D-042 was not amended since the last retro, nor were D-043 (the web app) and D-058 (the browser tests' bindings), the other two most amended. What changed among the decision records was small: nine lines in D-031, a few in D-077, D-089 and D-091, and three new records for the app and for the machine's settings. The two later defects fixed in that time, ST228's by ST230 and ST220's by ST234, came from no outside program. The newest part with a cost to watch is the app fetched without Nix (D-094): 1,900 lines, $20.17 to build, and 24 tests that took 124 s of CI. It landed today, so there is no upkeep to judge yet. I did not read the older amendments one by one; this rests on the counts and on what changed since the last retro."
+  },
+  "driver": {
+    "cost": {
+      "sessions": 1,
+      "requests": 286,
+      "dollars": 21.43,
+      "unpriced": 0,
+      "by_kind": {
+        "builds": {
+          "requests": 39,
+          "dollars": 3.06
+        },
+        "looks": {
+          "requests": 89,
+          "dollars": 6.4
+        },
+        "specs": {
+          "requests": 20,
+          "dollars": 1.63
+        },
+        "retros": {
+          "requests": 5,
+          "dollars": 0.3
+        },
+        "main": {
+          "requests": 18,
+          "dollars": 1.65
+        },
+        "other": {
+          "requests": 65,
+          "dollars": 7.35
+        },
+        "agents": {
+          "requests": 50,
+          "dollars": 1.05
+        }
+      }
+    },
+    "waits": {
+      "started": 4,
+      "median_minutes": 67,
+      "longest_minutes": 97,
+      "waiting": 3,
+      "not_known": 7
+    },
+    "builds": {
+      "builds": 14,
+      "stopped": 1,
+      "still": 1,
+      "longest_minutes": 125,
+      "not_known": 0
+    },
+    "spec_rounds": {
+      "read": 5,
+      "rounds": 10,
+      "most": 3,
+      "not_known": 0
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-30T10:43:51.154Z",
+  "run": "run-264c166f60c33b69"
+}
