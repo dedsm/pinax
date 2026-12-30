@@ -31,8 +31,8 @@ brief → tests commit → red → code commit → gate → send → fixes → g
 
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `main` takes no
 direct push, only a tree CI passed on a branch up to date with it (the ruleset on `main` asks for a pull request and
-every CI check, strict), and `git log --first-parent main` lists the stories, each merge carrying its story's title, a
-short description and its `Story:` and `Fixes-story:` trailers. `send` is the one command that takes a gated change there
+every CI check, strict), and `git log --first-parent main` lists the stories, each merge titled
+`Merge #<n>: <its story's title without its type and scope>`, with a short description and its `Story:` and `Fixes-story:` trailers. `send` is the one command that takes a gated change there
 (D-069), each part of it a step that runs alone too. Its push sends only a HEAD whose gate passed and whose
 base is `origin/main`'s tip (else the build rebases and gates first): it squashes the story into one commit on that tip
 as anyone squashes by hand (`git reset --soft` onto it, then `git commit`, so `commit.gpgsign` and the hooks apply; its
@@ -41,7 +41,7 @@ title and body as "Each step" below says, at Push), so HEAD is the commit it pus
 and body. A later push of the story (a CI fix) squashes it again and replaces the branch with a lease on the head the
 loop last knew (`push.json`'s `pr_head`), or on GitHub's own rebase of that head, the one forced push the loop makes, never to `main`. `ci` follows the pull
 request's checks, the runs of the head it holds now. `land` merges it once they passed and nothing is owed, out of draft only then (`gh pr ready`, `gh pr merge --merge`, the
-merge's subject the squashed commit's title and the pull request's number, its body the short description and the
+merge's subject `Merge #<n>: ` and the squashed commit's title without its type and scope, its body the short description and the
 trailers) and resets the checkout to `origin/main`, writing `land.json`. A branch GitHub refuses as behind `main` is
 rebased by GitHub (`gh pr update-branch --rebase`, no local rebase and no new gate: CI's full check is the proof, on
 both platforms while the macOS jobs are on, the loop's tests on Linux alone (D-038)), its new head recorded and its checks followed again; a rebase GitHub cannot make sends the build to
@@ -402,7 +402,8 @@ rebase, then the gate. It keeps the story's commits
   is kept (`now-and-then.json`) for the report, the tally and the retro; nothing runs it again by itself. A red run whose failing jobs failed the
   same way at the head it was stacked on, another story's, is that run's.
 - **Land**: refuses while anything is owed or CI has not passed on the exact head; then takes the pull request out of draft and
-  merges it with a merge commit, its subject the story's title with `(#n)`, its body a short
+  merges it with a merge commit, its subject `Merge #<n>: <the story's title without its type
+  and scope>`, no Conventional Commit, so that the next release's pull request lists the story once, by its own commit (D-077), its body a short
   description (the outcome and what changed by area) and the story's trailers, so `git log --first-parent main` says
   what each story did; then resets the checkout to `origin/main`. A branch behind `main` is rebased by GitHub
   (`gh pr update-branch --rebase`) and its checks followed again; GitHub takes the update before it has made the

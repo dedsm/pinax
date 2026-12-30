@@ -133,7 +133,7 @@ export const push = async () => {
     squash_message: git(['log', '-1', '--format=%B', squash], { cwd: root }).trimEnd(),
     tree: treeOf(root, squash),
     subject: text.title,
-    // What the merge commit says beside the title (land): the outcome and what changed by area.
+    // What the merge commit says under its title (land): the outcome and what changed by area.
     description: text.short,
     signed: Boolean(sign.length),
     originals,
@@ -187,7 +187,7 @@ export const push = async () => {
   }
 }
 
-const CONVENTIONAL = /^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$/
+export const CONVENTIONAL = /^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$/
 // Whether a story changes what a release holds (D-077): a folder it is made of (the config's release.holds), or one of the
 // root's files it is built from too (release.built) with a note of the story's own for who uses Pinax, which one of
 // release.unseen's kind is not. One whose notes are all of that kind changes nothing anyone who uses Pinax meets, whatever

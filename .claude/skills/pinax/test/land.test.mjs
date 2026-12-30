@@ -83,6 +83,22 @@ test('a change to the specs alone goes through its own pull request, with no Sto
   assert.equal(nextIn(report.out).step, 'done')
 })
 
+test('ac254a: a change to the specs alone is merged as Merge #n: its number, and its title without its type, with no scope to take out and a colon of its own kept', () => {
+  const w = world('ac254a-spec', fast)
+  w.answers({ 'pr-number': '270' })
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs: a clearer line: it says why', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  assert.equal(w.loop('push').status, 0)
+  landStory(w)
+  const said = (rev, format) => w.sh(['git', 'log', '-1', `--format=${format}`, rev], w.remote)
+  assert.match(said('main', '%B'), /^Merge #270: a clearer line: it says why\n\nA change to the specs alone \(spec-[0-9a-f]{12}\)\.\n\nWhat changed, by area:\n\n- [a-z]+: a clearer line: it says why\n*$/)
+  assert.equal(said('main^2', '%s'), 'docs: a clearer line: it says why')
+  assert.match(ghCalls(w), /^pr create .* --title docs: a clearer line: it says why --body-file/m)
+})
+
 test('the tally reads a report from before pull requests beside one that names its pull request', () => {
   const w = world('land-tally')
   const at = (h) => `2026-12-20T0${h}:00:00Z`

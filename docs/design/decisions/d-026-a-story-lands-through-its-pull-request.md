@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-030, D-038, D-062 (decision 2) and D-069 (sent as a draft beside its reviewers, and landed by the command that waited)
+status: accepted, amended by D-030, D-038, D-062 (decision 2), D-069 (sent as a draft beside its reviewers, and landed by the command that waited) and D-077 (the title of a merge)
 date: 2026-12-20
 ---
 
@@ -31,8 +31,8 @@ request merged with a merge commit.
    head the loop last knew: the one forced push the loop makes, never to `main`.
 2. **ci** follows the pull request's checks, the runs of the head it holds now, with the job and timing records as
    before. Red: a fix in a new commit, gate, the fix reviewer, ready, push again.
-3. **land**: once the checks passed, `gh pr merge --merge`, the merge commit's subject the squashed commit's with the
-   pull request's number, its body the story's trailers, so `git log --first-parent main` lists the stories by their
+3. **land**: once the checks passed, `gh pr merge --merge`, the merge commit's subject `Merge #<n>: ` and the squashed
+   commit's without its type and scope, its body the story's trailers, so `git log --first-parent main` lists the stories by their
    trailers. A branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`: no local
    rebase and no new gate, CI's full check on both platforms is the proof, Linux alone
    while the macOS jobs are off; the loop's tests run on Linux alone, D-038; for a change to the specs alone the epic
@@ -80,5 +80,6 @@ checks costing more per story than the red runs on `main` cost before, in the ta
 ## Amended (D-028)
 
 The squashed commit and the pull request are titled with the story's own title as a Conventional Commit, their body
-says what the story did, the merge commit carries the title, a short description and the trailers, and the squashed
-commit is signed as `git commit` would sign it.
+says what the story did, the merge commit carries a short description and the trailers, and the squashed
+commit is signed as `git commit` would sign it. The merge commit is titled `Merge #<n>: <the story's title without its type
+and scope>` (D-077, 2026-12-30).

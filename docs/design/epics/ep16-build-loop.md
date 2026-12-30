@@ -4278,7 +4278,7 @@ A story's commit and its merge commit carry one title, a Conventional Commit, an
 - **Design**: none: nothing on a screen
 - **Size**: S: one title, and the texts that name it.
 - **Risk**: medium: the next version is counted from these commits.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST236
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, reviewBy } from './harness.mjs'
+import { EPIC, world, landStory, reviewBy } from './harness.mjs'
 import { stepNext } from './harness-next.mjs'
+import { commitWith } from './harness-ci.mjs'
 import { titleOf } from '../loop/push.mjs'
 
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
@@ -174,7 +175,23 @@ test('ac192i: the mark reaches the pull request and the commit that is sent', ()
   assert.equal(w.sh(['git', 'log', '-1', '--format=%s', remoteHead(w)]), 'fix(gate)!: A thing')
 })
 
-test('land merges a push recorded before D-028, with no description, with its subject and trailers alone', () => {
+test('ac254a: a story is merged as Merge #n: its title without its type, its scope and its mark, and its own commit and its pull request keep them', () => {
+  const w = world('ac254a-marked', { at: 'tested' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'fix(gate)!: the thing')
+  commitWith(w, { 'crates/pinax-new/src/b.rs': 'pub fn b() {}\n' }, 'fix(gate): the other thing', 'Story: ST01\nFixes-story: ST02')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'a1')
+  reviewBy(w, w.records, 'closing', 'c1')
+  assert.equal(w.loop('push').status, 0)
+  landStory(w)
+  const said = (rev, format) => w.sh(['git', 'log', '-1', `--format=${format}`, rev], w.remote)
+  assert.match(said('main', '%B'), /^Merge #5: A thing\n\nST01: A thing \(EP1\)\n\nWhat the thing does\.\n\nWhat changed, by area:\n\n- kernel: the thing works \(tests\)\n- gate: the thing; the other thing\n\nStory: ST01\nFixes-story: ST02\n*$/, 'the merge')
+  assert.equal(said('main^2', '%s'), 'fix(gate)!: A thing', "the story's own commit")
+  assert.match(gh(w), /^pr create .* --title fix\(gate\)!: A thing --body-file/m, 'the pull request')
+  assert.doesNotMatch(gh(w), /^pr edit .*--title (?!fix\(gate\)!: A thing )/m, 'never titled again')
+})
+
+test('land merges a push recorded before D-028, with no description, with its title and trailers alone', () => {
   const w = world('land-no-description', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const file = path.join(w.records, 'push.json')
   const { description, ...pushed } = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -182,7 +199,7 @@ test('land merges a push recorded before D-028, with no description, with its su
   fs.writeFileSync(file, JSON.stringify(pushed))
   assert.equal(w.loop('ci').status, 0)
   assert.equal(w.loop('land').status, 0)
-  assert.match(w.sh(['git', 'log', '-1', '--format=%B', 'main'], w.remote), /^feat\(new\): A thing \(#5\)\n\nStory: ST01\n*$/)
+  assert.match(w.sh(['git', 'log', '-1', '--format=%B', 'main'], w.remote), /^Merge #5: A thing\n\nStory: ST01\n*$/)
 })
 
 test('a signature that fails ends the push with its message, and nothing unsigned is pushed in its place', () => {

@@ -389,8 +389,8 @@ nothing open and its checks passed on its exact head (D-069). A red run of a dra
 reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
 passes when all six Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
-1/1)`, the job that passes when both jobs of the loop's tests did): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
-story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
+1/1)`, the job that passes when both jobs of the loop's tests did): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge titled
+`Merge #<n>: <the story's title without its type and scope>`, with a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in six jobs on Linux and two on macOS, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
