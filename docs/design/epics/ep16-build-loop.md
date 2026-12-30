@@ -4257,7 +4257,7 @@ In the ten builds before the retro of 2026-12-30, 2 of 29 full checks ran with a
 - **Design**: none: nothing on a screen
 - **Size**: S: a wait before one step, and its time in the figures.
 - **Risk**: medium: a turn that is never given back would stop every build.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST236
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

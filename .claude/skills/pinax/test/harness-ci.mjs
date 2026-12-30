@@ -137,7 +137,7 @@ export const started = (w) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
 }
 // A step of the loop begun and not waited for: what it has said so far, `until` something holds (15 s at most, looked at
-// every 20 ms, saying what it waited for and what the step said), and its end.
+// every 20 ms, saying what it waited for and what the step said), its end, and its process.
 export const begun = (w, ...args) => {
   const child = spawn(process.execPath, [path.join(w.work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: w.work, env: w.env })
   let said = ''
@@ -150,5 +150,5 @@ export const begun = (w, ...args) => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     }
   }
-  return { said: () => said, until, ended }
+  return { child, said: () => said, until, ended }
 }

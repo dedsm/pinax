@@ -42,10 +42,10 @@ what the epic reader refuses of a change's epics, which the gate asks of HEAD an
 ## gate.mjs
 the gate, once per commit.
 
-- `gate` 62–258
-- `dependenciesAdded` 344–355
-- `phasesOf` 417–443
-- `lastGated` 463–482
+- `gate` 64–277
+- `dependenciesAdded` 363–374
+- `phasesOf` 436–462
+- `lastGated` 482–501
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -376,8 +376,8 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 - `insideOf` 254–254
 - `entriesOf` 260–291
 - `idleIn` 296–304
-- `stepMinutesOf` 344–362
-- `usageOf` 372–392
+- `stepMinutesOf` 344–365
+- `usageOf` 375–395
 
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten landed builds, or on a threshold newly crossed.
@@ -387,13 +387,13 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `baselineOf` 201–226
 - `addedTimeOf` 513–531
 - `factsOf` 571–578
-- `tallyOf` 717–986
-- `PRINTED` 1099–1099
-- `measuresOver` 1118–1118
-- `tally` 1120–1140
-- `health` 1153–1173
-- `proposalsSchema` 1192–1216
-- `retro` 1431–1443
+- `tallyOf` 719–988
+- `PRINTED` 1103–1103
+- `measuresOver` 1122–1122
+- `tally` 1124–1144
+- `health` 1157–1177
+- `proposalsSchema` 1196–1220
+- `retro` 1435–1447
 
 ## test-reports.mjs
 the tests a run's JUnit reports hold, by path, and whether the gate ran those a CI job saw fail: what the gate, its done check, CI and send each decide by.
@@ -406,3 +406,9 @@ the tests a run's JUnit reports hold, by path, and whether the gate ran those a 
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
 
 - (no exports)
+
+## turns.mjs
+the turns full checks take on a machine, so that no more run at once than it has cores for.
+
+- `turnLines` 39–52
+- `takeTurn` 56–92

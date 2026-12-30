@@ -106,8 +106,11 @@ scratch file or in the session's memory.
 1. `drive/next` says what may start: a story under `to build, ready` has its day, its dependencies landed and no open
    decision, and no worktree here. It knows of this machine's builds alone: a story whose pull request `drive/pulse` shows
    open (`story/<id>`) builds on another, and is not started here. As many stories build at once as change different files, since none runs the whole suites here (D-069):
-   CI does. The machine's load limits them: start another only while the load stays under its cores, both in the last
-   line, since a check that begins or ends its tests past that is noisy and is judged by nothing. Each one more has a price at every landing too: the others are
+   CI does. The machine's turns limit them: the gate's check of a change that builds or tests something takes one, there is one for every 12 cores (at least one),
+   and a gate that finds none waits, five minutes at most, and is then asked again. Start as many as two builds for each turn, four on a machine
+   of 24 cores, another project's counted among them: by an estimate from the checks of twelve builds, each holds a turn for a fifth of its time, so with four about one check
+   in ten waits, and with six one in four. `drive/pulse` says who has a turn and who waits: while some wait look after look, start no other. A check beside another may still be
+   noisy, and is then judged by nothing. Each one more has a price at every landing too: the others are
    brought up to date with `main` and run in CI again. The list gives the day it was said first; start another before it
    where it mends what costs most today or others wait for it.
 2. `drive/start <epic> <story>`, **in the background**, starts the build and watches it to its end: there is nothing else to run.
@@ -132,6 +135,16 @@ scratch file or in the session's memory.
    it is ready to go, as the watch does, and says why it stays: a session still at work is one reason. One whose work is given up goes with `drive/remove <story> --abandon`, which
    prints the changes and commits it loses: only on the owner's word. Neither removes one while `hc` gives no answer.
 
+### The machine's turns
+
+The turns are the machine's, whichever project or clone asks: files named `1`, `2` and so on in `$XDG_STATE_HOME/check-turns/`
+(`~/.local/state/check-turns/` where that is not set), as many as the machine's cores divided by 12, rounded down, and at least one. Who
+locks one with `flock` has it, and gives it back by ending, however it ends. Another project takes one around what it runs that fills the
+cores, making the folder where it is not there: `flock -n -E 75 -o <the folder>/1 <command>`, then `2` and so on while it exits 75, which says that the turn is held (any
+other status is the command's own, so give another number where the command itself ends with 75), and again after a second until one is free. `-o` is so that nothing
+the command leaves behind holds the turn for good. A program that needs more than one takes them in the order of
+their numbers, waiting for each before the next, so that two such never wait for each other.
+
 ### While something builds
 
 Every 20 minutes, look once: with the first build, start a schedule of this session (a recurring job of its own, such as
@@ -151,8 +164,8 @@ again is left alone.
 
 `drive/pulse` prints each build with a session (its state, how long it has run, how full its context is, its last steps
 and how long ago each was, whether a review runs, what it changed), each build paused or whose worktree stayed, each open pull request with its
-checks, `main`'s last CI run, how the last run on `main` ended of each workflow nothing waits for, and last what
-`drive/next` lists, shortened.
+checks, `main`'s last CI run, how the last run on `main` ended of each workflow nothing waits for, what
+`drive/next` lists, shortened, and last who has each turn, who waits for one, and the machine's load.
 
 ### Pausing a build
 

@@ -148,7 +148,8 @@ the file that one leaves in git's folder for the worktree (`pinax-build`).
 (its last request's tokens in its transcript, which `drive/start` names by the session id it gives, against the config's
 `models.window`), its last four steps (`events.jsonl`) and what it changed since it left `origin/main`; then the builds
 paused or whose worktree stayed, the open pull requests with their checks, the last run of the `ci` workflow on `main`, and how
-the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`), and last `drive/next`'s list, shortened.
+the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`), `drive/next`'s list, shortened, and last who has each turn of the full checks (a program of
+another project is said to be one, unnamed), who waits for one, and the machine's load.
 `drive/watch` ends with the same line of `main`'s, after the report's line and what is due, which it takes from `health`.
 
 `drive/pause <story>` closes a build's session without losing what it knows: it asks the session to let a running review
@@ -248,7 +249,11 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   on a clean tree, one quick check (D-069): formatting, clippy, the build, every test of the workspace that opens no
   browser and the conformance checks (`scripts/dev check --no-browser`), then, by name, the done check's own tests, the test
   files the story adds or changes, each crate whose changed source holds unit tests, and the tests that failed last, at the
-  last gate or in CI. No gate runs a whole suite: a done check's `scripts/dev check` and a folder of the loop's tests are left
+  last gate or in CI. The check of a change that has something to build or test (any but one of documents alone or of the loop's own files
+  alone) first takes a turn on the machine (`loop/turns.mjs`): while every turn is held the gate says so and waits, and after
+  `turns.wait` seconds it ends, 2, saying that none was free and that it is asked again, with no record and counted as no
+  gate. The turn is given back when the check ends, or the gate however it ends; the tests run by name after the check, red,
+  the builder's own tests and the repeated runs of the browser's tests take none. No gate runs a whole suite: a done check's `scripts/dev check` and a folder of the loop's tests are left
   to CI (`left` in its record), whose run on the exact head proves them, and a change of what the loop's tests read is told that their suite was left out. A test file a done check names that HEAD does not
   hold, or of which no test ran, fails the gate. A failing gate names each check, each phase and
   each test that failed, a conformance check's own line beside the test whose output holds it.
@@ -428,7 +433,7 @@ rebase, then the gate. It keeps the story's commits
   reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), a line for each thing of our own the general reviewer named or one saying there is none, a line for each finding noted (`review.noted`), what the runs of the browser's tests said and took (`repeated`), a line for each test that failed and then passed on the same code (`now_and_then`), and what became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes in which nothing but CI ran apart from the build's own (`usage.ci_wait_minutes`
-  and `usage.build_minutes`), where its own went (`usage.step_minutes`, printed under the report's line: red, each gate, each round of reviews, the reviewers that
+  and `usage.build_minutes`), where its own went (`usage.step_minutes`, printed under the report's line: red, the waits for a turn, each gate without its wait, each round of reviews, the reviewers that
   read at once, with the one that took longest, and the builder's own work, which is all the rest; what ran at once is counted once, a reviewer's under the red or the gate it ran beside
   and the builder's under any step it ran beside, so they add up to the build's own, and they are durations, never a time: D-037), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
   requests that carried it, priced, by tool and by the loop step it ran in), each compaction of its context
@@ -559,6 +564,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   baseline, recorded with its date as the dollar baselines are (provisional until `settle` warm runs are recorded, then
   the median run wall of the last `last` landed warm runs), the `threshold` a run's wall must pass it by to be flagged,
   and the `ceiling`, the target health prints with the longest job's gap to it and flags nothing by.
+- `turns`: the turns full checks take on a machine: one for every `cores` cores, at least one, and the seconds a gate
+  waits for one (`wait`, five minutes). Where they are is in the drive skill, "The machine's turns".
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
   the gate to name it: its own CPU past `threshold` times the base's, and by `least` CPU seconds at least.
 - `measures`: every measure the report and the tally keep of the loop, each with the decision the owner makes with it
@@ -816,7 +823,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
 | The defects found later in landed code, each with the commit and the story that fixed it (`defects`) | what a retro proposes against the defects that reach main | never |
 | Dollars against measured lines, the least-squares line health reads dollars against (`fit`) | when a retro is due | never |
-| The minutes of each step of a build, red, its gates, its rounds of reviews and the builder's own work, what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size, the reports from before left out and counted (`step_minutes`) | which step a retro's proposal on minutes works on | never |
+| The minutes of each step of a build, red, its gates, its rounds of reviews and the builder's own work, what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size, the reports from before left out and counted; and what the checks waited for a turn, in all and in how many builds (`step_minutes`) | which step a retro's proposal on minutes works on | never |
 | The tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in (`now_and_then`) | which test a retro asks to have put right | never |
 | Each file of code written by hand past its limit, 1,000 lines, or 1,500 for the tests, the loop and the scripts, with its lines, its limit and the merges that changed it since the last retro, the longest first; apart, those a retro said stand whole, with why, and those that wait for the story that splits them (`long_files`) | which long file is split | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |

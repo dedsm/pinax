@@ -156,7 +156,7 @@ export const machine = (name, files = {}) => {
   held.push(d)
   const env = { ...process.env }
   for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_|GIT_|CLAUDE_|SKIP_)/.test(k)) delete env[k]
-  Object.assign(env, { D: d, HOME: path.join(dir, 'home'), PINAX_HERDR_SPACE: 's1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
+  Object.assign(env, { D: d, HOME: path.join(dir, 'home'), XDG_STATE_HOME: path.join(dir, 'home/.local/state'), PINAX_HERDR_SPACE: 's1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
   for (const who of ['AUTHOR', 'COMMITTER']) Object.assign(env, { [`GIT_${who}_NAME`]: 'T', [`GIT_${who}_EMAIL`]: 't@example.invalid' })
   // Where a machine has rustup, its cargo finds the toolchain in the person's home.
   env.RUSTUP_HOME ??= path.join(os.homedir(), '.rustup')
@@ -258,7 +258,7 @@ export const machine = (name, files = {}) => {
     return mine
   }
   const asked = (name) => lines(path.join(d, name))
-  return { dir, d, repo, at, sh, put, land, commitIn, run, beside, answer, unanswer, trees, report, landStory, asked }
+  return { dir, d, env, repo, at, sh, put, land, commitIn, run, beside, answer, unanswer, trees, report, landStory, asked }
 }
 // `main` compiled where it stands, as a landing leaves it.
 export const compiled = (m) => {

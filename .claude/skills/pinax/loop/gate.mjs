@@ -1,7 +1,7 @@
 // gate.mjs: the gate, once per commit. It asks first where the base is:
 // a HEAD still to be sent that does not hold its tip is refused before anything runs, and so is a change whose decision
 // record takes a number the base holds. Then, on a clean tree: the formatter
-// changes nothing; the quick check passes (scripts/dev check --no-browser: clippy, the conformance checks and every test of
+// changes nothing; a check with something to build or test has its turn on the machine (turns.mjs); the quick check passes (scripts/dev check --no-browser: clippy, the conformance checks and every test of
 // the workspace that opens no browser), each failed check named with what it found, read from its own report, and what it
 // spent recorded (its wall, and each phase's wall and own CPU, set against the same phase in the base's last gated build
 // measured alike); the tests the story adds or changes pass, with those that failed at the last gate and in CI; the size
@@ -17,6 +17,7 @@ import {
   base,
   blobAt,
   changeOf,
+  classOf,
   config,
   correctedWhy,
   currentStory,
@@ -58,6 +59,7 @@ import { LOOP_CHECK, QUICK, loudIn, noisyIn, powerStateOf, sameConditions } from
 import { dueBriefs, gapText, glossaryGap } from './review-brief.mjs'
 import { behind, fixBase, reviewRecords, testsFindings } from './review-state.mjs'
 import { casesOf, failedTests } from './test-reports.mjs'
+import { takeTurn } from './turns.mjs'
 
 export const gate = async () => {
   const root = top()
@@ -96,11 +98,25 @@ export const gate = async () => {
   if (fmt.status !== 0) why.push(`the formatter exited ${fmt.status}`)
   if (touched.length) why.push(`the formatter changed ${touched.join(', ')}: commit what it wrote, then gate again`)
 
+  // A change no Rust phase reads builds and tests nothing worth a turn. What the check asks (touches.mjs) of the same change.
+  const changedFiles = git(['diff', '--no-renames', '--name-only', '-z', `${cfg.base}...HEAD`], { cwd: root }).split('\0').filter(Boolean)
+  const turn = classOf(cfg, changedFiles) === 'all' ? await takeTurn(cfg, `${story} in ${root}`) : { waited: null, release: () => {} }
+  const { waited } = turn
+  if (!turn.release) {
+    // No record: this tree was never judged.
+    const text = `gate at ${tip.slice(0, 12)}: not run: no turn was free in ${waited.seconds} s, as many checks running as this machine has turns for: ask the gate again`
+    return { status: 2, data: { commit: tip, story, ok: false, no_turn: true, waited }, text, story, fields: { commit: tip, ok: false, no_turn: true, waited } }
+  }
   const since = Date.now()
   // The check writes the JUnit reports of the tests it runs into the config's folder (checkReports), where the failures
   // are named from.
   const reports = path.join(root, cfg.checkReports.dir)
-  const check = launch(root, cfg, [...cfg.commands.check, ...cfg.commands.quick, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))])
+  let check
+  try {
+    check = launch(root, cfg, [...cfg.commands.check, ...cfg.commands.quick, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))])
+  } finally {
+    turn.release()
+  }
   // What the check took, measured as it runs, so no one times it by hand: its wall, and each phase's wall and own CPU as
   // the check wrote them. The machine's CPU and load are no measure of the change (ST80).
   const machine = machineOf(reports, since)
@@ -218,6 +234,8 @@ export const gate = async () => {
     left: whole,
     fmt: { exit: fmt.status, changed: touched },
     check: { exit: check.status, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
+    // When it waited for its turn, no part of what the check took.
+    ...(waited ? { waited } : {}),
     suite,
     size,
     tests_changed,
@@ -247,6 +265,7 @@ export const gate = async () => {
     `  run by name: ${paths.join(', ') || 'no test, the story changing none'}`,
     `  the whole suites are CI's, on the head that lands${whole.length ? `: ${whole.map((c) => `\`${c}\``).join(', ')}` : ''}`,
     ...(mine.some((c) => (c.hand || c.files).some((f) => isLoopRead(cfg, f.path))) ? ["  the loop's own suite, whose paths the change touches, was left out but for the files run by name: CI runs it"] : []),
+    ...(waited ? [`  waited ${waited.seconds} s for a turn`] : []),
     `  the check, no browser opened: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(suite.phases ? measuredText(suite) : []),
@@ -254,7 +273,7 @@ export const gate = async () => {
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
     ...(briefed.length ? ['', `${briefed.length > 1 ? 'reviewers' : 'reviewer'} due, ${briefed.length > 1 ? 'their briefs' : 'its brief'} written, which send starts:`, ...briefed] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, suite } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, suite, ...(waited ? { waited } : {}) } }
 }
 
 // The conformance checks' names, as scripts/check.d holds them.

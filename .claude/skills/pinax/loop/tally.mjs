@@ -683,7 +683,8 @@ const roundsOver = (all) => {
   return { builds: kept.length, rounds: kept.reduce((n, x) => n + x.rounds.length, 0), later: later.length, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1] - a[1])) }
 }
 // The minutes each step of a build took, each step's median by size over the builds whose reports keep them, a build's gates
-// and its rounds of reviews each summed; how many reports from before are left out.
+// and its rounds of reviews each summed; what they waited for a turn in all, which few builds do (one reported before there
+// were turns waited for none); how many reports from before are left out.
 const stepMinutesOver = (all) => {
   const kept = all.filter((r) => r.usage?.step_minutes)
   const total = (xs) => xs.reduce((n, x) => n + x, 0)
@@ -699,7 +700,8 @@ const stepMinutesOver = (all) => {
     const builds = kept.filter((r) => (SIZES.includes(sizeOf(r)) ? sizeOf(r) : null) === size)
     if (builds.length) by_size[size || 'unsized'] = { builds: builds.length, ...Object.fromEntries(Object.entries(of).map(([step, minutes]) => [step, round(median(builds.map((r) => minutes(r.usage))), 1)])) }
   }
-  return { by_size, left_out: all.length - kept.length }
+  const waits = kept.map((r) => r.usage.step_minutes.turns || 0).filter(Boolean)
+  return { by_size, left_out: all.length - kept.length, turns: { builds: waits.length, minutes: round(total(waits), 1) } }
 }
 // The proposals that wait for a decision, by the saving a build each expects, the largest first: in dollars, then in
 // minutes, each the most any size it names saves.
@@ -1000,6 +1002,7 @@ const unpricedText = ({ unpriced }) => {
 }
 // The builds whose minutes may hold hours in which nothing ran.
 const idleText = ({ idle_not_read: xs }) => (xs.length ? [`build minutes that may hold hours in which nothing ran, ended at the merge alone: ${xs.join(', ')} (no transcripts on this machine)`] : [])
+const kept = ({ by_size }) => Object.values(by_size).reduce((n, m) => n + m.builds, 0)
 const LINES = {
   health: (t, cfg) => [t.line, ...unpricedText(t), ...idleText(t), ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
   ci: (t, cfg) => [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
@@ -1077,6 +1080,7 @@ const LINES = {
   ],
   step_minutes: ({ step_minutes: x }) => [
     ...Object.entries(x.by_size).map(([size, m]) => `minutes by step ${size} (${m.builds} build${m.builds === 1 ? '' : 's'}), medians: red ${m.red}, gates ${m.gates}, reviews ${m.reviews}, builder ${m.builder}; CI alone ${m.ci}`),
+    ...(kept(x) ? [`checks waited for a turn: ${x.turns.minutes} min in all, in ${x.turns.builds} of ${kept(x)} build${kept(x) === 1 ? '' : 's'}`] : []),
     ...(x.left_out ? [`minutes by step: ${x.left_out} build${x.left_out === 1 ? '' : 's'} left out, reported before each step's minutes were kept`] : []),
     ...(!x.left_out && !Object.keys(x.by_size).length ? ['minutes by step: no build recorded them yet'] : []),
   ],
