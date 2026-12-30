@@ -6,47 +6,6 @@ the part of a version that was never published (D-077).
 
 <!-- towncrier release notes start -->
 
-## 0.6.1 (2026-12-30)
-
-### New
-
-- A meeting is prepared from what moved since the last one: `pinax meet --prep` and the pages of regular meetings show the news of the work it is about and what was done between you, and a group's promises are those of that meeting.
-  Try it: `pinax meet <person> --prep`, or open the page of a regular meeting in the app.
-- `Prepare with an agent`, beside `Since you last met` on the page of a regular meeting and of the next one, opens an agent on the page and asks it to prepare the meeting.
-  Try it: in the app, open the page of a regular meeting and press **Prepare with an agent**. It is shown in https://dedsm.github.io/pinax/guides/hold-a-one-to-one/
-- Pinax can be an app in your menu, on Linux and on a Mac: a window of its own with every screen of the web app, no address to copy, and Ctrl+T, Ctrl+N and Ctrl+W for your session.
-  Get it with Nix: set `programs.pinax.app.enable = true` in Home Manager and rebuild; what an Ubuntu asks for is at https://dedsm.github.io/pinax/guides/open-pinax-as-an-app/
-  Get it without Nix: run `pinax setup` in a terminal, and answer `y` when it asks about the app; `pinax web` has the same screens in your browser.
-- A store that is not in `~/pinax` can be named once, in this computer's settings, and every command, the app and the reminders find it there. `PINAX_DIR` still names another when it is set.
-  Get it: write `store = "~/notes"`, with your folder, at the top of `~/.config/pinax/local.toml`.
-- `pinax setup` offers the Pinax app: it fetches Electron from its makers, about 125 MB, refuses one that is not what this Pinax was made with, and puts the app in your menu. Run it again after an update of Pinax, and it brings the app up to date; `pinax setup --remove` and `pinax uninstall` take it away.
-  Get it without Nix: run `pinax setup` in a terminal and answer `y` to its last question; `pinax setup --yes` does not add it.
-- Pinax says when the manual your agent reads is not the one of the Pinax you installed, in `pinax health`, in `pinax check` and in the app, and `pinax sync` then names the files where what you wrote for your agent may go against the new one. From this version on, a computer whose Pinax is older than the one that last synced the store says so, and leaves the manual as it is.
-  Try it: `pinax health`; a line about the store's manual is there only while it is not the one of your Pinax.
-- After Pinax is brought up to date, `pinax sync` tells you what is new in it, each thing once, with how to get or try it. `pinax health` and the app say when something waits to be told.
-  Try it with Nix: rebuild, then run `pinax sync`.
-  Try it without Nix: run the install line again, then `pinax sync`.
-
-### Changed
-
-- `pinax meet --prep --json` is `pinax.prep/4`: it has what moved since the last meeting, and each promise says whether it is of this one.
-- `pinax init` says what opens the new store: the command that writes its key to a file for you to put away, or the GPG key you must not lose.
-- The web app has colours of its own, wood, wax and paper in light and in dark, in place of blue and grey, and an icon in the browser's tab.
-- The reminders find git where your terminal finds it, with Homebrew on a Mac too, and say so when they do not. Before, the day's reminder could be lost.
-  Get it without Nix: run `pinax setup` again, in a terminal; it says `nothing to change` when your reminders found it already.
-- A rebuild with Home Manager looks after the store that `store` in `~/.config/pinax/local.toml` names, and the one in `~/pinax` when it names none.
-
-### Fixed
-
-- A `pinax find` that runs while the store is being locked no longer leaves words of its pages in clear on this computer, and two first searches at once both answer.
-- `pinax init` no longer takes an SSH signing key for a GPG key: it asks for `--gpg-key` or `--no-gpg` in place of failing with what gpg says of it.
-- A milestone reached since the last meeting is told, by `pinax meet --prep` and on the meeting's page, when an older one was tidied away.
-- On a meeting shown alone, `Show` pressed with the keyboard leaves you at the part it shows, and no longer at the top of the page now and then.
-- A task that came from a meeting with several people names that meeting, and says `your 1:1` of a meeting with one person alone.
-- A page that went from an idea to planned, or back, is told on the meeting's page too: `Now planned`, `Now an idea`.
-- Why a meeting's notes were not saved is said beside them, also when the page was being read again as the answer came.
-
-
 ## 0.5.0 (2026-12-28)
 
 ### New

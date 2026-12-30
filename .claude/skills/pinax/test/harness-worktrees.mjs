@@ -115,11 +115,12 @@ else PATH=\${PATH#*:} exec du "$@"; fi
 `
 // GitHub's answers: the open pull requests of $D/prs and the runs of $D/runs, newest first, those of the workflow asked for,
 // by its name or its file's, alone, of the status asked for alone and as many as asked, none when they are not there; a caller that
-// has gh filter them (--jq) is given none.
+// has gh filter them (--jq) is given none. A run's jobs are $D/jobs-<its id>, none when it is not there.
 const GH = `#!/usr/bin/env bash
 if [[ " $* " == *" --jq "* ]]; then exit 0; fi
 case "$1 $2" in
   "pr list") cat "$D/prs" 2>/dev/null || echo '[]' ;;
+  "run view") cat "$D/jobs-$3" 2>/dev/null || echo '{"jobs":[]}' ;;
   "run list")
     echo "$*" >> "$D/gh"
     workflow= status= limit=20

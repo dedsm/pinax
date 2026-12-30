@@ -18,7 +18,8 @@ source-tarball = false
 # No package but the one that says so (crates/pinax-cli/Cargo.toml), and that one alone is built.
 dist = false
 precise-builds = true
-# A pull request runs none of it: the tests plan a release and build its files (tests/tests/install.rs).
+# A pull request runs none of it: the tests plan a release and build its files (tests/tests/install.rs), and one that changes how a
+# release is made runs its rehearsal, written from this workflow (scripts/check.d/rehearsal).
 pr-run-mode = "skip"
 github-build-setup = "../build-setup.yml"
 # release-please made the tag and a draft, which nobody sees; the last job adds the files to it and publishes it, once every

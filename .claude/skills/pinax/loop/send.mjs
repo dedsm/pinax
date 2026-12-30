@@ -18,6 +18,7 @@ import { ci } from './ci.mjs'
 import { land } from './land.mjs'
 import { roundsOf } from './pull-request.mjs'
 import { push } from './push.mjs'
+import { CI_FIRST } from './review-brief.mjs'
 import { ranAtGate } from './test-reports.mjs'
 import {
   HERE,
@@ -234,12 +235,14 @@ export const send = async () => {
     if (sent) round = tip
 
     // Every reviewer owed that neither runs nor was started by this command. The closing one is given what CI's first run
-    // measured: while no fix was sent, its first read waits for that run's end; beside the fixes' own run it waits for none.
+    // measured: while no fix was sent, its first read waits for that run's end, and for no rehearsal of a release beside it; beside
+    // the fixes' own run it waits for none.
     const verdict = sent && cfg.ci ? ciAt(dir, sent) : null
     // A red run may have been asked for again by hand since it was read, so the first look of a command goes to it too.
     const answered = !sent || !cfg.ci || Boolean(verdict && (verdict.ok || verdict.update || (verdict.ok === false && asked)))
+    const measured = Boolean(sent) && readJson(path.join(dir, CI_FIRST))?.ended === true
     const reads = reviewing(dir)
-    const due = (s.kinds || []).filter((k) => !reads.includes(k) && !started.has(k) && (k !== 'closing' || answered || roundsOf(dir).length > 1))
+    const due = (s.kinds || []).filter((k) => !reads.includes(k) && !started.has(k) && (k !== 'closing' || answered || measured || roundsOf(dir).length > 1))
     for (const kind of due) start(kind, ['review', 'run', kind])
     const macDue = Boolean(sent) && macPathsDue(cfg, said)
     const macRuns = () => macRunning(dir).includes(treeOf(root, sent.pr_head))

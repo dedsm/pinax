@@ -70,8 +70,9 @@ const ms = (s) => (s ? Date.parse(s) : NaN)
 
 // What CI spent, from the ci step's record: its head, whether a job's cache was cold, each run's wall and each job's, with
 // what its own compile cache restored as its step after the restore said (warm, partial or cold; null for a job with
-// none); nothing when the record is from before CI's time was recorded.
+// none), a release's rehearsal beside it apart; nothing when the record is from before CI's time was recorded.
 const ciTimeOf = (record) => {
+  record &&= { ...record, runs: record.runs?.filter((r) => !r.rehearsal) }
   if (!record || !Array.isArray(record.runs) || !record.runs.some((r) => 'wall_seconds' in r)) return {}
   return {
     head: record.head,

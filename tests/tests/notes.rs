@@ -123,36 +123,63 @@ fn ac228e_the_notes_of_this_checkout_say_how_to_get_what_is_new() {
     }
 }
 
-const NEVER_PUBLISHED: [(&str, &[&str]); 1] = [(
-    "0.6.0",
-    &[
-        "ST216.fixed.md",
-        "ST220.changed.md",
-        "ST220.new.md",
-        "ST221.new.md",
-        "ST222.changed.md",
-        "ST222.fixed.md",
-        "ST223.changed.md",
-        "ST224.new.1.md",
-        "ST224.new.2.md",
-        "ST225.new.md",
-        "ST227.new.md",
-        "ST228.new.md",
-        "ST234.fixed.1.md",
-        "ST234.fixed.2.md",
-        "ST234.fixed.3.md",
-        "ST234.fixed.4.md",
-        "ST239.changed.1.md",
-        "ST239.changed.2.md",
-    ],
-)];
+const NEVER_PUBLISHED: [(&str, &[&str]); 2] = [
+    (
+        "0.6.0",
+        &[
+            "ST216.fixed.md",
+            "ST220.changed.md",
+            "ST220.new.md",
+            "ST221.new.md",
+            "ST222.changed.md",
+            "ST222.fixed.md",
+            "ST223.changed.md",
+            "ST224.new.1.md",
+            "ST224.new.2.md",
+            "ST225.new.md",
+            "ST227.new.md",
+            "ST228.new.md",
+            "ST234.fixed.1.md",
+            "ST234.fixed.2.md",
+            "ST234.fixed.3.md",
+            "ST234.fixed.4.md",
+            "ST239.changed.1.md",
+            "ST239.changed.2.md",
+        ],
+    ),
+    (
+        "0.6.1",
+        &[
+            "ST216.fixed.md",
+            "ST220.changed.md",
+            "ST220.new.md",
+            "ST221.new.md",
+            "ST222.changed.md",
+            "ST222.fixed.md",
+            "ST223.changed.md",
+            "ST224.new.1.md",
+            "ST224.new.2.md",
+            "ST225.new.md",
+            "ST227.new.md",
+            "ST228.new.md",
+            "ST234.fixed.1.md",
+            "ST234.fixed.2.md",
+            "ST234.fixed.3.md",
+            "ST234.fixed.4.md",
+            "ST237.fixed.md",
+            "ST239.changed.1.md",
+            "ST239.changed.2.md",
+        ],
+    ),
+];
 
 #[test]
-fn ac252a_ac252b_what_a_version_never_published_held_is_a_later_one_s_under_the_same_names() {
+fn ac252a_ac252b_ac259h_what_a_version_never_published_held_is_a_later_one_s_under_the_same_names() {
     let changelog = fs::read_to_string(checkout().join("CHANGELOG.md")).expect("the changelog of the checkout");
     let every = every_note();
     for (version, held) in NEVER_PUBLISHED {
         assert!(!changelog.contains(&format!("\n## {version}")), "the changelog has no part for {version}");
+        assert!(!checkout().join("changelog.d").join(version).exists(), "no folder is left of {version}");
         for name in held {
             let note = every.iter().find(|note| note.name == *name);
             let note = note.unwrap_or_else(|| panic!("{name}, which {version} held, is there under its name"));

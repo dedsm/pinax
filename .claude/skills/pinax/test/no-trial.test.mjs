@@ -23,7 +23,10 @@ const json = (w, ...args) => {
 }
 
 test('AC215b: the settings declare no trial of models', () => {
-  assert.doesNotMatch(JSON.stringify(CONFIG), /trial/i)
+  // What makes a release names its own trial, which is of no model.
+  const { release, ...loop } = CONFIG
+  assert.ok(release)
+  assert.doesNotMatch(JSON.stringify(loop), /trial/i)
 })
 
 test('AC215b: a story whose earlier brief put it in a trial is started and briefed on the configured builder, its reviewers on theirs, and nothing printed or kept speaks of one', () => {

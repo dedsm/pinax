@@ -172,7 +172,7 @@ const RELEASE: &str = ".github/workflows/release.yml";
 const TRIAL: &str = ".github/workflows/release-trial.yml";
 
 #[test]
-fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed_and_no_pull_request_runs_one() {
+fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed() {
     let release = yaml_read(RELEASE);
     let jobs = release["jobs"].as_object().expect("its jobs");
     let trial = |job: &Value| job["uses"].as_str().is_some_and(|uses| uses.ends_with(TRIAL));
@@ -224,7 +224,251 @@ fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed
     for file in fs::read_dir(checkout().join(".github/workflows")).expect("the workflows") {
         let path = file.expect("a workflow").path();
         let calls = fs::read_to_string(&path).expect("a workflow").contains("/release-trial.yml");
-        assert_eq!(calls, path.ends_with("release.yml"), "{}: the release alone calls it", path.display());
+        let tries = path.ends_with("release.yml") || path.ends_with("release-rehearsal.yml");
+        assert_eq!(calls, tries, "{}: a release and its rehearsal alone call it", path.display());
+    }
+}
+
+const REHEARSAL: &str = ".github/workflows/release-rehearsal.yml";
+
+const NIGHTLY: &str = ".github/workflows/release-rehearsal-nightly.yml";
+
+const FRESH: &str = "scripts/check.d/rehearsal";
+
+const LOOP_CONFIG: &str = ".claude/skills/pinax/loop/config.json";
+
+const INSTALLS: &str = "#!/bin/sh\necho \"$(basename \"$0\") ${DEBIAN_FRONTEND:-asks} $*\" >> \"$ASKED\"\n";
+
+#[track_caller]
+fn workflow(file: &str) -> Value {
+    assert!(checkout().join(file).is_file(), "expected the workflow {file}");
+    yaml_read(file)
+}
+
+#[test]
+fn ac259a_no_trial_waits_for_an_answer_to_what_the_packages_of_a_system_ask() {
+    let s = Sandbox::new();
+    let programs = s.home_dir("programs");
+    for program in ["apt-get", "dnf", "brew"] {
+        fs::write(programs.join(program), INSTALLS).expect("a system's packages");
+        fs::set_permissions(programs.join(program), fs::Permissions::from_mode(0o755)).expect("one that runs");
+    }
+    let path = format!("{}:{}", programs.display(), std::env::var("PATH").expect("PATH"));
+    let trial = yaml_read(TRIAL);
+    let jobs = trial["jobs"].as_object().expect("its jobs").values();
+    let systems: Vec<&Value> =
+        jobs.filter_map(|job| job["strategy"]["matrix"]["include"].as_array()).flatten().collect();
+    assert!(systems.len() >= MACHINES.len(), "each system it is tried on");
+    for system in systems {
+        let name = system["system"].as_str().expect("its name");
+        let asked = s.home().join("asked");
+        let _ = fs::remove_file(&asked);
+        let env = [("PATH", path.as_str()), ("ASKED", asked.to_str().expect("UTF-8"))];
+        s.runner("bash").env(&env).run(&["-c", system["needs"].as_str().expect("what it installs")]).ok();
+        let asked = fs::read_to_string(&asked).expect("what its packages were asked");
+        let installs: Vec<&str> = asked.lines().filter(|line| line.contains(" install ")).collect();
+        assert!(!installs.is_empty(), "{name}: {asked}");
+        for line in installs {
+            let yes = line.split(' ').any(|word| word == "-y" || word == "-yq");
+            let quiet = match line.split(' ').next() {
+                Some("apt-get") => yes && line.starts_with("apt-get noninteractive "),
+                Some("dnf") => yes,
+                _ => true,
+            };
+            assert!(quiet, "{name} is installed with no question: {line}");
+        }
+    }
+}
+
+#[test]
+fn ac259b_a_rehearsal_builds_what_a_release_would_and_puts_it_through_the_same_trials() {
+    let (release, rehearsal) = (workflow(RELEASE), workflow(REHEARSAL));
+    for build in ["build-local-artifacts", "build-global-artifacts"] {
+        for part in ["needs", "strategy", "runs-on", "container", "env", "steps"] {
+            assert_eq!(rehearsal["jobs"][build][part], release["jobs"][build][part], "{build}: {part}");
+        }
+    }
+    let has_a_matrix = "fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix.include != null";
+    let condition = rehearsal["jobs"]["build-local-artifacts"]["if"].as_str().expect("when it builds");
+    let condition = condition.trim_start_matches("${{ ").trim_end_matches(" }}");
+    assert_eq!(condition.trim_end_matches(" && true"), has_a_matrix, "it builds, whatever started it");
+    assert!(rehearsal["jobs"]["build-global-artifacts"].get("if").is_none(), "and so does the rest");
+    let trial = &rehearsal["jobs"]["custom-release-trial"];
+    assert_eq!(trial["uses"], release["jobs"]["custom-release-trial"]["uses"], "the release's own trials");
+    for part in ["needs", "with"] {
+        assert_eq!(trial[part], release["jobs"]["custom-release-trial"][part], "{part}");
+    }
+    let outputs = rehearsal["jobs"]["plan"]["outputs"].as_object().expect("what the plan gives the others");
+    assert_eq!(outputs["val"], release["jobs"]["plan"]["outputs"]["val"]);
+    for tag in ["tag", "tag-flag"] {
+        let never =
+            outputs[tag].as_str().is_none_or(|said| said.starts_with("${{ false && ") && said.ends_with(" || '' }}"));
+        assert!(never, "no tag is taken from what it is started on: {}", outputs[tag]);
+    }
+    assert!(trial.get("if").is_none() && trial.get("continue-on-error").is_none(), "passed over by nothing");
+    let steps = rehearsal["jobs"]["plan"]["steps"].as_array().expect("the steps of the plan");
+    let plan = steps.iter().find(|step| step["id"] == "plan").expect("the step that plans");
+    let plan = plan["run"].as_str().expect("what it runs");
+    assert!(plan.contains("'plan'") && !plan.contains("github.event"), "a plan, whatever started it: {plan}");
+}
+
+#[test]
+fn ac259b_a_rehearsal_makes_no_tag_no_release_and_no_draft_and_has_no_leave_to() {
+    let rehearsal = workflow(REHEARSAL);
+    assert_eq!(rehearsal["permissions"], serde_json::json!({"contents": "read"}));
+    for (name, job) in rehearsal["jobs"].as_object().expect("its jobs") {
+        if let Some(leaves) = job.get("permissions") {
+            let leaves = leaves.as_object().unwrap_or_else(|| panic!("{name} says each leave: {leaves}"));
+            assert!(leaves.values().all(|leave| leave == "read"), "{name}: {leaves:?}");
+        }
+        assert!(job.get("secrets").is_none() && job.get("environment").is_none(), "{name} is given no secret");
+        let said = job.to_string();
+        let creates = "false && format('host --steps=create";
+        assert_eq!(said.matches("--steps=create").count(), said.matches(creates).count(), "{name} hosts no release");
+        for publishes in [
+            "git push",
+            "git tag",
+            "gh api",
+            "gh release",
+            "--steps=upload",
+            "--steps=release",
+            "release-notes.yml",
+            "actions/attest@",
+        ] {
+            assert!(!said.contains(publishes), "{name}: {publishes}");
+        }
+        let secrets = said.matches("secrets.").count();
+        assert_eq!(secrets, said.matches("secrets.GITHUB_TOKEN").count(), "{name} has the run's own token alone");
+    }
+}
+
+#[test]
+fn ac259e_a_rehearsal_is_no_part_of_the_checks_main_requires() {
+    let (rehearsal, ci) = (workflow(REHEARSAL), workflow(".github/workflows/ci.yml"));
+    assert!(!ci.to_string().contains("rehearsal"), "no job of CI's calls it or waits for it");
+    let named = |workflow: &Value| -> Vec<String> {
+        let jobs = workflow["jobs"].as_object().expect("its jobs").iter();
+        let name = |(id, job): (&String, &Value)| job["name"].as_str().unwrap_or(id).to_owned();
+        jobs.map(name).map(|name| name.split(" (").next().expect("a name").to_owned()).collect()
+    };
+    let checks = named(&ci);
+    for name in named(&rehearsal) {
+        assert!(!checks.contains(&name), "{name} could be taken for a check of CI's: {checks:?}");
+    }
+}
+
+#[test]
+fn ac259b_a_rehearsal_out_of_step_with_the_release_is_refused_and_written_again_from_it() {
+    assert!(checkout().join(FRESH).is_file(), "expected the check {FRESH}");
+    let s = Sandbox::new();
+    let tree = s.home_dir("tree");
+    let copy = |file: &str| {
+        fs::create_dir_all(tree.join(file).parent().expect("its folder")).expect("its folder");
+        fs::copy(checkout().join(file), tree.join(file)).expect(file);
+    };
+    [RELEASE, REHEARSAL, LOOP_CONFIG].into_iter().for_each(copy);
+    let check = |args: &[&str]| {
+        let root = tree.to_str().expect("UTF-8");
+        s.tool_in(&checkout().join(FRESH), &tree, &[args, &[root]].concat())
+    };
+    check(&[]).ok();
+    let release = fs::read_to_string(tree.join(RELEASE)).expect("the release");
+    let step = "      - name: Build artifacts\n";
+    assert!(release.contains(step), "a step of the build");
+    let changed = release.replace(step, &format!("      - run: echo first\n{step}"));
+    fs::write(tree.join(RELEASE), changed).expect("a release built another way");
+    let refused = check(&[]);
+    assert_ne!(refused.code, 0, "{}", refused.stdout);
+    assert!(refused.stderr.contains(REHEARSAL) && refused.stderr.contains("--write"), "{}", refused.stderr);
+    check(&["--write"]).ok();
+    let config = fs::read_to_string(tree.join(LOOP_CONFIG)).expect("what a landing waits by");
+    let waits = "\"scripts/release-trial\",";
+    assert!(config.contains(waits), "a file whose change waits for a rehearsal");
+    fs::write(tree.join(LOOP_CONFIG), config.replacen(waits, "", 1)).expect("one that waits for less");
+    assert_ne!(check(&[]).code, 0, "a landing waits for a rehearsal by the files that start one");
+    fs::write(tree.join(LOOP_CONFIG), config).expect("as it was");
+    let written = fs::read_to_string(tree.join(REHEARSAL)).expect("the rehearsal");
+    assert!(written.contains(&format!("      - run: echo first\n{step}")), "{written}");
+    check(&[]).ok();
+    let publishes = format!("{release}\n  another-that-publishes:\n    runs-on: ubuntu-22.04\n");
+    fs::write(tree.join(RELEASE), publishes).expect("a release with a job nobody has looked at");
+    let refused = check(&["--write"]);
+    assert_ne!(refused.code, 0, "{}", refused.stdout);
+    assert!(refused.stderr.contains("another-that-publishes"), "{}", refused.stderr);
+}
+
+#[test]
+fn ac259c_ac259g_it_is_asked_for_each_night_when_due_and_can_be_started_by_hand() {
+    assert!(workflow(REHEARSAL)["on"].as_object().expect("what starts it").contains_key("workflow_dispatch"));
+    let nightly = workflow(NIGHTLY);
+    let on = nightly["on"].as_object().expect("what starts it");
+    assert_eq!(on.keys().collect::<Vec<_>>(), ["schedule"]);
+    let crons = on["schedule"].as_array().expect("when");
+    let when: Vec<&str> = crons[0]["cron"].as_str().expect("when").split(' ').collect();
+    assert_eq!((crons.len(), &when[2..]), (1, &["*", "*", "*"][..]), "once a day");
+    assert!(when[..2].iter().all(|part| part.parse::<u8>().is_ok()), "once a day: {when:?}");
+    assert_eq!(nightly["permissions"], serde_json::json!({"contents": "read", "actions": "write"}));
+    let jobs = nightly["jobs"].as_object().expect("its jobs");
+    assert_eq!(jobs.len(), 1);
+    let job = jobs.values().next().expect("a job");
+    let steps = job["steps"].as_array().expect("its steps");
+    let runs = |what: &str| {
+        let found = steps.iter().position(|step| step["run"].as_str().is_some_and(|run| run.contains(what)));
+        found.unwrap_or_else(|| panic!("a step that runs {what}"))
+    };
+    let (asks, starts) = (runs("rehearsed.mjs due"), runs("gh workflow run"));
+    assert!(asks < starts, "it is asked for once it is known to be due");
+    let id = steps[asks]["id"].as_str().expect("the id of the step that asks");
+    for step in [asks, starts] {
+        let given = steps[step]["env"]["GH_TOKEN"].as_str().or(job["env"]["GH_TOKEN"].as_str());
+        assert_eq!(given, Some("${{ github.token }}"), "gh asks nothing without it: {}", steps[step]);
+    }
+    assert_eq!(steps[starts]["if"], format!("steps.{id}.outputs.due == 'true'"));
+    let file = REHEARSAL.rsplit('/').next().expect("its file");
+    assert!(steps[starts]["run"].as_str().expect("what it runs").contains(file), "the rehearsal is what it starts");
+    let with =
+        steps.iter().find(|step| step["uses"].as_str().is_some_and(|uses| uses.starts_with("actions/checkout@")));
+    let with = &with.expect("the checkout")["with"];
+    assert_eq!((&with["ref"], &with["fetch-depth"]), (&"main".into(), &0.into()), "main, and what was rehearsed");
+}
+
+#[test]
+fn ac259d_a_pull_request_that_changes_how_a_release_is_made_is_rehearsed_and_no_other() {
+    let rehearsal = workflow(REHEARSAL);
+    let on = rehearsal["on"].as_object().expect("what starts it");
+    assert_eq!(on.keys().collect::<Vec<_>>(), ["pull_request", "workflow_dispatch"]);
+    let paths = on["pull_request"]["paths"].as_array().expect("the files that ask for one");
+    let asks = |file: &str| {
+        paths.iter().map(|path| path.as_str().expect("a path")).any(|path| match path.strip_suffix("/**") {
+            Some(folder) => file.starts_with(&format!("{folder}/")),
+            None => path == file,
+        })
+    };
+    let made = [
+        "dist-workspace.toml",
+        "scripts/release-trial",
+        "scripts/release-again.mjs",
+        ".github/build-setup.yml",
+        ".github/tools.env",
+        ".github/actions/node/action.yml",
+        ".github/workflows/release-notes.yml",
+        ".github/workflows/release-again.yml",
+        RELEASE,
+        TRIAL,
+        REHEARSAL,
+    ];
+    for file in made {
+        assert!(checkout().join(file).is_file(), "{file} is there");
+        assert!(asks(file), "{file} is how a release is made: {paths:?}");
+    }
+    let of_the_release = ["Cargo.toml", "Cargo.lock", "CHANGELOG.md", ".github/release-please-manifest.json"];
+    let others = ["crates/pinax-cli/src/main.rs", "nix/package.nix", "web/src/app.tsx", ".github/workflows/ci.yml"];
+    for file in of_the_release.iter().chain(&others) {
+        assert!(checkout().join(file).is_file(), "{file} is there");
+        assert!(!asks(file), "{file} asks for none: {paths:?}");
+    }
+    for file in [&format!("site/src/content/docs/{FIRST_STORE}"), "changelog.d/0.7.0/ST1.new.md"] {
+        assert!(!asks(file), "{file} asks for none: {paths:?}");
     }
 }
 

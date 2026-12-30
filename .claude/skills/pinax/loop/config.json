@@ -130,9 +130,23 @@
     "docs/design/decisions/d-030-records-by-tree-an-ordinary-squash-and-an-audit.md"
   ],
   "release": {
-    "about": "What a release holds (D-077): `holds`, the folders it is made of, a change of which needs a note (scripts/check.d/notes) and keeps its story's type, unless its notes are all of what nobody who uses Pinax meets; `built`, the root's files it is built from as the tests' and the site's tools are, which keep the type only with a note for who uses Pinax; `notes`, the folder of the notes; and `unseen`, the kind of a note of what nobody who uses Pinax meets (.github/towncrier.toml).",
+    "about": "What a release holds (D-077): `holds`, the folders it is made of, a change of which needs a note (scripts/check.d/notes) and keeps its story's type, unless its notes are all of what nobody who uses Pinax meets; `built`, the root's files it is built from as the tests' and the site's tools are, which keep the type only with a note for who uses Pinax; `made`, what builds, tries and publishes one, the version and the changelog aside: a pull request that changes any of it is rehearsed (scripts/check.d/rehearsal writes these paths into the workflow) and lands once that passed; `rehearsal`, the workflow that rehearses one; `notes`, the folder of the notes; and `unseen`, the kind of a note of what nobody who uses Pinax meets (.github/towncrier.toml).",
     "holds": ["crates/**", "web/**", "app/**", "skills/**", "nix/**"],
     "built": ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock"],
+    "made": [
+      "dist-workspace.toml",
+      ".github/build-setup.yml",
+      ".github/tools.env",
+      ".github/actions/node/**",
+      ".github/workflows/release.yml",
+      ".github/workflows/release-notes.yml",
+      ".github/workflows/release-trial.yml",
+      ".github/workflows/release-again.yml",
+      ".github/workflows/release-rehearsal.yml",
+      "scripts/release-trial",
+      "scripts/release-again.mjs"
+    ],
+    "rehearsal": "release-rehearsal.yml",
     "notes": "changelog.d",
     "unseen": "internal"
   },
@@ -246,7 +260,7 @@
       { "paths": ["tests/**", "crates/*/tests/**", ".claude/**", "scripts/**"], "lines": 1500 },
       { "paths": ["**"], "lines": 1000 }
     ],
-    "skip": ["docs/**", "**/*.md", "**/*.mdx", "**/*.json", "**/*.lock", "**/*.snap", "**/*.proptest-regressions", "tests/fixtures/**", "**/vendor/**", "web/src/generated.ts", ".github/workflows/release.yml"],
+    "skip": ["docs/**", "**/*.md", "**/*.mdx", "**/*.json", "**/*.lock", "**/*.snap", "**/*.proptest-regressions", "tests/fixtures/**", "**/vendor/**", "web/src/generated.ts", ".github/workflows/release.yml", ".github/workflows/release-rehearsal.yml"],
     "again": 1.25
   },
   "retro": {

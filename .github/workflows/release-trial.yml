@@ -1,7 +1,7 @@
 name: release trial
 
 # Whether what was just built installs, works and is taken off again, on each system a release is for (D-077). Jobs of release.yml
-# (dist-workspace.toml), which publishes nothing unless all of them passed. What each does is scripts/release-trial.
+# (dist-workspace.toml), which publishes nothing unless all of them passed, and of its rehearsal (release-rehearsal.yml). What each does is scripts/release-trial.
 on:
   workflow_call:
     inputs:
@@ -49,13 +49,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A container of Linux is a system with nothing on it but what `needs` installs. A Mac has none: an empty home stands in.
+        # A container of Linux is a system with nothing on it but what `needs` installs, asking nothing: nobody answers
+        # there, and on Ubuntu `expect` brings a package that asks for a time zone. A Mac has none: an empty home stands in.
         include:
           - machine: x86_64-unknown-linux-gnu
             system: Ubuntu 22.04
             runner: ubuntu-22.04
             in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
-            needs: apt-get update -q && apt-get install -yq git git-crypt curl expect
+            needs: apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq git git-crypt curl expect
           - machine: x86_64-unknown-linux-gnu
             system: Fedora
             runner: ubuntu-22.04
@@ -65,7 +66,7 @@ jobs:
             system: Ubuntu 22.04
             runner: ubuntu-22.04-arm
             in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
-            needs: apt-get update -q && apt-get install -yq git git-crypt curl expect
+            needs: apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq git git-crypt curl expect
           - machine: aarch64-apple-darwin
             system: macOS
             runner: macos-15

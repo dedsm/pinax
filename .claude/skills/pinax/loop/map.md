@@ -13,7 +13,8 @@ the brief of a story, and the command line that starts its build session.
 ## ci.mjs
 CI on the head a story's pull request holds, followed from GitHub's own records.
 
-- `ci` 55–306
+- `ci` 60–317
+- `neverRan` 416–417
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -282,10 +283,15 @@ the proof that a story's tests failed before its code.
 
 - `red` 204–286
 
+## rehearsed.mjs
+which commit of `main` a release was last rehearsed at, how that ended and what changed since (D-077), which the nightly workflow asks to know whether another is due and drive/pulse tells.
+
+- `rehearsalText` 42–48
+
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 280–523
+- `report` 281–524
 
 ## review-brief.mjs
 each reviewer's brief.
@@ -345,8 +351,8 @@ a reviewer's run, its findings and their answers.
 ## send.mjs
 the one command that takes a gated change to main (D-069).
 
-- `macPaths` 60–90
-- `send` 121–352
+- `macPaths` 61–91
+- `send` 122–355
 
 ## shell.mjs
 what a shell command an agent ran is: its kind, whether it only reads and how long it slept, as the tally reads a transcript, and every program it runs, each with its kind, as the driver's figures (driver.mjs) do.
