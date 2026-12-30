@@ -29,6 +29,7 @@ pub mod page_read;
 mod pages;
 pub mod person_shown;
 pub mod pictures_drawn;
+pub mod prepared;
 mod programs;
 pub mod reading;
 pub mod release;

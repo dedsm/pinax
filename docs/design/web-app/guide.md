@@ -127,7 +127,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - It hides the pages of people, their regular meetings, reviews and evidence and every page kept under one of these, `log.md` and each `History`, everything in `raw/` and any file that is no page, every task, the Inbox and the sessions.
 - Nothing else says that it is on: no colour, no bar, no words. What is private is not greyed or struck: it is not there, and neither is a group, a section or an entry of the side bar with nothing left. A name reads `someone`, a link to a private page is plain text.
 - What cannot be changed because a name in it is hidden has no control at all, rather than one that is faded.
-- **A meeting alone** (`share-meeting`): the top bar has `Pinax` and the eye alone. The meeting is one sheet with no band and nothing beside it: `To talk about`, `Between you`, `Notes`, `What you decided`. `Between you` and `Notes` have a small `Show` until it is pressed, then what they hold.
+- **A meeting alone** (`share-meeting`): the top bar has `Pinax` and the eye alone. The meeting is one sheet with no band and nothing beside it: `To talk about`, `Since you last met`, `Between you`, `Notes`, `What you decided`. `Since you last met`, `Between you` and `Notes` have a small `Show` until it is pressed, then what they hold.
 - It cannot hide a name of someone with no page, a last name alone, what you wrote about someone without naming them, a name in the path of a page that is shown, the browser's own history and suggestions, or the address bar over a private page you open while it is on.
 
 ## Something changed (`changed`, `project-changed`)

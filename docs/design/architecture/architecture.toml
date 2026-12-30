@@ -247,12 +247,13 @@ kind = "core"
 pattern = "hexagon"
 crate = "crates/pinax-activity"
 paths = ["crates/pinax-activity/**"]
-surface = ["clock", "effective", "landed", "renames", "ports"]
+surface = ["clock", "effective", "landed", "renames", "that_day", "ports"]
 owns = [
   "activity clock: last substantive change per page from history (fold, substance, net diff, rename pairing >= 0.5)",
   "where a page that is gone was moved, by the commits that moved it or by a page nobody has seen that says the same (D-067)",
   "mechanical commits ignored (every form the kernel recognises); uncommitted changes count today",
   "when the latest commit that changed a page's file, or added one of the log's lines, was written (D-067)",
+  "which version of a page was the last of a past day, wherever the page was then, or that the history does not reach that day (D-088)",
   "effective activity (areas include descendants); cache v2 content; time budget and degraded state",
 ]
 published = [
@@ -477,6 +478,7 @@ owns = [
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
   "the parts a meeting's page is written in, and what a topic added, one ticked, a decision, its notes and the topics carried to it change in its text, and what takes each back (D-064, D-070)",
   "when a series meets again after a meeting that is closed, and what comes along (D-070)",
+  "which work a meeting is about, by the links between them, which promises are the meeting's and which another's, and which were kept since the last one held (D-088)",
   "N1/N2 rules and the findings of a moved sensitive page; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
 ]
@@ -488,6 +490,7 @@ published = [
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
                               "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/meet/change.rs",
+                              "crates/pinax-meetings/src/meet/work.rs",
                               "crates/pinax-meetings/src/items.rs",
                               "crates/pinax-meetings/src/prepare.rs", "crates/pinax-meetings/src/perf.rs",
                               "crates/pinax-meetings/src/kept.rs",
@@ -497,9 +500,9 @@ published = [
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "py"] },
   { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve", "frontmatter"] },
-  { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region", "blanking", "inherit"] },
+  { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region", "blanking", "inherit", "wikilink"] },
   { context = "config", surface = ["resolved", "switches"] },
-  { context = "tasks", surface = ["people", "task"] },
+  { context = "tasks", surface = ["people", "task", "context"] },
   { context = "attention", surface = ["item", "token"] },
 ]
 uses = []
@@ -539,10 +542,10 @@ paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
            "work", "find", "found", "change", "changed", "inbox", "task_text", "privacy"]
 owns = [
-  "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/3 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/1",
+  "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
-  "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, whether words name one, and so are not sent, and the day such a page changed without them (D-054)",
+  "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it, and what moved since the last one, of a regular meeting (D-088); and which pages of reviews and evidence are left out, on which pages, whether words name one, and so are not sent, and the day such a page changed without them (D-054)",
   "what a meeting's page shows before it, on its day and once held: its parts, their names and order, how it stands, what leads it and the meetings before it, and which changes a meeting takes as it stands; and the words of what is changed there (D-064)",
   "what a review's page, an evidence page and a person's performance show: the parts and their order, the groups of evidence, whose review it is, the time it covers, dates and counts, and which lines are told only when asked for (D-056)",
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
@@ -552,7 +555,7 @@ owns = [
   "what the list of tasks, a task's screen and a page's part of tasks show: their groups, order, dates and words, the pages a task can be put under, and which page of a task is left out (D-073)",
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
-  "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067)",
+  "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067); and, since the day two people last met, what of a page of the work is news: where it stands, a milestone reached, a decision, the next step (D-088)",
   "what is private while a screen is shared, and what stands for it: the store's files read through a veil that has no private page or file, no capture and no line of the log, and reads a person's name as someone; the one meeting that can be shown alone; which kinds and shapes of page and which lists may be shown, and which steps, topics and notes stay as they are (D-076)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find)",
 ]
@@ -563,13 +566,15 @@ published = [
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
                              "crates/pinax-views/src/page/talks.rs", "crates/pinax-views/src/page/reviews.rs",
                              "crates/pinax-views/src/page/meetings.rs",
+                             "crates/pinax-views/src/page/prepared.rs",
                              "crates/pinax-views/src/work/reviews.rs",
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/task_text.rs",
                              "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/found.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
-                             "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/inbox.rs",
+                             "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/changed/moved.rs",
+                             "crates/pinax-views/src/inbox.rs",
                              "crates/pinax-views/src/privacy.rs"] },
 ]
 reads = [
@@ -578,7 +583,8 @@ reads = [
   { context = "lifecycle", surface = ["version"] },
   { context = "pages", surface = ["page", "query", "fields", "schema", "resolve", "frontmatter", "milestones", "new",
                                    "change", "discover", "ports", "statelint"] },
-  { context = "links", surface = ["graph", "lint", "region", "resolved", "wikilink", "headings", "directory", "generated"] },
+  { context = "links", surface = ["graph", "lint", "region", "resolved", "wikilink", "headings", "directory", "generated",
+                                   "blanking"] },
   { context = "search", surface = ["passages", "search"] },
   { context = "attention", surface = ["briefing", "item", "token", "review"] },
   { context = "meetings", surface = ["state", "topics", "meet", "evidence", "perf", "cycles"] },
@@ -620,6 +626,7 @@ published = [
                               "crates/pinax-web/src/inbox/mod.rs",
                               "crates/pinax-web/src/meetings/asked.rs",
                               "crates/pinax-web/src/meetings/meeting.rs",
+                              "crates/pinax-web/src/meetings/prepared.rs",
                               "crates/pinax-web/src/meetings/talks.rs",
                               "crates/pinax-web/src/page/alone.rs",
                               "crates/pinax-web/src/page/screen.rs",
@@ -671,6 +678,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/page/history.tsx",
                                                     "web/src/features/page/since.tsx",
                                                     "web/src/features/meetings/talks.tsx",
+                                                    "web/src/features/meetings/prepared.tsx",
                                                     "web/src/features/meetings/topic.tsx",
                                                     "web/src/features/meetings/earlier.tsx",
                                                     "web/src/features/meetings/decision.tsx",

@@ -180,7 +180,7 @@ The pictures hold but for this: `Prepare with an agent` is ST221's; a page that 
 - **Size**: M: one answer, what moved since the last meeting, which the command and the two screens read alike; the shorter promises of a group are part of it, since they are told by the same work.
 - **Risk**: high: it gathers from many pages onto one that others in the room may see, so what of a review, of evidence or of a 1:1 stays out is what matters most; and it reads older versions of encrypted pages.
 - **Agreed**: 2026-12-29, D-088
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/meet.rs tests/tests/meet_contracts.rs tests/tests/web_meeting.rs tests/tests/web_privacy.rs tests/tests/one_reading.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/site.rs` passes, then `scripts/dev check`

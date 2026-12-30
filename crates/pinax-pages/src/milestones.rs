@@ -45,7 +45,8 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
 pub struct Milestone {
     pub line: usize,
     pub ticked: bool,
-    pub dated: Option<(Date, String)>,
+    pub text: String,
+    pub dated: Option<Date>,
     pub near: Option<String>,
 }
 
@@ -72,9 +73,10 @@ pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
         let tick = checkbox.get(1).map_or("", |m| m.as_str());
         let rest = p.checkbox.captures(raw).unwrap_or(checkbox).get(2).map_or("", |m| m.as_str());
         let rest = py::rstrip(rest);
-        let dated = dated(rest).map(|(date, text)| (date, py::strip(text).to_owned()));
+        let (dated, words) = dated(rest).map_or((None, rest), |(date, words)| (Some(date), words));
         let near = (dated.is_none() && p.datelike.is_match(rest)).then(|| py::strip(raw).to_owned());
-        found.push(Milestone { line: n + 1, ticked: !py::strip(tick).is_empty(), dated, near });
+        let text = py::strip(words).to_owned();
+        found.push(Milestone { line: n + 1, ticked: !py::strip(tick).is_empty(), text, dated, near });
     }
     found
 }
@@ -126,16 +128,18 @@ mod tests {
                 Milestone {
                     line: 3,
                     ticked: false,
-                    dated: Some((date("2026-12-12"), "ship it".to_owned())),
+                    text: "ship it".to_owned(),
+                    dated: Some(date("2026-12-12")),
                     near: None
                 },
                 Milestone {
                     line: 4,
                     ticked: true,
-                    dated: Some((date("2026-12-01"), "kick off".to_owned())),
+                    text: "kick off".to_owned(),
+                    dated: Some(date("2026-12-01")),
                     near: None
                 },
-                Milestone { line: 5, ticked: false, dated: None, near: None },
+                Milestone { line: 5, ticked: false, text: "plan".to_owned(), dated: None, near: None },
             ]
         );
     }

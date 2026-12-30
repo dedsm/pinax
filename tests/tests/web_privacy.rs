@@ -3,6 +3,7 @@ use pinax_spec::hidden::{
     BETWEEN, DECIDED, GROUP, INES, NOOR, NOTES, NOW, ONE, PRIVATE, ROUTE, TODAY, TOPICS, WEEKLY, files, hides,
     holds_nothing_private, owes, store, store_of,
 };
+use pinax_spec::prepared::{SINCE, finished};
 use pinax_spec::reading::{SHAPES, at, headings, never_says, opened, reads_well, shuts_the_menu};
 use pinax_spec::waiting::{field, focus_where, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
@@ -303,9 +304,10 @@ fn asks_since(client: &mut Client, from: usize, words: &str) -> bool {
 }
 
 #[test]
-fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it_until_it_is_left() {
+fn ac190e_ac190f_ac190k_ac220i_a_meeting_is_shown_alone_in_the_window_that_asked_for_it_until_it_is_left() {
     let s = store();
     owes(&s, "Send the chart");
+    s.resolved(&json!([finished("11111111", "Drew the map", &["i-wait", "ines-carvalho"], "", "2026-12-06")]));
     let web = s.serve(&[]);
     let path = path_of_meeting(ONE, TODAY);
     let (client, other) = (&mut opened_wide(&s, &web), &mut s.client());
@@ -322,8 +324,8 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
         heard = client.traffic().len();
         from_the_eye(client, PRIVACY, ONLY_THIS);
         client.offers("button", PRIVACY_ON);
-        client.until(&format!("{}.length === 2", show_buttons()));
-        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED]);
+        client.until(&format!("{}.length === 3", show_buttons()));
+        client.has(headings(), [TOPICS, SINCE, BETWEEN, NOTES, DECIDED]);
         client.shows("1:1 with Ines Carvalho");
         client.shows("What someone said about a private page");
         client.has(AROUND, json!([]));
@@ -343,15 +345,19 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
             client.stands_still();
             client.has("document.querySelector('[role=dialog]') === null", true);
         }
-        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED]);
+        client.has(headings(), [TOPICS, SINCE, BETWEEN, NOTES, DECIDED]);
     });
     step_that_adds_none(client, "what is between them and the notes are asked for when they are shown", |client| {
         assert!(!asks_since(client, heard, "quiet words") && !asks_since(client, heard, "Send the chart"));
-        client.does(&format!("{}[1].click()", show_buttons()));
+        client.does(&format!("{}[2].click()", show_buttons()));
         client.shows("Ines is tired of quiet words. Someone is worse.");
-        assert!(!asks_since(client, heard, "Send the chart"));
-        client.does(&format!("{}[0].click()", show_buttons()));
+        assert!(!asks_since(client, heard, "Send the chart") && !asks_since(client, heard, "Drew the map"));
+        client.does(&format!("{}[1].click()", show_buttons()));
         client.shows("Send the chart");
+        assert!(!asks_since(client, heard, "Drew the map"), "nor is what was done, until it is asked for");
+        client.does(&format!("{}[0].click()", show_buttons()));
+        client.shows("Ines: Drew the map");
+        client.until(&format!("document.activeElement.textContent === {SINCE:?}"));
         client.has(script(&format!("{NOTES_BOX} === undefined")).called("they are text and no box"), true);
         client
             .has("[...document.querySelectorAll('main button')].some((at) => at.textContent.trim() === 'Sent')", false);
@@ -380,7 +386,7 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
         client.back();
         client.shows(NOTHING_HERE);
         from_the_eye(client, PRIVACY_ON, THIS_PAGE);
-        client.until(&format!("{}.length === 2", show_buttons()));
+        client.until(&format!("{}.length === 3", show_buttons()));
     });
     step_to_nothing(client, "a reload ends it too", |client| {
         client.reload();
@@ -761,10 +767,10 @@ fn ac190h_it_is_done_with_the_keyboard_alone_and_reads_well_in_both_shapes() {
         assert_eq!(broken(&audit), json!([]), "the menu of the eye, in {} at {}", shape.0, shape.1);
         client.has(script(OVERFLOWS).called(format!("the menu of the eye, in {} at {}", shape.0, shape.1)), 0);
         presses_until(client, "ArrowDown", ONLY_THIS);
-        client.until(&format!("{}.length === 2", show_buttons()));
+        client.until(&format!("{}.length === 3", show_buttons()));
         client.until(&is_eye(PRIVACY_ON));
         reads_well(client, "a meeting alone", shape);
-        for left in [1, 0] {
+        for left in [2, 1, 0] {
             let is_show = format!("{FOCUSED} === {SHOW:?}");
             tab_to(client, &is_show);
             client.press_on(&focus_where(&is_show), "Enter");

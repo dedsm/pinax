@@ -1,4 +1,5 @@
 mod closing;
+mod together;
 
 use pinax_commits::apart::{Differs, OnFile, Sides, Whole, commit_whole, right_then_again};
 use pinax_kernel::date::Date;
@@ -11,12 +12,11 @@ use pinax_meetings::meet::{Meet, World, plan, title};
 use pinax_meetings::state::{Meeting, Node, SeriesState, is_series, meeting_of};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_tasks::people::Tags;
 use pinax_tasks::task::TaskRead;
 use pinax_views::inbox::{in_the_way, is_linked_to};
 use pinax_views::page::{
-    ALL_MEETINGS, DECISION_ADDED, NOTES_SAVED, Owing, UNDONE, between_those_of, ends_the_notes, is_open, no_meeting,
-    no_topic, notes_changed, takes_a_topic, ticked, topic_added, unsaved_topic,
+    ALL_MEETINGS, DECISION_ADDED, NOTES_SAVED, UNDONE, ends_the_notes, is_open, no_meeting, no_topic, notes_changed,
+    takes_a_topic, ticked, topic_added, unsaved_topic,
 };
 use pinax_views::privacy::{CANNOT_CHANGE, Veil};
 use pinax_web::meetings::{Asks, NotesAsked, OfAMeeting};
@@ -25,13 +25,13 @@ use pinax_web::shared::saving::{Outcome, Undo, Undone};
 use pinax_web::shared::sheet::Titled;
 
 use self::closing::Closed;
+pub use self::together::together;
 use super::shared::eyes::{Shown, gives, gives_a_page, takes_a_page_back};
 use super::shared::sheet::crumbs;
 use super::shared::writing::{Halt, Write, and_what_is_left, of_what_is_saved, undone_or_not, written};
 use super::shared::{Served, is_linked, read_unless_unlocking, shut_store};
 use crate::cmd::Context;
 use crate::cmd::perf::config;
-use crate::cmd::state::Briefed;
 
 const THIS_PAGE: &str = "The meeting's page";
 
@@ -339,15 +339,6 @@ fn taken_out(cx: &Context<'_>, eyes: &Shown, made: &Made) -> Result<Option<Strin
         })
     };
     write.write(None, change, |own| gives(cx, eyes, &own))
-}
-
-pub fn between_them(cx: &Context<'_>, store: &Briefed, index: &RefIndex<'_>, series: &Node, tags: &Tags) -> Vec<Owing> {
-    let tasks = TaskRead::Ok(store.tasks.clone());
-    let (pages, config, today) = (&store.pages, &store.resolved, store.today);
-    let world = World { pages, index, files: cx.files, config, tasks: &tasks, today };
-    let state = SeriesState::of(series, pages, index);
-    let theirs = world.series_tasks(&state).into_iter().map(|task| task.uuid.as_str()).collect();
-    between_those_of(&state, &theirs, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some())
 }
 
 pub fn crumbs_of_a_meeting(above: &[&Node]) -> Vec<Titled> {

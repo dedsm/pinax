@@ -43,7 +43,7 @@ old one on each open task. When it prints "N2: … commit them in this order", r
 ## Meetings
 
 `pinax meet <person-or-id> [--date YYYY-MM-DD|today]` creates the meeting page (or refreshes the
-one that exists, never a `done` one); `--prep` is read only (last and next, open topics,
+one that exists, never a `done` one); `--prep` is read only (last and next, what moved since the last one, open topics,
 promises, the last decisions); `--list` shows the meetings. A page has `## Topics`,
 `## Promises`, `## Notes` and `## Decisions`.
 
@@ -59,6 +59,23 @@ promises, the last decisions); `--list` shows the meetings. A page has `## Topic
   a tick on the day, a decision, each a commit. From its day until it is held they can also rewrite all that is
   under `## Notes`, and close the meeting: that marks it held and makes the next one's page, or carries the open
   topics to it, in one commit. Read the page again before you edit it.
+
+## Prepare a meeting
+
+When the user asks for it, with or without a page for the next one; write nothing until they agree.
+
+1. Run `pinax meet <ref> --prep`. `Since you last met` has the news of the pages the meeting is about: those its
+   pages link to, or that link to it. Of a group, `Promises` has those of this meeting and its work, and counts the others.
+2. Open whole each page it names, and what `pinax find` gives for what the open topics speak of.
+3. Propose at most five topics, each with why now and the page it comes from, and say which open topic is
+   settled already.
+4. Add with `pinax meet <ref> --topic "<topic>"` those they agree to. With no next date and none planned it asks for
+   `--date`. Make no page for the next meeting unless they say when it is.
+
+- **A meeting the store does not know**: search with `pinax find` by its title and each person who comes, and say
+  that this is where it comes from.
+- **Nothing of a review, of evidence or of a 1:1 is said for a group's meeting**, whatever page you met it on.
+- A store with its own way to read a calendar or a chat (`PERSONAL.md`) starts from this and adds what it finds.
 
 ## Promises are tasks
 

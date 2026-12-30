@@ -1,14 +1,17 @@
 mod asked;
 mod meeting;
+mod prepared;
 mod talks;
 
 pub use asked::{
     ClosingAsked, DecisionAsked, MeetingAsked, MeetingChange, NotesAsked, OfAMeeting, TopicAsked, TopicTicked,
 };
 pub use meeting::{
-    ClosingShown, EarlierMeeting, MeetingLead, MeetingShown, MeetingUnplanned, NotesShown, Shows, TopicBox,
+    ClosingShown, EarlierMeeting, MeetingLead, MeetingShown, MeetingUndated, MeetingUnplanned, NotesShown, Shows,
+    TopicBox,
 };
 pub(crate) use meeting::{alone, between_stands, moved};
+pub use prepared::{DoneShown, MovedShown, OthersShown, SinceShown};
 pub use talks::{HeldRow, MeetingToCome, PromiseShown, RegularShown, Side, Talking, TalksShown};
 pub(crate) use talks::{talking, to_come};
 

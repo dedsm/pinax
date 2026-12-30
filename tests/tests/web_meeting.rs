@@ -7,6 +7,7 @@ use pinax_spec::meeting_open::{
     opens, owed, person, read_alone, saved_with, the_dialog, the_notes_hold, undone, weekly, with, write,
 };
 use pinax_spec::page_read::joined as said;
+use pinax_spec::prepared::{LEADS, SINCE, a_group_and_its_promises, met, of_the_meeting, promised, work};
 use pinax_spec::reading::{SHAPES, at, bar, blocks, headings, in_order, long_lines, reads_well, shows_a_block, under};
 use pinax_spec::waiting::{field, focus_where, leaves, named, page_text, script, text_of, texts};
 use pinax_spec::walking::step;
@@ -95,8 +96,11 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
         at(client, &web, &ahead, EARLIER);
         client.has(under(TITLE).called("nor is the date in the title too"), ["To come", "16 December", "Every week"]);
         client.has(script("document.title").called("the browser keeps a neutral name"), ONE);
-        client.has(headings().called("a part with nothing is not there"), [TOPICS, BETWEEN, DECIDED, "Odds", EARLIER]);
-        client.has(bar(), [TOPICS, BETWEEN, DECIDED, "Odds"]);
+        client.has(
+            headings().called("a part with nothing is not there"),
+            [TOPICS, SINCE, BETWEEN, DECIDED, "Odds", EARLIER],
+        );
+        client.has(bar(), [TOPICS, SINCE, BETWEEN, DECIDED, "Odds"]);
         client.has(first(1, under(TOPICS)).called("the open ones are counted"), ["2"]);
         in_order(client, &[TOPICS, "Dropped", "Ask Sam first.", DECIDED, NOTHING_YET, "Odds", "ends"]);
         client.has(under(DECIDED), [ADD_DECISION, NOTHING_YET]);
@@ -182,14 +186,14 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
     });
     step(client, "a next meeting with no page takes a topic, or says beside the box why not", |client| {
         at(client, &web, HARBOUR, "You meet on 13 December");
-        client.has(band("You meet", "Held"), "You meet on 13 December Add");
+        client.has(band("You meet", SINCE), "You meet on 13 December Add");
         adds(client, "~~x~~");
         beside_the_box(client, "a topic cannot start with the carry arrow or be struck through");
         assert!(!is_there(&s, &meets));
         adds(client, "The rota");
         done(client, "Topic added for 13 December");
         client.shows("Next meeting, in 4 days");
-        client.has(band("Next meeting", "Held"), "Next meeting, in 4 days 13 December Time off The rota");
+        client.has(band("Next meeting", SINCE), "Next meeting, in 4 days 13 December Time off The rota");
         assert!(is_there(&s, &meets) && is_saved(&s, &meets));
         let news = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed')?.innerText.trim()";
         client.until(&format!("({news}) === 'What changed'"));
@@ -233,7 +237,7 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         client.has(first(4, under(TITLE)), [CLOSE, "Today", "9 December", "Every week"]);
         let told = "Decided last time, 2 December Ostrand waits for The route, and so do we";
         client.has(band("Decided last time", TOPICS), told);
-        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED, EARLIER]);
+        client.has(headings(), [TOPICS, SINCE, BETWEEN, NOTES, DECIDED, EARLIER]);
         the_notes_hold(client, "Pat is *tired*.\n\n- One\n- Two");
         client.has(script(BOXES).called("one struck is no box"), json!([["The rota", false], ["The bell", true]]));
         client.follow("Ostrand waits for The route, and so do we");
@@ -655,6 +659,164 @@ fn ac148g_it_reads_in_light_wide_and_in_dark_narrow_before_during_and_after() {
             reads_well(client, "the decision's dialog", shape);
             client.press_on(&the_dialog(), "Escape");
             no_dialog(client);
+        });
+    }
+}
+
+const DONE_BETWEEN: &str = "Done between you";
+
+const NOTHING_NEW: &str = "Nothing new on the work of this meeting.";
+
+const MORE_WITH: &str = "Show 2 more with Pat and Sam";
+
+const THE_LEADS: &str = "resources/n-abc124.md";
+
+fn seven_pages_of_the_leads(s: &Sandbox) {
+    let page = |n: usize, next: &str| work(&format!("Work {n}"), "project", "active", next, "\nFor [[n-abc124]].\n");
+    a_group_and_its_promises(s);
+    for n in 1..=7 {
+        s.write(&format!("projects/w{n}.md"), &page(n, "wait"));
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for n in 1..=7 {
+        s.write(&format!("projects/w{n}.md"), &page(n, "go"));
+    }
+    s.write("projects/w7.md", &page(7, "go").replace("status: active", "status: blocked"));
+    s.commit_on("2026-12-05", "projects: what moved");
+}
+
+#[test]
+fn ac220g_ac220h_ac220k_what_moved_is_read_followed_and_unfolded_and_the_other_promises_are_shown_in_place() {
+    let s = met(NOW);
+    seven_pages_of_the_leads(&s);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the regular meeting has it first, those blocked before the others", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, THE_LEADS, SINCE);
+        client.has(first(2, headings()), [SINCE, BETWEEN]);
+        client.has(first(1, under(SINCE)).called("the day they last met"), ["2 December"]);
+        let six = [
+            "Work 7 Blocked Was active Next: go",
+            "Work 1 Active Next: go",
+            "Work 2 Active Next: go",
+            "Work 3 Active Next: go",
+            "Work 4 Active Next: go",
+            "Work 5 Active Next: go",
+        ];
+        client.has(said(SINCE), six);
+        client.has(said(DONE_BETWEEN), ["You: Drew the plan 8 December", "Sam: Signed for the port 7 December"]);
+        in_order(client, &["Work 5", "Show 1 more", DONE_BETWEEN, BETWEEN, "Held"]);
+    });
+    step(client, "the rest are shown when asked for", |client| {
+        client.click("Show 1 more");
+        client.has(said(SINCE).map(|rows| rows.len()), 7_usize);
+    });
+    step(client, "the promises of the meeting, and those of others in place when asked for", |client| {
+        client.has(first(1, under(BETWEEN)), ["From this meeting and its work"]);
+        client.has(
+            said("They owe you"),
+            ["Sam: Under a meeting of the leads 8 days Got it", "Sam: Named ahead 8 days Got it"],
+        );
+        client.choose("button", MORE_WITH);
+        client.waits_for(said("They owe you"), "with the other in its place", |rows| {
+            rows.len() == 3 && rows[2].starts_with("Sam: Between Sam and me")
+        });
+        client.waits_for(said("You owe them"), "with the other in its place", |rows| {
+            rows.len() == 6 && rows[5].starts_with("Pat: The spare anchor")
+        });
+        client.gone(MORE_WITH);
+    });
+    step(client, "a page of it changed by another is marked where it stands", |client| {
+        s.says_next("projects/w2.md", "go", "ask the port");
+        client.shows("Next: ask the port");
+        client.waits_for(blocks("Changed"), "the page that changed", |blocks| {
+            blocks.len() == 1 && blocks[0].starts_with("Work 2")
+        });
+    });
+    step(client, "its title opens the page", |client| {
+        client.follow("Work 7");
+        is_at(client, "projects/w7.md");
+    });
+}
+
+#[test]
+fn ac220g_ac220k_a_meeting_to_come_has_it_after_its_topics_and_one_with_nothing_new_says_so() {
+    let s = met(NOW);
+    let ahead = path_of_meeting(ONE, AHEAD);
+    s.write(&ahead, &of_series(ONE, AHEAD, "planned", &with(&["The rota"], &[])));
+    s.tasks(&json!([promised("aaaaaaaa", "Send the plan", &["they-wait", "pat-doe"], "")]));
+    s.write(THE_LEADS, &series_page("The leads", &["pat-doe", "sam-roe"], "").replace("cadence: 1w\n", ""));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "with nothing new", |client| {
+        opens(client, &web, SHAPES[1]);
+        at(client, &web, &ahead, SINCE);
+        client.has(first(4, headings()), [TOPICS, SINCE, BETWEEN, DECIDED]);
+        client.has(under(SINCE), ["2 December", NOTHING_NEW]);
+        client.has(bar(), [TOPICS, SINCE, BETWEEN, DECIDED]);
+    });
+    step(client, "a page made for it comes by itself, and is marked", |client| {
+        s.write("projects/new.md", &of_the_meeting("A new one", "begin"));
+        client.shows("Next: begin");
+        client.gone(NOTHING_NEW);
+        shows_a_block(client, "Just added");
+    });
+    step(client, "with the keyboard its title is reached and opens the page", |client| {
+        let is_the_page = format!("{FOCUSED} === 'A new one'");
+        tab_to(client, &is_the_page);
+        client.press_on(&focus_where(&is_the_page), "Enter");
+        is_at(client, "projects/new.md");
+    });
+    step(client, "a regular meeting with no next date says when it was last held", |client| {
+        at(client, &web, THE_LEADS, "No next date");
+        client.has(band("Last met", SINCE), "Last met 2 December, 7 days ago No next date");
+    });
+}
+
+#[test]
+fn ac220k_both_screens_read_well_in_light_wide_and_in_dark_narrow_and_are_gone_through_with_the_keyboard() {
+    let s = met(NOW);
+    seven_pages_of_the_leads(&s);
+    let long = ["Unbroken".repeat(20), format!("1{}", "0".repeat(300))];
+    let body = format!("\nFor [[n-abc124]].\n\n## Decisions\n\n### {} — 2026-12-05\n", long[0]);
+    s.write("projects/long.md", &work(&long[0], "project", "blocked", &long[1], &body));
+    s.write(THE_LEADS, &series_page("The leads", &["pat-doe", "sam-roe"], "").replace("cadence: 1w\n", ""));
+    let ahead = path_of_meeting(LEADS, AHEAD);
+    let client = &mut s.client();
+    for shape in SHAPES {
+        let web = s.serve(&[]);
+        step(client, "the meeting to come", |client| {
+            opens(client, &web, shape);
+            at(client, &web, &ahead, SINCE);
+            client.shows(MORE_WITH);
+            reads_well(client, "the meeting to come", shape);
+        });
+        step(client, "unfolded with the keyboard", |client| {
+            for button in ["Show 2 more", MORE_WITH] {
+                let is_it = format!("{FOCUSED} === {button:?}");
+                tab_to(client, &is_it);
+                client.press_on(&focus_where(&is_it), "Enter");
+                let is_left = format!(
+                    "[...document.querySelectorAll('main button')].some((at) => at.textContent === {button:?})"
+                );
+                client.has(&is_left, false);
+            }
+            client.shows("Between Sam and me");
+            client.does("scrollTo(0, 0)");
+            reads_well(client, "the meeting to come, unfolded", shape);
+        });
+        step(client, "the regular meeting, its next one planned", |client| {
+            at(client, &web, THE_LEADS, SINCE);
+            reads_well(client, "the regular meeting", shape);
+        });
+        step(client, "the regular meeting with no next date", |client| {
+            std::fs::rename(s.store().join(&ahead), s.root().join("aside.md")).expect("the meeting put aside");
+            client.shows("No next date");
+            reads_well(client, "the regular meeting with no next date", shape);
+            std::fs::rename(s.root().join("aside.md"), s.store().join(&ahead)).expect("the meeting put back");
         });
     }
 }

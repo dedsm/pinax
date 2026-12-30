@@ -30,10 +30,19 @@ pub struct Moves {
 
 // D-067
 pub fn moved_since(history: &dyn Landings, gone: &[Gone], present: Present<'_>) -> Result<Moves, HistoryError> {
+    let is_followed = left_the_head(gone, &present).next().is_some();
+    let commits = if is_followed { history.landed(&page_buckets())? } else { Vec::new() };
+    Ok(moved_in(&commits, &mut *history.one_by_one(), gone, present))
+}
+
+fn left_the_head<'g>(gone: &'g [Gone], present: &Present<'_>) -> impl Iterator<Item = &'g RelPath> {
+    gone.iter().filter(|one| one.is_committed && !(present.is_at_head)(&one.path)).map(|one| &one.path)
+}
+
+pub(crate) fn moved_in(commits: &[Landed], texts: &mut dyn OneByOne, gone: &[Gone], present: Present<'_>) -> Moves {
+    let followed: BTreeMap<RelPath, Option<RelPath>> =
+        left_the_head(gone, &present).map(|page| (page.clone(), stands_at(page, commits, texts))).collect();
     let Present { mut new, is_there, is_at_head } = present;
-    let left = gone.iter().filter(|one| one.is_committed && !is_at_head(&one.path));
-    let left: Vec<RelPath> = left.map(|one| one.path.clone()).collect();
-    let followed = if left.is_empty() { BTreeMap::new() } else { followed(history, &left)? };
     let mut moves = Moves::default();
     for Gone { path, digest, .. } in gone {
         let like_it = || new.iter().find(|(_, of)| *of == digest).map(|(to, _)| to.clone());
@@ -52,13 +61,7 @@ pub fn moved_since(history: &dyn Landings, gone: &[Gone], present: Present<'_>) 
             None => moves.left.push(path.clone()),
         }
     }
-    Ok(moves)
-}
-
-fn followed(history: &dyn Landings, gone: &[RelPath]) -> Result<BTreeMap<RelPath, Option<RelPath>>, HistoryError> {
-    let commits = history.landed(&page_buckets())?;
-    let mut texts = history.one_by_one();
-    Ok(gone.iter().map(|page| (page.clone(), stands_at(page, &commits, &mut *texts))).collect())
+    moves
 }
 
 fn stands_at(page: &RelPath, newest_first: &[Landed], texts: &mut dyn OneByOne) -> Option<RelPath> {
@@ -204,8 +207,8 @@ mod tests {
             ("moved and rewritten at once", vec![vec![(A, Deleted, 'a'), (B, Added, 'b')]], None),
         ];
         for (name, history, want) in cases {
-            let found = followed(&Told(history), &[path(A)]).expect("a history");
-            assert_eq!(found, BTreeMap::from([(path(A), want.map(path))]), "{name}");
+            let commits = Told(history).landed(&[]).expect("a history");
+            assert_eq!(stands_at(&path(A), &commits, &mut Texts), want.map(path), "{name}");
         }
     }
 

@@ -670,8 +670,8 @@ impl<'a> Teller<'a, '_> {
                 due.push((date, entry(path.to_owned(), kind, called, Some(path), line)));
             }
             for (date, text) in dated_milestones(listed) {
-                let id = milestone_id(&listed.path, *date, text);
-                due.push((*date, entry(id, DayKind::Milestone, text, Some(path), "Milestone")));
+                let id = milestone_id(&listed.path, date, text);
+                due.push((date, entry(id, DayKind::Milestone, text, Some(path), "Milestone")));
             }
         }
         for task in self.around.tasks {

@@ -8,7 +8,7 @@ import { BesideASession } from '../../shared/sheet/sheet'
 import { isMarkedItself } from '../../shared/text/cut'
 import { isMarked, textOf } from '../../shared/text/pieces'
 import { Button, IconButton, InfoIcon, PageLayout, Stack, Text, XIcon } from '../../ui'
-import { ALSO, BETWEEN, areMet, notesSeen, onNotes } from '../meetings'
+import { ALSO, BETWEEN, SINCE, areMet, notesSeen, onNotes } from '../meetings'
 import { OTHERS } from '../reviews'
 import { useWhyOff } from '../sessions'
 import { ABOVE, LINKED, LOG, hasPane } from './page'
@@ -38,8 +38,9 @@ function ofText(body: Piece[]): Part[] {
   })
 }
 
-const ofTalking = ({ between, talks, groups }: Talking): Part[] => [
-  [BETWEEN, between.some(({ promises }) => has(promises))],
+const ofTalking = ({ since, between, others, talks, groups }: Talking): Part[] => [
+  [SINCE, has(since?.pages) || has(since?.done)],
+  [BETWEEN, [...between, ...(others?.between ?? [])].some(({ promises }) => has(promises))],
   [talks?.name ?? '', talks !== null && (has(talks.rows) || has(talks.regular) || talks.often?.mark != null)],
   [ALSO, has(groups)],
 ]

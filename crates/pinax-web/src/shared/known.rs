@@ -1,13 +1,11 @@
 use pinax_kernel::relpath::RelPath;
-use pinax_links::headings::SECTION;
+use pinax_links::headings::{PART, SECTION};
 use pinax_views::page::{self, BECAUSE, DECISIONS, Dates, Day, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::shared::body::{Caption, Part, Piece, spaced};
 use crate::shared::marks::{said, within};
 use crate::shared::reading::Reading;
-
-const DECISION: u8 = 3;
 
 pub(crate) fn words(pieces: &[Piece]) -> String {
     let mut text = String::new();
@@ -158,7 +156,7 @@ fn next(pieces: &mut [Piece], reached: &Reached, dates: Dates) {
 fn decided(pieces: Vec<Piece>, dates: Dates) -> Vec<Piece> {
     let mut blocks: Vec<Vec<Piece>> = vec![Vec::new()];
     for piece in pieces {
-        if matches!(piece, Piece::Heading { level: DECISION, .. }) {
+        if matches!(piece, Piece::Heading { level: PART, .. }) {
             blocks.push(Vec::new());
         }
         if let Some(block) = blocks.last_mut() {
@@ -180,7 +178,7 @@ fn decided(pieces: Vec<Piece>, dates: Dates) -> Vec<Piece> {
 }
 
 fn decision(block: &[Piece], dates: Dates) -> Option<Piece> {
-    let (Piece::Heading { level: DECISION, holds, .. }, reason) = block.split_first()? else { return None };
+    let (Piece::Heading { level: PART, holds, .. }, reason) = block.split_first()? else { return None };
     let (at, end) = dates.closing(&words(holds))?;
     Some(titled(within(holds, &mut 0, &(0..end)), Some(at), reason))
 }
@@ -190,7 +188,7 @@ fn titled(mut title: Vec<Piece>, at: Option<Day>, reason: &[Piece]) -> Piece {
     if struck {
         title = title.iter().flat_map(Piece::inner).cloned().collect();
     }
-    let title = Piece::Heading { level: DECISION, part: None, caption: None, holds: title };
+    let title = Piece::Heading { level: PART, part: None, caption: None, holds: title };
     Piece::Decision { struck, at, holds: [&[title], reason].concat() }
 }
 

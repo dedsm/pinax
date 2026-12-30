@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
 use pinax_views::change::Settles;
-use pinax_views::page::{Coming, Day, FactOf, Met, Owing, Past, Regular, Unplanned};
+use pinax_views::page::{Coming, Day, FactOf, Met, Owing, Past, Promise, Regular, Together, Unplanned};
 use pinax_views::work::AtRight;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::meeting::{MeetingUnplanned, TopicBox};
+use super::prepared::{OthersShown, SinceShown, others, since};
 use crate::shared::body::{Piece, text};
 use crate::shared::known::{decisions, inline};
 use crate::shared::marks::{Block, Mark, compared, one};
@@ -30,11 +31,15 @@ pub struct MeetingToCome {
     pub mark: Option<Mark>,
 }
 
-/// What stands on the page of a person or of a regular meeting, `at` a place among its sections.
+/// What stands on the page of a person or of a regular meeting, `at` a place among its sections: what moved `since`
+/// they last met, what is open `between` them, with a `caption` when it is not all of it and the `others` then.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Talking {
     pub at: usize,
+    pub since: Option<SinceShown>,
     pub between: Vec<Side>,
+    pub caption: Option<String>,
+    pub others: Option<OthersShown>,
     pub talks: Option<TalksShown>,
     pub groups: Vec<RegularShown>,
 }
@@ -46,10 +51,11 @@ pub struct Side {
     pub promises: Vec<PromiseShown>,
 }
 
-/// An open task one owes the other, and how long it has been.
+/// An open task one owes the other, who of several it is with, and how long it has been.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct PromiseShown {
     pub id: String,
+    pub who: Option<String>,
     pub said: String,
     pub path: Option<String>,
     pub since: Option<AtRight>,
@@ -97,6 +103,24 @@ impl Reading<'_> {
         MeetingUnplanned { label: of.label, of: page, adds: of.adds.into() }
     }
 
+    pub(super) fn sides(&self, between: Vec<Owing>) -> Vec<Side> {
+        let promise = |promise: Promise| PromiseShown {
+            id: promise.id,
+            who: promise.who,
+            said: promise.said,
+            path: promise.path,
+            since: promise.since,
+            settles: promise.settles,
+            mark: None,
+        };
+        let is_told = |promise: &Promise| !self.names_unsaid(&self.linked(&promise.said));
+        let side = |side: Owing| Side {
+            name: side.name,
+            promises: side.promises.into_iter().filter(is_told).map(promise).collect(),
+        };
+        between.into_iter().map(side).collect()
+    }
+
     pub(crate) fn topics(&self, words: &[String]) -> Vec<Vec<Piece>> {
         words.iter().map(|words| inline(words, self)).filter(|words| !self.names_unsaid(words)).collect()
     }
@@ -128,7 +152,7 @@ impl Reading<'_> {
         }
     }
 
-    pub(crate) fn talking(&self, met: Met, between: Vec<Owing>, at: usize) -> Option<Talking> {
+    pub(crate) fn talking(&self, met: Met, together: Together, at: usize) -> Option<Talking> {
         let regular = |of: Vec<Regular>| {
             let shown =
                 |of: Regular| RegularShown { page: Titled::new(&of.path, &of.title), held: of.held, mark: None };
@@ -141,39 +165,37 @@ impl Reading<'_> {
             held: talks.held,
             regular: regular(talks.regular),
         });
-        let sides: Vec<Side> = between
-            .into_iter()
-            .map(|side| Side {
-                name: side.name,
-                promises: side
-                    .promises
-                    .into_iter()
-                    .filter(|promise| !self.names_unsaid(&self.linked(&promise.said)))
-                    .map(|promise| PromiseShown {
-                        id: promise.id,
-                        said: promise.said,
-                        path: promise.path,
-                        since: promise.since,
-                        settles: promise.settles,
-                        mark: None,
-                    })
-                    .collect(),
-            })
-            .collect();
-        let is_owed = sides.iter().any(|side| !side.promises.is_empty());
-        let between = if is_owed { sides } else { Vec::new() };
-        let talking = Talking { at, between, talks, groups: regular(met.groups) };
+        let others = together.others.map(|others| self.others(others));
+        let sides = self.sides(together.between);
+        let is_owed = others.is_some() || sides.iter().any(|side| !side.promises.is_empty());
+        let talking = Talking {
+            at,
+            since: together.since.map(|since| self.since(since)),
+            between: if is_owed { sides } else { Vec::new() },
+            caption: together.caption.filter(|_| is_owed).map(str::to_owned),
+            others,
+            talks,
+            groups: regular(met.groups),
+        };
         (!talking.is_empty()).then_some(talking)
     }
 }
 
 impl Talking {
-    fn is_empty(&self) -> bool {
-        self.between.is_empty() && self.talks.is_none() && self.groups.is_empty()
+    pub(crate) fn is_empty(&self) -> bool {
+        self.since.is_none() && self.between.is_empty() && self.talks.is_none() && self.groups.is_empty()
     }
 
     pub(crate) fn nothing() -> Talking {
-        Talking { at: 0, between: Vec::new(), talks: None, groups: Vec::new() }
+        Talking {
+            at: 0,
+            since: None,
+            between: Vec::new(),
+            caption: None,
+            others: None,
+            talks: None,
+            groups: Vec::new(),
+        }
     }
 }
 
@@ -185,7 +207,10 @@ pub(crate) fn talking(was: Option<&Talking>, now: Option<&Talking>, at: usize) -
     let (was, now) = (was.unwrap_or(&nothing), now.unwrap_or(&nothing));
     Some(Talking {
         at,
+        since: since(was.since.as_ref(), now.since.as_ref()),
         between: sides(&was.between, &now.between),
+        caption: now.caption.clone(),
+        others: others(was.others.as_ref(), now.others.as_ref()),
         talks: talks(was.talks.as_ref(), now.talks.as_ref()),
         groups: compared(&was.groups, &now.groups),
     })
@@ -195,7 +220,7 @@ fn owed(sides: &[Side], name: &str) -> Vec<PromiseShown> {
     sides.iter().find(|side| side.name == name).map(|side| side.promises.clone()).unwrap_or_default()
 }
 
-fn sides(was: &[Side], now: &[Side]) -> Vec<Side> {
+pub(super) fn sides(was: &[Side], now: &[Side]) -> Vec<Side> {
     let left = was.iter().filter(|side| now.iter().all(|kept| kept.name != side.name));
     let marked = |side: &Side| {
         let (mut old, new) = (owed(was, &side.name), owed(now, &side.name));
@@ -435,6 +460,7 @@ mod tests {
             let since = Some(AtRight { said: days.to_owned(), presses: pinax_views::work::Presses::Nothing });
             let promise = |id: &&str| PromiseShown {
                 id: (*id).to_owned(),
+                who: None,
                 said: (*id).to_owned(),
                 path: None,
                 since: since.clone(),

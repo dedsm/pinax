@@ -192,3 +192,16 @@ fn ac212a_the_skill_holds_no_second_way_to_put_pages_in_order_and_its_lint_leads
     let lint = text.split("- **Lint").nth(1).and_then(|rest| rest.split("- **People**").next()).expect("the lint");
     assert!(lint.contains("propose one (Consolidate, below)"), "{lint}");
 }
+
+#[test]
+fn ac220l_the_skill_sends_who_asks_to_prepare_a_meeting_to_the_rules_on_meetings() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(description().contains("prepare a meeting"), "it is taken up when that is asked: {}", description());
+    let (_, after) = text.split_once("Asked to prepare a meeting").expect("what it does then");
+    let told: String = after.chars().take(300).collect();
+    assert!(
+        told.contains("`.agents/rules/meetings-and-reviews.md`") && told.contains("\"Prepare a meeting\""),
+        "{told}"
+    );
+}

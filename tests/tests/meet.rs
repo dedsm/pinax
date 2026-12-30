@@ -1,4 +1,9 @@
-use pinax_spec::{Run, Sandbox, fm, meeting_with, task};
+use pinax_spec::meeting_open::{ONE, of_series, with};
+use pinax_spec::prepared::{
+    BLANK, CREW, LEADS, MET, a_group_and_its_promises, finished, met, of_the_meeting, promised, work,
+};
+use pinax_spec::workload::page;
+use pinax_spec::{Run, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task};
 use serde_json::json;
 
 const DAY: &str = "2026-12-09";
@@ -369,7 +374,8 @@ fn prep_is_read_only_and_lists_state_topics_promises_and_decisions() {
     assert_eq!(
         run.stdout,
         format!(
-            "1:1 with Pat — prep (2026-12-09)\nlast 2026-12-05 · next 2026-12-12\n\nOpen topics (1)\n  - ↩ \
+            "1:1 with Pat — prep (2026-12-09)\nlast 2026-12-05 · next 2026-12-12\n\nSince you last met \
+             (2026-12-05)\n  nothing new\n\nOpen topics (1)\n  - ↩ \
              2026-12-02#6096e0 — open one\n\nPromises\n  I owe:\n  - port guarantees (since 2026-12-04) — \
              task:u1\n  They owe:\n  - none\n\nLast decisions (2026-12-05)\n  - use the new API\n\nno ## Topics \
              section on {latest}\n"
@@ -558,4 +564,506 @@ fn ac182b_a_series_lists_no_task_by_what_its_dstask_tag_says() {
     ]));
     let prep = meet(&s, &["n-0000a3", "--prep"]).ok().stdout;
     assert!(prep.contains("for pat only") && !prep.contains("for the group"), "{prep}");
+}
+
+const PREPARED_AT: &str = "2026-12-09T09:00:00Z";
+
+fn told_since(text: &str) -> &str {
+    let from = text.find("Since you last met").unwrap_or_else(|| panic!("no such part: {text}"));
+    text[from..].split("\n\n").next().unwrap_or_default()
+}
+
+#[track_caller]
+fn since(s: &Sandbox, of: &str) -> String {
+    told_since(&meet(s, &[of, "--prep"]).ok().stdout).to_owned()
+}
+
+fn under<'t>(text: &'t str, heading: &str) -> &'t str {
+    text.split("\n\n").find(|part| part.starts_with(heading)).unwrap_or_else(|| panic!("no {heading:?}: {text}"))
+}
+
+#[test]
+fn ac220a_the_work_of_a_meeting_is_what_links_to_it_or_from_it_and_stands_blocked_first_and_finished_last() {
+    let s = met(PREPARED_AT);
+    let planned = path_of_meeting(ONE, "2026-12-16");
+    let earlier = path_of_meeting(ONE, "2026-11-25");
+    let links = |body: &str, to: &str| body.replace("## Notes\n", &format!("## Notes\n\nOf [[{to}]].\n"));
+    s.write("resources/n-abc123.md", &(series_page("1:1 with Pat", &["pat-doe"], "") + "\nAbout [[port]].\n"));
+    s.write(&path_of_meeting(ONE, MET), &of_series(ONE, MET, "done", &links(BLANK, "yard")));
+    s.write(&planned, &of_series(ONE, "2026-12-16", "planned", &links(BLANK, "quay")));
+    s.write(&earlier, &of_series(ONE, "2026-11-25", "done", &links(BLANK, "mast")));
+    let to = |to: &str| format!("\nFor [[{to}]].\n");
+    let of = |title: &str, kind: &str, body: &str| work(title, kind, "active", "wait", body);
+    for (path, text) in [
+        ("projects/port.md", of("the port", "project", "")),
+        ("goals/yard.md", of("a yard", "goal", "")),
+        ("projects/quay.md", of("Quay", "initiative", "")),
+        ("areas/sea.md", of("The sea", "area", &to("n-abc123"))),
+        ("projects/crew.md", of("A crew", "project", &to("2026-11-25-n-abc123"))),
+        ("projects/bell.md", of("A bell", "project", &to("2026-12-16-n-abc123"))),
+        (
+            "projects/hull.md",
+            page("The hull", "project", "active", "2026-11-01", &[("next", "wait"), ("parent", "[[n-abc123]]")]),
+        ),
+        ("projects/keel.md", of("Keel", "project", &to("n-abc123"))),
+        ("projects/dull.md", of("Dull", "project", &to("n-abc123"))),
+        ("projects/mast.md", of("The mast, of an older meeting alone", "project", "")),
+        ("projects/rope.md", of("Of the person alone", "project", &to("pat-doe"))),
+        ("projects/leads.md", of("Of the leads", "project", &to("n-abc124"))),
+        ("resources/tide.md", of("A page of another kind", "resource", &to("n-abc123"))),
+    ] {
+        s.write(path, &text);
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for path in [
+        "projects/port.md",
+        "goals/yard.md",
+        "projects/quay.md",
+        "areas/sea.md",
+        "projects/crew.md",
+        "projects/bell.md",
+        "projects/hull.md",
+        "projects/keel.md",
+        "projects/mast.md",
+        "projects/rope.md",
+        "projects/leads.md",
+        "resources/tide.md",
+    ] {
+        s.says_next(path, "wait", "go");
+    }
+    let stands =
+        |path: &str, status: &str| s.write(path, &s.read(path).replace("status: active", &format!("status: {status}")));
+    stands("projects/port.md", "blocked");
+    stands("projects/bell.md", "blocked");
+    stands("projects/hull.md", "done");
+    stands("projects/crew.md", "archived");
+    s.commit_on("2026-12-05", "store: what moved");
+    assert_eq!(
+        since(&s, "pat-doe"),
+        "Since you last met (2026-12-02)\n\
+         \x20 [[bell]] A bell · blocked\n    now blocked\n    next: go\n\
+         \x20 [[port]] the port · blocked\n    now blocked\n    next: go\n\
+         \x20 [[yard]] a yard · active\n    next: go\n\
+         \x20 [[keel]] Keel · active\n    next: go\n\
+         \x20 [[quay]] Quay · active\n    next: go\n\
+         \x20 [[sea]] The sea · active\n    next: go\n\
+         \x20 [[crew]] A crew · archived\n    now archived\n    next: go\n\
+         \x20 [[hull]] The hull · done\n    now done\n    next: go"
+    );
+}
+
+#[test]
+fn ac220a_a_meeting_with_nothing_new_says_so_and_one_never_held_has_no_such_part() {
+    let s = met(PREPARED_AT);
+    s.write("projects/port.md", &of_the_meeting("The port", "wait"));
+    s.commit_on("2026-11-26", "store: the work");
+    let text = meet(&s, &["pat-doe", "--prep"]).ok().stdout;
+    assert!(
+        text.contains(
+            "last 2026-12-02 · next 2026-12-09\n\nSince you last met (2026-12-02)\n  nothing new\n\nOpen topics (0)\n"
+        ),
+        "{text}"
+    );
+    for status in ["planned", "archived"] {
+        s.write(&path_of_meeting(ONE, MET), &of_series(ONE, MET, status, BLANK));
+        let text = meet(&s, &["pat-doe", "--prep"]).ok().stdout;
+        assert!(!text.contains("Since you last met") && !text.contains("nothing new"), "{status}: {text}");
+    }
+    s.write(&path_of_meeting(ONE, MET), &of_series(ONE, MET, "done", BLANK));
+    s.write("resources/n-abc123.md", &series_page("1:1 with Pat", &["pat-doe"], "").replace("cadence: 1w\n", ""));
+    let text = meet(&s, &["pat-doe", "--prep"]).ok().stdout;
+    assert!(
+        text.contains("last 2026-12-02 · next —\n\nSince you last met (2026-12-02)\n"),
+        "with no next date: {text}"
+    );
+}
+
+const PUT_IN_ORDER: &str = "
+For [[n-abc123]].
+
+## Milestones
+
+- [x] 2026-11-20 — A crew
+- [ ] 2026-12-20 — The first week
+- [ ] A bell
+
+## State
+
+It floats. Slowly.
+
+## Decisions
+
+### By sea — 2026-11-20
+";
+
+#[test]
+fn ac220b_the_news_of_a_page_is_where_it_stands_what_was_reached_what_was_decided_and_the_next_step() {
+    let s = met(PREPARED_AT);
+    let of = |title: &str, next: &str, body: &str| work(title, "project", "active", next, body);
+    for (path, title) in [
+        ("projects/a.md", "A feed"),
+        ("projects/b.md", "B put in order"),
+        ("projects/c.md", "C without a step"),
+        ("projects/d.md", "D not committed"),
+    ] {
+        s.write(path, &of(title, "wait", PUT_IN_ORDER));
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    let all = PUT_IN_ORDER
+        .replace("- [ ] 2026-12-20 — The first week", "- [x] 2026-12-20 — The first week")
+        .replace("- [ ] A bell", "- [x] A **bell**")
+        + "\nIt is cheaper.\n\n### Bo steers past [[port]] — 2026-12-05\n\n### ~~By air~~ — 2026-12-06\n\n### ~By foot~ — 2026-12-06\n\n\
+           ### ~~By rail — 2026-12-07~~\n\n### The same day — 2026-12-02\n\n### No day\n";
+    s.write("projects/a.md", &of("A feed", "ask the port", &all).replace("status: active", "status: blocked"));
+    let ordered = "\n## State\n\nIt floats.\nSlowly.\n\n## Decisions\n\n### By sea — 2026-11-20\n\n## Milestones\n\n\
+                   - [ ] A bell\n- [ ] 2026-12-24 — The first week\n- [x] 2026-11-20 — A crew aboard\n\nOf [[n-abc123]].\n";
+    s.write(
+        "projects/b.md",
+        &of("B put in order", "wait", ordered).replace(
+            "updated: 2026-11-01",
+            "updated: 2026-12-05\nsummary: It floats\ndue: 2026-12-30\nattention: focus",
+        ),
+    );
+    s.write("projects/c.md", &of("C without a step", "wait", PUT_IN_ORDER).replace("next: wait\n", ""));
+    s.commit_on("2026-12-05", "store: what moved");
+    s.says_next("projects/d.md", "wait", "go");
+    assert_eq!(
+        since(&s, "pat-doe"),
+        "Since you last met (2026-12-02)\n\
+         \x20 [[a]] A feed · blocked\n\
+         \x20   now blocked\n\
+         \x20   reached: The first week\n\
+         \x20   reached: A **bell**\n\
+         \x20   decided 2026-12-05: Bo steers past [[port]]\n\
+         \x20   next: ask the port\n\
+         \x20 [[d]] D not committed · active\n\
+         \x20   next: go"
+    );
+}
+
+#[test]
+fn ac220b_the_page_of_that_day_is_the_last_one_committed_by_its_midnight_and_one_moved_since_is_the_same() {
+    let s = met(PREPARED_AT);
+    for (path, title) in [
+        ("projects/a.md", "A of that evening"),
+        ("projects/b.md", "B after midnight"),
+        ("projects/c.md", "C moved"),
+        ("projects/d.md", "D moved, then changed"),
+        ("projects/e.md", "E moved, not committed"),
+        ("projects/f.md", "F changed twice"),
+        ("projects/g.md", "G moved twice and dated"),
+    ] {
+        s.write(path, &of_the_meeting(title, "wait"));
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    s.says_next("projects/a.md", "wait", "go");
+    s.commit_at("2026-12-02T23:59:00+00:00", "projects: 1 file");
+    s.says_next("projects/b.md", "wait", "go");
+    s.commit_at("2026-12-03T00:01:00+00:00", "projects: 1 file");
+    std::fs::create_dir_all(s.store().join("archive")).expect("the archive");
+    for (from, to) in [("c", "archive/c-moved.md"), ("d", "projects/d-moved.md"), ("g", "projects/g-moved.md")] {
+        s.git(&["mv", &format!("projects/{from}.md"), to]).ok();
+    }
+    s.commit_on("2026-12-04", "store: 3 files");
+    s.says_next("projects/d-moved.md", "wait", "go");
+    s.says_next("projects/f.md", "wait", "soon");
+    s.commit_on("2026-12-05", "projects: 2 files");
+    s.says_next("projects/f.md", "soon", "wait");
+    s.write("projects/h.md", &(of_the_meeting("H made since", "begin") + "\n## Milestones\n\n- [x] Begun\n\n## Decisions\n\n### By sea — 2026-12-06\n\n### By land — 2026-11-20\n"));
+    s.git(&["mv", "projects/g-moved.md", "archive/g.md"]).ok();
+    s.write("archive/g.md", &s.read("archive/g.md").replace("updated: 2026-11-01", "updated: 2026-12-06"));
+    s.commit_on("2026-12-06", "projects: 3 files");
+    s.pinax(&["mv", "projects/e.md", "projects/e-moved"]).ok();
+    s.write("projects/i.md", &of_the_meeting("I made today", "").replace("next: \n", ""));
+    assert_eq!(
+        since(&s, "pat-doe"),
+        "Since you last met (2026-12-02)\n\
+         \x20 [[b]] B after midnight · active\n    next: go\n\
+         \x20 [[d-moved]] D moved, then changed · active\n    next: go\n\
+         \x20 [[h]] H made since · active\n    new\n    decided 2026-12-06: By sea\n    next: begin\n\
+         \x20 [[i]] I made today · active\n    new"
+    );
+}
+
+#[test]
+fn ac220b_the_day_ends_at_midnight_where_the_person_is() {
+    let s = met(PREPARED_AT).in_zone("<-05>5");
+    for (path, title) in [("projects/a.md", "A of that evening"), ("projects/b.md", "B after midnight")] {
+        s.write(path, &of_the_meeting(title, "wait"));
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    s.says_next("projects/a.md", "wait", "go");
+    s.commit_at("2026-12-03T04:59:00+00:00", "projects: 1 file");
+    s.says_next("projects/b.md", "wait", "go");
+    s.commit_at("2026-12-03T05:01:00+00:00", "projects: 1 file");
+    assert_eq!(
+        since(&s, "pat-doe"),
+        "Since you last met (2026-12-02)\n  [[b]] B after midnight · active\n    next: go"
+    );
+}
+
+#[test]
+fn ac220b_when_the_history_does_not_reach_that_day_only_decisions_are_told() {
+    let decided = "\n## Milestones\n\n- [x] Begun\n\n## Decisions\n\n### By sea — 2026-12-06\n";
+    let told = "Since you last met (2026-12-02)\n  [[a]] A · active\n    decided 2026-12-06: By sea";
+    let begins_late = |s: &Sandbox| {
+        s.git(&["update-ref", "-d", "HEAD"]).ok();
+        s.commit_on("2026-12-03", "store: the pages");
+    };
+    let nothing: fn(&Sandbox) = |_| {};
+    for (what, on) in [("a history that begins later", begins_late as fn(&Sandbox)), ("no commit at all", nothing)] {
+        let s = Sandbox::new().at(PREPARED_AT);
+        if what == "no commit at all" {
+            s.clean_store();
+        } else {
+            s.crypt_store();
+            s.clean_store();
+        }
+        s.series(ONE, "1:1 with Pat", &["pat-doe"]);
+        s.write(&path_of_meeting(ONE, MET), &of_series(ONE, MET, "done", BLANK));
+        s.write("projects/a.md", &(of_the_meeting("A", "go") + decided));
+        s.write("projects/b.md", &of_the_meeting("B", "go"));
+        on(&s);
+        assert_eq!(since(&s, "pat-doe"), told, "{what}");
+        s.write("projects/b.md", &of_the_meeting("B", "stop"));
+        assert_eq!(since(&s, "pat-doe"), told, "{what}, a page changed");
+    }
+}
+
+#[test]
+fn ac220c_what_was_done_between_them_since_is_told_the_latest_first() {
+    let s = met(PREPARED_AT);
+    let (mine, theirs) = (["they-wait", "pat-doe"], ["i-wait", "pat-doe"]);
+    s.tasks(&json!([promised("aaaaaaaa", "Still open", &mine, "")]));
+    s.resolved(&json!([
+        finished("11111111", "Found who\n signs", &theirs, "", "2026-12-05"),
+        finished("22222222", "Sent the plan", &mine, "", "2026-12-08"),
+        finished("33333333", "On the day itself", &mine, "", "2026-12-02"),
+        finished("44444444", "With Sam alone", &["they-wait", "sam-roe"], "", "2026-12-08"),
+        finished("55555555", "Owed by nobody", &["pat-doe"], "", "2026-12-08"),
+        finished("66666666", "Both ways", &["they-wait", "i-wait", "pat-doe"], "", "2026-12-07"),
+    ]));
+    let done = "  Done between you\n    I: Sent the plan (2026-12-08)\n    I: Both ways (2026-12-07)\n    \
+                They: Found who signs (2026-12-05)";
+    assert_eq!(since(&s, "pat-doe"), format!("Since you last met (2026-12-02)\n{done}"));
+    s.write("projects/a.md", &of_the_meeting("A", "go"));
+    assert_eq!(
+        since(&s, "pat-doe"),
+        format!("Since you last met (2026-12-02)\n  [[a]] A · active\n    new\n    next: go\n{done}"),
+        "after the pages"
+    );
+    s.unreadable_task();
+    let text = since(&s, "pat-doe");
+    assert!(text.contains("[[a]]") && !text.contains("Done between you"), "{text}");
+}
+
+#[test]
+fn ac220d_a_group_s_promises_are_those_of_its_meetings_and_their_work_and_the_others_a_count() {
+    let s = met(PREPARED_AT);
+    a_group_and_its_promises(&s);
+    s.commit_on("2026-11-26", "store: the work");
+    let text = meet(&s, &[LEADS, "--prep"]).ok().stdout;
+    assert_eq!(
+        under(&text, "Promises"),
+        "Promises\n  I owe:\n\
+         \x20 - Under the port (since 2026-12-01) — task:22222222\n\
+         \x20 - Named by both (since 2026-12-01) — task:99999999\n\
+         \x20 - Named by the leads (since 2026-12-01) — task:aaaaaaaa\n\
+         \x20 - Named by the leads long ago (since 2026-12-01) — task:abababab\n\
+         \x20 - Under the leads (since 2026-12-01) — task:bbbbbbbb\n\
+         \x20 They owe:\n\
+         \x20 - Under a meeting of the leads (since 2026-12-01) — task:11111111\n\
+         \x20 - Named ahead (since 2026-12-01) — task:dddddddd\n\
+         \x20 2 more with them, not of this meeting: pinax task list --with <person>"
+    );
+    assert_eq!(
+        told_since(&text),
+        "Since you last met (2026-12-02)\n  Done between you\n    I: Drew the plan (2026-12-08)\n    They: Signed \
+         for the port (2026-12-07)",
+        "a page with no news keeps its promises among them"
+    );
+    let of_pat = meet(&s, &["pat-doe", "--prep"]).ok().stdout;
+    for all in [
+        "Under the port",
+        "The spare anchor",
+        "Quiet words with Pat",
+        "Quiet words of long ago",
+        "Under the talks with Pat",
+        "Under a talk with Pat",
+        "Named by the crew",
+    ] {
+        assert!(under(&of_pat, "Promises").contains(all), "with one person all are there, {all:?}: {of_pat}");
+    }
+    assert!(!of_pat.contains("more with them") && told_since(&of_pat).contains("I: Settled with Pat"), "{of_pat}");
+    let ended = series_page("1:1 with Pat", &["pat-doe"], "").replace("status: active", "status: archived");
+    s.write("resources/n-abc123.md", &ended);
+    assert_eq!(meet(&s, &[LEADS, "--prep"]).ok().stdout, text, "what a 1:1 that ended promised is told no more");
+    s.write("projects/port.md", &s.read("projects/port.md").replace("[[n-abc124]]", "[[n-abc125]]"));
+    let of_the_crew = meet(&s, &[CREW, "--prep"]).ok().stdout;
+    assert!(under(&of_the_crew, "Promises").contains("Named by the crew"), "{of_the_crew}");
+    assert!(!of_the_crew.contains("Named by the leads"), "nor is one of the leads told to the crew: {of_the_crew}");
+}
+
+#[test]
+fn ac220d_a_group_with_no_promise_of_its_own_still_says_how_many_others_are_open() {
+    let s = met(PREPARED_AT);
+    s.tasks(&json!([
+        promised("cccccccc", "The spare anchor", &["they-wait", "pat-doe"], ""),
+        promised("44444444", "Between Sam and me", &["i-wait", "sam-roe"], ""),
+    ]));
+    let text = meet(&s, &[LEADS, "--prep"]).ok().stdout;
+    assert_eq!(
+        under(&text, "Promises"),
+        "Promises\n  I owe:\n  - none\n  They owe:\n  - none\n  2 more with them, not of this meeting: pinax task list \
+         --with <person>"
+    );
+}
+
+#[test]
+fn ac220d_what_pinax_meet_writes_on_the_page_of_a_group_s_meeting_is_everything_open_with_them_as_before() {
+    let s = met(PREPARED_AT);
+    a_group_and_its_promises(&s);
+    meet(&s, &[LEADS, "--date", "2026-12-16"]).ok();
+    let text = s.read(&path_of_meeting(LEADS, "2026-12-16"));
+    for all in ["Under the port", "The spare anchor", "Between Sam and me", "Quiet words with Pat", "Named by the crew"]
+    {
+        assert!(text.contains(all), "{all:?}: {text}");
+    }
+    assert!(!text.contains("more with them"), "{text}");
+}
+
+const REVIEW: &str = "resources/n-abc126.md";
+
+const EVIDENCE: &str = "resources/n-abc127.md";
+
+#[test]
+fn ac220f_nothing_of_a_review_or_of_evidence_is_in_a_preparation_nor_counted() {
+    let s = met(PREPARED_AT);
+    let decided = |link: &str| format!("\n## Decisions\n\n### As [[{link}]] says — 2026-12-06\n");
+    s.write(
+        REVIEW,
+        &review_page("2026-12-20", "active", Some("pat-doe"), "2026-12-05", "\nOf [[n-abc123]] and [[n-abc124]].\n"),
+    );
+    let evidence = "- 2026-12-04 — steered well (task:eeeeeeee), (task:ffffffff)";
+    s.write(EVIDENCE, &evidence_page(Some("pat-doe"), &[evidence]));
+    s.write(
+        "projects/judged.md",
+        &page(
+            "A review kept as work",
+            "project",
+            "active",
+            "2026-12-05",
+            &[("tags", "[perf-review]"), ("next", "judge")],
+        )
+        .replace("# A review", "Of [[n-abc123]] and [[n-abc124]].\n\n# A review"),
+    );
+    let of_it = [(ONE, "projects/a.md"), (LEADS, "projects/b.md")];
+    let body = |sid: &str| format!("\nFor [[{sid}]].\n\n## Milestones\n\n- [ ] Read [[n-abc127]]\n- [ ] Sail\n");
+    for (sid, path) in of_it {
+        s.write(path, &work("Told", "project", "active", "wait", &body(sid)));
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for (sid, path) in of_it {
+        let body = body(sid).replace("[ ]", "[x]") + &decided("n-abc126");
+        s.write(path, &work("Told", "project", "active", "finish [[n-abc126|it]]", &body));
+        s.write(
+            &path_of_meeting(sid, MET),
+            &of_series(
+                sid,
+                MET,
+                "done",
+                &with(&["Read [[n-abc127]]", "Tides"], &["As [[n-abc126]] says", "Go by sea"]),
+            ),
+        );
+    }
+    let of = |sid: &str| {
+        let mine = ["they-wait", "pat-doe"];
+        json!([
+            promised("aaaaaaaa", "Finish [[n-abc126]]", &mine, sid),
+            promised("bbbbbbbb", "Under the review", &mine, "n-abc126"),
+            promised("eeeeeeee", "Told as evidence", &mine, sid),
+            promised("cccccccc", "Send the plan", &mine, sid),
+        ])
+    };
+    for (named, sid) in [("pat-doe", ONE), (LEADS, LEADS)] {
+        s.tasks(&of(sid));
+        let done =
+            |id: &str, text: &str, under: &str| finished(id, text, &["they-wait", "pat-doe"], under, "2026-12-08");
+        s.resolved(&json!([
+            done("dddddddd", "Wrote the review", "n-abc126"),
+            done("99999999", "Finished [[n-abc126]]", sid),
+            done("ffffffff", "Done as evidence", sid),
+        ]));
+        let text = meet(&s, &[named, "--prep"]).ok().stdout;
+        assert_eq!(
+            told_since(&text),
+            format!(
+                "Since you last met (2026-12-02)\n  [[{}]] Told · active\n    reached: Sail",
+                if sid == ONE { "a" } else { "b" }
+            )
+        );
+        assert!(text.contains("Open topics (1)\n") && text.contains("— Tides\n"), "{text}");
+        assert_eq!(
+            under(&text, "Promises"),
+            "Promises\n  I owe:\n  - Send the plan (since 2026-12-01) — task:cccccccc\n  They owe:\n  - none"
+        );
+        assert_eq!(under(&text, "Last decisions"), "Last decisions (2026-12-02)\n  - Go by sea\n");
+        let doc = meet(&s, &[named, "--prep", "--json"]).ok();
+        for word in [
+            "n-abc126",
+            "n-abc127",
+            "A review kept",
+            "Finish",
+            "Under the review",
+            "Told as evidence",
+            "Wrote the review",
+            "Done as evidence",
+        ] {
+            assert!(!text.contains(word) && !doc.stdout.contains(word), "{word:?} is told: {text}\n{}", doc.stdout);
+        }
+        let entry = &doc.json()["series"];
+        assert_eq!((&entry["owe"], &entry["open_topics"]), (&json!(1), &json!(1)), "nor is one counted: {entry}");
+    }
+}
+
+#[test]
+fn ac220f_nothing_of_a_1_1_is_in_the_preparation_of_a_group_and_what_is_named_on_both_is() {
+    let s = met(PREPARED_AT);
+    s.write("projects/port.md", &work("The port", "project", "active", "wait", "\nFor [[n-abc124]] and [[n-abc123]].\n\n## Decisions\n\n### Pay Pat more, from [[2026-12-02-n-abc123]] — 2026-12-05\n\n### By sea — 2026-12-05\n"));
+    let quiet =
+        with(&["Quiet topic"], &["Quiet decision"]).replace("## Notes\n", "## Notes\n\nQuiet notes (task:aaaaaaaa).\n");
+    s.write(&path_of_meeting(ONE, MET), &of_series(ONE, MET, "done", &quiet));
+    let mine = ["they-wait", "pat-doe"];
+    s.tasks(&json!([
+        promised("aaaaaaaa", "Quiet promise", &mine, "port"),
+        promised("cccccccc", "Do as [[2026-12-02-n-abc123]] settled", &mine, "n-abc124"),
+        promised("dddddddd", "Do as [[n-abc123]] settled", &mine, ""),
+    ]));
+    s.resolved(&json!([
+        finished("bbbbbbbb", "Quiet, and done", &mine, "n-abc123", "2026-12-08"),
+        finished("eeeeeeee", "Did as [[2026-12-02-n-abc123|that]] settled", &mine, "port", "2026-12-08"),
+    ]));
+    let (text, doc) = (meet(&s, &[LEADS, "--prep"]).ok().stdout, meet(&s, &[LEADS, "--prep", "--json"]).ok());
+    for word in ["Quiet", "quiet", "n-abc123", "aaaaaaaa", "Pay Pat", "settled", "more with them"] {
+        assert!(!text.contains(word) && !doc.stdout.contains(word), "{word:?} is told: {text}\n{}", doc.stdout);
+    }
+    assert!(text.contains("    decided 2026-12-05: By sea\n"), "{text}");
+    let entry = &doc.json()["series"];
+    assert_eq!((&entry["owe"], &entry["owed"]), (&json!(0), &json!(0)), "no count tells of one: {entry}");
+    let of_pat = meet(&s, &["pat-doe", "--prep"]).ok().stdout;
+    for told in [
+        "Quiet promise",
+        "I: Quiet, and done",
+        "Quiet topic",
+        "Quiet decision",
+        "Pay Pat more",
+        "Do as [[n-abc123]] settled",
+        "I: Did as",
+    ] {
+        assert!(of_pat.contains(told), "{told:?}: {of_pat}");
+    }
+    let named = BLANK.replace("## Notes\n", "## Notes\n\nPat brings it (task:aaaaaaaa).\n");
+    s.write(&path_of_meeting(LEADS, MET), &of_series(LEADS, MET, "done", &named));
+    let text = meet(&s, &[LEADS, "--prep"]).ok().stdout;
+    assert!(under(&text, "Promises").contains("- Quiet promise"), "those present made it: {text}");
 }

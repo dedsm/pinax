@@ -1,11 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_config::resolved::Resolved;
 use pinax_kernel::date::{Cadence, Date};
 use pinax_kernel::relpath::RelPath;
 use pinax_links::inherit::{PerPage, resolve};
 use pinax_pages::page::{Page, ref_values};
-use pinax_pages::resolve::RefIndex;
+use pinax_pages::resolve::{RefIndex, ref_target};
 use pinax_pages::schema::ShapeTag;
 
 use crate::sensitive::meeting_date;
@@ -56,6 +56,10 @@ pub fn people_of<'a>(series: &Page, index: &RefIndex<'a>) -> Vec<&'a Node> {
     ref_values(series.get("with")).into_iter().filter_map(|named| index.resolve(named)).collect()
 }
 
+pub fn with_how_many(series: &Page) -> usize {
+    ref_values(series.get("with")).into_iter().map(ref_target).collect::<BTreeSet<_>>().len()
+}
+
 #[derive(Clone, Debug)]
 pub struct SeriesState<'a> {
     pub path: &'a RelPath,
@@ -104,7 +108,7 @@ impl<'a> SeriesState<'a> {
     }
 
     pub fn is_with_only(&self, person: &RelPath) -> bool {
-        !self.people.is_empty() && self.people.iter().all(|(path, _)| path == person)
+        with_how_many(self.page) == 1 && self.is_with(person)
     }
 
     pub fn held(&self) -> impl Iterator<Item = &Meeting<'a>> {

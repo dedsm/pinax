@@ -36,7 +36,8 @@ impl<'a, S> Asks<'a, S> {
                 run.opens(asked, || path.and_then(|path| (self.page)(asked.sight, &path)))
             })),
             "/api/alone" => {
-                let shows = Shows { notes: request.is_given("notes"), between: request.is_given("between") };
+                let is_asked = |part| request.is_given(part);
+                let shows = Shows { notes: is_asked("notes"), between: is_asked("between"), since: is_asked("since") };
                 Some(Offer::reads(move |run, _| {
                     let path = path.filter(|_| run.curtain.is_drawn());
                     Ok(run.says(&path.and_then(|path| (self.alone)(&path, shows)).ok_or(Status::NotFound)?))

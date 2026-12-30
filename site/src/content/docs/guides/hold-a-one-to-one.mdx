@@ -3,6 +3,7 @@ title: Hold a 1:1
 description: Put topics on the list, tick them while you talk, write down what you decided, and close the meeting with the next one ready.
 ---
 
+import Screen from '../../../components/Screen.astro'
 import Video from '../../../components/Video.astro'
 
 You meet someone every week or two, and want each meeting to start where the last one ended. You need
@@ -62,11 +63,33 @@ pinax web
 
 The next meeting has its page now, with the topics you did not get to.
 
+## Before you meet again
+
+Open **1:1 with Ines**, or the page of the next meeting. **Since you last met** says what became of the work the two of you
+talk about: where a page stands now, what was decided, the next step, and what each of you has done of what you promised.
+
+<Screen of="page-meeting-prepared" shows="The page of the next 1:1: what to talk about, then what moved since the last one, then what is open between you" />
+
+It tells of the pages the meeting links to, and of those that link to it. So link a project where you talk about it, in a
+topic, in your notes or in the project itself. In the terminal, the same is one command:
+
+```sh unrun="it tells what moved since a meeting held on an earlier day, and this page is run on one"
+pinax meet ines-carvalho --prep
+```
+
+It writes nothing. A regular meeting with no next date has this on its page too.
+
 ## Have your agent do it
 
 Tell your agent, before:
 
 > Put the nights in January on the list for Ines. What did we promise each other last time?
+
+Or, for topics you have not thought of:
+
+> I meet Ines tomorrow. Prepare it.
+
+It reads what moved, proposes a few topics, each with why now, and adds those you agree to.
 
 And after:
 

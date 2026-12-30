@@ -1,0 +1,80 @@
+.List {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Page {
+  padding: var(--base-size-12) 0;
+}
+
+.Page + .Page {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Row,
+.Done {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--base-size-12);
+}
+
+.Done {
+  padding: var(--base-size-12) 0;
+}
+
+.List + .Done {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: var(--base-size-2);
+  color: var(--fgColor-muted);
+}
+
+.Kept {
+  color: var(--fgColor-done);
+}
+
+.Said {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.Head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--base-size-16);
+}
+
+.Title {
+  flex: 1;
+  min-width: 0;
+  max-width: 76ch;
+}
+
+.Edge {
+  flex: none;
+  margin-left: auto;
+}
+
+.News {
+  max-width: 76ch;
+  color: var(--fgColor-muted);
+}
+
+.Between {
+  font-size: var(--text-body-size-medium);
+  color: var(--fgColor-muted);
+}
+
+.None {
+  margin: 0;
+}
+
+.Muted {
+  color: var(--fgColor-muted);
+}

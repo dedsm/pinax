@@ -1,3 +1,5 @@
+pub mod moved;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::date::{Date, LocalDateTime};
@@ -15,7 +17,7 @@ use pinax_pages::schema::ShapeTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::page::{in_details, is_in_focus, is_left_out, status_of};
+use crate::page::{in_details, is_in_focus, is_left_out, stands_now};
 use crate::words::{dated, on_a_line};
 use crate::work::PageKind;
 
@@ -172,6 +174,11 @@ impl Apart {
         };
         let apart = pages.into_iter().filter(|(_, was, now)| is_apart(*was, *now));
         Apart(apart.map(|(path, _, _)| stem(path.as_str()).to_owned()).collect())
+    }
+
+    pub fn and(mut self, others: impl IntoIterator<Item = RelPath>) -> Apart {
+        self.0.extend(others.into_iter().map(|path| stem(path.as_str()).to_owned()));
+        self
     }
 
     pub fn is_named(&self, line: &str, files: &Files) -> bool {
@@ -416,8 +423,7 @@ impl AsSeen {
         let changed = |name: &str| format!("{} changed", in_details(name));
         let first = [
             field("status").map(|name| {
-                let words = status_of(now).map(|(_, words)| format!("Now {}", words.to_lowercase()));
-                let words = words.unwrap_or_else(|| changed(&name));
+                let words = stands_now(now).unwrap_or_else(|| changed(&name));
                 said(name, words)
             }),
             field("due").map(|name| {

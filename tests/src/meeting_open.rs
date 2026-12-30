@@ -164,7 +164,8 @@ pub fn earlier(sheet: &Sheet) -> Vec<String> {
 }
 
 pub fn between(sheet: &Sheet) -> Vec<(String, Vec<String>)> {
-    let promise = |of: &Value| joined(&[&of["said"], &of["since"]["said"], &of["settles"]["name"]]);
+    let who = |of: &Value| of["who"].as_str().map_or(Value::Null, |who| json!(format!("{who}:")));
+    let promise = |of: &Value| joined(&[&who(of), &of["said"], &of["since"]["said"], &of["settles"]["name"]]);
     let promises = |side: &Value| side["promises"].as_array().expect("promises").iter().map(promise).collect();
     let sides = sheet.0["talking"]["between"].as_array().into_iter().flatten();
     sides.map(|side| (side["name"].as_str().expect("a name").to_owned(), promises(side))).collect()

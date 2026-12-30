@@ -2192,8 +2192,16 @@ expression: actual
     "title": "pinax.perf/2",
     "type": "object"
   },
-  "pinax.prep/3": {
+  "pinax.prep/4": {
     "$defs": {
+      "ByJson": {
+        "description": "Whose a finished task was: mine, or one I waited for.",
+        "enum": [
+          "me",
+          "them"
+        ],
+        "type": "string"
+      },
       "DecisionsJson": {
         "description": "The decisions of a series' latest held meeting.",
         "properties": {
@@ -2217,6 +2225,40 @@ expression: actual
         ],
         "type": "object"
       },
+      "DoneJson": {
+        "description": "A task between those who meet, finished since the last meeting.",
+        "properties": {
+          "by": {
+            "$ref": "#/$defs/ByJson"
+          },
+          "date": {
+            "description": "The date it was finished.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its permanent id.",
+            "type": "string"
+          },
+          "people": {
+            "description": "The people it was with, sorted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "by",
+          "summary",
+          "people",
+          "date"
+        ],
+        "type": "object"
+      },
       "HeadState": {
         "description": "The store's state, as the contracts publish it.",
         "enum": [
@@ -2226,6 +2268,137 @@ expression: actual
           "off"
         ],
         "type": "string"
+      },
+      "MovedJson": {
+        "description": "A page the meeting is about that has news.",
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "news": {
+            "items": {
+              "$ref": "#/$defs/NewsJson"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "news",
+          "kind",
+          "status"
+        ],
+        "type": "object"
+      },
+      "NewsJson": {
+        "description": "What a page has of new since the last meeting.",
+        "oneOf": [
+          {
+            "description": "It was made since.",
+            "properties": {
+              "is": {
+                "const": "new",
+                "type": "string"
+              }
+            },
+            "required": [
+              "is"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its status is another.",
+            "properties": {
+              "is": {
+                "const": "now",
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "is",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A milestone was ticked.",
+            "properties": {
+              "is": {
+                "const": "reached",
+                "type": "string"
+              },
+              "milestone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "is",
+              "milestone"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A decision has a later day.",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string"
+              },
+              "is": {
+                "const": "decided",
+                "type": "string"
+              }
+            },
+            "required": [
+              "is",
+              "date",
+              "decision"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its next step is another.",
+            "properties": {
+              "is": {
+                "const": "next",
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "is",
+              "next"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "PageRef": {
         "description": "A page as the contracts name it.",
@@ -2285,7 +2458,7 @@ expression: actual
         "type": "object"
       },
       "SeriesJson": {
-        "description": "A series where it stands, as pinax.series/2 and pinax.prep/3 list it.",
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/4 list it.",
         "properties": {
           "cadence": {
             "type": [
@@ -2413,6 +2586,32 @@ expression: actual
         ],
         "type": "object"
       },
+      "SinceJson": {
+        "description": "What moved since the last meeting held: its date, the pages with news, and the tasks done, the latest first.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "done": {
+            "items": {
+              "$ref": "#/$defs/DoneJson"
+            },
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/$defs/MovedJson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "pages",
+          "done"
+        ],
+        "type": "object"
+      },
       "StoreHead": {
         "description": "The store a document read.",
         "properties": {
@@ -2457,7 +2656,7 @@ expression: actual
         "type": "object"
       },
       "TaskJson": {
-        "description": "A task as the contracts list it.",
+        "description": "An open task between those who meet.",
         "properties": {
           "due": {
             "type": [
@@ -2468,6 +2667,10 @@ expression: actual
           "id": {
             "description": "Its permanent id.",
             "type": "string"
+          },
+          "of_this_meeting": {
+            "description": "Whether it is of this meeting or its work; the others are open with the same people.",
+            "type": "boolean"
           },
           "people": {
             "description": "The people it is with, sorted.",
@@ -2506,13 +2709,14 @@ expression: actual
           "project",
           "priority",
           "people",
+          "of_this_meeting",
           "due",
           "since"
         ],
         "type": "object"
       },
       "TopicJson": {
-        "description": "A topic still open, as pinax.prep/3 lists it.",
+        "description": "A topic still open, as pinax.prep/4 lists it.",
         "properties": {
           "carried": {
             "description": "Whether the latest held page already carried it from an earlier one.",
@@ -2540,7 +2744,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.prep/3: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.",
+    "description": "pinax.prep/4: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.",
     "properties": {
       "date": {
         "type": "string"
@@ -2569,7 +2773,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.prep/3"
+          "pinax.prep/4"
         ],
         "type": "string"
       },
@@ -2582,6 +2786,17 @@ expression: actual
             "type": "null"
           }
         ]
+      },
+      "since": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SinceJson"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Null when no meeting was held."
       },
       "store": {
         "$ref": "#/$defs/StoreHead"
@@ -2602,9 +2817,10 @@ expression: actual
       "promises",
       "notes",
       "last_decisions",
-      "series"
+      "series",
+      "since"
     ],
-    "title": "pinax.prep/3",
+    "title": "pinax.prep/4",
     "type": "object"
   },
   "pinax.reviews/2": {
@@ -3006,7 +3222,7 @@ expression: actual
         "type": "object"
       },
       "SeriesJson": {
-        "description": "A series where it stands, as pinax.series/2 and pinax.prep/3 list it.",
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/4 list it.",
         "properties": {
           "cadence": {
             "type": [

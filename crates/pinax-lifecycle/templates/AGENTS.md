@@ -247,7 +247,7 @@ This file is the always-loaded core; the rest of the manual is topic files in `.
 | act on a session-start workspace message, or run `pinax track`/`ignore`/`snooze` | `workspaces.md` |
 | run `pinax day`, or explain a token, a limit or a Workload line | `daily.md` |
 | change or explain a threshold, limit, schedule or a page's quiet or due date | `config.md` |
-| create or edit a 1:1 series, a meeting, evidence or a review; rename a page about a person | `meetings-and-reviews.md` |
+| prepare or write a meeting; write a 1:1 series, evidence or a review; rename a page about a person | `meetings-and-reviews.md` |
 | a command says the store is locked or not encrypted; a push or commit is refused; a commit is to be undone; `pinax commit` says "not pushed" | `encryption.md` |
 | need to know why a command, the gate or a health flag behaves as it does | `tooling.md` |
 | want a rule, the schema or a hook changed — or the CLI misbehaves | `maintaining.md` |

@@ -521,12 +521,13 @@ impl<'a> Pass<'a> {
             .filter(|(n, _)| is_kind(n, Kind::Goal) && is_live_work(&n.1) && Horizon::of(&n.1) != Horizon::Quarter)
             .map(|(n, l)| {
                 let due = date_of(n, "due");
-                let mut upcoming: Vec<(Date, String)> = dated_milestones(l).cloned().collect();
+                let mut upcoming: Vec<(Date, &str)> = dated_milestones(l).collect();
                 upcoming.sort();
                 let mut item = self.item(n);
                 item.date = due;
                 item.days_until = self.days_until(due);
-                item.next_milestone = upcoming.into_iter().next().map(|(date, text)| NextMilestone { date, text });
+                item.next_milestone =
+                    upcoming.into_iter().next().map(|(date, text)| NextMilestone { date, text: text.to_owned() });
                 item
             })
             .collect();
@@ -556,7 +557,7 @@ impl<'a> Pass<'a> {
                 continue;
             }
             let planned = has_status(node, &["planned"]);
-            let milestones: Vec<(Date, String)> = dated_milestones(listed).cloned().collect();
+            let milestones: Vec<(Date, &str)> = dated_milestones(listed).collect();
             let due = date_of(node, "due");
             if due.is_none() && milestones.is_empty() {
                 continue;
@@ -566,7 +567,7 @@ impl<'a> Pass<'a> {
                 add(self.item(node), due, lead, planned);
             }
             for (date, text) in milestones {
-                let mut item = Item::milestone(&node.0, &node.1, date, &text).with_flags_of(&self.item(node));
+                let mut item = Item::milestone(&node.0, &node.1, date, text).with_flags_of(&self.item(node));
                 item.sensitive = self.reading.sensitive.contains(&node.0);
                 add(item, date, lead, planned);
             }

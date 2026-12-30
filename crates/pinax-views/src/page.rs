@@ -1,4 +1,5 @@
 mod meetings;
+mod prepared;
 mod reviews;
 mod talks;
 
@@ -24,8 +25,12 @@ use serde::{Deserialize, Serialize};
 pub use self::meetings::{
     ALL_MEETINGS, Again, BECAUSE, DECISION_ADDED, MEETING_CLOSED, MeetingPage, MeetingPart, MeetsNext, NOTES_SAVED,
     NOTHING_DECIDED, NOTHING_OWED, Stage, TopicWritten, UNDONE, carried_over, ends_the_notes, held_there, is_open,
-    named_in_words, no_meeting, no_topic, not_the_next, notes_changed, takes_a_topic, ticked, topic_added,
+    is_prepared, named_in_words, no_meeting, no_topic, not_the_next, notes_changed, takes_a_topic, ticked, topic_added,
     unsaved_topic,
+};
+pub(crate) use self::prepared::stands_now;
+pub use self::prepared::{
+    DoneTold, MovedTold, NOTHING_NEW, NewsTold, OF_THIS_MEETING, Others, SINCE, SinceTold, Together, Undated,
 };
 pub use self::reviews::{
     Counted, Due, Entry, Goes, Group, GroupOf, OtherReview, Part, Performance, Review, ReviewToCome, Saved, Stands,
@@ -166,6 +171,11 @@ pub fn named<'a>(path: &'a RelPath, page: &'a Page) -> &'a str {
     if is_review_or_evidence(page) { stem(path.as_str()) } else { title(path, page) }
 }
 
+pub(crate) fn closed_by(words: &str) -> Option<(&str, Date)> {
+    let (title, date) = words.trim_end().rsplit_once(" — ")?;
+    (!title.trim().is_empty()).then_some((title, date.parse().ok()?))
+}
+
 pub fn titles(pages: &[(RelPath, Page)]) -> BTreeMap<RelPath, String> {
     let told = pages.iter().filter(|(_, page)| !is_review_or_evidence(page));
     told.map(|(path, page)| (path.clone(), title(path, page).to_owned())).collect()
@@ -219,7 +229,8 @@ pub fn mentions(
 impl Reached {
     pub fn of(milestones: &[Milestone]) -> Option<Reached> {
         let ahead = milestones.iter().filter(|milestone| !milestone.ticked);
-        let next = ahead.filter_map(|milestone| milestone.dated.as_ref()).min_by_key(|(date, _)| *date).cloned();
+        let dated = ahead.filter_map(|milestone| Some((milestone.dated?, milestone.text.clone())));
+        let next = dated.min_by_key(|(date, _)| *date);
         let done = milestones.iter().filter(|milestone| milestone.ticked).count();
         (!milestones.is_empty()).then_some(Reached { done, of: milestones.len(), next })
     }
@@ -285,9 +296,8 @@ impl Dates {
     }
 
     pub fn closing(self, words: &str) -> Option<(Day, usize)> {
-        let (title, date) = words.trim_end().rsplit_once(" — ")?;
-        let day = self.day(date.parse().ok()?);
-        (!title.trim().is_empty()).then_some((day, title.len()))
+        let (title, date) = closed_by(words)?;
+        Some((self.day(date), title.len()))
     }
 
     pub fn verified(self, page: &Page) -> Option<String> {

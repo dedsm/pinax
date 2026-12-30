@@ -213,7 +213,7 @@ mod tests {
                 "pinax.links/1",
                 "pinax.meetings/1",
                 "pinax.perf/2",
-                "pinax.prep/3",
+                "pinax.prep/4",
                 "pinax.reviews/2",
                 "pinax.series/2",
                 "pinax.task/1",

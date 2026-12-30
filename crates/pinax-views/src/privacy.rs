@@ -28,7 +28,10 @@ use regex::{Regex, RegexBuilder};
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::page::{MeetingPage, Owing, Promise, TopicWritten};
+use crate::page::{
+    DoneTold, MeetingPage, MovedTold, NewsTold, Others, Owing, Promise, SinceTold, Together, TopicWritten,
+};
+use crate::words::capital;
 use crate::work::{Node, PageKind};
 
 pub const SOMEONE: &str = "someone";
@@ -535,10 +538,32 @@ impl<'a> Veil<'a> {
         MeetingPage { topics, writes, ..shown }
     }
 
-    pub fn between(&self, side: Owing) -> Owing {
+    fn between(&self, side: Owing) -> Owing {
         let read_alone =
             |promise: Promise| Promise { said: self.reworded(&promise.said), path: None, settles: None, ..promise };
         Owing { promises: side.promises.into_iter().map(read_alone).collect(), ..side }
+    }
+
+    pub fn together(&self, of: Together) -> Together {
+        let read_alone = |sides: Vec<Owing>| sides.into_iter().map(|side| self.between(side)).collect();
+        let done = |done: DoneTold| DoneTold { said: capital(&self.reworded(&done.said)), ..done };
+        let news = |news: NewsTold| NewsTold { said: news.said.map(|said| self.reworded(&said)), ..news };
+        let moved = |page: MovedTold| MovedTold {
+            title: self.reworded(&page.title),
+            news: page.news.into_iter().map(news).collect(),
+            ..page
+        };
+        let since = |since: SinceTold| SinceTold {
+            pages: since.pages.into_iter().map(moved).collect(),
+            done: since.done.into_iter().map(done).collect(),
+            ..since
+        };
+        Together {
+            since: of.since.map(since),
+            between: read_alone(of.between),
+            others: of.others.map(|others| Others { between: read_alone(others.between), ..others }),
+            ..of
+        }
     }
 
     pub fn steps_that_stay(&self) -> BTreeSet<RelPath> {

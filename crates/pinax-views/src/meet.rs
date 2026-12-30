@@ -1,14 +1,18 @@
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
+use pinax_meetings::meet::work::{By, Done};
 use pinax_meetings::meet::{Entry, Prep, Promised, newest_first, title};
-use pinax_meetings::state::SeriesState;
-use pinax_pages::page::Page;
+use pinax_meetings::state::{SeriesState, with_how_many};
+use pinax_pages::page::{Page, reference};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::changed::moved::{Moved, PageMoved, SinceMet, ThatDay};
+use crate::changed::{Apart, Reads};
 use crate::contract::{Contract, SchemaName};
 use crate::head::{Made, StoreHead};
 use crate::links::PageRef;
+use crate::words::on_a_line;
 
 pub type Sensitive<'a> = &'a dyn Fn(&RelPath) -> bool;
 
@@ -38,7 +42,7 @@ fn standing(st: &SeriesState<'_>, overdue: bool) -> String {
     format!("last {} · next {}{}", dash(st.last), dash(st.next), if overdue { " · overdue" } else { "" })
 }
 
-/// A series where it stands, as pinax.series/2 and pinax.prep/3 list it.
+/// A series where it stands, as pinax.series/2 and pinax.prep/4 list it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SeriesJson {
     pub path: String,
@@ -82,7 +86,7 @@ impl SeriesJson {
             sensitive: me.sensitive,
             status: st.page.text("status").map(str::to_owned),
             with: st.people.iter().map(|(p, page)| page_ref(p, page, sensitive)).collect(),
-            one_to_one: st.people.len() == 1,
+            one_to_one: with_how_many(st.page) == 1,
             cadence_label: cadence.as_ref().map(|c| format!("every {c}")),
             cadence,
             last: day(st.last),
@@ -152,7 +156,7 @@ impl SeriesList<'_> {
     }
 }
 
-/// A topic still open, as pinax.prep/3 lists it.
+/// A topic still open, as pinax.prep/4 lists it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TopicJson {
     /// `<origin>#<hash>`.
@@ -164,7 +168,7 @@ pub struct TopicJson {
     pub carried: bool,
 }
 
-/// A task as the contracts list it.
+/// An open task between those who meet.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
     /// Its permanent id.
@@ -178,10 +182,12 @@ pub struct TaskJson {
     pub due: Option<String>,
     /// The people it is with, sorted.
     pub people: Vec<String>,
+    /// Whether it is of this meeting or its work; the others are open with the same people.
+    pub of_this_meeting: bool,
 }
 
 impl TaskJson {
-    fn of(task: &Promised) -> TaskJson {
+    fn of(task: &Promised, prep: &Prep<'_>) -> TaskJson {
         TaskJson {
             id: task.uuid.clone(),
             summary: task.summary.clone(),
@@ -191,6 +197,103 @@ impl TaskJson {
             since: day(task.since),
             due: day(task.due),
             people: task.people.clone(),
+            of_this_meeting: !prep.others.contains(&task.uuid),
+        }
+    }
+}
+
+/// What a page has of new since the last meeting.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(tag = "is", rename_all = "lowercase")]
+pub enum NewsJson {
+    /// It was made since.
+    New,
+    /// Its status is another.
+    Now { status: String },
+    /// A milestone was ticked.
+    Reached { milestone: String },
+    /// A decision has a later day.
+    Decided { date: String, decision: String },
+    /// Its next step is another.
+    Next { next: String },
+}
+
+impl NewsJson {
+    fn of(news: &Moved) -> NewsJson {
+        match news.clone() {
+            Moved::New => NewsJson::New,
+            Moved::Now { status, .. } => NewsJson::Now { status },
+            Moved::Reached(milestone) => NewsJson::Reached { milestone },
+            Moved::Decided(date, decision) => NewsJson::Decided { date: date.to_string(), decision },
+            Moved::Next(next) => NewsJson::Next { next },
+        }
+    }
+}
+
+/// A page the meeting is about that has news.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct MovedJson {
+    pub path: String,
+    pub stem: String,
+    pub title: String,
+    pub kind: Option<String>,
+    pub status: Option<String>,
+    pub news: Vec<NewsJson>,
+}
+
+/// Whose a finished task was: mine, or one I waited for.
+#[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ByJson {
+    Me,
+    Them,
+}
+
+/// A task between those who meet, finished since the last meeting.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct DoneJson {
+    /// Its permanent id.
+    pub id: String,
+    pub by: ByJson,
+    pub summary: String,
+    /// The people it was with, sorted.
+    pub people: Vec<String>,
+    /// The date it was finished.
+    pub date: String,
+}
+
+/// What moved since the last meeting held: its date, the pages with news, and the tasks done, the latest first.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct SinceJson {
+    pub date: String,
+    pub pages: Vec<MovedJson>,
+    pub done: Vec<DoneJson>,
+}
+
+impl SinceJson {
+    fn of(since: &SinceMet<'_>) -> SinceJson {
+        let moved = |PageMoved { node: (path, page), news }: &PageMoved<'_>| MovedJson {
+            path: path.to_string(),
+            stem: pinax_pages::page::stem(path.as_str()).to_owned(),
+            title: title(path, page).to_owned(),
+            kind: page.text("kind").map(str::to_owned),
+            status: page.text("status").map(str::to_owned),
+            news: news.iter().map(NewsJson::of).collect(),
+        };
+        let done = |done: &Done| DoneJson {
+            id: done.uuid.clone(),
+            by: match done.by {
+                By::Me => ByJson::Me,
+                By::Them => ByJson::Them,
+            },
+            summary: done.summary.clone(),
+            people: done.people.clone(),
+            date: done.on.to_string(),
+        };
+        SinceJson {
+            date: since.on.to_string(),
+            pages: since.pages.iter().map(moved).collect(),
+            done: since.done.iter().map(done).collect(),
         }
     }
 }
@@ -212,7 +315,7 @@ pub struct DecisionsJson {
     pub lines: Vec<String>,
 }
 
-/// pinax.prep/3: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
+/// pinax.prep/4: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
 #[derive(Serialize, JsonSchema)]
 pub struct PrepDoc {
     pub schema: SchemaName<PrepDoc>,
@@ -220,6 +323,8 @@ pub struct PrepDoc {
     pub generated_at: String,
     pub store: StoreHead,
     pub series: Option<SeriesJson>,
+    /// Null when no meeting was held.
+    pub since: Option<SinceJson>,
     pub topics: Vec<TopicJson>,
     pub promises: PromisesJson,
     pub last_decisions: Option<DecisionsJson>,
@@ -228,18 +333,73 @@ pub struct PrepDoc {
 
 impl Contract for PrepDoc {
     const NAME: &'static str = "pinax.prep";
-    const MAJOR: u32 = 3;
+    const MAJOR: u32 = 4;
 }
 
 pub struct PrepView<'a> {
-    pub prep: Prep<'a>,
+    prep: Prep<'a>,
+    since: Option<SinceMet<'a>>,
 }
 
-impl PrepView<'_> {
+fn told(news: &Moved) -> String {
+    match news {
+        Moved::New => "    new".to_owned(),
+        Moved::Now { status, .. } => format!("    now {status}"),
+        Moved::Reached(milestone) => format!("    reached: {milestone}"),
+        Moved::Decided(on, decision) => format!("    decided {on}: {decision}"),
+        Moved::Next(next) => format!("    next: {next}"),
+    }
+}
+
+impl SinceMet<'_> {
+    fn lines(&self) -> Vec<String> {
+        let mut out = vec![format!("Since you last met ({})", self.on)];
+        if self.pages.is_empty() && self.done.is_empty() {
+            out.push("  nothing new".to_owned());
+        }
+        for PageMoved { node: (path, page), news } in &self.pages {
+            let (page_named, titled) = (reference(path.as_str()), on_a_line(title(path, page)));
+            out.push(format!("  [[{page_named}]] {titled} · {}", page.text("status").unwrap_or("—")));
+            out.extend(news.iter().map(told));
+        }
+        if !self.done.is_empty() {
+            out.push("  Done between you".to_owned());
+        }
+        out.extend(self.done.iter().map(|done| {
+            let by = match done.by {
+                By::Me => "I",
+                By::Them => "They",
+            };
+            format!("    {by}: {} ({})", on_a_line(&done.summary), done.on)
+        }));
+        out
+    }
+}
+
+impl<'a> PrepView<'a> {
+    pub fn of(
+        mut prep: Prep<'a>,
+        that_day: &dyn Fn(&RelPath) -> ThatDay,
+        apart: &Apart,
+        reads: &Reads<'_>,
+    ) -> PrepView<'a> {
+        let is_told = |line: &str| !apart.is_named(line, reads.files);
+        prep.entry.open_topics.retain(|topic| is_told(&topic.text));
+        if let Some((_, lines)) = &mut prep.decisions {
+            lines.retain(|line| is_told(line));
+        }
+        let since = prep.since.take().map(|since| SinceMet::of(since, that_day, apart, reads));
+        PrepView { prep, since }
+    }
+
     pub fn text(&self, today: Date) -> String {
         let p = &self.prep;
         let st = &p.entry.state;
         let mut out = vec![format!("{} — prep ({today})", title(st.path, st.page)), standing(st, p.entry.overdue)];
+        if let Some(since) = &self.since {
+            out.push(String::new());
+            out.extend(since.lines());
+        }
         out.push(String::new());
         out.push(format!("Open topics ({})", p.entry.open_topics.len()));
         if p.entry.open_topics.is_empty() {
@@ -249,6 +409,10 @@ impl PrepView<'_> {
         out.push(String::new());
         out.push("Promises".to_owned());
         out.extend(p.promises.iter().map(|l| format!("  {l}")));
+        if !p.others.is_empty() {
+            let others = p.others.len();
+            out.push(format!("  {others} more with them, not of this meeting: pinax task list --with <person>"));
+        }
         if let Some((meeting, lines)) = &p.decisions {
             out.push(String::new());
             out.push(format!("Last decisions ({})", meeting.date));
@@ -278,6 +442,7 @@ impl PrepView<'_> {
             generated_at: made.generated_at,
             store,
             series: None,
+            since: None,
             topics: Vec::new(),
             promises: off,
             last_decisions: None,
@@ -286,6 +451,7 @@ impl PrepView<'_> {
         let Some(view) = view else { return doc };
         let p = &view.prep;
         doc.series = Some(SeriesJson::of(&p.entry, today, sensitive));
+        doc.since = view.since.as_ref().map(SinceJson::of);
         doc.topics = p
             .entry
             .open_topics
@@ -300,8 +466,8 @@ impl PrepView<'_> {
         doc.promises = PromisesJson {
             state: p.entry.tasks_state.to_owned(),
             detail: p.detail.clone(),
-            owe: p.entry.owe.iter().map(TaskJson::of).collect(),
-            owed: p.entry.owed.iter().map(TaskJson::of).collect(),
+            owe: p.entry.owe.iter().map(|task| TaskJson::of(task, p)).collect(),
+            owed: p.entry.owed.iter().map(|task| TaskJson::of(task, p)).collect(),
         };
         doc.last_decisions = p.decisions.as_ref().map(|(m, lines)| DecisionsJson {
             date: m.date.to_string(),

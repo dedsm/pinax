@@ -5,16 +5,17 @@ use pinax_attention::item::{Flag, Item};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::meet::title;
-use pinax_meetings::state::{Meeting, SeriesState, is_series, open_topics};
+use pinax_meetings::state::{Meeting, SeriesState, is_series, open_topics, with_how_many};
 use pinax_pages::page::{Page, stem};
 use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use super::meetings::takes_a_topic;
+use super::prepared::{Undated, first_name};
 use crate::change::{Settles, settled_as};
 use crate::task_text::task_path;
-use crate::words::{counted, dated};
+use crate::words::{counted, dated, listed_in_words};
 use crate::work::others::{how_often, pressing};
 use crate::work::{AtRight, Presses};
 
@@ -72,6 +73,7 @@ pub struct Talks {
 pub struct Met {
     pub next: Option<Coming>,
     pub unplanned: Option<Unplanned>,
+    pub undated: Option<Undated>,
     pub talks: Option<Talks>,
     pub groups: Vec<Regular>,
     pub held: BTreeSet<RelPath>,
@@ -80,6 +82,7 @@ pub struct Met {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Promise {
     pub id: String,
+    pub who: Option<String>,
     pub said: String,
     pub path: Option<String>,
     pub since: Option<AtRight>,
@@ -154,6 +157,7 @@ impl Met {
         Met {
             next: series.next_planned().map(|meeting| coming(meeting, today, None, None)),
             unplanned: series.next_without_a_page(today).map(|on| unplanned_of(&series, on, today, false)),
+            undated: Undated::of(&series, today),
             talks: (talks.held > 0).then_some(talks),
             groups: Vec::new(),
             held,
@@ -199,6 +203,7 @@ impl Met {
         Met {
             next,
             unplanned,
+            undated: None,
             talks: (!alone.is_empty()).then_some(Talks { name: "1:1s", often, last, held, regular: regulars }),
             groups: groups.into_iter().filter(|series| is_kept(series)).map(|series| regular(series, None)).collect(),
             held: no_longer_next,
@@ -219,7 +224,7 @@ pub fn between(node: &(RelPath, Page), day: &Briefing, owes: bool, waits: bool) 
     }
     let slug = stem(node.0.as_str());
     let is_theirs = |item: &Item| item.people.iter().any(|person| person == slug);
-    owing(Some(node), day, owes, waits, &is_theirs)
+    owing(Some(node), day, (owes, waits), &is_theirs, &|_| None)
 }
 
 pub fn between_those_of(
@@ -229,28 +234,30 @@ pub fn between_those_of(
     owes: bool,
     waits: bool,
 ) -> Vec<Owing> {
-    let only = match series.people.as_slice() {
-        [person] => Some(*person),
-        _ => None,
+    let (only, group) = match series.people.as_slice() {
+        [person] if with_how_many(series.page) == 1 => (Some(*person), &[][..]),
+        people => (None, people),
     };
     let is_theirs = |item: &Item| item.task.as_ref().is_some_and(|task| tasks.contains(task.uuid.as_str()));
-    owing(only, day, owes, waits, &is_theirs)
+    let who = |item: &Item| {
+        let with = group.iter().filter(|(path, _)| item.people.iter().any(|person| person == stem(path.as_str())));
+        let names: Vec<String> = with.map(|(path, page)| first_name(title(path, page)).to_owned()).collect();
+        (!names.is_empty()).then(|| listed_in_words(&names))
+    };
+    owing(only, day, (owes, waits), &is_theirs, &who)
 }
 
 fn owing(
     with: Option<&(RelPath, Page)>,
     day: &Briefing,
-    owes: bool,
-    waits: bool,
+    (owes, waits): (bool, bool),
     is_theirs: &dyn Fn(&Item) -> bool,
+    who: &dyn Fn(&Item) -> Option<String>,
 ) -> Vec<Owing> {
     if day.sources.tasks.state != SourceState::Ok {
         return Vec::new();
     }
-    let first = with.map(|(path, page)| {
-        let called = title(path, page);
-        called.split_whitespace().next().unwrap_or(called)
-    });
+    let first = with.map(|(path, page)| first_name(title(path, page)));
     let (mine, theirs) = match first {
         Some(first) => (format!("You owe {first}"), format!("{first} owes you")),
         None => ("You owe them".to_owned(), "They owe you".to_owned()),
@@ -268,7 +275,7 @@ fn owing(
             name: settled_as(day.sections.owed.iter().any(|owed| owed.id == item.id), true).to_owned(),
         });
         let path = item.task.as_ref().map(|task| task_path(&task.uuid));
-        Promise { id: item.id.clone(), said: item.title.clone(), path, since, settles }
+        Promise { id: item.id.clone(), who: who(item), said: item.title.clone(), path, since, settles }
     };
     let side = |name: String, items: &[Item]| Owing {
         name,
