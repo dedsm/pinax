@@ -175,3 +175,25 @@ A choice that Pinax's install gains is told to who installs by hand and to the a
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification; Site
+
+### ST229: An agent that follows the install text to the letter gets to the end
+
+An agent given the install sentence on a clean computer ends with an open store whose key is kept, having done nothing the text does not say.
+
+The three trials of ST222 (2026-12-30, clean Ubuntu 24.04 containers, Pinax 0.5.0: a GPG key there, nothing there, a stand-in for a password manager) each ended in an open store whose key was kept and never shown. Each agent had to go beyond the text to get there, at the same places.
+
+- **AC229a** `doc`: the lines that install with apt and dnf ask nothing (`-y`), bring the list of packages up to date first where it may be missing, and name only what is missing; the text says how to see what comes with it, as GnuPG does with git-crypt on Ubuntu, before the person is asked.
+- **AC229b** `doc`: the rule to stop at a failure says what is none: a look that finds nothing, `pinax setup` with no terminal, which shows what it would do, and `pinax setup` that left out only the reminders. Whether sudo asks for a password is looked at first, with a command that never waits, so that the person is given the line and it does not fail.
+- **AC229c** `doc`: it says where a computer keeps its applications, on Linux and on a Mac; what to do when the person says they have a GPG key and none is found, and when the disk for the key is not at hand; that reminders need systemd or launchd; that `setup` writes Claude Code's folder always and Antigravity's when it is there, so it may propose one or both; and that the installer adds a line to the files a shell reads at its start.
+- **AC229d** `doc`: the text holds for the latest release, which its install line brings, without leaning on what a version prints: it gives the commands of steps 6 and 7 itself, and does not say how many `pinax init` prints.
+- **AC229e** `person`: the three trials again, each to the end with nothing done beyond the text.
+
+- **Design**: none: words of one text
+- **Size**: XS: one text, from what three readers met in it.
+- **Risk**: medium: it is what leads an agent through the key of a store.
+- **Agreed**: follow-up: ST222's trials of 2026-12-30
+- **Status**: open
+- **Depends on**: ST222
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Site
