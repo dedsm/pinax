@@ -1,5 +1,5 @@
 {
-  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with David's reason). `loop.mjs retro run` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.",
+  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with the reason). `loop.mjs retro run` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.",
   "proposals": [
     {
       "id": "P1",
@@ -73,7 +73,7 @@
       "kind": "check",
       "title": "The size has one number: the gate prints the code+tests sum it compares against the cap and the review brief carries it; the loop's scripts and tests are measured (measure.skip stops skipping .claude/skills/pinax/{loop,test}/, measure.tests adds the loop's tests)",
       "why": "measure() sets over on code+tests but the gate's line reads as code against the limit; builder and reviewers misread it in E04 and E05; and .claude/ is skipped, so loop epics measure 0 and get no cap.",
-      "arithmetic": "E04 at review was 1,228 + 480 = 1,708 lines, 42% over, rejected as '28 lines over (2%)'; E05 1,558 + 764 = 2,322, 94% over: the 2 rejected findings of 18, both on the misread number. E48 becomes 212 code + 203 tests = 415 lines (tests per code 0.96, not null). No dollar case for splitting: builder $/line 0.0052/0.0049/0.0049 and general reviewer 0.00103/0.00075/0.00104 for E03-E05, linear; findings per 1,000 lines fell 3.7 to 2.9 to 2.6. The story rule ('split before it is built') and the gate ('reported, not refused') disagree: David's call. At 0.45 tests per code line, M is about 830 code lines; S2 averaged 2,034 lines an epic.",
+      "arithmetic": "E04 at review was 1,228 + 480 = 1,708 lines, 42% over, rejected as '28 lines over (2%)'; E05 1,558 + 764 = 2,322, 94% over: the 2 rejected findings of 18, both on the misread number. E48 becomes 212 code + 203 tests = 415 lines (tests per code 0.96, not null). No dollar case for splitting: builder $/line 0.0052/0.0049/0.0049 and general reviewer 0.00103/0.00075/0.00104 for E03-E05, linear; findings per 1,000 lines fell 3.7 to 2.9 to 2.6. The story rule ('split before it is built') and the gate ('reported, not refused') disagree: the owner's call. At 0.45 tests per code line, M is about 830 code lines; S2 averaged 2,034 lines an epic.",
       "state": "accepted",
       "decided": "2026-12-14T22:20:17.658Z",
       "story": "ST49"
@@ -163,7 +163,7 @@
       "why": "P5's 240 s bound only served the 5-minute cache P4 might switch to. The tally's cache measure over E57, E54, E41, E60 and E61 has 2 waits over 300 s: E57 375 s (a long edit at a 220k context) and E54 481 s (the commit plus the gate under load), so by P4's rule the cache stays at 1 hour. CI now takes 20-55 minutes, so the bound makes the builder poll: E57 called ci 18 times over 55 of its 86.7 minutes, and E41's builder made up its own sleep 240 polls. Bash's foreground limit is 600 s, so the long wait has to use run_in_background, which wakes the session once when ci exits. Building it changes S16's AC7 (E49: the ci step returns within 240 s), which the epic that builds it rewrites.",
       "arithmetic": "Switching to 5 minutes: $9.05 - $5.65 = $3.39 of cache writes saved over 5 builds, less two expiries rewriting 220,054 + 175,999 tokens x $6.25/M = $2.48, net $0.91 ($0.18 a build). Keeping 1 hour and dropping the polls: 44 extra ci requests since E49 (E57 17, E41 11, E54 6, E60 6, E49 3, E61 1) re-read 10,764,379 cached tokens ($5.38) and wrote 6,429 output tokens ($0.16) = $5.54 over 6 builds ($0.92 a build), less one wake-up request of about 200k x $0.5/M = $0.10: about $0.82 a build saved.",
       "state": "dropped",
-      "reason": "David keeps ci's 240 s bound: the loop stays ready for a 5-minute cache (subagents always, and the main session past the plan's usage limit), and S5's builds polled only 2 to 3 times.",
+      "reason": "ci's 240 s bound is kept: the loop stays ready for a 5-minute cache (subagents always, and the main session past the plan's usage limit), and S5's builds polled only 2 to 3 times.",
       "decided": "2026-12-19T02:58:11.678Z"
     },
     {
@@ -246,10 +246,10 @@
       ],
       "advice": {
         "route": "design",
-        "why": "The Claude Code setting that sets the main session's cache lifetime has still to be found (P4 said so) and David launches that session; config.json touches the done check, risk floor and judge, and feat/SKILL.md the ci guarantee whose 240 s bound must stay."
+        "why": "The Claude Code setting that sets the main session's cache lifetime has still to be found (P4 said so) and the owner launches that session; config.json touches the done check, risk floor and judge, and feat/SKILL.md the ci guarantee whose 240 s bound must stay."
       },
       "state": "dropped",
-      "reason": "David keeps the 1-hour cache: a 5-minute cache would also reach his own conversations in this checkout and expire too often.",
+      "reason": "The 1-hour cache is kept: a 5-minute cache would also reach the owner's own conversations in this checkout and expire too often.",
       "decided": "2026-12-19T02:56:00.739Z"
     },
     {
@@ -302,7 +302,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "A project hook also binds David's own sessions and the reviewers, must let Edit's read-before-edit through with a ranged read, conflicts with disabling hooks to mute the brain hook, and feat/SKILL.md enforces red, the gate, review, ready and push and ci."
+        "why": "A project hook also binds the owner's own sessions and the reviewers, must let Edit's read-before-edit through with a ranged read, conflicts with disabling hooks to mute the brain hook, and feat/SKILL.md enforces red, the gate, review, ready and push and ci."
       },
       "state": "accepted",
       "story": "ST73",
@@ -397,8 +397,8 @@
       "id": "P21",
       "retro": "2026-12-16T01:48:51.364Z",
       "kind": "check",
-      "title": "The tally prices each role's opening context, and build sessions start without David's own SessionStart hook, which runs brain against his real store",
-      "why": "The builder opens at 44-45k tokens against a reviewer's 9k, the loop's largest fixed cost and unmeasured. In all 12 build sessions a SessionStart hook from David's own settings ran `brain health --hook` against his real store, which AGENTS.md's Never forbids, and put its output in the builder's context with the instruction to offer a store remedy in the first reply; the agent list and deferred tools add more.",
+      "title": "The tally prices each role's opening context, and build sessions start without the owner's own SessionStart hook, which runs brain against their real store",
+      "why": "The builder opens at 44-45k tokens against a reviewer's 9k, the loop's largest fixed cost and unmeasured. In all 12 build sessions a SessionStart hook from the owner's own settings ran `brain health --hook` against their real store, which AGENTS.md's Never forbids, and put its output in the builder's context with the instruction to offer a store remedy in the first reply; the agent list and deferred tools add more.",
       "arithmetic": "Builder first_request 44,327-45,477 tokens x 830 requests = 37.4M cache-read tokens = $18.71 over 12 builds, $1.56 a build, 17% of the builder's $107.78 (E59: 28,034 read from cache on request 1, 17,441 written fresh). Attachments: hook additional context 3,686 chars + hook message 707 + agent list 10,773 + deferred tools 2,483 + MCP 867 = 18.5k chars, about 4.6k tokens: x 80 requests x $0.5/M = $0.18 + 4.6k x $10/M = $0.05 for an M build ($0.23); x 52 requests for S or XS = $0.12 + $0.05 = $0.17.",
       "files": [
         ".claude/skills/pinax/loop/report.mjs",
@@ -445,7 +445,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "The measure is a change to the judge (report.mjs, tally.mjs), but the hook is in David's own settings, outside the loop; muting it for the project by disabling all hooks would also disable the read guard."
+        "why": "The measure is a change to the judge (report.mjs, tally.mjs), but the hook is in the owner's own settings, outside the loop; muting it for the project by disabling all hooks would also disable the read guard."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -546,7 +546,7 @@
       ],
       "advice": {
         "route": "obvious",
-        "why": "One key of the judge's config, whose meaning (strictly over the threshold) stays; a crossing only prompts a look, since David decides every revert."
+        "why": "One key of the judge's config, whose meaning (strictly over the threshold) stays; a crossing only prompts a look, since the owner decides every revert."
       },
       "state": "accepted",
       "decided": "2026-12-19T02:56:01.455Z",
@@ -735,7 +735,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It changes a story rule David wrote (a reason 'may' become 'must' for M), and 30 reasons are judgements the spec reviewer must weigh against the signs, never counts."
+        "why": "It changes a settled story rule (a reason 'may' become 'must' for M), and 30 reasons are judgements the spec reviewer must weigh against the signs, never counts."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -1149,7 +1149,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It draws the line between the map and the published language in AGENTS.md rule 1, which only David moves. The brief's fact is obvious once the line is drawn."
+        "why": "It draws the line between the map and the published language in AGENTS.md rule 1, which only the owner moves. The brief's fact is obvious once the line is drawn."
       },
       "state": "accepted",
       "decided": "2026-12-19T02:56:02.141Z",
@@ -1625,7 +1625,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It changes a story rule David wrote. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead. A second alternative is on record in D-007's Reversal, which D-010 repeats: a prediction from paths is computed from what the tree holds, never written ahead by hand. The brief could compute the floor from the story's Contexts line (a declared context with no crate under crates/ creates one and its clippy.toml; a context whose owns grows changes the declaration) and declare it, in place of a rule for the story writer; the design should weigh the two."
+        "why": "It changes a settled story rule. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead. A second alternative is on record in D-007's Reversal, which D-010 repeats: a prediction from paths is computed from what the tree holds, never written ahead by hand. The brief could compute the floor from the story's Contexts line (a declared context with no crate under crates/ creates one and its clippy.toml; a context whose owns grows changes the declaration) and declare it, in place of a rule for the story writer; the design should weigh the two."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -1696,7 +1696,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "Baselines are David's recorded decisions (the ST66 reset), the change touches the judge (tally.mjs, report.mjs, config.json, which also enforces the done check and the risk floor), and windows as thin as M low n=2 need a rule for when they settle."
+        "why": "Baselines are recorded decisions (the ST66 reset), the change touches the judge (tally.mjs, report.mjs, config.json, which also enforces the done check and the risk floor), and windows as thin as M low n=2 need a rule for when they settle."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -1776,7 +1776,7 @@
       "retro": "2026-12-19T11:16:17.194Z",
       "kind": "config",
       "title": "A trial: build sessions auto-compact at about 250k tokens of context instead of the ceiling's 368k, over five M builds, judged on the judge's quality measures (the general reviewer's findings per build, CI runs red and later defects) against the builds before, which the effort trial's rule, judged on all review findings alone, does not give",
-      "why": "Context per request drives the builder's cost: $200.68 of its $293.83 over 20 builds is cache reads. M builds spend their second half at 250-366k. The four builds that compacted ran on at a third of that context and landed clean. Compacting earlier, at a point most M builds pass while fixing review findings, is the one lever on context that needs no change to what the builder reads (open P19 and P37). Claude Code 2.1.352 has the settings for it (autoCompactWindow; the environment variables CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE), but what exactly each does is still to be checked. Setting it in the checked-in .claude/settings.json would reach David's own conversations, his reason for dropping P18. It belongs on the build session alone (its launch, or the build worktree's ignored settings.local.json), the same mechanism open P21 needs.",
+      "why": "Context per request drives the builder's cost: $200.68 of its $293.83 over 20 builds is cache reads. M builds spend their second half at 250-366k. The four builds that compacted ran on at a third of that context and landed clean. Compacting earlier, at a point most M builds pass while fixing review findings, is the one lever on context that needs no change to what the builder reads (open P19 and P37). Claude Code 2.1.352 has the settings for it (autoCompactWindow; the environment variables CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE), but what exactly each does is still to be checked. Setting it in the checked-in .claude/settings.json would reach the owner's own conversations, the reason P18 was dropped. It belongs on the build session alone (its launch, or the build worktree's ignored settings.local.json), the same mechanism open P21 needs.",
       "arithmetic": "15 of 20 M builds passed 250k (between request 42 and 112), with 11-141 requests after (E08 96, E09 78, E12 49, E41 73, E65 90, E66 67, ST13 51, ST16 141, ST17 94, ST67 83 ...); 5 never did. No S build passed it (highest: ST56 213k, E43 211k, ST68 201k). A compaction restarted context at 97-101k in all four observed builds, so each later request carries about 150k fewer tokens: 150k x $0.5/M = $0.075. Over the 20 M builds the median is 36.5 such requests, $2.74. Less the compaction pass itself (about 250k read, $0.13, plus a summary of about 10k output, $0.25; it may be billed outside the main transcript, which shows 'precomputed', 41 ms), $2.34. Halved for what the builder must re-read after losing context: about -$1.2 a M build. Observed compactions so far: 4 builds, 0 CI runs red, 0 defects, 0-2 low findings in the reviews after. It shares its saving with open P19 and P37 (less reading means fewer requests past 250k) and with the read-batching proposal; they do not add up. It adds no agent.",
       "files": [
         ".claude/skills/pinax/loop/config.json",
@@ -1857,7 +1857,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It needs a per-session setting that never reaches David's own conversations, shared with P21. The threshold's semantics in Claude Code must be checked. It also needs the compaction measure first, and a trial rule beside the effort trial's in config.json and tally.mjs (the done check, the risk floor, the judge)."
+        "why": "It needs a per-session setting that never reaches the owner's own conversations, shared with P21. The threshold's semantics in Claude Code must be checked. It also needs the compaction measure first, and a trial rule beside the effort trial's in config.json and tally.mjs (the done check, the risk floor, the judge)."
       },
       "state": "dropped",
       "reason": "2026-12-29: at today's prices of cache reads a compaction costs about what it saves",
@@ -2497,7 +2497,7 @@
       "state": "accepted",
       "decided": "2026-12-20T04:31:01.128Z",
       "story": "ST86",
-      "accepted_as": "a three-build trial on M builds with the reader on Haiku (David, 2026-12-20): ST86's arithmetic, about -$3.5 a M build net, against -$2.0 with the reader on Opus"
+      "accepted_as": "a three-build trial on M builds with the reader on Haiku (decided 2026-12-20): ST86's arithmetic, about -$3.5 a M build net, against -$2.0 with the reader on Opus"
     },
     {
       "id": "P52",
@@ -2718,7 +2718,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It narrows the gate's refusal of a skipped loop phase (the done check) and lowers the loop row's floor (the risk floor) to hand-written loop files. archcheck's freshness check still guards the table, and ST78's own answer accepted that a break would show on the next loop change, but David should take that trade knowingly."
+        "why": "It narrows the gate's refusal of a skipped loop phase (the done check) and lowers the loop row's floor (the risk floor) to hand-written loop files. archcheck's freshness check still guards the table, and ST78's own answer accepted that a break would show on the next loop change, but the owner should take that trade knowingly."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -2728,9 +2728,9 @@
       "id": "P55",
       "retro": "2026-12-20T01:12:35.522Z",
       "kind": "measure",
-      "title": "The two measures due now retire with their verdicts: the reading measure (P37 kept, no saving claimed; P43 had no measured effect) and the cache measure (config.cache records David's P18 decision, the 1-hour cache), each deleted from the report, the tally, the config's measures and the README table",
-      "why": "ST80's table retires the reading measure at this retro and the cache measure once David sets the rule. Both decisions are now made, and a measure that serves no decision goes.",
-      "arithmetic": "P37 (ST72): at ad141023 the judge's M high window puts the facts file read before the first write at 107,698 bytes (ST76) against a median 30,378 after (ST22, ST23, ST24, ST83), −72%. But the context at the first write went only from 123,028 to 119,216 tokens (−3%), and requests before it rose from 21 to 29. Dollars rose: M high 31.39 to 32.39 and M medium 18.09 to 20.03, against −0.7 expected. P43 (ST73): in the 11 builds with transcripts, all briefed after P43 landed, 355 of the builder's 515 reads (69%) came directly after another read. All roles' reads after reads in M high went from 120.5 to 117.5 (−2.5%). The judge reads −1.5 M dollars expected with P19, against −3.9 measured for M high and +1.94 for M medium. Cache: the config's P4 rule (go to the 5-minute rate when fewer than 2 of 5 builds wait over 300 s) is met, with 0 of 20 over 300 s (longest 274 s, ST22; 253 s in the last five). At the 5-minute rate the last five builds' writes would fall from $14.32 to $8.95, −$1.07 a build. David dropped P18 and kept the 1-hour cache because a 5-minute one reaches his own sessions in the checkout. P5's 240 s ci bound stays, as his P15 reason holds.",
+      "title": "The two measures due now retire with their verdicts: the reading measure (P37 kept, no saving claimed; P43 had no measured effect) and the cache measure (config.cache records the P18 decision, the 1-hour cache), each deleted from the report, the tally, the config's measures and the README table",
+      "why": "ST80's table retires the reading measure at this retro and the cache measure once the rule is set. Both decisions are now made, and a measure that serves no decision goes.",
+      "arithmetic": "P37 (ST72): at ad141023 the judge's M high window puts the facts file read before the first write at 107,698 bytes (ST76) against a median 30,378 after (ST22, ST23, ST24, ST83), −72%. But the context at the first write went only from 123,028 to 119,216 tokens (−3%), and requests before it rose from 21 to 29. Dollars rose: M high 31.39 to 32.39 and M medium 18.09 to 20.03, against −0.7 expected. P43 (ST73): in the 11 builds with transcripts, all briefed after P43 landed, 355 of the builder's 515 reads (69%) came directly after another read. All roles' reads after reads in M high went from 120.5 to 117.5 (−2.5%). The judge reads −1.5 M dollars expected with P19, against −3.9 measured for M high and +1.94 for M medium. Cache: the config's P4 rule (go to the 5-minute rate when fewer than 2 of 5 builds wait over 300 s) is met, with 0 of 20 over 300 s (longest 274 s, ST22; 253 s in the last five). At the 5-minute rate the last five builds' writes would fall from $14.32 to $8.95, −$1.07 a build. P18 was dropped and the 1-hour cache kept because a 5-minute one reaches the owner's own sessions in the checkout. P5's 240 s ci bound stays, as P15's reason holds.",
       "files": [
         ".claude/skills/pinax/loop/config.json",
         ".claude/skills/pinax/loop/report.mjs",
@@ -2789,7 +2789,7 @@
       ],
       "advice": {
         "route": "obvious",
-        "why": "ST80's table already names both retirement points; this deletes measures and records a decision David has made, and moves no check, floor or gate."
+        "why": "ST80's table already names both retirement points; this deletes measures and records a decision already made, and moves no check, floor or gate."
       },
       "state": "accepted",
       "story": "loop-2026-12-20",
@@ -2934,8 +2934,8 @@
       "id": "P58",
       "retro": "2026-12-20T11:08:14.559Z",
       "kind": "launcher",
-      "title": "Build sessions start without David's user-scope skills, plugins and SessionStart hooks (the command-output hook kept): the start command line loads Pinax's own skills alone",
-      "why": "Every builder request re-reads its opening context. That context is 51.5k-58k tokens against a reviewer's ~12k, and part of it is David's own: a skill listing of about 37 skills, among them brain's, and brain's SessionStart hook, which runs against his real store and whose message AGENTS.md tells the build never to act on. This re-prices and widens the open P21's second half.",
+      "title": "Build sessions start without the owner's user-scope skills, plugins and SessionStart hooks (the command-output hook kept): the start command line loads Pinax's own skills alone",
+      "why": "Every builder request re-reads its opening context. That context is 51.5k-58k tokens against a reviewer's ~12k, and part of it is the owner's own: a skill listing of about 37 skills, among them brain's, and brain's SessionStart hook, which runs against their real store and whose message AGENTS.md tells the build never to act on. This re-prices and widens the open P21's second half.",
       "arithmetic": "Builder first_request: ST30 55,425, ST31 55,993, ST32 57,998, ST33 51,524, ST34 51,770 tokens. In ST33's transcript, the skill listing's text is 23,097 chars, 365 of them Pinax's three skills. Brain's SessionStart hook adds 3,688 chars of context and a 709-char message, and the plugins' MCP instructions and deferred-tool names add about 3.4k chars. That is about 7.5k tokens removable at 4 chars a token. Each request re-reads it: 7.5k x $0.50/M = $0.0038 a request on Opus. M median about 140 builder requests gives -$0.53 (ST32's 307 requests: -$1.15); S about 80 requests gives -$0.30. Plus one cache write at the 1-hour rate, 7.5k x $10/M = $0.075.",
       "files": [
         ".claude/skills/pinax/loop/brief.mjs",
@@ -3071,7 +3071,7 @@
       "retro": "2026-12-20T16:26:45.596Z",
       "kind": "effort",
       "title": "Act on the effort trial's verdict: XS and S builders keep medium effort whatever their risk, and the trial and its measure are deleted",
-      "why": "The trial measure is due for deletion: it has counted its 5 builds and its verdict is 'held'. brief.mjs's builderFor now stops putting XS and S builds in the trial, so S medium and S high builds go back to high effort, a choice nobody has made. Quality held under the trial. Cost does not move with effort either way, so following the verdict costs nothing and closes the measure. One trial build, ST55 (S high), drew the 2 high findings. That equals S high's single earlier build at high effort (ST70, 1.0 medium-or-higher a build), so the verdict stands, but David should weigh it for S high.",
+      "why": "The trial measure is due for deletion: it has counted its 5 builds and its verdict is 'held'. brief.mjs's builderFor now stops putting XS and S builds in the trial, so S medium and S high builds go back to high effort, a choice nobody has made. Quality held under the trial. Cost does not move with effort either way, so following the verdict costs nothing and closes the measure. One trial build, ST55 (S high), drew the 2 high findings. That equals S high's single earlier build at high effort (ST70, 1.0 medium-or-higher a build), so the verdict stands, but the owner should weigh it for S high.",
       "arithmetic": "From the tally's trial: 0.6 medium-or-higher findings a build over 5 trial builds (ST71, ST55, ST44, ST84, ST85) against 1.25 for the 8 earlier builds at the default effort. Per 100 lines it is 1.49 against 0.47, but the trial builds are tiny (ST85 has 21 lines, ST84 83), which inflates that rate. Cost is read against the tally's fit (dollars = 7.253 + 0.010675 x lines). The trial builds cost 0.42, 0.60, 0.80, 0.95 and 0.97 of predicted, a median of 0.80. The S builds briefed into the trial that ran at high effort (ST70, ST68, ST62, ST51, ST56, ST43) cost 0.51, 0.66, 0.73, 0.82, 0.97 and 1.05, a median of 0.77. Expected change: 0.",
       "files": [
         ".claude/skills/pinax/loop/config.json",
@@ -3226,7 +3226,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It extends the risk floor's guarantee (brief.mjs) past P39's new-crate case. David needs to choose between refusing and flagging, and D-010's line that 'no list of paths predicts a trigger before the code' needs a sentence saying that a story's own Contexts are its declaration, not a path prediction. It also needs one specs pass that re-weighs the open stories whose Contexts name those crates."
+        "why": "It extends the risk floor's guarantee (brief.mjs) past P39's new-crate case. The owner needs to choose between refusing and flagging, and D-010's line that 'no list of paths predicts a trigger before the code' needs a sentence saying that a story's own Contexts are its declaration, not a path prediction. It also needs one specs pass that re-weighs the open stories whose Contexts name those crates."
       },
       "state": "accepted",
       "story": "ST100",
@@ -3733,9 +3733,9 @@
       "id": "P67",
       "retro": "2026-12-21T05:49:23.020Z",
       "kind": "config",
-      "title": "Health's M medium window gets a settled baseline recorded as a decision, from its last ten counted builds at today's rates, as David's ST66 reset did for the sizes",
+      "title": "Health's M medium window gets a settled baseline recorded as a decision, from its last ten counted builds at today's rates, as the ST66 reset did for the sizes",
       "why": "The window still takes its first five builds (ST03, ST04, ST05, ST48, ST49, from the loop's first day), so every health line reads M medium as crossed. Because a crossing already recorded at a retro never makes a retro due again, health cannot see a real M medium regression. The tally already reads a settled per-window entry from config.health.baseline. M high's and S medium's crossings are real and stay.",
-      "arithmetic": "Health's M medium baseline is $4.67 and 27.6 min (by lines ratio 2.91). The judge's last ten counted M medium builds (ST74, ST27, ST78, ST81, ST79, ST82, ST80, ST30, ST86, ST97) have a median of $13.46 and 37.8 min. Against those the latest 4 runs ($11.48, 40.1 min) read -15% dollars and +6% minutes, not +146% and +45%. ST98 ($9.30) is 31% under its ten predecessors yet health reads it as +99%. By contrast M high's baseline ($17.08, from ST41, ST09, ST10, ST16, ST17) equals the judge's ten before ST86 ($17.09), so its +42% stands. David picks the builds: leaving out ST27 and ST30, the declared-medium misses P61 now refuses, would lower the baseline. It changes no cost.",
+      "arithmetic": "Health's M medium baseline is $4.67 and 27.6 min (by lines ratio 2.91). The judge's last ten counted M medium builds (ST74, ST27, ST78, ST81, ST79, ST82, ST80, ST30, ST86, ST97) have a median of $13.46 and 37.8 min. Against those the latest 4 runs ($11.48, 40.1 min) read -15% dollars and +6% minutes, not +146% and +45%. ST98 ($9.30) is 31% under its ten predecessors yet health reads it as +99%. By contrast M high's baseline ($17.08, from ST41, ST09, ST10, ST16, ST17) equals the judge's ten before ST86 ($17.09), so its +42% stands. The owner picks the builds: leaving out ST27 and ST30, the declared-medium misses P61 now refuses, would lower the baseline. It changes no cost.",
       "files": [
         ".claude/skills/pinax/loop/config.json"
       ],
@@ -3815,7 +3815,7 @@
       },
       "prices": "2026-12-21",
       "state": "dropped",
-      "reason": "David, 2026-12-21: the security reviewer stays on Opus",
+      "reason": "2026-12-21: the security reviewer stays on Opus",
       "decided": "2026-12-21T07:27:44.753Z"
     },
     {
@@ -3879,7 +3879,7 @@
       "retro": "2026-12-21T14:34:29.240Z",
       "kind": "reviewer",
       "title": "A re-audit reads only the builder's trail since the last audit, and does not raise again a matter an answered finding already holds unless the trail since that answer shows something new",
-      "why": "An audit stands for the trail up to its head, so every later commit (a CI fix, a rebase, another reviewer's fix) calls a new audit. Each new audit reads the whole trail again (the trail kept within 48 KiB, its brief about 104 KB in ST106), and re-litigates findings the builder already answered, even though its brief lists them with their answers. Across every review record the audit is the outlier: 39 findings, 3 fixed (8%), against 88-100% for general, tests, architecture and docs. ST106 ran it 5 times; its four re-runs restated three answered matters again and again, and the builder answered each again at about 250k context. The change keeps the first audit as it is. A re-run reads the trail since the previous audit's head with the findings and answers so far, and its focus says that a disagreement with an answer is for the owner's report, not a new finding. David may prefer instead that a matter raised twice stops for him: several rejected audit findings were real concerns (ST105 R32, a test's bound moved after red from 1249 to 1774; ST97 R15).",
+      "why": "An audit stands for the trail up to its head, so every later commit (a CI fix, a rebase, another reviewer's fix) calls a new audit. Each new audit reads the whole trail again (the trail kept within 48 KiB, its brief about 104 KB in ST106), and re-litigates findings the builder already answered, even though its brief lists them with their answers. Across every review record the audit is the outlier: 39 findings, 3 fixed (8%), against 88-100% for general, tests, architecture and docs. ST106 ran it 5 times; its four re-runs restated three answered matters again and again, and the builder answered each again at about 250k context. The change keeps the first audit as it is. A re-run reads the trail since the previous audit's head with the findings and answers so far, and its focus says that a disagreement with an answer is for the owner's report, not a new finding. The owner may prefer instead that a matter raised twice stops for them: several rejected audit findings were real concerns (ST105 R32, a test's bound moved after red from 1249 to 1774; ST97 R15).",
       "arithmetic": "Audit over all recorded builds: 39 findings, 3 fixed, 36 rejected (11 medium or higher); general 231 of 253 fixed, tests 185 of 205, architecture 92 of 102, docs 56 of 56. In the window the audit cost $7.67 over 20 builds, $3.09 of it in ST106 alone (5 runs at $0.51-0.71 each, against $0.18-0.45 for a typical audit). ST106's 20 audit findings: 19 rejected, 1 fixed (R42). At least 14 of the 16 findings of its four re-runs restate an answered matter: the AC106a ceiling (R23, R28, R30, R34, R41, after R2), the macOS cause (R24, R29, R33, R37) and the nextest fix (R27, R32, R35, R36, R40). Its re-runs cost about $2.46 for the audits plus about $1.5 of builder requests answering repeats (review answer step $0.83, plus part of review record's $2.87 at about 285k context): about $4 in that build. Re-audits in the window: ST97 1, ST106 4. Because the saving sits in the builds that re-audit, the M medium median moves only about -$0.3 and -2 min. It adds no agent; each re-run's brief and cache writes shrink, down from ST106's 83-123k tokens of cache writes per run.",
       "files": [
         ".claude/skills/pinax/loop/brief.mjs",
@@ -3922,7 +3922,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It narrows what a re-audit reads under the review guarantee, and whether an audit should drop a matter the builder rejected or send it to David is his call"
+        "why": "It narrows what a re-audit reads under the review guarantee, and whether an audit should drop a matter the builder rejected or send it to the owner is the owner's call"
       },
       "prices": "2026-12-21",
       "state": "accepted",
@@ -4866,7 +4866,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It puts a cheaper model on part of the review guarantee, David's call. Reviewer trials today name whole stories, so the config needs a way to name re-reads alone, the report must keep findings by read, and a fix that changes the declaration itself may deserve to stay on Opus."
+        "why": "It puts a cheaper model on part of the review guarantee, the owner's call. Reviewer trials today name whole stories, so the config needs a way to name re-reads alone, the report must keep findings by read, and a fix that changes the declaration itself may deserve to stay on Opus."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -5243,7 +5243,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It touches no guarantee's file, but it changes a setting of David's own machine (heat, noise, battery), so it needs his yes and a measured check each way. The CPU medians recorded so far may also shift, since the speed factor is taken on one thread."
+        "why": "It touches no guarantee's file, but it changes a setting of the owner's own machine (heat, noise, battery), so it needs their yes and a measured check each way. The CPU medians recorded so far may also shift, since the speed factor is taken on one thread."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -5418,7 +5418,7 @@
       "retro": "2026-12-25T11:06:39.969Z",
       "kind": "rule",
       "title": "An open proposal priced at an earlier table is shown as such and not ranked by its old dollars, and P42, P50 and P62 are closed",
-      "why": "ST150 will have health list the open proposals by what they are expected to save, largest first, for the driver to put to David. P50 and P62 would head that list at -$2.00 an M build and P42 would follow at -$1.20. All three name no price table and were worked out with cache reads at $0.50 per million tokens. Reads now cost $0.20 on Opus, and those three savings are almost all cache reads. Opus writes to the 1-hour cache cost $8 per million, so shrinking the builder's context now buys much less than it did. The list should mark a proposal whose `prices` is missing or older than today's table, and rank it after the others until it is priced again.",
+      "why": "ST150 will have health list the open proposals by what they are expected to save, largest first, for the driver to put to the owner. P50 and P62 would head that list at -$2.00 an M build and P42 would follow at -$1.20. All three name no price table and were worked out with cache reads at $0.50 per million tokens. Reads now cost $0.20 on Opus, and those three savings are almost all cache reads. Opus writes to the 1-hour cache cost $8 per million, so shrinking the builder's context now buys much less than it did. The list should mark a proposal whose `prices` is missing or older than today's table, and rank it after the others until it is priced again.",
       "arithmetic": "P42 (compact at 250k tokens): each later request carries 150k fewer tokens, which was $0.075 and is now $0.03; over its median of 36.5 requests that is $1.10. A compaction costs about $0.05 to read the context, $0.20 for a 10k summary, and $0.80 to write the new context of about 100k, which P42 did not count (the 31 compactions in the tally restarted at 87k to 130k). Net: about zero, before anything is read again. P62, which re-priced P50, has a fresh fixer: about 75 requests after the gate on a median M build, at 210k against 100k tokens. That was $7.90 against $3.75 plus $0.80, a saving of about $3.30. Today it is $3.15 against $1.50 plus about $0.64, about $1.00, and $0.60 at the discount P62 gave itself. ST150 also removes most of the fix rounds it would act on. The rule saves nothing by itself: 0. It adds no agent and no cache write.",
       "files": [
         ".claude/skills/pinax/loop/tally.mjs",
@@ -5459,7 +5459,7 @@
       ],
       "advice": {
         "route": "obvious",
-        "why": "Closing the three is David's decision and needs no code. The mark is one condition in the list ST150 adds, best built with it; it touches the judge's file but none of its verdicts."
+        "why": "Closing the three is the owner's decision and needs no code. The mark is one condition in the list ST150 adds, best built with it; it touches the judge's file but none of its verdicts."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -5661,7 +5661,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It takes a read away from the review guarantee, so it is David's call. Settle how the risk row tells a story from a specs-only change, and whether the records keep raising the risk to medium. It overlaps open P76 and P82, which only make the same reviewer's later reads cheaper."
+        "why": "It takes a read away from the review guarantee, so it is the owner's call. Settle how the risk row tells a story from a specs-only change, and whether the records keep raising the risk to medium. It overlaps open P76 and P82, which only make the same reviewer's later reads cheaper."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -5673,7 +5673,7 @@
       "retro": "2026-12-26T02:01:59.453Z",
       "kind": "rule",
       "title": "A retro is due every ten landed builds, not every five",
-      "why": "Retros propose faster than proposals are decided or can be judged. The judge compares up to ten builds on each side of a change and needs five in one window of size and risk before it gives a verdict. After five landings no window has that, so each retro prices its proposals before the last ones can be read. ST150, the largest loop change of this window, has three M high builds after it and is still too early to judge. Proposals also go stale while they wait: P85 asks for three CI shares and ST160 has since made it four. One number changes in the config. A measure that newly crosses its threshold still makes a retro due at once, and David can run one whenever he wants.",
+      "why": "Retros propose faster than proposals are decided or can be judged. The judge compares up to ten builds on each side of a change and needs five in one window of size and risk before it gives a verdict. After five landings no window has that, so each retro prices its proposals before the last ones can be read. ST150, the largest loop change of this window, has three M high builds after it and is still too early to judge. Proposals also go stale while they wait: P85 asks for three CI shares and ST160 has since made it four. One number changes in the config. A measure that newly crosses its threshold still makes a retro due at once, and the owner can run one at any time.",
       "arithmetic": "The last five retros made 21 proposals (P71 to P91): 8 accepted, 2 dropped, 11 still open. With P42, P50 and P62 that is 14 open. The retros came at 98, 106, 112, 117 and 123 landed builds, 5 to 8 apart, and this one 11 after the last. Of 212 judged loop changes, 211 are marked recent, and the 28 latest but the last share their window with 27 to 114 others, so more frequent retros do not give sharper verdicts. The loop's own stories are what proposals turn into: in the last 20 counted builds, eight (ST150, ST152, ST153, ST154, ST158, ST160, ST167, ST168) cost $142.75 of $553.34 (26%) and 760.6 of 2,281.5 build minutes (33%). I do not claim that fewer retros would cut that share, since most of those stories did not come from a proposal alone. The tally keeps no cost for a retro run, so I cannot price the runs saved; a build's own figures do not move, so I expect 0. It halves how often the proposer runs and adds no agent.",
       "files": [
         ".claude/skills/pinax/loop/config.json",
@@ -5721,7 +5721,7 @@
       "retro": "2026-12-26T02:01:59.453Z",
       "kind": "epic rule",
       "title": "ST131 renames the task field with no migration kept in Pinax: the one store is renamed once, and neither the sync's second commit nor the reading of the old field is built",
-      "why": "ST131 is open and can start now that ST156 has landed. By its own Size line only the sync and the check gain behaviour; the rest is a word changed or a deletion. That behaviour is a migration: `pinax sync` renames `dstask_tag` in every page, in two commits because the gate refuses a person page beside a page about them, with a way to finish when the second is refused (AC131b), and the old field is read as the new one, with a warning, until then (AC131c). AGENTS.md says Pinax has no users yet, so nothing it has landed is owed compatibility or a migration. The code would run once, on one store, and then be kept, tested and read at every later change of the sync, the check and the gate. Instead the field is renamed in that store once, with a text replacement and two `pinax commit` runs, by David or an agent he asks. AC131d stays: `dstask:<id>` is written in history and in page text, which cannot all be rewritten. A pass on 2026-12-25 cut the pending task stories to what one person's store needs and left these two in, so David may have a reason to keep them.",
+      "why": "ST131 is open and can start now that ST156 has landed. By its own Size line only the sync and the check gain behaviour; the rest is a word changed or a deletion. That behaviour is a migration: `pinax sync` renames `dstask_tag` in every page, in two commits because the gate refuses a person page beside a page about them, with a way to finish when the second is refused (AC131b), and the old field is read as the new one, with a warning, until then (AC131c). AGENTS.md says Pinax has no users yet, so nothing it has landed is owed compatibility or a migration. The code would run once, on one store, and then be kept, tested and read at every later change of the sync, the check and the gate. Instead the field is renamed in that store once, with a text replacement and two `pinax commit` runs, by the owner or an agent they ask. AC131d stays: `dstask:<id>` is written in history and in page text, which cannot all be rewritten. A pass on 2026-12-25 cut the pending task stories to what one person's store needs and left these two in, so there may be a reason to keep them.",
       "arithmetic": "The tally cannot measure a story not yet built. Its line of dollars on lines gives $0.0083 a line. If the two criteria are 300 to 500 lines of code and tests, which is my assumption, that is $2.5 to $4.1 off this one build, against an M high median of $32.23. It also removes what the story's Risk line names as one of its reasons for high, the sync's second commit. What it saves later is not priced. The expectations are medians per build and one story moves none, so I set 0. It adds no agent and no cache write.",
       "files": [
         "docs/design/epics/ep19-tasks.md"
@@ -5747,7 +5747,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It touches no guarantee of the loop, but it drops two criteria already settled in the specs. David should say whether his store is renamed by hand and what `pinax check` says of an old field left behind. It must be decided before ST131 starts."
+        "why": "It touches no guarantee of the loop, but it drops two criteria already settled in the specs. The owner should say whether their store is renamed by hand and what `pinax check` says of an old field left behind. It must be decided before ST131 starts."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -6168,7 +6168,7 @@
       "retro": "2026-12-26T20:31:51.722Z",
       "kind": "epic rule",
       "title": "A story whose own Size reason names a part a person could use apart is cut there when it is written, and the spec reviewer is given the past stories that were re-rated past M",
-      "why": "The builder is 64% of the dollars, and two stories made a third of its cost. ST184 said in its Size reason that a session on a task stays in 'though it could be used apart'. ST190's said why its second part could not be left out, so this rule leaves ST190 whole. The general reviewer then re-rated both past M and named the part. ST183 was re-rated past M for the same sign, four capabilities a person could use apart. The tally now names ten declared M stories re-rated past M, so the written reason is not working as a brake. Large stories cost more than their lines explain because the context fills again and again: ST184 compacted 8 times and ST190 7 times, 3 and 4 of them before their tests were committed, and each time the builder reads its way back in. The brief's 96 KB of diff also cannot hold about 4,500 lines, so each reviewer probably saw less than half of it inlined (my estimate from line counts). The change: the README's 'What makes a story one or two' and the epics' index say that a part the reason itself calls usable apart is a story of its own, unless leaving it out makes the first one wrong. The spec reviewer's brief lists the stories re-rated past M with their reason, lines and dollars, and asks for the cut by name. No line count refuses a story, as David decided. The cost is that this goes against the README's rule that outcomes sharing files are built together.",
+      "why": "The builder is 64% of the dollars, and two stories made a third of its cost. ST184 said in its Size reason that a session on a task stays in 'though it could be used apart'. ST190's said why its second part could not be left out, so this rule leaves ST190 whole. The general reviewer then re-rated both past M and named the part. ST183 was re-rated past M for the same sign, four capabilities a person could use apart. The tally now names ten declared M stories re-rated past M, so the written reason is not working as a brake. Large stories cost more than their lines explain because the context fills again and again: ST184 compacted 8 times and ST190 7 times, 3 and 4 of them before their tests were committed, and each time the builder reads its way back in. The brief's 96 KB of diff also cannot hold about 4,500 lines, so each reviewer probably saw less than half of it inlined (my estimate from line counts). The change: the README's 'What makes a story one or two' and the epics' index say that a part the reason itself calls usable apart is a story of its own, unless leaving it out makes the first one wrong. The spec reviewer's brief lists the stories re-rated past M with their reason, lines and dollars, and asks for the cut by name. No line count refuses a story, as was decided. The cost is that this goes against the README's rule that outcomes sharing files are built together.",
       "arithmetic": "It saves no dollars that can be shown. ST184 (4,672 lines, high risk) cost $47.73. High-risk builds cost about 1.22 times health's line ($7.61 + $0.00573 a line; two builds), at which two halves of it would cost about $51. ST190 is left whole by the rule. M high stands at 182% of what its lines predict, so size does not explain its rise. What a cut gives is time and safety: ST184 took 99.6 minutes, and builds of about half its lines took 47.8 (ST183) and 61.4 (ST185), so its two parts would each land in about an hour, in two lanes where they change different files. It compacted 8 times, 4 of them before its tests were committed. The M median of minutes is expected to move little, since one build in the window is cut.",
       "files": [
         ".claude/skills/pinax/README.md",
@@ -6217,7 +6217,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It changes David's rule of what makes one story, and brief.mjs enforces review, the done check and the risk floor; the exception (when a part must stay in) needs his words."
+        "why": "It changes the settled rule of what makes one story, and brief.mjs enforces review, the done check and the risk floor; the exception (when a part must stay in) is the owner's to say."
       },
       "prices": "2026-12-21",
       "state": "dropped",
@@ -6229,7 +6229,7 @@
       "retro": "2026-12-26T20:31:51.722Z",
       "kind": "rule",
       "title": "A low finding of the closing reviewer is recorded and holds nothing: it is fixed before landing only when a medium or higher one of that read is",
-      "why": "The closing reviewer mostly raises low findings, and each must be answered before the story lands, usually by a commit. That costs another gate, push and CI run. Under D-062 the fix of such a finding is read by nobody, so the loop pays a round to land a commit no reviewer sees. The change: a low finding of the closing read is kept in the report and in the pull request's text as noted, and `next` asks no answer for it. When the same read raises a medium or higher finding, the low ones may be fixed in that round. The other reviewers' low findings stay as they are, since they are fixed beside medium ones in a round that is due anyway. This is not P97, which David dropped: the closing read still happens on every build, over the same commits. What is given up is that some small faults land and wait for a later story. The reports do not say what each low finding was, so I cannot tell how many would matter.",
+      "why": "The closing reviewer mostly raises low findings, and each must be answered before the story lands, usually by a commit. That costs another gate, push and CI run. Under D-062 the fix of such a finding is read by nobody, so the loop pays a round to land a commit no reviewer sees. The change: a low finding of the closing read is kept in the report and in the pull request's text as noted, and `next` asks no answer for it. When the same read raises a medium or higher finding, the low ones may be fixed in that round. The other reviewers' low findings stay as they are, since they are fixed beside medium ones in a round that is due anyway. This is not P97, which was dropped: the closing read still happens on every build, over the same commits. What is given up is that some small faults land and wait for a later story. The reports do not say what each low finding was, so I cannot tell how many would matter.",
       "arithmetic": "First closing reads over 20 builds: 20 for $14.54, raising 36 low, 6 medium and 1 high. In 10 builds every closing finding was low (ST177, ST178, ST181, ST183, ST186, ST188, ST189, ST191, ST192, ST193). Eight of those ten sent three heads or more, while the four builds with no closing finding (ST175, ST180, ST182, ST197) sent exactly two. Medians of the eight against the four: CI wait 5.5 against 2.9 minutes, and the builder's gate, push, ci, send and land steps $1.39 against $0.63. Some of those later heads also had a rebase or a failed job among their causes, so I count half the $0.76: about $0.4 on 8 of 20 builds. That is about $0.15 a build on average, taken for both sizes, since the eight are not split by size. Build minutes: one gate less (108.4 minutes of checks over 20 builds at about five or six gates each, so about 1 minute) and the fix itself, spread over the builds it falls on: -1. The CI wait saved, about 2.6 minutes where it falls, is counted apart. The rise in minutes this answers for: S medium's baseline builds had 2 to 6 findings and 2 or 3 gates, against 7 to 20 findings and 2 to 6 gates now (22.6 to 47.1 minutes). M medium went from 32.8 to 49.75, with three to six heads a build. M low is ST191 alone (10 gates, 5 heads), S low is ST180 alone, and S high is ST182 (22.6) and ST193 (82.2, with 12 gates of which 4 failed). M high is mostly size, which the proposal on cutting stories takes. Gates are 10.3% of build minutes, and where the rest goes is still unmeasured (open P81). It adds no agent and no cache write.",
       "files": [
         ".claude/skills/pinax/loop/review.mjs",
@@ -6383,7 +6383,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "Planting several faults in one tree is obvious. Walking the keyboard on five pages narrows AC185h, a criterion of a done story, which says that the site's pages are reached with the keyboard: David decides that."
+        "why": "Planting several faults in one tree is obvious. Walking the keyboard on five pages narrows AC185h, a criterion of a done story, which says that the site's pages are reached with the keyboard: the owner decides that."
       },
       "prices": "2026-12-21",
       "state": "accepted",
@@ -6452,7 +6452,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It drops part of two criteria David accepted (AC185i and AC188d), and only he can confirm that the repository's `github-pages` environment is limited to main, which I could not read; that comes first."
+        "why": "It drops part of two accepted criteria (AC185i and AC188d), and only the owner can confirm that the repository's `github-pages` environment is limited to main, which I could not read; that comes first."
       },
       "prices": "2026-12-21",
       "state": "accepted",
@@ -6464,7 +6464,7 @@
       "retro": "2026-12-26T20:31:51.722Z",
       "kind": "config",
       "title": "Health crosses a window only on five of its builds, as the judge does, and S medium's baseline is retaken from its last eight",
-      "why": "Eleven measures are flagged, and most say little. The judge calls a window of fewer than five builds too early to read, but health crosses one on a single build. S low is ST180 alone and M low is ST191 alone, and a window newly crossed makes a retro due whatever has landed since the last. Most baselines are also from another loop. S low's is of another kind: it holds the one build it flags, ST180. All others but M medium's are their window's first five builds, from before today's tests, design and closing reviewers were called as they are now. S medium's five builds had mostly the general and docs reviewers and 2 to 6 findings. Today's have three to five more roles and 7 to 20 findings. The alarm therefore repeats a rise David has already accepted decision by decision, and hides the next real one. The change: a window with fewer than five builds among the last twenty is printed with its figures and named too early, never crossed. S medium's baseline is recorded as a decision, as P67 did for M medium. The rise itself is not denied: this retro's other proposals answer for it.",
+      "why": "Eleven measures are flagged, and most say little. The judge calls a window of fewer than five builds too early to read, but health crosses one on a single build. S low is ST180 alone and M low is ST191 alone, and a window newly crossed makes a retro due whatever has landed since the last. Most baselines are also from another loop. S low's is of another kind: it holds the one build it flags, ST180. All others but M medium's are their window's first five builds, from before today's tests, design and closing reviewers were called as they are now. S medium's five builds had mostly the general and docs reviewers and 2 to 6 findings. Today's have three to five more roles and 7 to 20 findings. The alarm therefore repeats a rise already accepted decision by decision, and hides the next real one. The change: a window with fewer than five builds among the last twenty is printed with its figures and named too early, never crossed. S medium's baseline is recorded as a decision, as P67 did for M medium. The rise itself is not denied: this retro's other proposals answer for it.",
       "arithmetic": "Builds in each flagged window of the last twenty: S medium 8, M medium 4, M high 3, S high 2, S low 1, M low 1. With five asked, nine of the eleven flags would read 'too early' and S medium's two would stay. S medium's medians are $10.63 and 47.1 minutes over eight builds, against $5.18 and 22.6. Taken as the baseline at 125%, it would next cross at 58.9 minutes, and in dollars when the median build costs more than about 1.16 times what its lines predict (it is at 0.93 now), since health compares dollars by lines. Six measures made this retro due as newly crossed (S low, S high and M low, dollars and minutes), from four builds in all. This one was due anyway, 19 builds having landed against the ten asked, so the gain is the retros a single build would call early, which the tally does not price. Risk: a window that rarely reaches five in twenty builds is not watched by its own baseline, only by the line of dollars on lines, which health prints for each. It saves nothing in a build: 0. It adds no agent and no cache write.",
       "files": [
         ".claude/skills/pinax/loop/tally.mjs",
@@ -6514,7 +6514,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "Both files enforce the judge, and a baseline is David's decision; the code is small once he agrees to the five builds and to S medium's new figures."
+        "why": "Both files enforce the judge, and a baseline is the owner's decision; the code is small once they agree to the five builds and to S medium's new figures."
       },
       "prices": "2026-12-21",
       "state": "accepted",
@@ -6952,7 +6952,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It weakens a check of the ready and push guarantee that David set two days ago, for a gain on few builds; the time limit and the least number of runs are his to choose."
+        "why": "It weakens a check of the ready and push guarantee set two days before, for a gain on few builds; the time limit and the least number of runs are the owner's to choose."
       },
       "state": "dropped",
       "reason": "2026-12-29: it saves at most ten minutes on a rare build, and would miss more tests that fail now and then",
@@ -7224,9 +7224,9 @@
       "id": "P112",
       "retro": "2026-12-29T16:54:11.311Z",
       "kind": "retro",
-      "title": "A long file whose split David accepted is asked about again until it is split",
+      "title": "A long file whose split was accepted is asked about again until it is split",
       "why": "A retro that finds a long file with an accepted split not built yet is told to answer `whole`, with the proposal as why. `longFilesOf` then keeps that answer until the file has grown by a quarter, and never looks at the proposal. If the story is dropped, or lands without splitting the file, no retro asks again. The closing reviewer noted this in ST214 (R23), and the code still does it (long-files.mjs, lines 30 to 32). The change: such a file is answered with the accepted proposal's id, recorded as waiting for it, and not judged again while that proposal waits to be built. Once a story has landed for it and the file is still past its limit, or the proposal is dropped, the file is asked about again.",
-      "arithmetic": "This retro proposes splits for 5 of the 8 files asked about. If David accepts them and they are not built by the next retro, all five would be recorded as standing whole and left alone up to about 1.25 times their length: about 2,130 lines for `brief.mjs`, 2,115 for `site.rs`, 2,035 for `gate.mjs`. It costs nothing in a build: 0 dollars and 0 minutes. It adds no agent.",
+      "arithmetic": "This retro proposes splits for 5 of the 8 files asked about. If they are accepted and are not built by the next retro, all five would be recorded as standing whole and left alone up to about 1.25 times their length: about 2,130 lines for `brief.mjs`, 2,115 for `site.rs`, 2,035 for `gate.mjs`. It costs nothing in a build: 0 dollars and 0 minutes. It adds no agent.",
       "files": [
         ".claude/skills/pinax/loop/long-files.mjs",
         ".claude/skills/pinax/loop/tally.mjs",

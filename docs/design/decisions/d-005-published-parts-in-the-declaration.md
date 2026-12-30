@@ -81,7 +81,7 @@ glossary pins and archcheck too lenient to keep it so. E54 amends the decision:
 Builders rejected findings that asked them to name a published output file in its context's part, reading AGENTS.md rule
 1 as if every edit of the declaration were a change to the map; so the declaration drifted, and the glossary gap, which
 sees only the files a part names, could not see the rest (`crates/pinax-pages/src/py.rs`, behind the frontmatter's bytes
-and a finding's text, is in no part still: naming it is the epic's whose finding asks for it). David drew the line in
+and a finding's text, is in no part still: naming it is the epic's whose finding asks for it). The line was drawn in
 accepting the second retro's P31:
 
 - **The map** is all the declaration says, the one exception below aside: the contexts, their paths, `owns`, `reads` and

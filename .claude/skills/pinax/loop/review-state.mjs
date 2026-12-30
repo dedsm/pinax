@@ -402,7 +402,7 @@ const ciOpen = (ci) => (ci.ok === null || (ci.running && ci.ok !== false) ? ci.o
 
 // A red CI run of a head the base holds (pushed there by hand): its fix is one of landed code, a commit of its own carrying
 // the story's trailer and Fixes-story:, as the tally counts one, then built as the story is (AC93). A change to the specs
-// alone stops for David. A pull request's red run is ordinary news, mended with the findings (D-069).
+// alone stops for the owner. A pull request's red run is ordinary news, mended with the findings (D-069).
 const redCi = (story, where, ci) => {
   const failed = `CI failed at ${where}: ${(ci.why || []).join('; ')}`
   if (isSpec(story)) return go('stop', `${failed}: fix it in a commit of its own before the next story`)
@@ -583,7 +583,7 @@ const specState = (root, cfg, story) => {
   const records = reviewRecords(root, cfg, story)
   const all = findingsOf(records)
   const stopped = all.filter((f) => f.answer?.stopped).map((f) => f.id)
-  if (stopped.length) return go('stop', `a rejected critical or high finding (${stopped.join(', ')}) waits for David`)
+  if (stopped.length) return go('stop', `a rejected critical or high finding (${stopped.join(', ')}) waits for the owner`)
   const done = new Set(records.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
   const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
   if (missing.length) return behind(root, cfg, dir, tip) || reviewGo(`no review yet by ${missing.join(', ')}`, missing)
@@ -682,7 +682,7 @@ export const state = (root, cfg, story) => {
   const ofTest = testsFindings(tested)
   if (proves) {
     const stopped = ofTest.filter((f) => f.answer?.stopped).map((f) => f.id)
-    if (stopped.length) return go('stop', `a rejected critical or high finding of the tests review (${stopped.join(', ')}) waits for David`)
+    if (stopped.length) return go('stop', `a rejected critical or high finding of the tests review (${stopped.join(', ')}) waits for the owner`)
     const open = ofTest.filter((f) => !f.answer).map((f) => f.id)
     if (open.length) {
       return go(
@@ -722,7 +722,7 @@ export const state = (root, cfg, story) => {
   const all = findingsOf(records)
   if (all.some((f) => f.answer?.stopped)) {
     const ids = all.filter((f) => f.answer?.stopped).map((f) => f.id)
-    return go('stop', `a ${ids.length > 1 ? 'rejected critical or high findings' : 'rejected critical or high finding'} (${ids.join(', ')}) waits for David`)
+    return go('stop', `a ${ids.length > 1 ? 'rejected critical or high findings' : 'rejected critical or high finding'} (${ids.join(', ')}) waits for the owner`)
   }
   const rebased = rebasesOf(root, mine, records)
   const round = roundOf(root, cfg, said, from, mine, after, rebased)
@@ -807,7 +807,7 @@ const fixesNow = (root, cfg, story) => {
 }
 
 // What is owed before a change may land, its checks aside: its gate passed at HEAD, every read owed was made, every finding
-// is answered and none waits for David, as the state reads its records, never as anyone says; and
+// is answered and none waits for the owner, as the state reads its records, never as anyone says; and
 // origin/main's loop judged it, not the branch's own. `land` asks it, and `ready` says it.
 export const owing = (root, cfg, dir, tip, s) => {
   const gated = recordAt(dir, 'gate', root, tip)

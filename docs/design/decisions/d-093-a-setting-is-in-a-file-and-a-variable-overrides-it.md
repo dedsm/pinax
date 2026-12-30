@@ -12,11 +12,11 @@ fetch may take was a variable's alone too.
 
 ## Decision
 
-Asked of a person on 2026-12-30: "all pinax settings should be in the config file, env variables are overrides".
+Decided on 2026-12-30: every setting of Pinax's is in the configuration file, and an environment variable overrides it.
 
 1. **`store` and `fetch_timeout` stand in `local.toml`**, before the stores' tables, since they are of the machine and of no one store. `PINAX_DIR` and `PINAX_FETCH_TIMEOUT` override them when set, and `--store` overrides both.
 2. **A file that cannot be read, or whose `store` is no path, is refused when nothing else names the store.** To go on with `~/pinax` would open, or write in, another store than the one the person named.
-3. **The programs Pinax runs are no settings.** git, git-crypt, gpg, hc and herdr's are found as before: their variable, what the build has, `PATH`. "path is not a pinax setting", the same day.
+3. **The programs Pinax runs are no settings.** git, git-crypt, gpg, hc and herdr's are found as before: their variable, what the build has, `PATH`. Decided the same day: a path is no setting of Pinax's.
 4. **What is said of one run or by Pinax itself stays a variable's alone**: the fixed clock (`PINAX_NOW`), `SKIP_PINAX_HOOK`, and what a session is told of its page.
 
 The map says so in two contexts' `owns`: Configuration has what `local.toml` says of the machine, and the command line chooses the store by it, after `--store` and `PINAX_DIR`. No context reads another it did not.

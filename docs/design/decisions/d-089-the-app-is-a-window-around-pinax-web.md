@@ -47,10 +47,10 @@ The tests have the makers' own archive from the flake, and a stand-in for curl t
 
 - **Tauri**: Rust and a few megabytes, but it shows the page in the system's engine, another on Linux and on a Mac, where
   every test of the web app is made in Chromium. Two engines more would have to be kept right, and none of our tests is made in
-  them. Its makers' own documentation names slow terminals on Linux. The case was put to a person on 2026-12-29 with both
+  them. Its makers' own documentation names slow terminals on Linux. The case was weighed on 2026-12-29 with both
   measured, that a session had been tried in neither, that Tauri is all Rust and smaller, and the offer of both windows to
-  type in first; the answer, the same day: "electron it is".
-- **A window of the person's own browser**, put to the same person that day before the other two: nothing to fetch, but only with a browser of Chromium's kind, so that the app
+  type in first; decided the same day: Electron.
+- **A window of the person's own browser**, weighed that day before the other two: nothing to fetch, but only with a browser of Chromium's kind, so that the app
   would be there for some and not for others, or be two things.
 - **One download with git, git-crypt and hc in it**: the store's settings and the agent need these outside the app too, so
   that it would have to install them, and each fault of theirs would be a release of Pinax's.

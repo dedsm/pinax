@@ -10,7 +10,7 @@ date: 2026-12-19
 The declaration gave the gpg adapter the surface `colons`: a parser of gpg's `--with-colons` key listings, for
 brain's `_resolve_gpg_key` (brain.py 12775–12807), which `brain init --gpg-key K` runs to pick the primary key's
 fingerprint and to check that K can encrypt before `git-crypt add-gpg-user`. ST23 was to build it. Before ST23's red
-step, David narrowed the story (2026-12-19): the gpg adapter runs `gpg --decrypt` on a recipient file, for the unlock
+step, the story was narrowed (2026-12-19): the gpg adapter runs `gpg --decrypt` on a recipient file, for the unlock
 with a GPG key and for `pinax encrypt --verify-key`, and nothing else. git-crypt resolves and checks the key it
 encrypts to itself, so a second resolver in Pinax would only repeat it (AGENTS.md rule 10).
 

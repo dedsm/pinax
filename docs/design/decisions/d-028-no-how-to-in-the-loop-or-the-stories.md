@@ -15,7 +15,7 @@ before the code"). Supersedes D-026's squashed commit and pull request titled by
 The loop told the builder how to build, in four places: the feat skill (where to look, which seams, how to write and
 port tests, tools first, formatting, regenerating), the brief (a tools-first line, a glossary pointer, "read them when
 you write the tests"), a scout agent, and the stories themselves (named crates, libraries and their calls, seams an
-earlier story opened, git invocations, "Brain tests to cover", "Also: fixtures"). David decided on 2026-12-20 that it
+earlier story opened, git invocations, "Brain tests to cover", "Also: fixtures"). It was decided on 2026-12-20 that it
 goes: quality comes from the architecture's deterministic checks, the acceptance criteria, the red tests, and the
 reviews of the tests and of the code. A read-only audit on Fable, the same day, weighed it and wrote the plan this record follows, with four reservations kept: the brain reference, the Contexts line
 and a story's departures from brain are behaviour, not how-to, and stay.
@@ -43,7 +43,7 @@ squashed commit was made with `git commit-tree`, which ignores `commit.gpgsign`,
    reach and no test covers; the asserted text against brain's cited lines and the glossary. Its brief names each
    criterion's failing tests and the tests already passing, by name. `next` names `build` only once every one of its
    findings is answered: a fix is a tests-only commit that red proves again, and a rejected critical or high finding
-   stops for David. Code committed before it skips nothing.
+   stops for the owner. Code committed before it skips nothing.
 2. **Red refuses a `test` criterion with no failing test named for it** (`ac<n>_…`, the label a word of the test's own
    name): the floor under the reviewer, so Opus is not paid to count. A criterion whose named tests all pass already
    (one an earlier story made true) is no refusal, since nothing is left to fail: red names it, and the tests reviewer

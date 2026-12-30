@@ -40,7 +40,7 @@ test("a story with a red has its tests read before the build at low risk too, on
   assert.doesNotMatch(text, /AC2:/, 'the criteria naming the story alone')
 })
 
-test('the tests review is answered before the build: a fix in a tests-only commit is proven red again, a rejected high finding stops for David', () => {
+test('the tests review is answered before the build: a fix in a tests-only commit is proven red again, a rejected high finding stops for the owner', () => {
   const w = world('tests-review-answer')
   tested(w)
   let next = nextIn(reviewBy(w, w.records, 'tests', 't1', [{ severity: 'medium', title: 'a wrong one passes', where: 'tests/tests/a.rs:2', why: 'an implementation that prints 1 always passes' }]))
@@ -78,7 +78,7 @@ test('red refuses a test criterion that no failing test is named for, naming it;
   said.criteria = [
     { label: 'AC1', tag: 'test', text: '(ST01) the thing works' },
     { label: 'AC3', tag: 'test', text: '(ST01) the other thing' },
-    { label: 'AC4', tag: 'person', text: '(ST01) David reads it' },
+    { label: 'AC4', tag: 'person', text: '(ST01) the owner reads it' },
   ]
   w.answers({ 'epic.json': said })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)

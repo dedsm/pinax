@@ -7,8 +7,8 @@ date: 2026-12-12
 
 ## Context
 
-The owner's instruction (2026-12-12): always use best practices and established libraries when possible; do not
-reinvent the wheel. It came after E38 planned a hand-written bash scanner (`scripts/check.d/no-sleep`) to keep sleeps
+The instruction of 2026-12-12: best practices and established libraries wherever possible, and nothing built
+again that exists. It came after E38 planned a hand-written bash scanner (`scripts/check.d/no-sleep`) to keep sleeps
 and real-clock reads out of tests, which clippy's `disallowed-methods` already does, and which E02 already generates
 for every non-adapter crate. The reviews of E01 also weighed hand-written calendar code against jiff. Brain's goldens
 (day, health, the `--json` contracts) and its grammars (frontmatter, PINAX_NOW, config TOML) are where tests most need
@@ -21,7 +21,7 @@ tooling.
 - Tests: `insta` for golden output, `proptest` for grammars and codecs, both beside `pinax_spec::Sandbox` (which stays:
   no crate gives its isolation of home, GnuPG home, git identity, store and clock). Each enters the workspace with the
   first epic that needs it.
-- Brain is the reference for the function, not a byte-for-byte specification of its internals (the owner, the same
+- Brain is the reference for the function, not a byte-for-byte specification of its internals (decided the same
   day). The published language (commands, flags, exit and refusal codes, store format, `--json` contracts, hook
   protocol) stays exact; behind it, a library whose results differ from brain's in edge cases that change no outcome a
   user relies on is preferred to a port. So notes.md §1.2's exact CPython difflib port is no longer required: a

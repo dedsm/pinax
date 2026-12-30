@@ -2,7 +2,7 @@
 
 ## When it is done
 
-The loop's own changes, from the retros' proposals David accepted, or the driver where one only mends a plain fault (ST235), are built through `/pinax:feat` like any story: the
+The loop's own changes, from the retros' proposals that were accepted (by the owner, or by the driver where one only mends a plain fault: ST235), are built through `/pinax:feat` like any story: the
 tally prices its moves honestly, a published-language change that leaves the glossary unchanged is named to its reviewer, the
 tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build. The
 loop runs at once all that judges a change, once its code is ready: CI's whole suites, which run nowhere else, and
@@ -12,7 +12,7 @@ holds rather than its lines, keeps every story a black-box slice, counts every r
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
 reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
-architecture lens. What the loop costs, how long it takes and which defects reach `main` are measured as it is now, no landed change of it by itself (D-087), and no loop proposal, and no revert of a loop change, lands without David: the driver may accept a proposal that only mends a plain fault and write its story, and none is built before a person says so (ST235); each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
+architecture lens. What the loop costs, how long it takes and which defects reach `main` are measured as it is now, no landed change of it by itself (D-087), and no loop proposal, and no revert of a loop change, lands without the owner: the driver may accept a proposal that only mends a plain fault and write its story, and none is built before a person says so (ST235); each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
 The builder is given the files it would read and each reviewer the diff it reads; the numbers count each build as it
 ran, name a single severe event, and call no run landed before its CI passed; and a fix that changes the map is read by
 the architecture reviewer again, while naming a published file is bookkeeping, not a map change. A story declares the
@@ -23,7 +23,7 @@ used before, and every past record stays readable through one mapping (D-012). T
 parts side by side, the program's tests on Linux and macOS and the loop's on Linux alone, and CI's time is a measure the loop records for every build,
 flags when it rises, and asks every change about; CI's Nix jobs fetch
 what a binary cache holds, trusted by its key alone and written only by runs on `main`, its token held by an
-environment only `main` may use once David moves it there. The builder is given what it must read word for word
+environment only `main` may use once the owner moves it there. The builder is given what it must read word for word
 and an outline of the rest, reads large files by range and known reads together, and is started at the model and
 effort its brief sets; a story whose CI went red lands through its fix, an answer survives a rebase, red never counts
 a test's setup, two lanes never share a decision's number, CI's and the check's time are read per job and like for
@@ -64,7 +64,7 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC9** `check`: (ST49) The gate reports one size number, the lines of code and of tests together, for the
   builder and the review brief; it measures the loop's own scripts and tests too; and no line count refuses or flags
   a story. The brief reports the contexts a story's Files reach, from the declaration, beside its size (proposal P7,
-  as David decided: size is what a story risks and holds, not lines). ST65 replaces the contexts the Files reach with
+  as it was decided: size is what a story risks and holds, not lines). ST65 replaces the contexts the Files reach with
   those the story declares, AC44.
 - **AC10** `check`: (ST49) The tally counts a file read through `rtk read` as a read (proposal P9).
 - **AC11** `check`: (ST49) The brief flags a story of Pinax whose done check runs anything but black-box tests and
@@ -99,7 +99,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   `retro facts` gives the same for any path. Each recorded proposal names the files it would touch, with the script's
   facts for them, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
   advice (obvious or design, with a reason). A block in which a proposal lacks them is refused, and none of it is
-  recorded. Every proposal waits for David, whatever its advice, but one that only mends a plain fault, which the driver
+  recorded. Every proposal waits for the owner, whatever its advice, but one that only mends a plain fault, which the driver
   accepts and writes as a story; none is built before a person says so (ST235).
 - **AC21** `check`: (ST58) Once five builds of a size have run on a landed loop change (a story whose commits change
   the loop), the tally sets them against that size's builds before it. It compares dollars and minutes, and three
@@ -120,7 +120,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   sandbox, git identity, GnuPG home, or the binary) is not red, and is named.
 - **AC24** `doc`: (ST58) AGENTS.md's Commits says that a fix of code an earlier story landed carries
   `Fixes-story: <that story>` beside its own `Story:`, and the loop's README says loop changes are judged and wait for
-  David.
+  the owner.
 - **AC25** `check`: (ST59) The brief takes a story's Risk (its level and reason) and its Size (with any reason) from
   `origin/main`'s epic, never from the checkout's. It refuses a story with no Risk, or a Risk with no reason, naming
   what is missing. A size with no reason is a gap it names. What runs before the code (the builder's effort, a
@@ -249,10 +249,10 @@ thing is, tried on a few M builds and judged against the builds before it.
   the loop commit whose tally computed it and the builds it was taken from, and names them; a provisional baseline (a
   size with fewer than five landed builds) settles at the median of its first five once it has them. The judge, which
   sets builds against builds and never against a baseline, moves no verdict for a baseline.
-- **AC57** `person`: (ST66) David checks, after the build, that the tally counts ST64's report as ST64's builder and
+- **AC57** `person`: (ST66) the owner checks, after the build, that the tally counts ST64's report as ST64's builder and
   reviewers ran (about $11.47 and 62.7 minutes) and the spec runs' as their own work and their reviewers
   (spec-1d3c9a3bf691 no longer from its session's start), as AC48 to AC50 correct them (proposal P32).
-- **AC58** `person`: (ST66) David checks the baselines the story records: for each size, the median dollars and minutes
+- **AC58** `person`: (ST66) the owner checks the baselines the story records: for each size, the median dollars and minutes
   of its landed builds on the builder's configured model (as the tally counts them, AC4 and AC32) as AC48 to AC50
   correct them, in place of Proofhouse's values; a size with fewer than five such builds the median of those it has
   (Proofhouse's value while it has none), marked provisional; and the verdicts past retros recorded left as they were.
@@ -286,7 +286,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   the mapping. The prose is renamed by a deterministic script committed with the change as a tool of the build,
   `scripts/d012-rename.mjs`, cited from D-012, which, run again on the renamed tree, refuses and changes nothing
   (D-012).
-- **AC64** `person`: (ST67) David reads the renamed specs, the index and AGENTS.md's Commits after the build and finds
+- **AC64** `person`: (ST67) the owner reads the renamed specs, the index and AGENTS.md's Commits after the build and finds
   no swapped word that reads wrong (a quotation, a word the script should not have touched), and runs the next
   `/pinax:feat` and `/pinax:retro` in the new words.
 - **AC65** `check`: (ST68) A loop step costs about half of what it did, measured by the loop's tests: each step still
@@ -312,7 +312,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   in the pushed head's run: the cache restored in seconds, and a run after a lockfile change rebuilt once.
 - **AC70** `doc`: (ST68) AGENTS.md's Commands and `scripts/check.d` row, and the loop's README, give `--without`,
   `--shard`, the header that starts a check beside the build, and which CI job runs what.
-- **AC71** `person`: (ST68) David runs `scripts/dev check` on his Mac, a failing formatting check among its runs, and
+- **AC71** `person`: (ST68) the owner runs `scripts/dev check` on a Mac, a failing formatting check among its runs, and
   finds the loop's tests run beside the build and stop with it, no process left behind.
 - **AC72** `check`: (ST69) The `ci` step records, for each run on the pushed head, the run's wall time and each job's
   name, start, end and wall, and whether the run's compile cache was cold (the lockfile, a manifest or the toolchain
@@ -341,12 +341,12 @@ thing is, tried on a few M builds and judged against the builds before it.
   binary cache `dedsm-pinax.cachix.org` and build Pinax alone; CI trusts only the cache's pinned public key
   (`dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=`); only a run on `main`, after a merge
   or at the hour (a Mac asked for when the cache lacks the package: ST151), writes to it, never a pull request's; a
-  Cachix failure or outage never fails a job, which then builds what it cannot fetch. David reads it in the run's logs.
+  Cachix failure or outage never fails a job, which then builds what it cannot fetch. The owner reads it in the run's logs.
 - **AC79** `person`: (ST70) `CACHIX_AUTH_TOKEN` is held only by a GitHub environment that only `main` may deploy to,
   and the repository holds no secret of that name, so no pull request's job, from this repository or a fork, can read
-  it. The writer job names that environment; until David moves the token into it, the job reads the repository
+  it. The writer job names that environment; until the owner moves the token into it, the job reads the repository
   secret, which any job in this repository could read, so the build neither waits for the move nor checks it, and the move needs no change
-  to the code. David reads the repository's environment settings once he has moved it.
+  to the code. The owner reads the repository's environment settings once it is moved.
 - **AC80** `doc`: (ST70) AGENTS.md, the loop's README and CI's workflow header say what the cache holds, who writes
   it, the key CI trusts, that nothing outside CI uses it, and what a run does when it is down or cold.
 - **AC81** `check`: (ST71) `.github/tools.env` names the bash the flake pins (`GNU_BASH`), and the SHA-256 of each
@@ -355,7 +355,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   every other line; never a sum fetched beside the file it checks.
 - **AC82** `person`: (ST71) In the pushed head's CI run, the macOS jobs build that bash once and keep it in GitHub's
   cache, and take node from nodejs.org, each download checked against its pinned SHA-256 (AC81) and refused on a
-  mismatch, in place of Homebrew and `setup-node`. David reads it in the run's logs.
+  mismatch, in place of Homebrew and `setup-node`. The owner reads it in the run's logs.
 - **AC83** `check`: (ST71) The loop's tests copy each test's world from a template built once per test file, and every
   test stays isolated: a loop test shows one test's change to its world unseen by the next; the config's unit cost of
   a test world, which the general reviewer is given (AC75), is measured again and recorded with its date.
@@ -376,7 +376,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   printed whole; the tally sets them by loop change beside dollars.
 - **AC88** `doc`: (ST72) The feat skill and the loop's README say what the facts file prints whole, what it outlines,
   and that the builder opens an outlined file at the ranges it needs.
-- **AC89** `check`: (ST73) In the loop's sessions alone (a builder and the reviewers it starts, never a session David
+- **AC89** `check`: (ST73) In the loop's sessions alone (a builder and the reviewers it starts, never a session the owner
   starts outside the loop), reading a file over about 32 KB whole, by the Read tool without a range or a shell command
   that prints it whole, is refused with its remedy (search it, then read the range); a ranged read passes, and so does
   the read an Edit needs before it, made by range.
@@ -426,7 +426,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   Linux as macOS's `/var` → `/private/var` does; a test shows a path resolved through the link refused or named as the
   store's, and every black-box test passes under it.
 - **AC102** `person`: (ST76) In the pushed head's CI run, the macOS check runs in two jobs, each a share (AC98), and the
-  `ci` step's record lists both with their walls (AC72). David reads it in the run's record.
+  `ci` step's record lists both with their walls (AC72). The owner reads it in the run's record.
 - **AC103** `check`: (ST78) Every story's line citing brain is `Brain's behaviour (brain.py lines):`, and no epic, the
   template or the loop holds `Ports (brain.py lines):`; the facts file finds the line by the config's pattern and
   prints the cited lines under a heading that calls them brain's behaviour to match at the published language, never
@@ -453,7 +453,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   and writes no `loop.xml`, which the gate takes as no loop change only when no loop path changed; a change that
   touches the loop runs them all, as before. The loop's tests show both.
 - **AC108** `person`: (ST78) In CI, a push that touches no loop path ends its loop jobs (Linux and both macOS shares)
-  in a step that says so, in seconds; a push that touches the loop runs them in full on Linux and macOS. David reads
+  in a step that says so, in seconds; a push that touches the loop runs them in full on Linux and macOS. The owner reads
   it in two runs' records.
 - **AC109** `check`: (ST79) No reader of the loop takes a record, an id, a folder, a trailer or a report in a shape
   from before D-012, P32, P33 or the `kind` field: `loop/mapping.mjs`, `scripts/d012-rename.mjs` and their tests are
@@ -473,9 +473,9 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC113** `person`: (ST79) Before the deletion lands, a throwaway script under `tmp/scratch/` rewrites the kept
   records (the clone's shared reports, each live worktree's reports, and `docs/design/proposals.json`) once into the
   current shape, and the tally run before and after it lists the same landed builds with the same dollars and minutes;
-  both outputs are kept in the build's records, and David reads them.
+  both outputs are kept in the build's records, and the owner reads them.
 - **AC114** `check`: (ST80) Every measure the report and the tally keep is declared once in the loop's config with the
-  decision David makes with it and, where it has one, the point at which it retires; the tally prints each under its
+  decision made with it and, where it has one, the point at which it retires; the tally prints each under its
   decision and names one past that point as due for deletion, and the loop's tests refuse a measure the tally prints
   with no entry. The measures ST80's table marks deleted are gone with their tests.
 - **AC115** `check`: (ST80) The check records each phase's own CPU (user and system, from bash's `time` over the
@@ -524,7 +524,7 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC124** `doc`: (ST86) The feat skill's first step says to start the scout when `next` names it and to write the
   tests from its digest, opening only the ranges it will edit; the loop's README names the scout's role, its trial
   and its measure; AGENTS.md's table names the agent's file.
-- **AC125** `person`: (ST86) After the first build the trial covers, David reads its digest beside the builder's
+- **AC125** `person`: (ST86) After the first build the trial covers, the owner reads its digest beside the builder's
   reads before its first write and finds that the digest named what the builder then opened, and that the report's
   line counts those reads as the transcript shows them.
 - **AC126** `check`: (ST86) The facts file gives brain's cited lines whole before the glossary's text and every
@@ -537,28 +537,28 @@ thing is, tried on a few M builds and judged against the builds before it.
 What Pinax does is defined by the glossary (`docs/design/architecture/glossary.md`, the published language), the black-box tests (`tests/tests/`) and the decision records (`docs/design/decisions/`): AGENTS.md, "What defines Pinax". The finished stories below keep the words they were built from.
 
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the EP1 retro; P5 to P9, from the EP2
-retro; P10 to P14, from the EP3 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
+retro; P10 to P14, from the EP3 retro). P7 is accepted as it was decided, not as its record's title reads: the gate reports one number, and no line
 count refuses or flags a story (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
-follows; this epic changes only what Pinax needs now. ST58 and ST59 are not a retro's proposals: they port Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed), M0.01zu (4b12869) and M0.01zs (bbb9b0f, its ADR 0011), as David decided on 2026-12-15, with three faults Proofhouse met in them fixed before they could reach Pinax (ST60). ST62 to ST64 carry the proposals
-David accepted on 2026-12-19: P16, P20 and P23 (the retros of 2026-12-16), and P27, P28, P29 and P31 (the retro of
-2026-12-18); P1 is dropped, superseded by P16. ST65 builds David's decision of 2026-12-19 (D-010): a story declares
+follows; this epic changes only what Pinax needs now. ST58 and ST59 are not a retro's proposals: they port Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed), M0.01zu (4b12869) and M0.01zs (bbb9b0f, its ADR 0011), as decided on 2026-12-15, with three faults Proofhouse met in them fixed before they could reach Pinax (ST60). ST62 to ST64 carry the proposals
+accepted on 2026-12-19: P16, P20 and P23 (the retros of 2026-12-16), and P27, P28, P29 and P31 (the retro of
+2026-12-18); P1 is dropped, superseded by P16. ST65 builds the decision of 2026-12-19 (D-010): a story declares
 its contexts and the brief computes the Read list; P24 (the Files' misses measured against the diff, from the EP4 retro
-of 2026-12-16) is dropped, superseded by it. ST66 carries P32 to P35 (the retro of 2026-12-19), which David accepted
-on 2026-12-19 together with a reset of health's baselines to Pinax's own builds; P36 stays open. ST67 builds David's
-decision of 2026-12-19 (D-012), which renames the units the specs and the loop name. ST68 and ST69 build David's
-direction of 2026-12-19, "ci performance must be taken into account in the loop and future development", with the
-loop's tests kept on macOS, where he will build Pinax too: ST68 lands what the experiments on the branch
+of 2026-12-16) is dropped, superseded by it. ST66 carries P32 to P35 (the retro of 2026-12-19), accepted
+on 2026-12-19 together with a reset of health's baselines to Pinax's own builds; P36 stays open. ST67 builds the
+decision of 2026-12-19 (D-012), which renames the units the specs and the loop name. ST68 and ST69 build the
+direction of 2026-12-19, that CI's time is taken into account in the loop and in what is developed from then on, with the
+loop's tests kept on macOS, where Pinax will be built too: ST68 lands what the experiments on the branch
 `perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop. ST70 and ST71 land the second round, on the branch `perf/nix-cache` (draft pull request
 #3, never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written only by pushes to `main`, and
-CI's downloads held to sums the repository pins. ST78 to ST80 build David's decisions of 2026-12-19 after the
+CI's downloads held to sums the repository pins. ST78 to ST80 build the decisions of 2026-12-19 after the
 reinvention audits of that day (read at 5c56964, the loop's files unchanged since): the reference says what Pinax does, never
 how, and the loop asks for it on every story (ST78, with the loop's tests run only when the loop changes, and the
 Refactor field EP17's swaps need); the loop's compatibility code, Proofhouse's leftovers, its second parser of the
 epics and its second map of the tree go (ST79); every measure names the decision it serves, the gate's CPU figure,
 which was the whole machine's, and CI's cold-cache guess are replaced by what was measured, and four faults found
-since ST74 are closed (ST80). They are three stories, not more, by David's question of 2026-12-19 on why the last
+since ST74 are closed (ST80). They are three stories, not more, by the question of 2026-12-19 on why the last
 round had so many: the loop is one capability, split only by what it risks (index.md, "Slicing"), and each holds one
-concern. ST75 and ST77 were merged away; their numbers are not reused. ST86 builds P51, which David accepted on
+concern. ST75 and ST77 were merged away; their numbers are not reused. ST86 builds P51, accepted on
 2026-12-20 as a trial with the reader on Haiku, after ST30's builder made about 30 reading requests before its tests
 although P43 asks for known reads together.
 
@@ -587,7 +587,7 @@ and counted in `health`. It needs no other story's code; it is built right after
 
 ### ST49: Loop II: a short CI wait, landed stories, size by what a story holds, black-box slices, rtk reads
 
-The EP2 retro's accepted proposals P5, P6, P7 and P9, with P7 as David decided it (a story's size is what it risks
+The EP2 retro's accepted proposals P5, P6, P7 and P9, with P7 as it was decided (a story's size is what it risks
 and holds, never its lines), and the slicing rule of the epic format that EP3's ST06 showed the loop lacked: a done
 check that ran a crate's own tests in crates that did not exist yet, which no tests-only commit could make red. Built
 by name (`/pinax:feat EP16 ST49`); EP3's ST40 depends on it.
@@ -639,7 +639,7 @@ architecture lens. Built by name (`/pinax:feat EP16 ST50`); it needs no code but
 
 ### ST57: Loop V: every build tallied, records that survive a rebase, honest CI, the architecture reviewer
 
-The EP3 retro's proposals P10 to P14, accepted by David together, as a loop story carries one retro's proposals. Built
+The EP3 retro's proposals P10 to P14, accepted together, as a loop story carries one retro's proposals. Built
 before ST54, so ST54's change to the declaration is the first the architecture reviewer reads, and by name
 (`/pinax:feat EP16 ST57`). Each behaviour is proven through the loop's scripts, its black box.
 
@@ -707,7 +707,7 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
 ### ST60: Loop VIII: three faults in what the loop records closed
 
 Three faults Pinax's loop shares with Proofhouse's, which Proofhouse met while building the changes ST58 and ST59 port
-(David's decision of 2026-12-15), closed before those stories read the facts they spoil. A fix story of its own, since a
+(the decision of 2026-12-15), closed before those stories read the facts they spoil. A fix story of its own, since a
 fix and a feature never share one (index.md, "Slicing"), built first and by name (`/pinax:feat EP16 ST60`). Each
 behaviour is proven through the loop's scripts, its black box.
 
@@ -759,14 +759,14 @@ A first build stopped at red because the loop takes no test under `xtask/tests/`
 
 ### ST58: Loop VI: loop changes judged on cost, time and quality, and each build's forecast
 
-Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed) and M0.01zu (4b12869), ported as David decided on 2026-12-15, after
+Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed) and M0.01zu (4b12869), ported as decided on 2026-12-15, after
 ST60 closes the three faults Proofhouse met in them. Built by name (`/pinax:feat EP16 ST58`). Each
 behaviour is proven through the loop's scripts, its black box. It shows a sign (several loop scripts and skills
 change) and stays whole: every part feeds the one verdict on a loop change, and the parts would be reverted together.
 
 - Before the retro's proposer proposes, a script gives it the loop's files and the guarantees each enforces. Each
   proposal it records carries its files with those facts, its expectations in the tally's units and its advice. The
-  record refuses one without them. Every proposal waits for David (M0.01u), but for the acceptance of one that only mends
+  record refuses one without them. Every proposal waits for the owner (M0.01u), but for the acceptance of one that only mends
   a plain fault, the driver's since ST235.
 - The tally judges each landed loop change, a story whose commits change the loop, once five builds of a size have run
   on the loop it brought. It sets cost and time against that size's builds before the change, and each proposal's
@@ -779,7 +779,7 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 - Each build's report sets the brief's risk, its declared size and that size's baseline beside the diff's risk, the
   measured lines and the build's cost. The tally names a risk trigger predicted over or under its diff in two builds
   or more, and changes nothing itself (M0.01zt).
-- No loop proposal, and no revert of a loop change, lands without David; nothing reverts itself. Since ST235 the driver
+- No loop proposal, and no revert of a loop change, lands without the owner; nothing reverts itself. Since ST235 the driver
   accepts a proposal that only mends a plain fault, and it too is built only once a person says so.
 
 - **Size**: M
@@ -802,7 +802,7 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 
 ### ST59: Loop VII: a story's size and risk declared with a reason and re-rated from its code
 
-Proofhouse's M0.01zs (bbb9b0f, its ADR 0011), ported as David decided on 2026-12-15, by D-007. Judgement makes each
+Proofhouse's M0.01zs (bbb9b0f, its ADR 0011), ported as decided on 2026-12-15, by D-007. Judgement makes each
 call and writes its reason. Scripts give the facts and set floors that judgement cannot go below. Built by name
 (`/pinax:feat EP16 ST59`), after ST58, whose judge reads it as its first loop change. It stays whole: the prediction,
 the re-rating and the records that set them side by side are one call made before the code and judged after it, and
@@ -958,7 +958,7 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 - **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and the line between the map and the published language in AGENTS.md rule 1 and D-005; bundled because they share the review's state and the general reviewer's brief.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is
   met, asking for more reviews and never fewer, and rule 1's line between the map and the published language, which
-  David drew in accepting P31, amending D-005; no product code and no declaration, so nothing raises it. A change never
+  was drawn in accepting P31, amending D-005; no product code and no declaration, so nothing raises it. A change never
   grades itself, so the architecture row this story adds cannot read its own D-005 amendment: the parent session gives
   it an architecture-lens review by hand after it lands, as it gave D-008's.
 - **Status**: done
@@ -981,7 +981,7 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 
 ### ST65: Loop XIII: a story declares its contexts, and the brief computes what the builder reads
 
-David's decision of 2026-12-19, recorded in D-010. A story's Files are a prediction written weeks before its build:
+Decided on 2026-12-19 and recorded in D-010. A story's Files are a prediction written weeks before its build:
 thirteen of the fourteen product builds changed files their lists left out (ST09 20, ST10 16, ST41 14, ST08 12), a path the
 lists named was never changed in any EP5 build, and files move between drafting and building (ST10 created a file ST11's
 list gave to ST11; ST43 moved page resolution). A list of files to change also says where the code lands, which is the
@@ -1063,8 +1063,8 @@ Its own section carries the form it brings, its Contexts and Read lines, beside 
 
 ### ST66: Loop XIV: each run counted as it ran, like judged with like, the loop's tests split and run once, new baselines
 
-Proposals P32 to P35, from the retro of 2026-12-19, and the reset of health's baselines David decided with them: "we
-have changed a lot the loop and how we build", so each size's price is now set against Pinax's own builds. P36 stays
+Proposals P32 to P35, from the retro of 2026-12-19, and the reset of health's baselines decided with them: the
+loop and how Pinax is built have changed a lot, so each size's price is now set against Pinax's own builds. P36 stays
 open. Built by name (`/pinax:feat EP16 ST66`). Each behaviour is proven through the loop's scripts, its black box.
 
 - A report counts its own run (P32). It starts a run at the end of the session's last report for another run, so ST64,
@@ -1107,7 +1107,7 @@ open. Built by name (`/pinax:feat EP16 ST66`). Each behaviour is proven through 
   failures in reports nothing writes), and a `scripts/dev test` done command whose every test file those reports name,
   at the same commit and passing, is counted from that run. The evidence stays the check's own run (AGENTS.md rule 4):
   no list of what the check runs is kept beside it, and a done command the reports do not cover runs as before.
-- The baselines reset (David). Health's baseline for each size becomes the median dollars and minutes of its landed
+- The baselines reset. Health's baseline for each size becomes the median dollars and minutes of its landed
   builds on the builder's configured model, as the tally already counts them (stopped runs, changes to the specs and
   builds off the model left out), taken once P32's corrections apply, so ST64 and the others count as they ran. Each is
   recorded in the loop's config with its date, the loop commit whose tally computed it and the builds it was taken
@@ -1116,7 +1116,7 @@ open. Built by name (`/pinax:feat EP16 ST66`). Each behaviour is proven through 
   five as today. The judge sets builds against builds, never against a baseline, so the reset moves none of its
   verdicts, and those past retros recorded stay as they were.
 
-It stays whole, as a loop story carries the proposals one retro has David accept together (or, since ST235, the driver, where one only mends a plain fault) and is split only by what it
+It stays whole, as a loop story carries the proposals accepted together from one retro (by the owner, or, since ST235, by the driver, where one only mends a plain fault) and is split only by what it
 risks (index.md, "Slicing"): P32, P33 and the reset change what the numbers count, each read by the next (the judge
 and the baselines from the corrected reports), and P34 and P35 change how the same suite runs, P35's reuse reading the
 reports of the files P34 splits.
@@ -1146,8 +1146,8 @@ reports of the files P34 splits.
 
 ### ST67: Loop XV: stories become epics and epics stories
 
-David's decision of 2026-12-19, recorded in D-012. The specs name the large unit a story (S1 to S16) and the slice one
-build delivers an epic (E01 to E67), the inverse of the usual agile usage, so David and every agent the loop briefs
+Decided on 2026-12-19 and recorded in D-012. The specs name the large unit a story (S1 to S16) and the slice one
+build delivers an epic (E01 to E67), the inverse of the usual agile usage, so everyone who knows that usage and every agent the loop briefs
 read them backwards. The large unit becomes an **epic**, EP1 to EP16, and the slice a **story**, ST01 to ST67, the
 numbers kept, under letters never used before so that every old id reads one way: an old `E12` is `ST12`, an old `S6`
 is `EP6`. Built by name (`/pinax:feat S16 E67`), after E66, since both change the report and the tally. The prose of
@@ -1209,7 +1209,7 @@ answer in the other words, stops every build, and each would be reverted with th
 
 ### ST68: Loop XVI: the check and CI run their parts side by side
 
-David's direction of 2026-12-19: CI and the local check faster, every test and lint still run on both platforms, the
+The direction of 2026-12-19: CI and the local check faster, every test and lint still run on both platforms, the
 loop's tests kept on macOS. Experiments outside the loop, on the branch `perf/ci-speed` (draft pull request #2), measured
 each change against main's runs (run 50462987087 at f5b2c2c and the ten before it); this story lands those that paid.
 The builder may take that branch's commits as its starting point, its tests first, as any story's code. Built by name
@@ -1260,7 +1260,7 @@ The builder may take that branch's commits as its starting point, its tests firs
 
 ### ST69: Loop XVII: CI time measured, flagged and weighed
 
-David's direction of 2026-12-19, "ci performance must be taken into account in the loop and future development": the
+The direction of 2026-12-19, that CI's time is taken into account in the loop and in what is developed from then on: the
 loop records CI's time for every build as it records dollars and minutes, health flags a rise, and every change is
 asked whether it adds time. Built by name (`/pinax:feat EP16 ST69`). Each behaviour is proven through the loop's
 scripts, their black box.
@@ -1299,13 +1299,13 @@ scripts, their black box.
 
 ### ST70: Loop XVIII: CI's Nix jobs from a binary cache
 
-David's direction of 2026-12-19 again, after ST68: CI faster still, every test and lint run on both platforms, the
+The direction of 2026-12-19 again, after ST68: CI faster still, every test and lint run on both platforms, the
 cache trusted by its key alone and used only in CI. A second round of experiments outside the loop, on the branch
 `perf/nix-cache` (draft pull request #3, never merged), measured each change against main's runs after ST68 and
 ST69; this story lands the cache and the split it needs, and ST71 the rest. The builder may take that branch's
 commits as its starting point (its two temporary commits and their reverts excepted), its tests first, as any story's
-code, and David welcomes improvements on it that are measured. Built by name (`/pinax:feat EP16 ST70`). AC77 is proven
-by `scripts/dev check --nix`; what only a CI run or GitHub's settings show (AC78, AC79) David reads in the run's logs
+code, and improvements on it that are measured are welcome. Built by name (`/pinax:feat EP16 ST70`). AC77 is proven
+by `scripts/dev check --nix`; what only a CI run or GitHub's settings show (AC78, AC79) the owner reads in the run's logs
 and the repository's settings, the `ci` step's record giving the jobs' times alone.
 
 - Where CI's time was after ST68 and ST69: a run about 170 s warm, set by the macOS package job (155 to 172 s: about
@@ -1321,11 +1321,11 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
 - Trust: Nix takes a path from the cache only signed with the pinned key; the token can write any path to it, so it is
   held by an environment only `main` may use. GitHub creates an environment a workflow names, unrestricted, if it does
   not exist, and gives a repository secret to a pull request from this repository, so the environment's rule and the
-  secret's removal close the gap (AC79): David makes them when he chooses, the writer job already naming the
+  secret's removal close the gap (AC79): the owner makes them at a time of their choosing, the writer job already naming the
   environment. Until then the token stays a repository secret, which a pull request from this repository could
   read, as today, but its reach grows: today no job uses the cache, and after ST70 main's CI runs what the cache
-  holds, so whoever reads the token can change what main's CI tests until the move. Only David and the sessions he
-  starts push branches here, and the move is his to make soon after ST70 lands. A poisoned path
+  holds, so whoever reads the token can change what main's CI tests until the move. Only the owner and the sessions they
+  start push branches here, and the move is the owner's to make soon after ST70 lands. A poisoned path
   would reach CI's builds alone (the patched git-crypt, the dependencies, Pinax), never a developer's machine.
 
 - **Size**: S: one capability, CI's Nix jobs taking the dependencies' build from a cache, with the split of the
@@ -1334,7 +1334,7 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
   raised because CI then runs binaries it did not build, the patched git-crypt the encryption tests rely on among
   them: whoever can write the cache can change what CI tests, so the trust rule the diff holds (the pinned key, writes
   from pushes to `main` alone, the writer job naming the environment, nothing outside CI) is the security reviewer's
-  to read, and the token's move into that environment, which no diff shows, is David's (AC79), the gap until then
+  to read, and the token's move into that environment, which no diff shows, is the owner's (AC79), the gap until then
   named in the prose above.
 - **Status**: done
 - **Depends on**: ST69
@@ -1349,7 +1349,7 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
 The rest of the second round (ST70): CI's macOS jobs take bash and node as downloads checked against sums the
 repository pins, in place of Homebrew and `setup-node`, and the loop's tests build each world from a template. Built by
 name (`/pinax:feat EP16 ST71`), from the same branch, with the same welcome to measured improvements. AC81 and AC83
-are proven by `scripts/dev check` and the loop's tests; AC82 David reads in the run's logs.
+are proven by `scripts/dev check` and the loop's tests; AC82 the owner reads in the run's logs.
 
 - bash built once from the flake's pin and kept in GitHub's cache: 8 to 16 s to about 2 s a macOS job (about 70 s the
   first run on a new version, fetched from ftp.gnu.org); node from nodejs.org: 6 to 12 s to 3 to 5 s on macOS, 4 to 2
@@ -1376,13 +1376,13 @@ are proven by `scripts/dev check` and the loop's tests; AC82 David reads in the 
 
 ### ST72: Loop XX: the builder's facts as an outline, and its reading measured
 
-David's direction of 2026-12-19, after the tally showed where a build's dollars go: the builder is 80% of a build's
+The direction of 2026-12-19, after the tally showed where a build's dollars go: the builder is 80% of a build's
 cost (its 20 last builds $311.76 of $391.82), and 70% of that is reading its own context again, which every request
 sends whole ($217.18 of cache reads, about 207k tokens a request). A file read early rides every later request. The
 facts file P16 added prints whole the files of the story's contexts, up to about 96 KB (ST21's 99 KB, about 25k
 tokens, its generated `clippy.toml` among them), and builders then read the files it left out, or read again the ones
 it held. This lands P37 (the outline) and P38 (the reading it changes, measured). Built by name (`/pinax:feat EP16
-ST72`). The other levers David chose land in ST73 (reading by range, reads together, the session's model and effort); he left out starting fresh agents for each phase of a build, because an agent's opening context is written
+ST72`). The other levers chosen land in ST73 (reading by range, reads together, the session's model and effort); starting fresh agents for each phase of a build was left out, because an agent's opening context is written
 to the cache at 12.5 times what reading it again costs, and it reads the files again.
 
 - The facts file's text is what the builder cannot read more cheaply elsewhere: the story's section, the glossary's
@@ -1409,13 +1409,13 @@ to the cache at 12.5 times what reading it again costs, and it reads the files a
 
 ### ST73: Loop XXI: how a build session reads and starts
 
-The rest of David's levers on reading (ST72), and the session's start: a read guard (P19), the reads a builder or
+The rest of the levers chosen on reading (ST72), and the session's start: a read guard (P19), the reads a builder or
 reviewer already knows it needs issued together (P43), and the command that starts a build at its brief's model and
 effort (P36). Built by name (`/pinax:feat EP16 ST73`).
 
 - P19: 17 whole reads of 10 to 24k tokens over 12 builds (the loop's own scripts, a saved diff) rode every later
   request, $0.66 a build; the skill already asks for ranges, and builders still read whole. A guard enforces it in the
-  loop's sessions alone, since a project hook would also bind David's own sessions.
+  loop's sessions alone, since a project hook would also bind the owner's own sessions.
 - P43: the builder makes 1.08 tool calls per read request and the general reviewer 1.13, so reads go one a request,
   each paying the whole context again (about 240k tokens for a builder answering findings); a median 23.5 read
   requests directly after another in a M build, $1.93 of cache reads; about $0.8 a M build and $0.4 a S build
@@ -1443,7 +1443,7 @@ effort (P36). Built by name (`/pinax:feat EP16 ST73`).
 
 ### ST74: Loop XXII: the loop's records hold through a red CI, a rebase and two lanes
 
-David's direction of 2026-12-19, bundling the loop's faults before EP11. P44: after a red CI the loop answers "stop"
+The direction of 2026-12-19, bundling the loop's faults before EP11. P44: after a red CI the loop answers "stop"
 at the first pushed head forever, and gives the fix no way through gate, ready, push and ci; ST18's fix 23417d6 was
 pushed by hand, its CI passed, and the build was still recorded stopped ($37.93, 59 minutes, M high, out of the tally),
 so the judge's red-CI signal (P23) can never fire. A spec run stacked on ST18's red push inherited it and was told to
@@ -1456,7 +1456,7 @@ can tell one, and for Rust any panic reads as an assertion. ST18 and ST19 both w
 and nothing noticed until a rebase.
 
 - **Size**: M: four small outcomes that could ship apart (the landing after a red run, an answer's commit after a
-  rebase, red telling setup from an assertion, a decision's number checked at the gate), merged by David's choice of
+  rebase, red telling setup from an assertion, a decision's number checked at the gate), merged by the choice of
   2026-12-19 because each build pays a fixed overhead (its brief, red, its checks, its reviewers, a CI wait) of about
   $3 to 5 and 10 to 15 minutes; each is a few lines in the loop's scripts (lib.mjs, review.mjs, red.mjs, gate.mjs) or
   the harness's setup helpers, and all keep the loop's record true when builds run side by side.
@@ -1500,10 +1500,10 @@ stories keep coming (P47).
 
 - **Size**: M: CI's macOS check in shares, the `ci` step's cold rule per job, the gate's phase comparison, and the
   harness's sandbox reached through a link, with their tests; one concern, what macOS costs and shows, merged by
-  David's choice of 2026-12-19 to save a build's fixed overhead (ST74). Merged, its medium parts run at the link's
+  the choice of 2026-12-19 to save a build's fixed overhead (ST74). Merged, its medium parts run at the link's
   high risk too: high effort, a tests reviewer before the code and the security reviewer, about $1 of reviewers in
   the tally's last builds (tests $6.52, security $6.45 over 20) against the $3 to 5 and 10 to 15 minutes a second
-  build would cost; David took that trade.
+  build would cost; that trade was taken.
 - **Risk**: high: `.github/**`, `scripts/**` and `.claude/**` are medium triggers, and it is raised, judged, by the
   harness's link: every black-box test and every red step runs through it, the encryption tests among them, and the
   real-store guard (`crates/pinax-cli/src/root.rs`, `crates/pinax-fs/src/store.rs`, a medium trigger if a fix must
@@ -1522,7 +1522,7 @@ stories keep coming (P47).
 
 ### ST78: Loop XXIV: brain maps what, not how; refactors through the loop; the loop's tests when the loop changes
 
-David's principle of 2026-12-19: brain maps what Pinax does, never how. Only the published language (the glossary)
+The principle of 2026-12-19: brain maps what Pinax does, never how. Only the published language (the glossary)
 must match brain; behind it git, git-crypt, gpg, dstask, the standard library or a maintained crate come first, and
 our own code only where none does the job (AGENTS.md rule 10 and "The reference behaviour"). The reinvention audits of
 that day found the loop invites ports: every story cites brain on a line called "Ports", the facts file prints those
@@ -1549,18 +1549,18 @@ behaviour, and the loop has no path for a story with no red: red refuses a tests
 one exception is a story that reshapes the tests alone. Three review findings after ST10 stayed open for want of one.
 A refactor's guard is the black-box tests already there, kept unchanged, which the gate holds it to.
 
-And the loop's tests only when the loop changes (David's decision of 2026-12-19). At 5c56964 they were the check's
+And the loop's tests only when the loop changes (the decision of 2026-12-19). At 5c56964 they were the check's
 longest phase (68 to 99 s of wall beside Rust phases of 35 to 75 s), 759 test-seconds a check against the product's
 437, and in CI three jobs a push (one Linux, two macOS shares, about 300 s of runner time, 240 of it macOS), whatever
-the change touched. When a change touches the loop they still run in full, on Linux and macOS both, as David keeps
-them for building Pinax on his Mac. The loop's paths become one list in its config, which the risk table's loop row,
+the change touched. When a change touches the loop they still run in full, on Linux and macOS both, kept
+for building Pinax on a Mac. The loop's paths become one list in its config, which the risk table's loop row,
 `scripts/check.d/loop` and CI's loop jobs read (through the script), and which ST79's tally and retro facts read in
 place of the domain map. CI's loop jobs keep their names and run their first step on every push, so a run's record
 still lists them; the checkout fetches the range the step compares.
 
 - **Size**: M: four parts of one concern, what the loop asks of a story and runs for it (the line and its framing,
   the tools-first wording, the refactor path, the loop's tests by path), each a few lines in the same files (the brief,
-  red, the gate, the feat skill, `scripts/check.d/loop`, CI's loop job) and the 45-line rename; one build, as David
+  red, the gate, the feat skill, `scripts/check.d/loop`, CI's loop job) and the 45-line rename; one build, as was
   asked of this round, rather than four paying the same opening.
 - **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; it changes what red counts and
   what the gate refuses for a refactor, and when the loop's tests run, so the general reviewer reads that a change
@@ -1642,7 +1642,7 @@ reads, so they go, with one throwaway rewrite of the kept records. Built by name
 
 ### ST80: Loop XXVI: every measure names its decision; phases by their own CPU, CI's caches read; four faults
 
-David's decision of 2026-12-19: every measure the loop keeps of itself names the decision he makes with it, and one
+Decided on 2026-12-19: every measure the loop keeps of itself names the decision made with it, and one
 that informs no decision is deleted. At 5c56964 the self-measurement (the report, its span, the tally and its judge,
 the trial, the baselines, the cache lifetime, the misses, the phase timing, CI's cold-cache inference) was about
 2,400 lines of scripts and 1,800 of tests, twice the part that guards a build, and each measure came in by a proposal
@@ -1652,7 +1652,7 @@ of 64 gates, mostly other lanes' load; CI's cold cache is predicted from the dif
 among it (`gate.mjs` 639–713), where the cache itself says what it restored. And four faults found since ST74
 (below). Built by name (`/pinax:feat EP16 ST80`).
 
-The measures and the decision each serves, as this story's spec found them (David confirms the table with the spec):
+The measures and the decision each serves, as this story's spec found them (the table is confirmed with the spec):
 
 | Measure | The decision it serves | Here |
 |---|---|---|
@@ -1660,7 +1660,7 @@ The measures and the decision each serves, as this story's spec found them (Davi
 | Health's baselines by size, and its flags | when a retro is due | keep |
 | The judge (each loop change on cost, time and quality, defects and red CI among it) | keeping or reverting a landed loop change | keep |
 | The effort trial | the effort XS and S builders run at | keep until it has counted its builds |
-| The cache measure (the builder's longest wait, its writes at the 5-minute rate, P4) | the builder's cache lifetime | keep until David sets it (the config's `cache` rule) |
+| The cache measure (the builder's longest wait, its writes at the 5-minute rate, P4) | the builder's cache lifetime | keep until it is set (the config's `cache` rule) |
 | The reading before the first write (P38) and the reads together (P43) | the verdicts on P37 and P43 | keep until the retro after this story judges them |
 | The forecast: declared size and risk beside their re-ratings, a miss named twice | how stories declare size and risk | keep |
 | A build run off its model or effort (`apart`, `off_brief`) | which builds the baselines and the trial count | keep |
@@ -1697,7 +1697,7 @@ The four faults (loop-problems, ST74 to ST25):
 
 - **Size**: M: one concern, what the loop measures of itself and whether it is true (the measures' table and its
   deletions, the phases' CPU, CI's caches), with four faults of a few lines each in the same scripts, carried here by
-  David's choice of fewer builds for this round.
+  the choice of fewer builds for this round.
 - **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers and the deletions one too; it
   changes the reviewers a story gets (a declared raise held) and what health and the gate flag, so the general reviewer
   reads that no deleted measure feeds a kept one and that a declared raise holds; nothing raises it.
@@ -1715,7 +1715,7 @@ The four faults (loop-problems, ST74 to ST25):
 
 ### ST86: Loop XXVII: a scout on Haiku reads before the builder's tests (P51's trial)
 
-David's decision of 2026-12-20. The builder reads before its tests one request at a time: ST30's made about 30 reading
+Decided on 2026-12-20. The builder reads before its tests one request at a time: ST30's made about 30 reading
 requests before its first write, joining commands with `;` in half of them but rarely issuing calls together, because
 each read decides the next. P43 (read what you know together) had no measured effect (69% of reads still follow a
 read), and P37's outline moved reads from the facts file into requests (21 to 29 before the first write). Every token
@@ -1748,7 +1748,7 @@ brain's cited ranges out, so its builder read brain.py again in 11 requests.
 
 ### ST97: Loop XXIX: a change's checks scale with what it touches
 
-David's decision of 2026-12-20, with P59 accepted into it. Every change today pays for the whole product suite: a change
+Decided on 2026-12-20, with P59 accepted into it. Every change today pays for the whole product suite: a change
 to the specs alone, markdown under `docs/design/`, ran four full Rust checks and CI's whole Rust suite (PR #23: $9.57,
 36.5 min for two stories' text), and ST94, one skill description, the same. CI's Linux check is the run's longest job
 (370 s on ST93's run, against 223 and 281 s for macOS's two shares), and every merge to `main` runs the whole check
@@ -1763,7 +1763,7 @@ again on the tree its pull request already passed. One concern, what a change's 
   path of `loopPaths`, no file the loop or its tests read (the epics' index and template, the decision records the
   loop's tests cite, the proposals), and no path of a context the declaration names; a test holds each.
 - **AC97d** `person`: on a pull request of documents alone, CI's check jobs run the same checks and end their other
-  steps saying so, each job still reporting success for the ruleset (David reads that run).
+  steps saying so, each job still reporting success for the ruleset (the owner reads that run).
 - **AC97e** `person`: CI's Linux check runs the workspace's tests in two shares (`--tests-share 1/2`, `2/2`), as
   macOS's does, formatting, clippy and the conformance checks in the first; the step walls of the Linux job before the
   split are recorded beside its walls after, and the loop config's CI baseline is the first warm run after it (P59).
@@ -1826,14 +1826,14 @@ Brain's behaviour (brain.py lines): — (the loop's own measures)
 
 ### ST98: Loop XXX: the builder's model and effort by risk, and Sonnet tried at low and medium risk
 
-David's decision of 2026-12-21, with P49, P57 and P60 accepted into it. The builder's effort follows the declared risk
+Decided on 2026-12-21, with P49, P57 and P60 accepted into it. The builder's effort follows the declared risk
 alone (medium at low risk, high at medium and high), and the effort trial that ran XS and S builders at medium has
 counted its five builds and held (0.6 findings of medium or higher a build against 1.25 at the default), so XS and S
 builders went back to high with nobody choosing it (P60). Medium-risk builders at medium effort cost 38 to 40% less on
 the two builds that ran so (P49). And P57, accepted on 2026-12-20, was never declared, so every build since ran on Opus:
 the builder is 78% of a build's role dollars, Sonnet's price is half of Opus's on every kind of token at today's rates,
 and the one M build that ran wholly on Sonnet (ST34, at high effort) had no critical or high finding, no red run and no
-later defect. The reviewers run at the build session's effort, so a cheaper builder makes a weaker review; David's
+later defect. The reviewers run at the build session's effort, so a cheaper builder makes a weaker review; the
 decision of the same day sets every reviewer at high, whatever the builder runs at. One concern, which model and
 effort each role runs at, in the files that set and count it: the loop config's `models`, the brief, `start`, the
 reviewers' agent and the tally.
@@ -1843,7 +1843,7 @@ reviewers' agent and the tally.
   model and effort.
 - **AC98b** `test`: a declared model trial can name the risks it takes and an effort for each; a story of another risk
   is never briefed into it. The config declares P57's: the builder on Sonnet for five builds of low or medium risk, at
-  the efforts Opus ran them at before this change (medium for low risk, high for medium: David's call of 2026-12-21,
+  the efforts Opus ran them at before this change (medium for low risk, high for medium: the call of 2026-12-21,
   one variable at a time), high risk and every reviewer staying on their models. Until the trial has counted its five
   builds, a low or medium story goes to it, so AC98a's medium effort at medium risk reaches the builds after it; the
   effort Sonnet keeps if the trial holds is the next retro's to propose.
@@ -1881,7 +1881,7 @@ build. P60's: 0.
 
 ### ST99: Loop XXXI: no doctests phase while no crate holds a doc example
 
-David's decision of 2026-12-21, with P64 accepted into it. No `///` or `//!` comment in the workspace holds a code
+Decided on 2026-12-21, with P64 accepted into it. No `///` or `//!` comment in the workspace holds a code
 example (rule 11 keeps them to clap's help, generated schemas and public APIs; behaviour is the black-box tests'), so
 the doctests run no test, yet `scripts/dev check` builds every library's doctests at each gate and in CI's last share
 on both platforms: a median 21.1 s of a build's gates (36.7 s for M) and 41 s of CI's second Linux share.
@@ -1890,7 +1890,7 @@ on both platforms: a median 21.1 s of a build's gates (36.7 s for M) and 41 s of
   none, and says it left them out and why.
 - **AC99b** `test`: a crate that holds a doc example has it run by `scripts/dev check`, and a failing example fails the
   check: an example added later is never silently left unrun.
-- **AC99c** `person`: CI's second shares on Linux and macOS no longer spend the doctests' build (David reads the step's
+- **AC99c** `person`: CI's second shares on Linux and macOS no longer spend the doctests' build (the owner reads the step's
   time in the first run after it).
 - **AC99d** `doc`: AGENTS.md (the check's paragraph) and the loop's README say when the doctests run.
 
@@ -1911,7 +1911,7 @@ minutes; no dollars.
 
 ### ST100: Loop XXXII: a story in a high context declares high
 
-David's decision of 2026-12-21, with P61 accepted into it. Three stories declared medium were re-rated high from their
+Decided on 2026-12-21, with P61 accepted into it. Three stories declared medium were re-rated high from their
 code (ST27, ST44, ST30), each because its diff reached a crate the risk table's high rows hold whole (the git adapter,
 Gate, Commits); ST30's own Contexts line named the git adapter, so its brief could have known before any code. The
 brief already refuses a story that adds a crate below the risk the new crate sets (P39); a story's Contexts are its own
@@ -1941,7 +1941,7 @@ windows.
 
 ### ST101: Loop XXXIII: the builder's own cost by loop step
 
-David's decision of 2026-12-21, with P63 accepted into it. Fixing review findings is the builder's largest cost no
+Decided on 2026-12-21, with P63 accepted into it. Fixing review findings is the builder's largest cost no
 measure prices: over the 59 Opus builds since ST63, each fixed finding goes with $0.53 and 7.2 builder requests, and
 adding fixed findings to lines raises the fit's R² from 0.59 to 0.77. `carry` splits by step only what the builder's
 tool results cost to carry, about 30% of its dollars; every request's re-read of its context, its output and its cache
@@ -1968,7 +1968,7 @@ carry is $2.72 a build of it. Expected change in cost: 0.
 
 ### ST102: Loop XXXIV: a CI job flagged against its own time
 
-David's decision of 2026-12-21, with P65 accepted into it. Health flags a warm CI job past a fixed 180 s ceiling, to say
+Decided on 2026-12-21, with P65 accepted into it. Health flags a warm CI job past a fixed 180 s ceiling, to say
 a share should be added or the tests made cheaper. Since the Linux split every check job passes it on every run (35 of
 35 in the last 11 runs, 219 to 435 s: a share's setup, its build and its tests take about 280 s), so the flag names
 every job and cannot tell a job that slowed from one that did not.
@@ -1995,12 +1995,12 @@ P65's arithmetic: the flag fired on 100% of the last 11 runs. Expected change in
 
 ### ST103: Loop XXXV: each step names the next, and the reviewers' briefs come with the gate
 
-David's decision of 2026-12-21, with P52 accepted into it. The builder drives the loop at its largest context: over 14
+Decided on 2026-12-21, with P52 accepted into it. The builder drives the loop at its largest context: over 14
 builds it spent a median of 26.5 requests ($3.30) that only ran a loop step or started an agent, and 7.5 that only said
 it was waiting. Many exist only because a step does not say the next: `next` ran alone 2 to 9 times a build, `review
 brief` alone 1 to 4 times, and `review record` once for each reviewer as it arrived; the gate ran in the background in
 4 of 14 builds, each costing a waiting turn and a notification turn. The steps' order, their records and their refusals
-stay as they are; only what each prints and how many calls they take change. David's decision of the same day adds
+stay as they are; only what each prints and how many calls they take change. The decision of the same day adds
 the builder's waiting: a command past the shell's default two minutes is moved to the background, and the builder then
 polls it with `sleep` and `cat` of its output file instead of waiting for the notification that comes when it ends (ST99's
 builder: five rounds of `sleep 60` to `sleep 120` on its tests, then a blind `sleep 240`; six of the last eight build
@@ -2044,7 +2044,7 @@ sleep, about −$0.2 and −2 minutes an M or S build where the builder polled, 
 
 ### ST104: Loop XXXVI: the test suites' speed measured, and asked of every retro
 
-David's decision of 2026-12-21: the test suites' speed is a focus of every retro. Today the gate records each check
+Decided on 2026-12-21: the test suites' speed is a focus of every retro. Today the gate records each check
 phase's wall and own CPU and the `ci` step each job's wall, but nothing records which tests and files cost the time,
 what bounds a phase's wall (the longest test for the black-box suite, the longest file for the loop's, whose tests run
 one after another), or whether a suite grows. A profile of 2026-12-21 found the loop's tests 2,514 s summed and 299 s
@@ -2077,7 +2077,7 @@ or a share is comparable anywhere.
   answers neither.
 - **AC104h** `doc`: AGENTS.md ("CI and check time") and the loop's README name the test suites' speed as a measure
   every change answers to, and say how it is measured: by CPU, counts and shares, by machine, load recorded.
-- **AC104i** `test`: proposal P67 (the retro of 2026-12-21), accepted by David: the loop config's `health.baseline`
+- **AC104i** `test`: proposal P67 (the retro of 2026-12-21), accepted: the loop config's `health.baseline`
   holds a settled M medium entry, the medians at today's rates of the last ten counted M medium builds before this
   story that ran at the risk they declared (ST27 and ST30, the declared-medium misses P61 now refuses, left out),
   naming its builds; health and the tally read it, a test shows a run set against it, and the README's health
@@ -2105,7 +2105,7 @@ judged by); AC104i (P67): 0, health's M medium line within ±30% of its new base
 
 ### ST105: Loop XXXVII: the loop's tests and steps do each thing once
 
-David's decision of 2026-12-21, from the profile of the loop's tests (244 tests then, 848 s summed, 62 s of wall on a
+Decided on 2026-12-21, from the profile of the loop's tests (244 tests then, 848 s summed, 62 s of wall on a
 quiet machine). A step is a fresh process of about 200 ms of CPU, three quarters of it starting node, loading the loop and
 taking `origin/main`'s copy; it makes about 23 git calls, half of them a question it already asked (`rev-parse HEAD`,
 `--show-toplevel` and `origin/main` three times each, `patch-id`, `merge-base`, `log` and two `diff`s twice), in the
@@ -2121,7 +2121,7 @@ prices, $17.59 over 11 builds.
   test holds the suite's step count under a ceiling set by this change at least 350 below the count before it (1,599
   when ST105 was written), every test still passing and asserting what it did.
 - **AC105c** `person`: a step's start costs less CPU than ST104's measure of it before this change, on the same
-  machine, as the gate's report shows David; a step still runs `origin/main`'s copy of the loop; anything generated to that end is checked for freshness
+  machine, as the gate's report shows the owner; a step still runs `origin/main`'s copy of the loop; anything generated to that end is checked for freshness
   (AGENTS.md rule 4), and a tool it adds has a decision record (rule 10).
 - **AC105d** `test`: a named set of tests proves a step runs `origin/main`'s copy of the loop, and the rest may run
   the branch's, so the copy is proven once and paid for there.
@@ -2163,7 +2163,7 @@ ST103's once), and the builder's review turns −50% from AC105f and AC105g.
 
 ### ST106: Loop XXXVIII: the black-box tests build each starting store once, and CI compiles them once
 
-David's decision of 2026-12-21, from the profile of the black-box suite (1,160 tests). A sandbox costs 6 ms; what
+Decided on 2026-12-21, from the profile of the black-box suite (1,160 tests). A sandbox costs 6 ms; what
 costs is git-crypt, one process per file it encrypts (about 11 ms each; 14,242 runs in 357 tests, about 40% of the
 suite's quiet time, 8,083 of them the harness's own setup) and the commits that build a test's starting state (an
 encrypted, committed store 0.8–0.9 s). The 72 test binaries relink at about 80 MB each on a harness edit (20.7–29 s)
@@ -2183,7 +2183,7 @@ build, not the slowest file, what a job waits on.
   (`scripts/dev test tests/tests/<name>.rs[::<test>]` keeps its meaning).
 - **AC106c** `person`: compiling the workspace's tests once per platform, each check share running from that build, is
   tried on a pull request's run and kept only if the run's wall does not grow against the runs before it (a build job
-  ahead of the shares adds its own setup to the run's path, so it saves runner minutes before it saves wall); David
+  ahead of the shares adds its own setup to the run's path, so it saves runner minutes before it saves wall); the owner
   reads the two runs' jobs. Kept or not, a merge's run and a documents-only run keep what ST97 gave them.
 - **AC106d** `test`: the check shares are balanced by the tests' measured time (CI's per-test wall on the platform's
   runners, ST104's local CPU for a test CI has not timed), not by count, a test with no measure placed by count; formatting, clippy and the conformance checks count in
@@ -2193,7 +2193,7 @@ build, not the slowest file, what a job waits on.
 - **AC106f** `person`: each reported overlap is checked: a test whose assertions another makes on the same path is cut,
   the assertions it alone made moved into the other; tests that rebuild one store per table row share it. Each cut
   and merge is a commit of its own, which the gate lists for the tests reviewer, who judges that no assertion is lost;
-  David reads the list.
+  the owner reads the list.
 
 Brain's behaviour (brain.py lines): — (the tests' harness)
 
@@ -2216,7 +2216,7 @@ about 210–240 s once ST105 and this story land.
 
 ### ST108: Loop XXXIX: a change confined to the loop's own files runs no Rust phase
 
-Proposal P66 (the retro of 2026-12-21), accepted by David. Five of the last seven builds (ST96, ST98, ST100, ST101,
+Proposal P66 (the retro of 2026-12-21), accepted. Five of the last seven builds (ST96, ST98, ST100, ST101,
 ST102) touched only the loop's own files, yet every gate's full check and every CI run compiled and ran the whole
 workspace's tests: 568–606 CPU s a check locally, 1,100–4,800 CPU s a build, and in CI four check jobs (about 1,070
 runner seconds a run) that outlast the loop's test jobs by a median of 95 s. ST97's class of documents alone shows
@@ -2231,7 +2231,7 @@ the pattern this follows.
   changes, or since `<rev>`) runs the loop's tests and the checks that read documents, no Rust phase, and says what
   it left out and why; the gate takes it as that change's full check, as it does a change of documents alone.
 - **AC108c** `person`: CI's check jobs on such a pull request end in seconds, saying why, while the loop's test jobs
-  run (David reads the run's jobs); a merge's run keeps what ST97 gave it, and the ruleset's required job names stay.
+  run (the owner reads the run's jobs); a merge's run keeps what ST97 gave it, and the ruleset's required job names stay.
 - **AC108d** `test`: the gate's time flags and health's CI baseline set a run of this class only against runs of the
   same class, as they do a change of documents alone.
 - **AC108e** `doc`: AGENTS.md (Commands, CI) and the loop's README say which changes run no Rust phase.
@@ -2418,7 +2418,7 @@ why.
 - **AC114b** `test`: the settings `drive/start` hands the session hold only the keys the owner's settings hold, never a
   null, and none of their hooks or plugins; a test with owner settings missing those keys finds none of them passed.
 - **AC114c** `person`: the session `drive/start` opens has remote control on from its start, with no key typed by
-  hand (David opens the next two build sessions from his phone).
+  hand (the owner opens the next two build sessions from a phone).
 - **AC114d** `test`: when a commit holds a `Story:` trailer that git does not read as one (not in its last paragraph),
   every loop command that finds no story for the branch (red, `next`, the gate, review and the report) says so and
   how to fix it, instead of a bare "no story".
@@ -2735,7 +2735,7 @@ A build ran 3 to 20 full checks; in ST152 seven of them took 46 of its 125 minut
 - **AC150m** `test`: the whole suites run at the first gate and at the one `ready` asks for, on the tree that is pushed. A gate between them runs formatting, clippy, the conformance checks, the tests the story adds or changes and those that failed last, says so in its record, and `ready` never takes it for a full one.
 - **AC150n** `test`: the tally judges the builds on this loop as it judges any loop change, by dollars, minutes, high findings, red CI runs and later defects, and the report says what the closing read cost and raised.
 
-The next three make the loop find such things by itself. On 2026-12-25 a person had to ask why a small story cost four times what it did, and to say that tasks need no other program: the retros had proposed trims and never an end, and nobody had asked whether dstask was worth
+The next three make the loop find such things by itself. On 2026-12-25 it had to be asked why a small story cost four times what it did, and said that tasks need no other program: the retros had proposed trims and never an end, and nobody had asked whether dstask was worth
 the 900 lines that hid it, its decision amended twice in two days.
 
 - **AC150o** `test`: the tally gives what each reviewer's first read and its later ones cost and raised by severity, and the full checks' share of a build's minutes. `health` lists the open proposals by what they are expected to save, the largest first, which the driver puts to the person after each retro.
@@ -3906,7 +3906,7 @@ Takes P105 and P106, accepted on 2026-12-27, and two faults met that day. Over t
 
 ### ST210: What was settled before a story is written down, and a second way to do one thing is asked about
 
-The design of EP22 went to review before it was settled: eight rounds and 45 findings, many on text that was then replaced. The driver's skill already asked for the design to be settled first, in words that nothing held. Three things in it were found by a person's questions alone, by no reviewer: a page read up to four times a run, a check of each page's path against a case that is not met, and an optional part that gave three commands a second way to go. Agreed on 2026-12-28, with three faults of the loop met that day.
+The design of EP22 went to review before it was settled: eight rounds and 45 findings, many on text that was then replaced. The driver's skill already asked for the design to be settled first, in words that nothing held. Three things in it were found by questions asked of it, by no reviewer: a page read up to four times a run, a check of each page's path against a case that is not met, and an optional part that gave three commands a second way to go. Agreed on 2026-12-28, with three faults of the loop met that day.
 
 - **AC210a** `test`: a story has an `Agreed` line: the day, and what was agreed or the decision record that says it; or `follow-up: <what it mends>` for a fault of a landed story, or `proposal: <id>` for an accepted one. An open story without it, or with a day that is none, is a problem of its epic, so its change does not pass the gate. A done story needs none. The epics' index and the template hold the field with its three forms.
 - **AC210b** `doc`: the sentence of AGENTS.md's rule 4 on a second way to do what the program already does takes its one exception, and says that an option, a fallback or a mode is such a way too: it stands only with a person's answer, dated, in the story or the decision record.
@@ -4134,7 +4134,7 @@ The name is in some 200 lines of 25 files, most of them of history that the chec
 - **Design**: none: nothing on a screen
 - **Size**: M: a decision reworded wrongly is a decision changed, in every epic and record that has one.
 - **Risk**: medium: a reworded decision could say something else than was decided.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST235
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

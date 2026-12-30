@@ -11,7 +11,7 @@ ST27's remote source says when the store last fetched from `origin` (`fetched_at
 brain takes the modification time of `.git/FETCH_HEAD` (brain.py 8494–8501, `_fetched_at`), and its state is ok when there is one,
 stale when there is none. Git keeps no other record of a fetch's time: no command prints it. Brain builds the path
 itself, so in a store that is a linked git worktree (where `.git` is a file) it finds nothing and reports the remote
-as never fetched; David decided (2026-12-19) that Pinax finds the fetch head through git instead, so the time is right
+as never fetched; it was decided (2026-12-19) that Pinax finds the fetch head through git instead, so the time is right
 there too. The git adapter's `uses` names the file system for the files earlier stories needed (D-006, D-009, D-014),
 not this one.
 
@@ -25,7 +25,7 @@ writes it. The adapter's `uses` names the read.
 
 ## Rejected
 
-- **`.git/FETCH_HEAD` as brain builds it.** Wrong in a linked worktree, which is the bug David's decision removes.
+- **`.git/FETCH_HEAD` as brain builds it.** Wrong in a linked worktree, which is the bug this decision removes.
 - **The reflog of `origin/<branch>`** (`git reflog -1 --format=%ct`). It moves only when the fetch changed the ref,
   so a fetch that brought nothing would leave the store looking stale; and a repository with the reflog off has none.
 - **The fs adapter.** The path comes from git, which only the git adapter runs (rule 3); handing it to another

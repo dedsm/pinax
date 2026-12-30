@@ -10,7 +10,7 @@ date: 2026-12-26
 A session started in the web app runs in hc. The person's window onto hc is herdr, which shows a terminal only when it is in
 one of its spaces: the label `herdr.space`, with a space's id. D-043 (point 7) left that to the machine: any label but
 Pinax's own was passed on unread, and each machine's `local.toml` had to hold an id copied by hand, which is another on every machine
-and is gone when the space is closed. On 2026-12-26 the owner asked that Pinax make the space itself, that a session
+and is gone when the space is closed. On 2026-12-26 it was asked that Pinax make the space itself, that a session
 start from the day too, that it can be ended, and that it can be told the person went on to another page.
 
 D-057 had a session keep the page it was started from (point 1), and its bar name that page only beside another one (point 8).

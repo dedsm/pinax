@@ -68,7 +68,7 @@ to.
     floor too: a raise declared so a reviewer reads the change holds against a lower re-rating, and the re-rating
     never calls fewer reviewers than it.
   - **Agreed**: what the story was settled by, before it was written, in one of three forms:
-    `- **Agreed**: <YYYY-MM-DD>, <what was agreed, or the decision record that says it>`, the day a person agreed to it;
+    `- **Agreed**: <YYYY-MM-DD>, <what was agreed, or the decision record that says it>`, the day a person agreed to it, with no name and no words of theirs quoted;
     `follow-up: <what it mends>`, for a fault of a landed story; or `proposal: <id>`, for an accepted one. The epic
     reader names an open story without it, or with a day that is none, as a problem of its epic. A done story needs none.
   - **Build** (optional): `- **Build**: <YYYY-MM-DD>`, the day a person said to build the story, which
@@ -135,7 +135,8 @@ A story that is only a refactor (code gone or reshaped, a tool or a maintained c
 that rides with a feature is named in the text with what must not change.
 
 A story or a decision record that turns down a tool, a library or a feature of either for a rare case stands only with a
-person's answer, dated and naming the case, quoted in the decision record (AGENTS.md rule 10): the words of the agent that wrote either are not that
+person's answer, dated and naming the case, in the decision record (AGENTS.md rule 10). The answer is known by where it stands and by its
+date, a story's `Agreed` line or an accepted record, and quotes nobody (AGENTS.md rule 12): what the agent that wrote either chose is not that
 answer, and the spec reviewer makes one without it a high finding. What a story asks for only for a case the use does not meet
 (AGENTS.md, "Who it is for") is a finding too.
 

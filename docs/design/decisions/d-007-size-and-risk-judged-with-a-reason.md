@@ -7,20 +7,20 @@ date: 2026-12-15
 
 ## Context
 
-Pinax already judges an epic's size by what it risks and holds, never by its lines (S16's E49, AC9, as David
+Pinax already judges an epic's size by what it risks and holds, never by its lines (S16's E49, AC9, as
 decided). Its risk, though, is a script's: the brief raises it from the trigger table in the loop's config over the
 paths the epic's Files list and the paths its diff changes, the higher winning, and from a `Risk:` sentence in the
 done check. That sentence is matched anywhere, a code span included, and the Format never documented it. No reason
 is written for either call, and no one checks the prediction against the code: the first seven builds landed
 (E03, E04, E05, E48, E49, E54, E57) ran at medium, and the eighth, E41, at high from its paths, with six reviewers
-and $28.85. Proofhouse met the same with domain-wide predictions and adopted David's model on 2026-12-15 (its ADR
-0011, M0.01zs, bbb9b0f), and David decided the same day that Pinax adopts it (S16's E59). He accepted this record as
-drafted on 2026-12-15, when he told the build to proceed unattended.
+and $28.85. Proofhouse met the same with domain-wide predictions and adopted the model below on 2026-12-15 (its ADR
+0011, M0.01zs, bbb9b0f), and it was decided the same day that Pinax adopts it (S16's E59). This record was accepted as
+drafted on 2026-12-15, when the build was set to proceed unattended.
 
 ## Decision
 
-David's model, in his words: "Judgment makes each call and writes its reason; scripts give it the facts and set
-floors it cannot go below."
+The model: judgement makes each call and writes its reason; scripts give it the facts and set
+floors it cannot go below.
 
 - **Before the code**: the agent that writes an epic declares its risk, `- **Risk**: <low|medium|high>: <reason>`,
   after its Size, judged by the stories index's guidance with the loop's risk table (`.claude/skills/pinax/loop/
@@ -36,7 +36,7 @@ floors it cannot go below."
   re-rating counts, never below its floors: what the diff's paths trigger, and a spec's own `Risk: high.` written
   outside a code span. The security reviewer and the reviewer of the fixes follow it.
 - **Learning**: each report sets the declared calls beside the re-rated ones. The retro's tally names the calls that
-  keep moving, and any change to the guidance it proposes waits for David.
+  keep moving, and any change to the guidance it proposes waits for the owner.
 
 ## Amended (ST80)
 

@@ -25,7 +25,7 @@ The screen sent Enter and Shift+Enter alike, so a message of two lines could not
 ## Rejected
 
 - **hc's own name for a terminal**: it is given at the start alone, in 32 small letters, digits and dashes, and `/rename` does not change it.
-- **The browser's full screen with its keyboard lock**, which in Chrome would hand over Ctrl+W, Ctrl+T and Ctrl+N too: turned down on 2026-12-28 (`don't do full screen on chrome, fine if we can't disable the keys then`). Those three stay the browser's.
+- **The browser's full screen with its keyboard lock**, which in Chrome would hand over Ctrl+W, Ctrl+T and Ctrl+N too: turned down for Chrome on 2026-12-28, with what that costs accepted: those three stay the browser's.
 - **A view that fills the window**: turned down the same day, for a dialog, under which the page is still seen.
 - **The newer keyboard protocol for Shift+Enter**: the xterm.js in use has none, and Alt+Enter's bytes do the same for the agents.
 

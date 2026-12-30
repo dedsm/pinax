@@ -415,13 +415,13 @@ fn a_done_checks_own_risk_sentence_outside_a_code_span_is_its_spec_risk() {
 fn a_criterion_under_a_story_is_that_storys_given_as_the_epics_are() {
     let text = format!(
         "{HEAD}- **AC1** `test`: (ST1) The epic's own.\n\n## Stories\n\n### ST1: The planted story\n\nWhat it does.\n\n\
-         - **AC2a** `test`: `pinax q` prints the page,\n  and exits 0.\n- **AC2b** `person`: David reads it.\n\n\
+         - **AC2a** `test`: `pinax q` prints the page,\n  and exits 0.\n- **AC2b** `person`: the owner reads it.\n\n\
          {READY}{ONE_CONTEXT}"
     );
     let read = read(&text);
     assert_eq!(criterion(&read, "AC1"), "(ST1) The epic's own.");
     assert_eq!(criterion(&read, "AC2a"), "(ST1) `pinax q` prints the page, and exits 0.");
-    assert_eq!(criterion(&read, "AC2b"), "(ST1) David reads it.");
+    assert_eq!(criterion(&read, "AC2b"), "(ST1) the owner reads it.");
     assert_eq!(read["story"]["size"], "XS", "a criterion is no field");
 }
 

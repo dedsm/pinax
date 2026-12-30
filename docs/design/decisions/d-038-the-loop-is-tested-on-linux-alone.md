@@ -7,7 +7,7 @@ date: 2026-12-24
 
 ## Context
 
-The owner's decision of 2026-12-21: what CI proves on macOS is the program, and the build loop is tested on Linux. It
+Decided on 2026-12-21: what CI proves on macOS is the program, and the build loop is tested on Linux. It
 reverses, for the loop's tests only, the decision of 2026-12-19 that kept them on macOS. GitHub runs at most five
 macOS jobs of this account at once, and a run that touched the loop asked for five (two check shares, two loop shares,
 the package job): other pull requests' and merges' runs waited for a runner, three merges' runs on `main` on

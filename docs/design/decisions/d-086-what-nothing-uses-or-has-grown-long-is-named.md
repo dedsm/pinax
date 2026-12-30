@@ -28,7 +28,7 @@ The rules for hooks and promises were tried on the app that day, with a planted 
 - **A check that fails on a long file**: it would stop a build for a line too many, and be met by a cut in the wrong place. Asked for on 2026-12-29 as generous limits with a warning, judged at the retros.
 - **A warning at every build**: the same files would be named each time to a build that is about something else.
 - **A tool for the count**: clippy has no lint for a file's length, and ESLint's (`max-lines`) reads the web app alone. The limits are for every language here, and a warning needs only the number of lines.
-- **The lint's rules for React's compiler**: turned down on 2026-12-29, with what they reported at hand. The question put was the design that left them out, "so they don't become false alarms", and the answer `yes`.
+- **The lint's rules for React's compiler**: turned down on 2026-12-29, with what they reported at hand. What was agreed that day is the design that leaves them out, so that they do not become false alarms.
 
 ## Costs
 
