@@ -548,7 +548,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   Health names each, and reads a window's dollars against what its builds' measured lines predict (the least-squares
   line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). A settled entry
   names the decision that set it (`decision`), which health prints beside it. The settled windows:
-  `M`, settled by the owner's reset of 2026-12-19 of the sizes' baselines;
+  `M`, settled by the reset of 2026-12-19 of the sizes' baselines;
   `M medium`, settled by the retro's proposal accepted on 2026-12-21: the medians at today's rates of its last ten counted builds that ran at the risk they declared (the declared-medium
   misses the risk floor now refuses left out), in place of its first five builds of the loop's first day;
   `S medium`, settled by the retro's proposal accepted on 2026-12-26 and measured on 2026-12-27: the medians at today's rates of its last eight counted builds.

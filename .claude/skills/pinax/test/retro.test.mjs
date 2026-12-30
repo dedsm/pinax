@@ -96,7 +96,7 @@ const whoDecides = (text) => {
   assert.match(text, /only mends a plain fault[^.;:]*\bdriver\b[^.;:]*\baccept\b[^.;:]*\bwrite (it )?as a story\b/i, text)
   assert.match(text, /\bany other\b[^.;:]*\bowner\b/i, text)
   assert.match(text, /\b(none|nothing)\b[^.;:]*\bbuilt\b[^.;:]*\bbefore a person says so\b/i, text)
-  assert.doesNotMatch(text, /(each|every) proposal waits|decides every proposal|wait for (David|the owner)[^.;]*whatever/i, text)
+  assert.doesNotMatch(text, /(each|every) proposal waits|decides every proposal|wait for the owner[^.;]*whatever/i, text)
 }
 test('AC235i: the brief of a retro and its record say that the driver takes a proposal that only mends a plain fault, that any other is a person\'s, and that none is built before a person says so', () => {
   const w = world('ac235i')

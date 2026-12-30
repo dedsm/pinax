@@ -2,7 +2,7 @@
   "name": "pinax",
   "description": "Pinax's build loop: /pinax:feat builds an epic's next ready story in one session, with scripts for every fact and step (brief, red, gate, review, push, CI, report); /pinax:review reviews a story's change with fresh read-only reviewers; /pinax:retro tallies every run and proposes the loop's next move; /pinax:drive drives the build from one session, starting each story's build in a worktree of its own; /pinax:idea takes an idea to a design a person agreed to and its stories. And /pinax:site: how a page of Pinax's site and its video are written",
   "author": {
-    "name": "David De Sousa"
+    "name": "Pinax"
   },
   "license": "MIT",
   "keywords": [

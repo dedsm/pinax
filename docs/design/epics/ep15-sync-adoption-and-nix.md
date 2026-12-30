@@ -35,7 +35,7 @@ What Pinax does is defined by the glossary (`docs/design/architecture/glossary.m
 - **AC1e** `test`: the dirty check and the untracking take a path git quotes (a space, a non-ASCII name) as any other.
 
 Departures from brain: no `inbox` action and no judgment migrations: every one migrates a store below v22, which
-Pinax refuses, and Pinax has no users owed a migration (David). The refusal of a store below v22 is new published
+Pinax refuses, and Pinax has no users owed a migration (as decided). The refusal of a store below v22 is new published
 language, which the glossary names with `pinax sync`. Brain misses a path git quotes in its dirty check (brain.py
 14015–14029), a bug here.
 
@@ -216,8 +216,8 @@ Brain's behaviour (brain.py lines): 14060–14074, 4712–4724, 1594–1602 (syn
 tracked `.md` files, so none), 3248–3270 (the gate refuses every in-place edit under `raw/`).
 
 A fix of ST37's adoption, found adopting a second brain store: its `raw/.gitkeep`, empty since its first commit,
-stopped the adoption. Departure from brain, the build driver's decision of 2026-12-20 after the spec review (David's
-to overrule): brain leaves the file empty, and an encrypted
+stopped the adoption. Departure from brain, decided on 2026-12-20 after the spec review, by the build and not as a person's
+answer: brain leaves the file empty, and an encrypted
 empty file looks changed to git for good and breaks `git merge` (the gate's own rule on empty files), so Pinax fills
 it and the gate's `raw/` rule leaves out the `.gitkeep` fill alone.
 

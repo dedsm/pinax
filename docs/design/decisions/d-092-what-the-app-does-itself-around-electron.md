@@ -23,8 +23,8 @@ Electron 45.8.2 on Linux, over throwaway stores, it met these:
 ## Decision
 
 1. **The person's shell is asked once, at each start, for the variables a terminal has**, and `pinax web` is started directly with them. The shell is started as a terminal starts it (`$SHELL -l -i -c`): zsh reads `.zshrc`, and most a
-   `.bashrc`, only then. As soon as it has said them it is hung up on, with what its files left running, as when a terminal closes. One that says nothing in ten seconds is passed over. Asked of a person on 2026-12-30, after four rounds of review had each found a way in
-   which a shell between the app and Pinax held one of them: "use what all the apps do". Zed does this, and says so in its documentation (https://zed.dev/docs/environment). A `PINAX_DIR` those files set still names the store, over `local.toml`'s (D-093).
+   `.bashrc`, only then. As soon as it has said them it is hung up on, with what its files left running, as when a terminal closes. One that says nothing in ten seconds is passed over. Decided on 2026-12-30, after four rounds of review had each found a way in
+   which a shell between the app and Pinax held one of them: what other apps do is done here too. Zed does this, and says so in its documentation (https://zed.dev/docs/environment). A `PINAX_DIR` those files set still names the store, over `local.toml`'s (D-093).
 2. **The app's folder is emptied but for the window's file** as the app starts and as it ends. At the end every other process of
    the app is killed first, so that none writes after, and the app leaves at once.
 3. **The engine resolves no name and uses no proxy**: `127.0.0.1` alone is reached.
@@ -45,8 +45,8 @@ Electron 45.8.2 on Linux, over throwaway stores, it met these:
 - **Electron without a screen** (its `headless` platform): it has no menu and no keys, which is what half of the tests are of.
 - **Playwright's own way to start Electron**: the Rust library the tests use (D-058) names it and does not have it.
 - **A library for the shell's variables** (npm's `shell-env` 4.0.3, by whose way this is done): it waits until all that the shell started has let go of its output, with no limit, so a program left running by the person's files
-  holds the app for as long as it runs, and does not open, which a test here refuses. That is read in its code, and in that of execa, which it runs the shell with; it was not tried. Asked on 2026-12-30 with what each choice gives up, a person kept our own code for this case.
-- **Programs' paths written in Pinax's settings by `pinax setup`**: turned down by the same person that day. Each rebuild would change them.
+  holds the app for as long as it runs, and does not open, which a test here refuses. That is read in its code, and in that of execa, which it runs the shell with; it was not tried. Decided on 2026-12-30, with what each choice gives up at hand: our own code is kept for this case.
+- **Programs' paths written in Pinax's settings by `pinax setup`**: turned down that day. Each rebuild would change them.
 - **Reading `PINAX_DIR` from a file of the app's**: a second place that says where the store is.
 
 ## Costs

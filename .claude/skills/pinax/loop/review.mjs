@@ -1,7 +1,7 @@
 // review.mjs: a reviewer's run, its findings and their answers. The brief is the script's, the findings the
 // reviewer's own (the answer of the run the loop started, never retold by the builder), and each answer
 // is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
-// stops the build for David.
+// stops the build for the owner.
 import fs from 'node:fs'
 import path from 'node:path'
 import { reviewBrief } from './review-brief.mjs'
@@ -66,7 +66,7 @@ const ownIn = (given) => {
   return own.every((o) => OWN_FIELDS.every((k) => o[k])) ? own : null
 }
 
-// Whether nothing of a record waits for an answer, and none for David.
+// Whether nothing of a record waits for an answer, and none for the owner.
 const settle = (record) => {
   record.settled = !openOf([record]).length && !findingsOf([record]).some((f) => f.answer?.stopped)
   return record
@@ -302,7 +302,7 @@ const answerOf = (root, cfg, story, rest, opts) => {
   delete out.file
   writeJson(path.join(recordsOf(root, cfg, story), name), settle(out))
   const text = finding.answer.stopped
-    ? `${id} is ${finding.severity} and rejected: the build stops here for David; message him with the finding and your reason`
+    ? `${id} is ${finding.severity} and rejected: the build stops here for the owner; message them with the finding and your reason`
     : `${id} answered`
   return { data: { story, finding }, text, story }
 }

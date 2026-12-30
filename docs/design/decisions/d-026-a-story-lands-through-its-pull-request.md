@@ -18,7 +18,7 @@ only; macOS is seen first by CI, so the gate alone cannot keep `main` green.
 
 ## Decision
 
-David's decision of 2026-12-20: `main` only receives a tree CI has passed, as one commit per story, through a pull
+Decided on 2026-12-20: `main` only receives a tree CI has passed, as one commit per story, through a pull
 request merged with a merge commit.
 
 1. **push** (after ready), only when `origin/main`'s tip is under HEAD (else the build rebases and gates first, its red

@@ -39,7 +39,7 @@ the file system adapter uses the app's places in a home and, to read, the system
 
 - **Electron in one folder and the app in another, with a command that starts one on the other**: a third file, and an argument on Electron's command line, where the one that takes its sandbox away would go too.
 - **A folder named by Electron's version**: the leave an Ubuntu was given would end with each update.
-- **`unzip`, `ditto` or `bsdtar`**: programs that a computer may not have. The person was asked for curl alone.
+- **`unzip`, `ditto` or `bsdtar`**: programs that a computer may not have. What was put to a person was curl alone.
 - **To fetch the makers' `SHASUMS256.txt` and compare**: it comes from where the archive does, so it says nothing that https did not.
 - **The crates that read desktop entries**: they parse and find them; ours is one short file, filled in at two places. Its two escapes are the ones the Desktop Entry Specification gives for `Exec`.
 

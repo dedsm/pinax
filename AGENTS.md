@@ -91,7 +91,8 @@ The simplest thing that does what was asked, and nothing more.
    from the other instead. The same holds of a run: what it has read or worked out is handed on, never read or worked
    out again. Before writing a reader, a walk or a cache, look for the one that is there, and use it or widen it: a
    second way to do what the program already does is a high finding (D-082), and an option, a fallback or a mode is such
-   a way too. One exception stands: a person's answer that asks for it, dated, in the story or the decision record.
+   a way too. One exception stands: a person's answer that asks for it, dated, in the story's `Agreed` line or an accepted decision
+   record (rule 12).
    Every setting of Pinax's has its place in a configuration file, `pinax.toml` or `local.toml`, and a variable only overrides
    it for a run: what no terminal starts sees no variable of a shell. No path of a program Pinax runs is written there (D-093).
    `tests/tests/one_reading.rs` fails when a command that only reads opens a file of the store twice, but where D-082 excepts it.
@@ -143,7 +144,7 @@ The simplest thing that does what was asked, and nothing more.
    boundary rule, and say why in a decision record, its number cited
    on a line of its own (D-003, D-031).
    A tool, a library or a feature of either is not turned down for a rare case on the builder's word: such an exception
-   stands only with a person's answer, dated and naming the case, quoted in the decision record. A record written with
+   stands only with a person's answer, dated and naming the case, in the decision record (rule 12). A record written with
    the change is not that answer, and without one the exception is a high finding.
    A crate is taken with its default features. Turning them off, or leaving out a feature a crate offers, is a choice
    with its reason in a comment beside the dependency: what the project gives up and why it does not need it. A
@@ -156,6 +157,14 @@ The simplest thing that does what was asked, and nothing more.
    Elsewhere (the loop's scripts, shell, Nix, TOML) a comment gives a reason the file cannot show, or is one a program
    reads. What the code does, and how it came to be, is for the names and for the epics, the decision records and the
    proposals list.
+12. **No text names a person.** No text of the repository holds a person's name, email address or home path: the epics, the
+   decision records, the proposals and the change's own description among them. A decision is itself, its date and its reason,
+   with no one it is by and no words of a person's quoted; `the owner` is written only where the text is about who acts.
+   Where a rule asks for a person's answer, it is known by where it stands and by its date: a story's `Agreed` line or an
+   accepted decision record, which names the case and quotes nobody. What a builder chose is said as the builder's choice, in the
+   change's description, and never written as such an answer. The licence, the authors of commits and git's history stay as
+   they are, and so do the names a test, or the check `prose`, needs to refuse one or take it out; what is invented for an
+   example names nobody.
 
 ## Commands
 

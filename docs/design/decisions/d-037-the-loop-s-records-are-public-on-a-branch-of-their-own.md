@@ -10,7 +10,7 @@ date: 2026-12-22
 What the loop learns from is what its runs recorded: each run's report and each retro's entry. They sat in the clone's
 shared git directory (`pinax-loop/`), which git does not track. A second machine started with none, the three builds of
 2026-12-21 driven from a new machine (ST112 to ST114) were missing from the first one's tally, and a clone deleted took
-its history with it. The owner decided on 2026-12-21 that they travel in this repository.
+its history with it. It was decided on 2026-12-21 that they travel in this repository.
 
 The repository is public, and what is pushed cannot be taken back. Measured on 2026-12-22 over one clone's 133 reports
 (7.4 MB): 71 held an absolute path under a home directory, six a person's name, seven the machine's host name; none an
@@ -45,7 +45,7 @@ email address or a key.
   it was. Only the report that a build writes makes one: `records carry` takes a state out of an earlier record and puts no
   identity in its place, since some of those were published with their state named, and an identity beside a name already read
   would name it in every other record. A state the system does not say has no identity, and its run is compared with none.
-- **No session and no time of a run** (the owner's decision of 2026-12-22, which changes this record's first text: it
+- **No session and no time of a run** (a decision of 2026-12-22, which changes this record's first text: it
   published both). No decision needs another machine's: they say when a person worked and which of their sessions did what.
   The published copy leaves out every session's and agent's id and every time but the record's own (`at`) and its merge's
   (`landed_at`), which order the runs and say when a retro is due. A run is named by a hash of its story and session, so

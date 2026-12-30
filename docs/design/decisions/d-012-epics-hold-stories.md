@@ -11,9 +11,9 @@ Pinax's specs name the large unit a **story** (S1 to S16, one file each under `d
 and acceptance criteria) and the vertical slice one build delivers an **epic** (E01 to E66, built in order inside its
 story, each one `/pinax:feat` run). The stories index says so: "Each story is one file here", and "`## Epics`: one
 `### <epic id>: <title>` per epic". That is the inverse of the usual agile usage, where an epic is the large unit and
-holds the stories that each deliver a slice. Everyone who comes to the specs with that usage reads them backwards: David,
-who wrote on 2026-12-19 "every epic should deliver vertical stories, what about doing epics and stories, so renaming
-both"; every agent the loop briefs (the builder, the reviewers, the spec reviewer, the retro's proposer), whose
+holds the stories that each deliver a slice. Everyone who comes to the specs with that usage reads them backwards: a person,
+as the request of 2026-12-19 showed, which was that every epic deliver vertical stories and that both be
+renamed; every agent the loop briefs (the builder, the reviewers, the spec reviewer, the retro's proposer), whose
 training carries the usual meaning and who must be told the inverse in each brief; and anyone reading a commit's
 `Epic: E12` trailer or a report under `tmp/loop/E12/` without the index at hand.
 
@@ -28,7 +28,7 @@ was decided and measured.
 
 ## Decision
 
-David's decision of 2026-12-19: both words are renamed at once, each to the other's meaning, under new letters.
+Decided on 2026-12-19: both words are renamed at once, each to the other's meaning, under new letters.
 
 | Today | Becomes | Ids |
 |---|---|---|

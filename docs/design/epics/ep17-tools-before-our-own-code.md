@@ -1,6 +1,6 @@
 # EP17: Tools before our own code: the landed code's swaps
 
-Brain maps what Pinax does, never how (David, 2026-12-19): only the published language must match brain, and behind it
+Brain maps what Pinax does, never how (decided 2026-12-19): only the published language must match brain, and behind it
 git, git-crypt, gpg, dstask, the standard library or a maintained crate come first (AGENTS.md rule 10). The
 reinvention audits of 2026-12-19, read at 5c56964, found where the landed code does by hand what one of them already
 does: the git adapter asks git the same question a dozen times a commit and parses each of its formats in several
@@ -75,7 +75,7 @@ library's fast engines. Every black-box test passes unchanged, except those the 
 
 What Pinax does is defined by the glossary (`docs/design/architecture/glossary.md`, the published language), the black-box tests (`tests/tests/`) and the decision records (`docs/design/decisions/`): AGENTS.md, "What defines Pinax". The finished stories below keep the words they were built from.
 
-The audits of 2026-12-19, by area (adapters, content, workflow, tooling), and David's decisions on them that day: the
+The audits of 2026-12-19, by area (adapters, content, workflow, tooling), and the decisions on them that day: the
 gate's diff swap (ST84) is accepted with its glossary change. Each story is a refactor (index.md, the Refactor field and
 "Slicing"), built through the loop once ST78 gives it a path, except ST84, which changes the published language, and
 the fixes the swaps themselves make (ST81's year-0 date, ST83's valueless boolean), each with its red test. Considered
@@ -265,7 +265,7 @@ ports.rs` 93–95, gives HEAD's texts instead), testable in memory, and the thir
 - The verdicts are brain's (glossary, `pinax check --staged`) except where git's indent heuristic and similar's Myers
   diff place a run of identical inserted lines differently: the finding is the same, its `path:N:` may move by a line,
   a difference "The reference behaviour" allows.
-- The published language changes, by David's yes of 2026-12-19 (AGENTS.md rule 7): the glossary's check paragraph
+- The published language changes, as agreed on 2026-12-19 (AGENTS.md rule 7): the glossary's check paragraph
   (line 134) says the added lines come from HEAD's text and the index's, and drops `git diff --cached -U0
   --textconv`, "at most 200 pages a diff, each failing closed after 120 s" and the two staged-diff failures (`cannot
   read the staged diff of <path>: …` and `… git shows a page as binary (the git-crypt textconv did not run)`), keeping

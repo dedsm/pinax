@@ -38,7 +38,7 @@ and no published parts, so the loop's own epics and the tools' would get nothing
 
 ## Decision
 
-David's decision of 2026-12-19. He accepted this record on 2026-12-19, when he decided that epics stop listing the
+Decided on 2026-12-19, when this record was accepted: epics stop listing the
 files they will change.
 
 - **An epic declares design-level facts only.** The Files field goes. Each open epic carries `- **Contexts**: <name>;
@@ -66,7 +66,7 @@ files they will change.
 - **Risk before the code is the declared call alone.** The Risk with its reason (D-007) sets what runs before the
   code; the brief no longer computes triggers from a list of paths to set beside it. Once code exists, the diff's
   paths set the floor and call the reviewers they call, as they already do.
-- **A story's own Contexts are its declaration, which a floor may read.** David's decision of 2026-12-21: the brief
+- **A story's own Contexts are its declaration, which a floor may read.** Decided on 2026-12-21: the brief
   refuses a story declared below high whose Contexts name a context whose crate a high row of the risk table holds
   whole, as it refuses one that creates a crate below the level the generated `clippy.toml` raises. Three stories
   declared medium were re-rated high from their code, each because its diff reached a crate such a row holds whole,

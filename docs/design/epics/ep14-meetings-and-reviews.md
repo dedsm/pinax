@@ -52,7 +52,7 @@ And one fix of ST31's, carried here as index.md's Slicing allows a small fix (it
 ST31`): N1 judges a sensitive page's whole path under its bucket, never its stem alone, so a neutral id inside a
 folder that names the person (`resources/jane-doe/n-7k3q9x.md`) is an N1 error. git-crypt leaves every folder name in
 plaintext, and N1 exists to keep a person's name out of paths; brain judges the stem alone (`_stem_is_neutral`,
-brain.py 4796–4805), a bug here, not behaviour to match (ST31's review, R19; David, 2026-12-20). N1's remedy, `pinax mv
+brain.py 4796–4805), a bug here, not behaviour to match (ST31's review, R19; decided 2026-12-20). N1's remedy, `pinax mv
 <page> --neutral`, then moves such a page to `resources/<id>.md` under a fresh neutral id, never the one the folder
 path already tied to the name in history; plain `mv` and `mv --neutral` judge "at its neutral path" as N1 does, so
 neither refuses it as already neutral, and the glossary's `mv` entries say so (rule 7).

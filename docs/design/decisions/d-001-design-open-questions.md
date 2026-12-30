@@ -8,7 +8,7 @@ date: 2026-12-12
 ## Context
 
 The architecture (`docs/design/architecture/`) left eleven questions open where Pinax's surface may differ from brain's.
-The owner asked for an unattended build with no approvals, so each is settled here, by the design's own proposal, before
+The build was to run unattended, with no approvals, so each is settled here, by the design's own proposal, before
 the first epic. Each one names what it changes against brain. The full reasoning is in
 `docs/design/architecture/notes.md` §4.
 
