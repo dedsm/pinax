@@ -346,7 +346,7 @@ a reviewer's run, its findings and their answers.
 the one command that takes a gated change to main (D-069).
 
 - `macPaths` 60–90
-- `send` 112–343
+- `send` 121–352
 
 ## shell.mjs
 what a shell command an agent ran is: its kind, whether it only reads and how long it slept, as the tally reads a transcript, and every program it runs, each with its kind, as the driver's figures (driver.mjs) do.

@@ -6,7 +6,7 @@
 # tree's changes, or the range a push made with --since; otherwise this says it skipped them and why, and writes no
 # loop.xml, which the gate takes as no loop change only when no loop path changed. Where it cannot tell, they run.
 # A change that touches of those paths only what none of the tests reads (loopText, the loop's epic) runs none either.
-# The loop's map (loop/map.md) is checked fresh first. Every test file (or the files given, which always run), each in
+# The loop's map (loop/map.md) is checked fresh first, and the size of each file of its tests, at a gate too. Every test file (or the files given, which always run), each in
 # a node --test process of its own, as many at once as there are cores (one fewer beside the check's other parts, CHECK_BESIDE), the longest file first, each file's clones
 # under its own folder (the harness's), its output printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
 # waited for, git and the loop's steps among them) is known: given CHECK_TESTS (scripts/dev check --junit), one line a
@@ -51,8 +51,19 @@ done
 if [[ -n ${CHECK_JUNIT-} ]]; then rm -f "$CHECK_JUNIT/loop.xml"; fi
 # The loop's map, generated from its code, fresh before any test runs: a stale one fails here, whatever runs after.
 if [[ -f .claude/skills/pinax/loop/map.mjs ]]; then node .claude/skills/pinax/loop/map.mjs --check; fi
+# No file of the tests' folder past the config's size (testSteps.file): a file's tests run one after another, so a long one
+# holds the whole suite.
+if [[ -f .claude/skills/pinax/loop/config.json ]]; then
+  node -e '
+    const fs = require("fs")
+    const [loop, folder] = ["loop", "test"].map((name) => `.claude/skills/pinax/${name}`)
+    const most = JSON.parse(fs.readFileSync(`${loop}/config.json`, "utf8")).testSteps?.file ?? Infinity
+    const long = fs.readdirSync(folder).map((name) => [name, fs.statSync(`${folder}/${name}`).size]).filter(([, size]) => size > most)
+    for (const [name, size] of long) console.error(`check.d/loop: ${folder}/${name} is ${size} bytes, past ${most} (config.json, testSteps.file): split it`)
+    process.exit(long.length ? 1 : 0)'
+fi
 if [[ -n ${CHECK_LOOP_MAP_ALONE-} ]]; then
-  echo "check.d/loop: the loop's map checked, none of its tests run: CI runs them whole"
+  echo "check.d/loop: the loop's map and its test files' sizes checked, none of its tests run: CI runs them whole"
   exit 0
 fi
 # The whole suite (no files given, no share) runs its steps under the config's ceiling (testSteps.ceiling).

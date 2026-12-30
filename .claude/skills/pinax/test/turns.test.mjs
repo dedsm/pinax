@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import { EPIC, LOOP, RED, lineOf, nextOf, specDir, world } from './harness.mjs'
 import { changeTree, envOf, lines } from './harness-check.mjs'
 import { begun } from './harness-ci.mjs'
-import { CODE, ONE, SHORT, TURNS, TWO, WAITS, built, checks, hold, isFree, linesOf, passed, set, turnFile } from './harness-turns.mjs'
+import { CODE, NONE, ONE, SHORT, TURNS, TWO, WAITS, built, checks, hold, isFree, linesOf, passed, set, turnFile } from './harness-turns.mjs'
 
 test('ac253a: a check waits while every turn is held, starts once one is given up, and starts at once while one is free', async () => {
   const w = built('ac253a-turns', TWO)
@@ -52,7 +52,7 @@ test("ac253a: a machine of few cores has one turn, a gate's check holds it, and 
 test('ac253a: a machine has a turn for every 12 cores, and none for what is left over', async () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).turns?.cores, 12)
   // Cores for one turn and most of another.
-  const w = built('ac253a-left-over', { cores: Math.floor(os.availableParallelism() / 2) + 1, wait: 1 })
+  const w = built('ac253a-left-over', { cores: Math.floor(os.availableParallelism() / 2) + 1, wait: 0 })
   await hold(w.env, 1)
   assert.equal(w.loop('gate').status, 2)
   assert.equal(checks(w), 0)
@@ -88,7 +88,7 @@ test('ac253b: a gate that finds no turn says at once that it waits and for whom,
 
 test('ac253e: with every turn held, red, the repeated runs and a change with nothing to build wait for none, where a check that builds does', async () => {
   const DAY = 'tests/tests/web_day.rs'
-  const w = world('ac253e', { ...set(SHORT), at: 'tested' })
+  const w = world('ac253e', { ...set(NONE), at: 'tested' })
   const holder = await hold(w.env, 1)
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   const red = w.loop('red')
@@ -105,7 +105,7 @@ test('ac253e: with every turn held, red, the repeated runs and a change with not
 
   // The loop's own files alone, and documents alone, each a change to the specs.
   for (const [name, file] of [['loop', 'AGENTS.md'], ['documents', 'docs/design/epics/ep01-a.md']]) {
-    const s = world(`ac253e-${name}`, set(SHORT))
+    const s = world(`ac253e-${name}`, set(NONE))
     s.env.XDG_STATE_HOME = w.env.XDG_STATE_HOME
     s.write(file, `${EPIC}\nA clearer line.\n`)
     s.sh(['git', 'add', file])

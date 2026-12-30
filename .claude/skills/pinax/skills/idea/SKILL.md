@@ -9,7 +9,8 @@ defines Pinax" with who it is for, and the rules.
 
 A plain fault takes none of these steps: it is a story at once. That is something that does not do what it was meant to,
 whose mending changes nothing a person is asked about first: how Pinax is used, a check or a feature in use, notable
-money, their machines or store (`/pinax:drive`, "Who decides what"). A mending that does is an idea.
+money, their machines or store, a setting outside this repository's files (GitHub's, a service's) (`/pinax:drive`, "Who
+decides what"). A mending that does is an idea.
 
 Done by habit, this went wrong in three ways. Set what you propose against each before a person sees it:
 

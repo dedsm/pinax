@@ -235,7 +235,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   not a test file. Every test of `loop.test.mjs` keeps its name and its assertions, and none is lost. Each file of the
   test folder is within the brief's per-file bound (`bounds.file`, 32 KB), and a loop test, reading the bound from the
   loop's config, fails when one passes it (proposal P34). Since ST217, which ends the brief's bound, the bound is the config's
-  `testSteps.file`.
+  `testSteps.file`. Since ST250 `scripts/check.d/loop` refuses a file past it, at a gate as in CI, and no test does.
 - **AC54** `check`: (ST66) Red runs only the loop's test files a tests commit changes; `scripts/check.d/loop` runs every
   test file of the folder at once, in parallel, each file's throwaway clones apart from every other's; and the gate
   names a change to the harness module since red as the harness (AC18, proposal P34).
@@ -1098,7 +1098,7 @@ open. Built by name (`/pinax:feat EP16 ST66`). Each behaviour is proven through 
 - The loop's tests split by step (P34). `loop.test.mjs` is one file of 154 KB, its tests run one after another, past
   the fact sheet's 32 KB bound, so every loop story's builder reads it in ranges; red runs it whole (ST62's red took 9.8
   minutes against 0.1 for a product red). Split by step over one harness module, red runs the files a tests commit
-  changes, and `scripts/check.d/loop` runs them all at once. A test file passing the bound fails a test, so it never
+  changes, and `scripts/check.d/loop` runs them all at once. A test file passing the bound fails a test (since ST250, the loop's check), so it never
   grows back. It is a refactor the story needs, declared with what must not change: every test keeps its name and
   its assertions, and none is lost. The tests that move pass as they did; red proves the new ones.
 - The done check's tests run once (P35). The gate reuses the full check only for a done command equal to it, so every
@@ -4239,7 +4239,7 @@ Six small faults of the loop that the builds of 2026-12-30 met, each of which co
 - **Design**: none: nothing looks different
 - **Size**: S: six small faults, the cause of one still to be found.
 - **Risk**: medium: a gate and the pictures a reviewer judges by.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST232, ST253
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs` passes, then `scripts/dev check`

@@ -466,7 +466,7 @@ then name the source `branch`, and `ready` and `land` refuse that once `main` ha
 Everything that is Pinax's own is in `loop/config.json`:
 
 - `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
-  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`); and the most bytes a file of the tests' folder holds (`file`).
+  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`); and the most bytes a file of the tests' folder holds (`file`), which `scripts/check.d/loop` holds at a gate as in CI.
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check (and, after them,
@@ -897,18 +897,18 @@ same (`tmp/loop-test/.snapshots/<digest>`, the digest of the loop's folder, the 
 copies), so a warm run replays fewer steps than a cold one but counts the same: a snapshot keeps the number of steps
 that built it, each file that starts at one notes it, and the count is the steps the tests ran themselves plus each
 noted snapshot's, once. `scripts/check.d/loop`, run whole, holds that count under the config's `testSteps.ceiling`, one
-verdict cold or warm, and first checks the loop's map fresh (`loop/map.mjs`, D-034). Run it after any change to the
+verdict cold or warm, and first checks the loop's map fresh (`loop/map.mjs`, D-034) and each test file within its size. Run it after any change to the
 loop.
 
 In the whole check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust
 phases, keeps its output and prints it in its turn; a failure anywhere, formatting's or a loop test's, ends every part
-still running, no process left behind, and its JUnit report (`loop.xml`, which CI's artifacts hold; a gate checks the map alone and has none) is written
+still running, no process left behind, and its JUnit report (`loop.xml`, which CI's artifacts hold; a gate runs none of these tests and has none) is written
 whole or not at all. The loop's tests run, in the check and in CI, only when a change touches the loop, and more of it than its epic, which none of them reads: `scripts/check.d/loop`
 asks `loop/touches.mjs` whether the change touches the loop's paths (the config's `loopPaths`, save the files generated
 from elsewhere, and those of `loopText` when it touches no other), from where HEAD left `origin/main` with the working tree's changes in a local check, against the pushed
 range in CI (`--since <rev>`); when it does not, the check says it skipped them and why and writes no `loop.xml`, which
-and where it cannot tell they run. At a gate the check runs of the loop only its map's freshness (`CHECK_LOOP_MAP_ALONE`): the
+and where it cannot tell they run. At a gate the check runs of the loop only its map's freshness and the size of its test files (`CHECK_LOOP_MAP_ALONE`): the
 gate runs the loop test files the story changes, and CI's two loop jobs all of them. Files given always run.
 `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n shares of the test files (of those
 given, or all), every file once across the n shares, dealt evenly by `scripts/shares.mjs`, the files' size standing for their time. As

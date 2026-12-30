@@ -303,14 +303,10 @@ test("the epics index says how a story declares its risk and its size's reason, 
   assert.match(why, /## Rejected/)
 })
 
-test("each file of the loop's test folder stays within its bound, over harness modules that are no test files", () => {
+test("the loop's tests are split by step, over harness modules that are no test files", () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   const folder = path.join(CHECKOUT, '.claude/skills/pinax/test')
   const names = fs.readdirSync(folder)
-  for (const name of names) {
-    const size = fs.statSync(path.join(folder, name)).size
-    assert.ok(size <= cfg.testSteps.file, `${name} is ${size} bytes, past ${cfg.testSteps.file}: split it`)
-  }
   const tests = new RegExp(cfg.red.tests)
   assert.ok(names.includes('harness.mjs') && !tests.test('.claude/skills/pinax/test/harness.mjs'), 'the harness is no test file')
   assert.ok(names.filter((n) => tests.test(`.claude/skills/pinax/test/${n}`)).length > 1, 'the tests are split by step')
