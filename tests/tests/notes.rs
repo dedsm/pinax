@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::noted::{every_note, numbers};
 use pinax_spec::release::Release;
 use pinax_spec::site::yaml_read;
 use pinax_spec::store::VERSION;
@@ -98,9 +99,53 @@ fn ac228e_a_new_thing_with_no_word_on_how_or_with_one_that_pinax_does_not_have_i
 
 #[test]
 fn ac228e_the_notes_of_this_checkout_say_how_to_get_what_is_new() {
-    let of_the_checkout = pinax_spec::noted::every_note();
+    let of_the_checkout = every_note();
     for note in of_the_checkout.iter().filter(|note| note.is_of(&["new"])) {
         assert!(!note.ways.is_empty(), "{}: {}", note.name, note.line);
+    }
+}
+
+const NEVER_PUBLISHED: [(&str, &[&str]); 1] = [(
+    "0.6.0",
+    &[
+        "ST216.fixed.md",
+        "ST220.changed.md",
+        "ST220.new.md",
+        "ST221.new.md",
+        "ST222.changed.md",
+        "ST222.fixed.md",
+        "ST223.changed.md",
+        "ST224.new.1.md",
+        "ST224.new.2.md",
+        "ST225.new.md",
+        "ST227.new.md",
+        "ST228.new.md",
+        "ST234.fixed.1.md",
+        "ST234.fixed.2.md",
+        "ST234.fixed.3.md",
+        "ST234.fixed.4.md",
+        "ST239.changed.1.md",
+        "ST239.changed.2.md",
+    ],
+)];
+
+#[test]
+fn ac252a_ac252b_what_a_version_never_published_held_is_a_later_one_s_under_the_same_names() {
+    let changelog = fs::read_to_string(checkout().join("CHANGELOG.md")).expect("the changelog of the checkout");
+    let every = every_note();
+    for (version, held) in NEVER_PUBLISHED {
+        assert!(!changelog.contains(&format!("\n## {version}")), "the changelog has no part for {version}");
+        for name in held {
+            let note = every.iter().find(|note| note.name == *name);
+            let note = note.unwrap_or_else(|| panic!("{name}, which {version} held, is there under its name"));
+            let release = note.release.as_deref();
+            assert!(release.is_none_or(|later| numbers(later) > numbers(version)), "{name} is in {release:?}");
+            let times = changelog.matches(&note.line).count();
+            assert!(
+                times <= usize::from(release.is_some()),
+                "{name} is {times} times in the changelog, of {release:?}"
+            );
+        }
     }
 }
 

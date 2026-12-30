@@ -31,5 +31,6 @@ Try it: `pinax review`.
 
 One story may write several: a file for each kind, or `ST123.fixed.1.md` and `ST123.fixed.2.md` for two of one kind. The
 pull request of the next release gathers them into [`CHANGELOG.md`](../CHANGELOG.md) and moves the files, under their names, into a folder
-of the release here (`0.6.0/`), from which a sync still tells them. The `internal` ones are deleted. Never rename a note: by its name a store knows
+of the release here (`<version>/`), from which a sync still tells them. The `internal` ones are deleted. The notes of a version that was
+tagged and never published are moved back here, for the next release (D-077). Never rename a note: by its name a store knows
 that it was told. When a command that a note of an earlier release names is removed, correct the note.
