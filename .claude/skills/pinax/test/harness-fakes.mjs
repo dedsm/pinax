@@ -67,6 +67,8 @@ case $1 in
     if [[ -n $report && -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$report")"; cp "$FAKE_DIR/junit.xml" "$report"; fi
     # The tree it ran in: the sources there, and each test file it was given, whole.
     { for f in crates/*/src/*.rs; do echo "source $f"; done; for f in "$@"; do echo "== $f"; cat "\${f%%::*}" 2>/dev/null; done; } > "$FAKE_DIR/tested"
+    # What it printed: $FAKE_DIR/test.out, when planted.
+    cat "$FAKE_DIR/test.out" 2>/dev/null
     exit "$(code test)" ;;
   # What of the flake's checks CI does not run: a line of $FAKE_DIR/mac-paths-at for each run, the tree it ran in.
   # Each run that began is a line of mac-paths-began, and is held until the test's file hold-mac-paths is gone, for the seconds it holds at most.

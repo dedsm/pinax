@@ -1,5 +1,5 @@
 // The build loop's offline tests of a step doing each thing once (ST105): each git question asked once between two of
-// the step's own writes, the suite's steps held under a ceiling, and the copy of origin/main's loop proven by a named
+// the step's own writes, the suite held to no count of steps (ST260), and the copy of origin/main's loop proven by a named
 // set of tests while the rest run the branch's. `scripts/dev test .claude/skills/pinax/test/once.test.mjs`, and every
 // file of the folder in scripts/check.d/loop.
 import { spawnSync } from 'node:child_process'
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BASE, CHECKOUT, HERE, LOOP, landStory, pushStory, world } from './harness.mjs'
+import { BASE, CHECKOUT, LOOP, landStory, pushStory, world } from './harness.mjs'
 
 // The git commands that only read: any other is a write, after which a question may be asked again.
 const READS = new Set(['config', 'worktree', 'grep', 'rev-parse', 'log', 'diff', 'merge-base', 'patch-id', 'ls-tree', 'cat-file', 'show', 'rev-list', 'for-each-ref', 'status', 'ls-files', 'diff-tree', 'diff-index', 'show-ref', 'symbolic-ref', 'name-rev', 'describe', 'var', 'cherry', 'check-ignore'])
@@ -47,8 +47,8 @@ test('ac105a: a loop step asks git each question once between two of its own wri
   }
 })
 
-// The loop's check, copied into a planted tree with test files that each note the steps given, and a config whose
-// ceiling is given.
+// The loop's check, copied into a planted tree with test files that each note the steps given, and a config that
+// sets the limit there was on them.
 const LOOP_CHECK = path.join(CHECKOUT, 'scripts/check.d/loop')
 const stepping = (name, n) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} steps', () => { for (let i = 0; i < ${n}; i++) fs.appendFileSync(process.env.LOOP_TEST_STEPS, 'next\\n') })\n`
@@ -67,82 +67,28 @@ const planted = (name, ceiling, files) => {
   }
   return dir
 }
-const checkIn = (at, ...args) => {
-  const { dir, env: more = {} } = typeof at === 'string' ? { dir: at } : at
+const checkIn = (dir, ...args) => {
   const env = { ...process.env }
   for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_)/.test(k)) delete env[k]
-  Object.assign(env, more)
   const done = spawnSync('scripts/check.d/loop', args, { cwd: dir, env, encoding: 'utf8', timeout: 60000 })
   return { status: done.status, all: `${done.stdout}${done.stderr}` }
 }
 
-test("ac105b: the loop's check holds the suite's step count under the config's ceiling", () => {
-  const over = planted('ac105b-over', 4, { one: 2, two: 3 })
-  const failed = checkIn(over)
-  assert.equal(failed.status, 1, failed.all)
-  assert.match(failed.all, /5 steps/, failed.all)
-  assert.match(failed.all, /ceiling of 4/, failed.all)
-  const under = planted('ac105b-under', 5, { one: 2, two: 3 })
-  const passed = checkIn(under)
+test("ac260d: a run of the loop's whole suite passes however many steps its tests ran", () => {
+  const passed = checkIn(planted('ac260d-whole', 4, { one: 2, two: 3 }))
   assert.equal(passed.status, 0, passed.all)
-  // A share of the files, or the files given, is not the suite: no ceiling holds it.
-  const share = checkIn(over, '--shard', '1/2')
-  assert.equal(share.status, 0, share.all)
-  const given = checkIn(over, '.claude/skills/pinax/test/two.test.mjs', '.claude/skills/pinax/test/one.test.mjs')
-  assert.equal(given.status, 0, given.all)
+  assert.doesNotMatch(passed.all, /ceiling/)
 })
 
-// A test file that starts a test at each stage given, a snapshot its files share whose building runs 3 steps, then runs n.
-const staging = (name, n, stages) => `import fs from 'node:fs'
-import path from 'node:path'
-import { test } from 'node:test'
-import { sharedSnapshot } from './harness-snapshot.mjs'
-test('${name} starts at a stage', () => {
-  const step = (k) => fs.appendFileSync(process.env.LOOP_TEST_STEPS, 'next\\n'.repeat(k))
-  const base = path.resolve('tmp/loop-test/${name}')
-  fs.mkdirSync(base, { recursive: true })
-  for (const stage of ${JSON.stringify(stages)}) sharedSnapshot(base, { loop: path.resolve('.claude/skills/pinax/loop'), harness: import.meta.dirname, files: [] }, stage, (rel) => {
-    fs.mkdirSync(path.join(base, rel), { recursive: true })
-    step(3)
-  })
-  step(${n})
-})
-`
-const stagedTree = (name, ceiling) => {
-  const dir = planted(name, ceiling, {})
-  const at = path.join(dir, '.claude/skills/pinax/test')
-  fs.mkdirSync(at, { recursive: true })
-  fs.copyFileSync(path.join(HERE, 'harness-snapshot.mjs'), path.join(at, 'harness-snapshot.mjs'))
-  for (const [file, n] of [['one', 1], ['two', 2]]) fs.writeFileSync(path.join(at, `${file}.test.mjs`), staging(file, n, file === 'one' ? ['gated'] : ['gated', 'landed']))
-  return dir
-}
-test("ac116d: the suite's steps are counted the same, and get one verdict, whether its snapshots are cold or warm", () => {
-  // 9 steps: 1 and 2 of the files' own, and the 3 that build each of two snapshots, the one both start at counted once.
-  const over = stagedTree('ac116d-over', 8)
-  for (const when of ['cold', 'warm', 'warm again']) {
-    const failed = checkIn(over)
-    assert.equal(failed.status, 1, `${when}: ${failed.all}`)
-    assert.match(failed.all, /ran 9 steps, past the ceiling of 8/, when)
+test("ac260d: the config sets no limit on the tests' steps, and neither AGENTS.md nor the loop's README names one", () => {
+  const { testSteps } = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  assert.equal(testSteps?.ceiling, undefined)
+  // A sentence that holds the tests' steps, or a count of them, to something, whatever it is called.
+  const named = /testSteps\.ceiling|\btests?\b[^.]{0,200}\bsteps\b[^.]{0,200}\b(?:ceiling|limit)\b|\b(?:ceiling|limit)\b[^.]{0,200}\bsteps\b|\bholds that count\b/
+  for (const file of ['AGENTS.md', '.claude/skills/pinax/README.md']) {
+    const text = fs.readFileSync(path.join(CHECKOUT, file), 'utf8').replace(/\s+/g, ' ')
+    assert.equal(named.exec(text)?.[0], undefined, file)
   }
-  // One file run alone built the snapshots: the whole suite after it counts them all the same.
-  const under = stagedTree('ac116d-under', 9)
-  assert.equal(checkIn(under, '.claude/skills/pinax/test/two.test.mjs').status, 0)
-  const passed = checkIn(under)
-  assert.equal(passed.status, 0, passed.all)
-  assert.match(passed.all, /ran 9 steps/)
-  // Each file's own row names the steps its tests ran, and no snapshot's.
-  const rows = path.join(under, 'rows.tsv')
-  assert.equal(checkIn({ dir: under, env: { CHECK_TESTS: rows } }).status, 0)
-  assert.deepEqual(fs.readFileSync(rows, 'utf8').trim().split('\n').map((l) => l.split('\t')).map((r) => [r[1], r[4]]), [['one.test.mjs', 'next:1'], ['two.test.mjs', 'next:2']])
-})
-
-// The count before ST105: 1,599 when it was written; 2,124 measured on origin/main at 7c60f98 (scripts/check.d/loop run
-// whole), the suite having grown by the stories landed since.
-const BEFORE = 2124
-test("ac105b: the suite's ceiling is set at least 350 steps below the count the suite ran before ST105", () => {
-  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
-  assert.ok(Number.isInteger(cfg.testSteps?.ceiling), `config.json's testSteps.ceiling: ${JSON.stringify(cfg.testSteps)}`)
-  assert.ok(cfg.testSteps.ceiling <= BEFORE - 350, `the ceiling ${cfg.testSteps.ceiling} is at least 350 below ${BEFORE}`)
 })
 
 const COPY = '.claude/skills/pinax/loop'

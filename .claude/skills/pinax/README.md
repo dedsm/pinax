@@ -258,7 +258,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   the builder's own tests and the repeated runs of the browser's tests take none. No gate runs a whole suite: a done check's `scripts/dev check` and a folder of the loop's tests are left
   to CI (`left` in its record), whose run on the exact head proves them, and a change of what the loop's tests read is told that their suite was left out. A test file a done check names that HEAD does not
   hold, or of which no test ran, fails the gate. A failing gate names each check, each phase and
-  each test that failed, a conformance check's own line beside the test whose output holds it.
+  each test that failed, a conformance check's own line beside the test whose output holds it. What each such test said past the
+  first lines the gate names it with, and what it printed, 16,000 characters of each at most, its beginning and its end, is added to
+  `failed-tests.txt` in the story's records, which no later gate takes away and nothing shared is made from. A gate asked for before the story's tests are committed refuses, 2.
   The formatter must change nothing, the size is measured (one number, the lines of code and of tests
   together, the loop's own included; no line count refuses or flags a story), the story must be marked done in its
   epic, no decision record it adds may take a number `origin/main` already holds in another file, which is said before
@@ -465,8 +467,7 @@ then name the source `branch`, and `ready` and `land` refuse that once `main` ha
 
 Everything that is Pinax's own is in `loop/config.json`:
 
-- `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
-  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`); and the most bytes a file of the tests' folder holds (`file`), which `scripts/check.d/loop` holds at a gate as in CI.
+- `testSteps`: the most bytes a file of the tests' folder holds (`file`), which `scripts/check.d/loop` holds at a gate as in CI.
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check (and, after them,
@@ -703,7 +704,7 @@ runs has it: `origin/main`'s.
 Each run's report and each retro's entry are on `loop-records` (the config's `recordsBranch`), a branch of `origin` of
 their own that shares no history with `main` (D-037): `reports/<story>--<run>.json` and `retros/<when>--<run>.json`, a
 file each, the run a hash of the session's id. A clone keeps what it recorded in its shared git directory too (`pinax-loop/reports/`, `pinax-loop/retros.jsonl`),
-and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the reviews, the events, the pictures), which is never
+and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, what their failed tests said, the reviews, the events, the pictures), which is never
 shared and is kept in the clone's `pinax-loop/builds/<story>--<when>/` once its worktree goes.
 
 - **Written clean.** The repository is public and a push cannot be taken back, so a record is cleaned as it is written: a
@@ -895,11 +896,8 @@ it there. A test that starts where many do (a story whose tests are proved, revi
 copy of a snapshot of that stage (`world(…, { at })`) rather than replaying its steps: built once, by the first test
 file's process to want it, under a lock, and shared by every other and by later runs while what it is built by is the
 same (`tmp/loop-test/.snapshots/<digest>`, the digest of the loop's folder, the harness's modules and the agent a world
-copies), so a warm run replays fewer steps than a cold one but counts the same: a snapshot keeps the number of steps
-that built it, each file that starts at one notes it, and the count is the steps the tests ran themselves plus each
-noted snapshot's, once. `scripts/check.d/loop`, run whole, holds that count under the config's `testSteps.ceiling`, one
-verdict cold or warm, and first checks the loop's map fresh (`loop/map.mjs`, D-034) and each test file within its size. Run it after any change to the
-loop.
+copies), so a warm run replays fewer steps than a cold one. `scripts/check.d/loop` first checks the loop's map fresh
+(`loop/map.mjs`, D-034) and each test file within its size. Run it after any change to the loop.
 
 In the whole check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust

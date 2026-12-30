@@ -46,6 +46,9 @@ and names the ones that wait. A question about a story, praise of it or its bein
 
 Written is not built: the story of a fault waits for a person's word too, and the driver names it to them.
 
+Where the loop's epic says that its changes are paused, no story of the loop is written or started, that of a plain fault among
+them: it goes to the list of proposals (`docs/design/proposals.json`), and one that stops builds is brought to a person at once.
+
 **A person is asked before the story is written** where it:
 
 - changes how Pinax is used (a command, a screen, what is kept where);
