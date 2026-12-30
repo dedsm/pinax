@@ -218,6 +218,7 @@ Until then, leave the files and say that they are there.
 
 **When the stick or the disk is not at hand,** `~/pinax-key/pinax.key` stays where it is. Tell the person that the only copy of the key is still on this computer, and that the store is lost with it until the file is
 put away. Then go on with step 7, or with step 8 when the store was there already. When they have the disk, in this session or a later one, take this step again from "Put the file away".
+A later session that has come back only for this stops there, once `~/pinax-key` is deleted: the store is made and in use, so that session takes no other step and commits nothing.
 
 ## 7. Make the first commit
 
@@ -297,6 +298,6 @@ Show it. It is empty in a new store. Then say, in a few lines:
 - where the store is, and that it is encrypted;
 - **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. When it is not put away yet, say that
   first: that `~/pinax-key/pinax.key` waits for the disk, and what is lost if this computer is. Give them what to tell their agent once they have it: "Follow https://dedsm.github.io/pinax/install-with-an-agent.md
-  at step 6, from 'Put the file away': my store's key waits in ~/pinax-key, and I have the disk now.";
+  at step 6, from 'Put the file away': my store's key waits in ~/pinax-key, and I have the disk now. Stop once it is put away, and commit nothing.";
 - whether there is a remote. When there is no remote, say again that the pages are on this computer alone, and that a copy of the key does not bring them back;
 - that a new session of their agent knows the store, and that they can say to it: "I want to run a half marathon by June. Note that, and what comes first."

@@ -813,16 +813,21 @@ fn ac225a_where_home_manager_installed_pinax_the_app_is_not_asked_for() {
 }
 
 #[test]
-fn ac225b_a_yes_is_answered_at_once_with_what_is_fetched_and_how_large_it_is() {
+fn ac225b_ac247a_a_yes_alone_is_answered_at_once_with_what_is_fetched_and_how_large_it_is() {
     let s = sandbox().with_hc().with_curl();
     let size = format!("about {} MB", s.curl().megabytes());
     let fetching = |said: &str| said.matches("app: fetching Electron").count();
     s.curl().is_offline();
     let run = s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).code(1);
-    let line = run.stdout.split_once("app: fetching ").unwrap_or_else(|| panic!("no word of it: {}", run.stdout)).1;
+    let (before, answered) = run.stdout.split_once(ADDS_THE_APP).expect("the question");
+    assert_eq!(fetching(before), 0, "before it is asked: {before}");
+    let line = answered.split_once("app: fetching ").unwrap_or_else(|| panic!("no word of it: {answered}")).1;
     let line = line.lines().next().expect("what is fetched");
     assert!(line.contains("Electron") && line.contains(&size), "{line}");
     s.curl().is_online_again();
+    let run = s.pinax_at_a_terminal(&["setup"], &["no", "no", "no"]).ok();
+    assert!(run.stdout.contains(ADDS_THE_APP), "it is asked: {}", run.stdout);
+    assert_eq!(fetching(&run.stdout), 0, "after a no: {}", run.stdout);
     let run = s.pinax_at_a_terminal(&["setup"], &TO_THE_APP_ALONE).ok();
     let (before, _) = run.stdout.split_once(" — written").expect("it is added");
     assert_eq!(fetching(before), 1, "before it is there: {before}");

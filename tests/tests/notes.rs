@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 const SETTINGS: [&str; 2] = [".github/towncrier.toml", ".claude/skills/pinax/loop/config.json"];
 
-const SOUND: [(&str, &str); 8] = [
+const SOUND: [(&str, &str); 13] = [
     ("ST1.new.md", "Pinax counts sheep.\nTry it: `pinax day`.\n"),
     ("ST2.new.md", "Pinax counts goats.\nGet it: set `limits.focus.max = 3`, or press `Ctrl+K`.\n"),
     (
@@ -24,6 +24,11 @@ const SOUND: [(&str, &str); 8] = [
         "ST8.changed.md",
         "Pinax counts hares.\nTry it: `pinax --store ~/notes day`, then `pinax tag <page> +hare -cow` and `--checked`.\n",
     ),
+    ("ST9.new.md", "Pinax counts ducks.\nTry it: `pinax day; pinax health`, or `pinax day > day.txt`.\n"),
+    ("ST10.new.md", "Pinax counts geese.\nTry it: `--help`, or `--version`.\n"),
+    ("ST24.new.md", "Pinax counts swans.\nTry it: `echo \"$(pinax day; pinax health --class store)\"`.\n"),
+    ("ST31.new.md", "Pinax counts crows.\nTry it: `pinax tag \"$(pinax find <words>)\" +hare`.\n"),
+    ("ST35.new.md", "Pinax counts rooks.\nTry it: `pinax day 2> errors.txt`, or `pinax day > day.txt 2>&1`.\n"),
     ("ST5.fixed.md", "Pinax counts no wolf."),
     ("ST6.removed.md", "`pinax juggle` is gone."),
     ("ST7.internal.md", "Its own code counts."),
@@ -58,7 +63,7 @@ fn checked(notes: &[(&str, &str)]) -> Run {
 }
 
 #[test]
-fn ac228e_a_new_thing_with_no_word_on_how_or_with_one_that_pinax_does_not_have_is_refused_by_its_file() {
+fn ac228e_ac247c_a_new_thing_with_no_word_on_how_or_with_one_that_pinax_does_not_have_is_refused_by_its_file() {
     let wrong = [
         ("ST11.new.md", "Pinax counts sheep.\n", "how to get or try it"),
         ("ST12.new.md", "Pinax counts sheep.\nTry it: `pinax juggle`.\n", "pinax juggle"),
@@ -80,6 +85,19 @@ fn ac228e_a_new_thing_with_no_word_on_how_or_with_one_that_pinax_does_not_have_i
         ),
         ("ST22.new.md", "Pinax counts sheep.\nTry it: `pinax day --store ~/notes`.\n", "pinax day --store"),
         ("ST23.new.md", "Pinax counts sheep.\nTry it: `pinax day juggle`.\n", "pinax day juggle"),
+        ("ST25.new.md", "Pinax counts sheep.\nTry it: `echo $(pinax juggle)`.\n", "pinax juggle"),
+        ("ST26.new.md", "Pinax counts sheep.\nTry it: `echo \"now: $(pinax day --juggle)\"`.\n", "pinax day --juggle"),
+        ("ST27.new.md", "Pinax counts sheep.\nTry it: `echo $(echo $(pinax day juggle))`.\n", "pinax day juggle"),
+        ("ST28.new.md", "Pinax counts sheep.\nTry it: `pinax day; pinax juggle`.\n", "pinax juggle"),
+        ("ST29.new.md", "Pinax counts sheep.\nTry it: `pinax day > day.txt --juggle`.\n", "pinax day --juggle"),
+        ("ST32.new.md", "Pinax counts sheep.\nTry it: `pinax tag \"$(pinax juggle)\" +hare`.\n", "pinax juggle"),
+        ("ST33.new.md", "Pinax counts sheep.\nTry it: `echo $(pinax day) $(pinax juggle)`.\n", "pinax juggle"),
+        ("ST34.new.md", "Pinax counts sheep.\nTry it: `pinax find $(echo) --juggle`.\n", "--juggle"),
+        ("ST36.new.md", "Pinax counts sheep.\nTry it: `pinax day > \"$(pinax juggle).txt\"`.\n", "pinax juggle"),
+        ("ST37.new.md", "Pinax counts sheep.\nTry it: `diff <(pinax juggle) day.txt`.\n", "pinax juggle"),
+        ("ST38.new.md", "Pinax counts sheep.\nTry it: `pinax done <PAGE> --juggle`.\n", "--juggle"),
+        ("ST39.new.md", "Pinax counts sheep.\nTry it: `pinax done <page 2> --juggle`.\n", "--juggle"),
+        ("ST40.new.md", "Pinax counts sheep.\nTry it: `(pinax juggle)`.\n", "pinax juggle"),
         ("0.1.0/ST19.new.md", "Pinax counts sheep.\nTry it: `pinax juggle`.\n", "pinax juggle"),
     ];
     let notes: Vec<(&str, &str)> = wrong.iter().map(|(name, text, _)| (*name, *text)).chain(SOUND).collect();
@@ -188,7 +206,7 @@ fn sent_by_the_workflow(s: &Sandbox) -> Value {
 
 #[test]
 fn ac228e_ac230a_a_release_keeps_the_notes_under_their_names_and_its_text_says_how_to_get_what_is_new() {
-    let s = tree(&[&SOUND[..], &[("0.1.0/ST9.new.md", "Pinax counted hens.\nTry it: `pinax day`.\n")]].concat());
+    let s = tree(&[&SOUND[..], &[("0.1.0/ST30.new.md", "Pinax counted hens.\nTry it: `pinax day`.\n")]].concat());
     s.write(".github/release-please-manifest.json", &format!("{{\".\": \"{VERSION}\"}}\n"));
     std::os::unix::fs::symlink(checkout().join("scripts"), s.store().join("scripts")).expect("the scripts");
     s.commit_all("the version");

@@ -231,7 +231,7 @@ Each was noted by a build's last read, or failed once, and was left; the retro o
 - **Design**: none: nothing looks different
 - **Size**: S: five small mends in five places.
 - **Risk**: medium: one is in the text by which a store's key is put away.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST225
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notes.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/web_pictures.rs` passes, then `scripts/dev check`

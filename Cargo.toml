@@ -14,6 +14,9 @@ anyhow = "1"
 # alone has;
 # `ws`: a session's stream.
 axum = { version = "0.8", features = ["ws"] }
+# pinax-reference: the commands a note of the changelog names, told apart as bash tells them, those in `$(…)` too.
+# `serde`: what it read as one tree, walked for the commands wherever they stand.
+brush-parser = { version = "0.5", features = ["serde"] }
 # The tests crate: a copied starting store's paths swapped for its sandbox's, in bytes that may not be UTF-8.
 bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).

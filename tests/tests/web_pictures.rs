@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use pinax_spec::pictures_drawn::{SHAPES, draw, files, states};
+use pinax_spec::noted::news;
+use pinax_spec::pictures_drawn::{SHAPES, draw, draw_from, files, states};
 use pinax_spec::waiting::script;
-use pinax_spec::{Client, Sandbox};
+use pinax_spec::{Client, Sandbox, bin};
 
 #[track_caller]
 fn size(picture: &[u8]) -> (u32, u32) {
@@ -64,4 +65,19 @@ fn ac127b_a_screen_is_drawn_in_each_of_its_states_light_and_dark_and_at_both_wid
     }
     let listed = draw(&["--list", "day"]);
     assert_eq!((listed.code, listed.list), (Some(0), drawn.list), "{}", listed.said);
+}
+
+#[test]
+fn ac247d_what_is_new_is_drawn_as_one_thing_however_many_notes_pinax_holds() {
+    let s = Sandbox::new();
+    let (pinax, said) = (bin(), s.root().join("said"));
+    let asks = format!("'{}' health --no-fetch --class store >> '{}'", pinax.display(), said.display());
+    let noting = format!("[ \"$1\" != web ] || {asks}\nexec '{}' \"$@\"", pinax.display());
+    let folder = s.root().join("pictures");
+    let drawn = draw_from(&s.program("noting", &noting), &[folder.to_str().expect("UTF-8"), "day-news"]);
+    assert_eq!(drawn.code, Some(0), "{}", drawn.said);
+    let said = fs::read_to_string(said).expect("what is said of the store that is drawn");
+    assert!(news().len() > 1, "Pinax holds more than is drawn");
+    let new: Vec<_> = said.lines().filter(|line| line.contains("new in Pinax")).collect();
+    assert_eq!(new, ["1 new in Pinax — run pinax sync"], "{said}");
 }
