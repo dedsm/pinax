@@ -5,9 +5,12 @@ use pinax_kernel::message;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
+use pinax_links::blanking::texts;
+use pinax_pages::discover::pages;
+use pinax_pages::milestones::{Coded, coded};
 
 use crate::commit::Store;
-use crate::ports::{HeldIndex, HoldError, HoldIndex, Holds, Judged, Recorded, Stands, Unfinished};
+use crate::ports::{HeldIndex, HoldError, HoldIndex, Holds, Index, Judged, Recorded, Stands, Unfinished};
 use crate::post_commit::PushOwed;
 use crate::reindex_staged::{Regenerated, regenerated};
 use crate::writeset::{generated_files, git_refusal};
@@ -411,6 +414,42 @@ impl<'a> Change<'a> {
         Ok(unsaved)
     }
 
+    // D-101
+    fn codes(&mut self, store: &Store<'_>, commit: &dyn Index) -> Result<(), Refusal> {
+        let staged = if self.is_staged { commit.staged(false).map_err(git_refusal)? } else { Vec::new() };
+        let staged = pages(&staged.iter().filter_map(|path| RelPath::new(path).ok()).collect::<Vec<_>>());
+        let Ok(mut typed) = commit.staged_texts(&staged) else { return Ok(()) };
+        let removed: Vec<RelPath> =
+            staged.iter().filter(|path| !typed.contains_key(*path)).chain(&self.gone).cloned().collect();
+        let apart = pages(&self.texts.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>());
+        typed.extend(self.texts.iter().filter(|(path, _)| apart.contains(path)).cloned());
+        for (path, typed) in typed {
+            let committed = || {
+                let own = commit.head_texts(std::slice::from_ref(&path)).map_err(git_refusal)?;
+                let moved = if own.is_empty() { commit.head_texts(&removed).map_err(git_refusal)? } else { own };
+                Ok::<_, Refusal>(moved.values().map(|text| texts(text)).collect())
+            };
+            let Some(coded) = coded(&texts(&typed), committed)? else { continue };
+            self.is_given(&path, &typed, &coded, store);
+            self.texts.retain(|(of, _)| *of != path);
+            self.texts.push((path, coded.text));
+        }
+        Ok(())
+    }
+
+    fn is_given(&mut self, path: &RelPath, typed: &str, coded: &Coded, store: &Store<'_>) {
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == *path) {
+            file.now = file.now.take().map(|now| coded.onto(typed, &now));
+            return;
+        }
+        let Ok(was) = store.files.read_text_anew(path) else { return };
+        let now = coded.onto(typed, &was);
+        if now != was {
+            let named = format!("`{path}`");
+            self.files.push(Written { path: path.clone(), named, was: Some(was), now: Some(now), in_the_log: None });
+        }
+    }
+
     fn is_as_read(&self, store: &Store<'_>) -> Result<(), Refusal> {
         let theirs = self.files.iter().find(|file| !file.is_as_read(store));
         theirs.map_or(Ok(()), |theirs| {
@@ -466,6 +505,7 @@ impl<'a> Change<'a> {
         store: &Store<'_>,
         held: &dyn HeldIndex,
     ) -> Result<Option<Recorded>, Undone> {
+        self.codes(store, held.of_the_commit())?;
         let before = Before::of(self.paths(store), store)?;
         let is_committed = self.is_staged || self.committed().next().is_some();
         let done = if is_committed {

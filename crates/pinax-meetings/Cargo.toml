@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-data-encoding.workspace = true
 pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
@@ -17,7 +16,6 @@ pinax-tasks = { path = "../pinax-tasks" }
 pulldown-cmark.workspace = true
 regex.workspace = true
 sha1_smol.workspace = true
-sha2.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

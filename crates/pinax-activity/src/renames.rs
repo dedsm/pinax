@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::difflib::ratio_of;
 use pinax_kernel::relpath::RelPath;
-use pinax_pages::frontmatter::undated;
+use pinax_pages::frontmatter::without_upkeep;
 
 use crate::clock::{is_page_path, page_buckets};
 use crate::ports::{BlobId, Change, ChangeKind, HistoryError, Landed, Landings, OneByOne};
@@ -88,9 +88,10 @@ fn moved_to(gone: &Change, landed: &Landed, texts: &mut dyn OneByOne) -> Option<
     if let Some(same) = added.iter().find(|change| change.new == gone.old) {
         return Some(same.path.clone());
     }
-    let mut undated = |id: &Option<BlobId>, path: &RelPath| Some(undated(&decode(&texts.read(id.as_ref()?, path)?)));
-    let was = if added.is_empty() { None } else { undated(&gone.old, &gone.path) }?;
-    let same = added.iter().find(|change| undated(&change.new, &change.path).as_ref() == Some(&was))?;
+    let mut read =
+        |id: &Option<BlobId>, path: &RelPath| Some(without_upkeep(&decode(&texts.read(id.as_ref()?, path)?)));
+    let was = if added.is_empty() { None } else { read(&gone.old, &gone.path) }?;
+    let same = added.iter().find(|change| read(&change.new, &change.path).as_ref() == Some(&was))?;
     Some(same.path.clone())
 }
 

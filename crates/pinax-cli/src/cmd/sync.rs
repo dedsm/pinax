@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+use std::convert::Infallible;
 use std::io::Write;
 
 use pinax_commits::hooks::require;
@@ -8,13 +10,18 @@ use pinax_config::validate::BuiltinFields;
 use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
 use pinax_fs::store::is_dir;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::notes::{news, untold};
+use pinax_lifecycle::ports::SyncRepo as _;
 use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
-use pinax_lifecycle::sync_plan::{Plan, gap, refuse_newer};
+use pinax_lifecycle::sync_plan::{Codes, Plan, gap, refuse_newer};
 use pinax_lifecycle::version::store_version;
+use pinax_links::blanking::texts;
+use pinax_pages::milestones::coded;
 use pinax_pages::normalize::{Target, normalize};
 use pinax_pages::ports::PageUniverse;
+use pinax_pages::validate::pages;
 
 use super::check::judged;
 use super::hook::sends;
@@ -51,7 +58,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     refuse_newer(cx.files)?;
     let is_dir = |dir: &RelPath| is_dir(&cx.store.join(dir.as_str()));
     let present = cx.universe.files();
-    let plan = Plan::make(gap, template()?, cx.files, &present, &is_dir);
+    let plan = Plan::make(gap, template()?, cx.files, &present, &is_dir).giving(codes(cx, &present)?);
     let to_check = plan.to_check(cx.files, &present);
     let news = news(&untold(cx.files), cx.installed);
     if args.dry_run {
@@ -88,6 +95,18 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         Err(Stopped::Refused(refusal)) => Err(Stop::Refused(refusal)),
         Err(Stopped::Output(error)) => Err(Stop::Output(error)),
     }
+}
+
+// D-101
+fn codes(cx: &Context<'_>, present: &[RelPath]) -> Result<Vec<Codes>, Refusal> {
+    let tracked = cx.git.tracked().map_err(|why| Refusal::new(RefusalCode::BadValue, why))?;
+    let tracked: BTreeSet<RelPath> = tracked.into_iter().collect();
+    let given = |path: &RelPath| {
+        let text = cx.files.read_text(path).ok()?;
+        let Ok(coded) = coded(&texts(&text), || Ok::<_, Infallible>(Vec::new()));
+        coded.map(|coded| Codes { path: path.clone(), text: coded.text, given: coded.given.len() })
+    };
+    Ok(pages(present).iter().filter(|path| tracked.contains(*path)).filter_map(given).collect())
 }
 
 fn by_hand(cx: &Context<'_>, out: &mut dyn Write) -> std::io::Result<()> {

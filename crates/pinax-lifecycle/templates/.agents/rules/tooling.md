@@ -16,14 +16,14 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   the 1:1 and review shapes (`meetings-and-reviews.md`).
 - **Dates come from the clock, never from the corpus.** The writers and `pinax log` date
   everything from the system clock; `pinax today` is the authoritative "now". **Never read a date
-  out of `log.md`, git history, or a page and treat it as today** — those are recorded facts. If you must write a date by hand,
-  get today from `pinax today` (or `date +%F`) and compute from it.
+  out of `log.md`, git history, or a page and treat it as today** — those are recorded facts. To write a date by hand,
+  compute it from `pinax today` (or `date +%F`).
 - **`review` writes nothing.** It is the generated half of a "now" page — the goals rollup
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,
   what's gone quiet, oversized pages, recent log, open tasks, pending inbox. Start any session
   with it. Never keep a copy of it by hand.
 - **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema —
-  which matters because second brains die at capture, not at retrieval. Substantial material
+  since second brains die at capture, not at retrieval. Substantial material
   (`- --title <slug>`) lands as its own immutable `raw/` file instead of an inbox capture.
 - **`reindex`** makes `index.md` — and the directories' "Where they appear" columns — a
   projection of the pages. You rarely call it by hand: `pinax commit` regenerates and stages

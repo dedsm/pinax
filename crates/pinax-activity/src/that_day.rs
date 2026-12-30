@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_pages::frontmatter::undated;
+use pinax_pages::frontmatter::without_upkeep;
 
 use crate::clock::is_page_path;
 use crate::ports::{BlobId, Change, ChangeKind, History, HistoryError, Landed, Landings};
@@ -56,13 +56,13 @@ pub fn stood(history: &(impl History + Landings), clock: &dyn Clock, asked: &Ask
     stood.extend(gone.clone());
     let mut texts = read(history, stood)?;
     let gone = gone.into_keys().filter_map(|path| {
-        let digest = undated(&decode(texts.get(&path)?));
+        let digest = without_upkeep(&decode(texts.get(&path)?));
         Some(Gone { path, digest, is_committed: true })
     });
     let gone: Vec<Gone> = gone.collect();
     let heads = last(commits.iter());
     let present = Present {
-        new: new.iter().filter_map(|path| Some(((*path).clone(), undated(&(asked.text)(path)?)))).collect(),
+        new: new.iter().filter_map(|path| Some(((*path).clone(), without_upkeep(&(asked.text)(path)?)))).collect(),
         is_there: asked.is_there,
         is_at_head: &|path| heads.contains_key(path),
     };

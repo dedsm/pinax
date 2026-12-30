@@ -24,7 +24,7 @@ the long briefing; reach for it for "the state of things", `day` for "what next"
   orphaned goals), `waiting`, `blocked`, `horizon` (half- and year-goals), `unscheduled` (planned
   work with no date, which never goes quiet). Every workload token has an item in a section.
 - **Dated items** come from three places: a page's `due`, an unticked dated milestone (a line
-  `- [ ] YYYY-MM-DD — <text>` under `## Milestones`, a real date, an em dash, then text), and a
+  `- [ ] YYYY-MM-DD — <text>` under `## Milestones`, a real date, an em dash, then text, which `pinax milestone add` writes), and a
   task's `due`. Overdue starts the day after the date; due today is due soon. A lead
   above 0 (`lead_days` on the page or an ancestor, else `due.lead_days`) makes it push. A
   line that starts like a date but is not that form is invisible, so the gate refuses it.

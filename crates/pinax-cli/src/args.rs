@@ -25,6 +25,7 @@ use crate::cmd::init::InitArgs;
 use crate::cmd::links::LinksArgs;
 use crate::cmd::log::LogArgs;
 use crate::cmd::meet::MeetArgs;
+use crate::cmd::milestone::MilestoneArgs;
 use crate::cmd::mv::MvArgs;
 use crate::cmd::new::NewArgs;
 use crate::cmd::normalize::NormalizeArgs;
@@ -104,6 +105,8 @@ pub enum Command {
     Unset(UnsetArgs),
     /// Mark a page done: its status, and its finished date unless it has one.
     Done(PageArgs),
+    /// A page's milestones: add, reach, reopen or list them, each told by the code at the end of its line.
+    Milestone(MilestoneArgs),
     /// Add and remove tags: pinax tag PAGE +a -b.
     Tag(TagArgs),
     /// Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event
@@ -197,6 +200,7 @@ impl Command {
             Command::Config(args) => args.never_asks(),
             Command::Where(args) => args.never_asks(),
             Command::Task(args) => args.never_asks(),
+            Command::Milestone(args) => args.never_asks(),
             _ => false,
         }
     }
@@ -210,6 +214,7 @@ impl Command {
             Command::Setup(_) | Command::Uninstall(_) | Command::SessionStart(_) => CommandClass::Other,
             Command::Where(args) => args.class(),
             Command::Task(args) => args.class(),
+            Command::Milestone(args) => args.class(),
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
             Command::Day(_) | Command::Web(_) => CommandClass::Other,
             Command::Health(_) => CommandClass::Other,
@@ -330,6 +335,10 @@ mod tests {
         assert_eq!(class(&["pinax", "set", "p", "next", "-x"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "unset", "p", "next"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "done", "p"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "milestone", "add", "p", "2027-01-31", "x"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "milestone", "done", "p", "^maaaa"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "milestone", "list", "p"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "milestone", "list", "p", "--json"]), Some(CommandClass::ContractRead));
         assert_eq!(class(&["pinax", "tag", "p", "-a", "+b"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "mv", "p", "archive/p"]), Some(CommandClass::Writer));
         assert_eq!(

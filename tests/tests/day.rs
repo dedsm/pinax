@@ -589,3 +589,21 @@ fn ac131a_the_old_flags_are_unknown_ones() {
     s.pinax(&["set", "pat-doe", "task_tag", "leads"]).ok();
     assert!(s.read("resources/pat-doe.md").contains("\ntask_tag: leads\n"));
 }
+
+#[test]
+fn ac264g_a_milestone_s_code_is_in_no_view_of_the_day_and_in_no_item() {
+    let s = store();
+    let coded = "\n## Milestones\n\n- [ ] 2026-12-05 — ship it ^maaaa\n- [ ] 2027-01-15 — the next ^mbbbb\n";
+    s.write("projects/m1.md", &(project("M1", &[]) + coded));
+    s.write("goals/y1.md", &(page("Y1", "goal", "active", "2026-12-01", &[("horizon", "year")]) + coded));
+    let plain =
+        |s: &Sandbox| [text(s, &[]), text(s, &["--full"]), text(s, &["--json"]), text(s, &["--full", "--json"])];
+    let shown = plain(&s);
+    for said in &shown {
+        assert!(said.contains("ship it") && !said.contains("^m"), "{said}");
+    }
+    for path in ["projects/m1.md", "goals/y1.md"] {
+        s.write(path, &s.read(path).replace(" ^maaaa", "").replace(" ^mbbbb", ""));
+    }
+    assert_eq!(plain(&s), shown, "a day with codes is the day without them");
+}

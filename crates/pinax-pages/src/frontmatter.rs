@@ -1,6 +1,7 @@
 // D-031
 
 use crate::fields;
+use crate::milestones::uncoded;
 use crate::page::{Page, Reject, Value};
 use crate::py;
 
@@ -120,8 +121,9 @@ pub fn serialize(page: &Page) -> String {
     format!("{}\n{gap}{}", out.join("\n"), page.body())
 }
 
-pub fn undated(text: &str) -> String {
-    let Some(mut page) = parse(text) else { return text.to_owned() };
+pub fn without_upkeep(text: &str) -> String {
+    let text = uncoded(text);
+    let Some(mut page) = parse(&text) else { return text.into_owned() };
     page.remove("updated");
     serialize(&page)
 }

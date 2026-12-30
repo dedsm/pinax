@@ -5,6 +5,7 @@ mod asking;
 mod browser;
 pub mod changing;
 pub mod closed;
+pub mod coded;
 pub mod colours;
 mod contract;
 mod crypt;

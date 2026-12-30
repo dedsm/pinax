@@ -52,7 +52,7 @@ the hook, workflows, guardrails, or the skill's behavior:
 2. Bring Pinax up to date on each machine (below) — the new build carries the updated template + CLI.
 3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this
    manual, missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has,
-   normalize, reindex, untrack) in one commit. It never writes the stamp: a store that has none
+   normalize, a code to each milestone that has none, reindex, untrack) in one commit. It never writes the stamp: a store that has none
    is checked with `pinax check`, then stamped with `pinax version --stamp`. (Step 2 — not sync —
    refreshes the hooks.) A store that was never encrypted (`plain`) is not
    synced. Sync runs in place: never copy, move or back up the store around it (git history and

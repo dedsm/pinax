@@ -11,7 +11,7 @@ use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 
 use crate::init::cannot_be;
 use crate::ports::{Commit, SyncRepo};
-use crate::sync_plan::{Action, Plan};
+use crate::sync_plan::{Action, Codes, Plan};
 use crate::version::CLI_VERSION;
 
 pub struct Owners<'a> {
@@ -275,6 +275,10 @@ fn apply(
                 changed.push(path);
             }
         }
+    }
+    for Codes { path, text, .. } in &plan.codes {
+        journal.put(path, text.as_bytes())?;
+        changed.push(path.clone());
     }
     let untracked = repo.untrack_ignored().map_err(git)?;
     let tracked = repo.tracked().map_err(git)?;

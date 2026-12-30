@@ -91,8 +91,11 @@ impl Snapshot {
         let texts = tree.texts(&wanted)?;
         let held: Vec<RelPath> = written.iter().filter(|p| texts.contains_key(*p)).cloned().collect();
         let heads = tree.head_texts(&held)?;
-        let added =
-            held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
+        let added = held.iter().map(|p| {
+            let head = heads.get(p).map(|head| milestones::uncoded(head));
+            (p.clone(), added_lines(head.as_deref(), &milestones::uncoded(&texts[p])))
+        });
+        let added = added.collect();
         let raw_modified = captures_edited(tree, tree.changed(Change::Modified, Some(RAW_DIR))?);
         let new_files = tree.changed(Change::Added, None)?;
         let index = tree.entries()?;

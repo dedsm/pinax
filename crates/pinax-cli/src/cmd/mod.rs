@@ -18,6 +18,7 @@ mod json;
 pub mod links;
 pub mod log;
 pub mod meet;
+pub mod milestone;
 pub mod mv;
 pub mod new;
 pub mod normalize;
@@ -331,6 +332,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Set(args) => edit::set(args, cx, out),
         Command::Unset(args) => edit::unset(args, cx, out),
         Command::Done(args) => edit::done(args, cx, out),
+        Command::Milestone(args) => milestone::run(args, cx, out),
         Command::Tag(args) => edit::tag(args, cx, out),
         Command::Mv(args) => mv::run(args, cx, out, err),
         Command::Commit(args) => commit::run(args, cx, out, err),

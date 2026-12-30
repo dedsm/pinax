@@ -50,8 +50,8 @@ The recurring shape, across kinds:
   ("2026-09-17 — steps 2 and 4 done; nothing else touched"). A past action, not a present reading,
   which is why it is exempt from the state-reading rule and why it is never rewritten. Keep it for
   a page driving a multi-step change through another system; move it to the history when the change is over.
-- **Milestones** (goals) — *appended and checked off*: `- [ ]` lines that `review` counts at read
-  time and never writes back.
+- **Milestones** (a goal, initiative, project or area) — *appended and checked off*, with
+  `pinax milestone` (read `goals.md` first, for its codes too): `- [ ]` lines that `review` counts at read time and never writes back.
 - **Wins** (optional, on an area page — a career area, typically) — *appended*, dated, each with
   its evidence link: what you delivered, written while it's fresh, for the review or negotiation
   where you'll need it. Exempt from the state-reading rule: "merged PR #812" is the record itself.

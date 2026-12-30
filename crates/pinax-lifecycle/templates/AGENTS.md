@@ -146,16 +146,16 @@ query; only drop to hand-editing page **bodies** (prose below the frontmatter).
 pinax new <kind> <slug> [--title T --status S --attention A --summary "…" --next "…"
                          --due D --parent P --tags a,b
                          --person | --org | --event | --digest-of raw/<file>]
-                              # create a schema-perfect page, with a body skeleton for its kind;
+                              # create a valid page, with a body skeleton for its kind;
                               # <slug> may carry subdirectories (new resource scripts/deploy);
                               # the four shape flags are `new resource` only
 pinax set <page> <field> <value>   # set one field, validated; stamps updated (+ started/finished)
-                                   # date fields accept `today` so you never hand-type one
+                                   # date fields accept `today`
 pinax unset <page> <field>         # remove one optional field (never a required one); stamps updated
 pinax done <page>                  # status=done + finished=today + updated=today
 pinax reindex                      # regenerate index.md's generated region from frontmatter,
                                    # + people.md's generated "Where they appear" column
-pinax links [--strict] [--json]    # lint internal links (the gate runs this); --to <page>: backlinks
+pinax links [--strict] [--json]    # lint internal links (the gate does); --to <page>: backlinks
 pinax mv <page> <bucket>/<slug>    # move/rename a page, rewriting [[references]] store-wide
                                    # (the archive lifecycle: pinax mv <page> archive/<slug>)
 pinax mv raw/<file> resources/<slug> --event [--parent P]   # adopt a mis-filed raw/ note
@@ -166,6 +166,7 @@ pinax evidence [<person>] "<text>" # prepend a dated line to an evidence page (p
 pinax perf <review> [--write] | --new [<person>]      # assemble a review's evidence / create it
 pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
+pinax milestone add|done|reopen|list <page>
 pinax task add|list|set|done       # your tasks (start, stop, reopen too)
 pinax web [--port N]               # the day and every page in the user's browser, a session beside each, until interrupted; Ctrl+Shift+H hides what is private
                                    # the user changes dates, status, focus, next steps, raw/inbox/ and meetings there,
@@ -242,7 +243,7 @@ This file is the always-loaded core; the rest of the manual is topic files in `.
 | create a page, change a field, add links, or decide page vs. section | `schema.md` |
 | write a page body | `page-bodies.md` |
 | write anything citing issues, PRs or tracker projects | `tracker-standings.md` |
-| create, review or change goals | `goals.md` |
+| create, review or change goals or milestones | `goals.md` |
 | add or edit a person or a company | `people-and-orgs.md` |
 | act on a session-start workspace message, or run `pinax track`/`ignore`/`snooze` | `workspaces.md` |
 | run `pinax day`, or explain a token, a limit or a Workload line | `daily.md` |

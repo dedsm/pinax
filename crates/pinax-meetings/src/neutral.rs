@@ -1,25 +1,15 @@
 use std::collections::BTreeSet;
-use std::sync::LazyLock;
 
-use data_encoding::{Encoding, Specification};
 use pinax_kernel::date::LocalDateTime;
+use pinax_kernel::derived::{first_free, is_an_id};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::stem;
 use pinax_pages::schema::Bucket;
-use sha2::{Digest, Sha256};
-
-const ALPHABET: &str = "0123456789abcdefghjkmnpqrstvwxyz";
 
 const LENGTH: usize = 6;
 
-static CROCKFORD: LazyLock<Encoding> = LazyLock::new(|| {
-    let mut spec = Specification::new();
-    spec.symbols.push_str(ALPHABET);
-    spec.encoding().expect("thirty-two distinct symbols")
-});
-
 pub fn is_neutral(stem: &str) -> bool {
-    stem.strip_prefix("n-").is_some_and(|id| id.len() == LENGTH && id.chars().all(|c| ALPHABET.contains(c)))
+    stem.strip_prefix("n-").is_some_and(|id| is_an_id(id, LENGTH))
 }
 
 pub fn taken(listed: &[RelPath]) -> BTreeSet<String> {
@@ -40,13 +30,8 @@ pub fn taken(listed: &[RelPath]) -> BTreeSet<String> {
 }
 
 pub fn derive(shape: &str, at: LocalDateTime, taken: &BTreeSet<String>) -> String {
-    (0u64..)
-        .map(|n| {
-            let digest = Sha256::digest(format!("pinax.neutral/1\0{shape}\0{at}\0{n}"));
-            format!("n-{}", &CROCKFORD.encode(&digest)[..LENGTH])
-        })
-        .find(|id| !taken.contains(id))
-        .expect("an id no store has taken")
+    let named = |id: &str| format!("n-{id}");
+    named(&first_free(&format!("pinax.neutral/1\0{shape}\0{at}"), LENGTH, |id| taken.contains(&named(id))))
 }
 
 #[cfg(test)]

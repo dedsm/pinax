@@ -10,6 +10,8 @@ repository.workspace = true
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 deunicode.workspace = true
+# Where an item of a list ends, as CommonMark has it: a milestone is written after the last.
+pulldown-cmark.workspace = true
 regex.workspace = true
 # `q --json`: the page JSON's rows, which the caller prints.
 serde.workspace = true

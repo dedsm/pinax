@@ -94,7 +94,8 @@
           "what": "store and machine files and their format",
           "paths": [
             "crates/pinax-kernel/src/store.rs",
-            "crates/pinax-kernel/src/manual_table.rs"
+            "crates/pinax-kernel/src/manual_table.rs",
+            "crates/pinax-kernel/src/derived.rs"
           ]
         },
         {
@@ -138,7 +139,8 @@
             "crates/pinax-pages/src/shapes.rs",
             "crates/pinax-pages/src/fields.rs",
             "crates/pinax-pages/src/change.rs",
-            "crates/pinax-pages/src/resolve.rs"
+            "crates/pinax-pages/src/resolve.rs",
+            "crates/pinax-pages/src/milestones.rs"
           ]
         },
         {
@@ -154,6 +156,7 @@
             "crates/pinax-pages/src/personal.rs",
             "crates/pinax-pages/src/statelint.rs",
             "crates/pinax-pages/src/milestones.rs",
+            "crates/pinax-pages/src/milestone_edits.rs",
             "crates/pinax-pages/src/horizon.rs",
             "crates/pinax-pages/src/set.rs",
             "crates/pinax-pages/src/done.rs",
@@ -828,6 +831,7 @@
             "crates/pinax-views/src/work.rs",
             "crates/pinax-views/src/work/others.rs",
             "crates/pinax-views/src/find.rs",
+            "crates/pinax-views/src/milestones.rs",
             "crates/pinax-views/src/found.rs",
             "crates/pinax-views/src/words.rs",
             "crates/pinax-views/src/change.rs",

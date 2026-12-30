@@ -1,0 +1,43 @@
+---
+source: tests/src/contract.rs
+expression: actual
+---
+{
+  "schema": "pinax.milestones/1",
+  "date": "2026-12-09",
+  "generated_at": "<generated_at>",
+  "store": {
+    "path": "<store>",
+    "version": 23,
+    "cli_version": 23,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "page": {
+    "path": "projects/p.md",
+    "stem": "p",
+    "title": "P",
+    "sensitive": false
+  },
+  "milestones": [
+    {
+      "code": "^maaaa",
+      "date": "2027-01-31",
+      "text": "Report sent",
+      "reached": true
+    },
+    {
+      "code": "^mbbbb",
+      "date": null,
+      "text": "Somewhen",
+      "reached": false
+    },
+    {
+      "code": null,
+      "date": "2027-03-01",
+      "text": "Afloat",
+      "reached": false
+    }
+  ]
+}

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use data_encoding::HEXLOWER;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ObjectId;
-use pinax_pages::frontmatter::undated;
+use pinax_pages::frontmatter::without_upkeep;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -15,7 +15,7 @@ pub fn digest(bytes: &[u8]) -> String {
 
 // D-067
 pub fn digest_of(page: &[u8]) -> String {
-    std::str::from_utf8(page).map_or_else(|_| digest(page), |text| digest(undated(text).as_bytes()))
+    std::str::from_utf8(page).map_or_else(|_| digest(page), |text| digest(without_upkeep(text).as_bytes()))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

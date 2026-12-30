@@ -68,7 +68,7 @@ fn readings(command: &str) -> &'static [Reading] {
     match command {
         "today" => &[(&[], 0, NO_PAGE)],
         "version" => &[(&[], 0, NO_PAGE)],
-        "sync" => &[(&["--dry-run"], 0, NO_PAGE)],
+        "sync" => &[(&["--dry-run"], 0, PAGES)],
         "config" => &[
             (&[], 0, NO_PAGE),
             (&["--check"], 0, NO_PAGE),
@@ -130,6 +130,7 @@ fn readings(command: &str) -> &'static [Reading] {
         "hook" => &[(&["pre-push", "origin", "nowhere"], 0, NO_PAGE)],
         "session-start" => &[(&["claude-code"], 0, PAGES)],
         "where" => &[(&[], 0, PAGES), (&["--json"], 0, PAGES), (&["--hook"], 0, PAGES), (&["--all"], 0, PAGES)],
+        "milestone" => &[(&["list", "p"], 0, PAGES), (&["list", "p", "--json"], 0, PAGES)],
         "meet" => &[
             (&["--series"], 0, PAGES),
             (&["--series", "--json"], 0, PAGES),

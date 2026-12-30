@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::coded::{codes_in, without_codes};
 use pinax_spec::noted::{NEWS, Note, every_note, news, news_told};
 use pinax_spec::store::{NEWER, PINAX_BEHIND, SOURCE, SYNCED, VERSION};
 use pinax_spec::{
@@ -1176,4 +1177,79 @@ fn ac228d_a_store_no_pinax_with_this_synced_is_told_what_the_running_version_bro
         tells(&s, &news_told(&brought), which);
         assert_eq!(s.told_by_name().len(), news().len(), "{which}: those of the releases before are not told later");
     }
+}
+
+const HELD: &str = "\n## Milestones\n\n- [x] 2026-12-20 — Begun\n- [ ] 2027-01-31 — Report sent\n- [ ] Somewhen\n";
+
+fn of_work(title: &str, kind: &str, body: &str) -> String {
+    fm(title, kind, "active", &[], "") + body
+}
+
+fn dated(s: &Sandbox) -> serde_json::Value {
+    s.pinax(&["activity", "--json"]).ok().json()["pages"].clone()
+}
+
+#[test]
+fn ac264e_a_sync_gives_the_milestones_there_are_their_codes_once_in_its_own_commit() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let one = "\n## Milestones\n\n- [ ] 2027-03-01 — Afloat\n";
+    s.write("projects/a.md", &of_work("A", "project", HELD));
+    s.write("goals/b.md", &of_work("B", "goal", one));
+    s.write("projects/none.md", &of_work("None", "project", "\nWords.\n"));
+    s.write("resources/r.md", &of_work("R", "resource", HELD));
+    s.pinax(&["reindex"]).ok();
+    s.git(&["add", "-A"]).set_up();
+    s.commit_past_hooks("projects: 4 files");
+    let (was, dates) = (["projects/a.md", "goals/b.md", "resources/r.md"].map(|path| s.read(path)), dated(&s));
+    let before = snapshot(&s);
+    let plan = sync(&s, &["--dry-run"]).ok().stdout;
+    let codes: Vec<&str> = plan.lines().filter(|line| line.starts_with("  codes ")).collect();
+    assert_eq!(codes, ["  codes    goals/b.md (1 milestones)", "  codes    projects/a.md (3 milestones)"], "{plan}");
+    let steps: Vec<&str> = plan.lines().skip(1).take_while(|line| !line.starts_with("  then: ")).collect();
+    let nothing = "  noop     template files all present and current";
+    assert_eq!(steps, [&[nothing][..], &codes].concat(), "the codes are all there is to do: {plan}");
+    assert_eq!(snapshot(&s), before, "the dry run changed the store");
+
+    let n = count(&s);
+    let said = sync(&s, &[]).ok().stdout;
+    let made =
+        "committed mechanical refresh: 0 template action(s), 2 file(s), 0 untracked\nstore already stamped v23\n";
+    assert_eq!(said, made);
+    assert_eq!(count(&s), n + 1, "in the one commit of its refresh");
+    let message = s.git(&["log", "-1", "--format=%B"]).ok().stdout;
+    assert_eq!(message.trim_end(), format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}"));
+    for (path, was, given) in [("projects/a.md", &was[0], 3), ("goals/b.md", &was[1], 1)] {
+        let now = s.read(path);
+        assert_eq!(&without_codes(&now), was, "the codes alone, and `updated` as it was: {path}");
+        assert_eq!(codes_in(&now).len(), given, "{path}: {now}");
+        assert_eq!(s.git(&["show", "--textconv", &format!("HEAD:{path}")]).ok().stdout, now, "{path}");
+    }
+    assert_eq!(s.read("resources/r.md"), was[2], "a page of no work");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+    assert_eq!(dated(&s), dates, "the activity of each page stays");
+
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    assert_eq!(sync(&s, &[]).ok().stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
+    assert!(!sync(&s, &["--dry-run"]).ok().stdout.contains("  codes "), "once");
+}
+
+#[test]
+fn ac264e_a_page_the_sync_brings_to_its_form_and_gives_codes_has_both_and_what_the_gate_only_warned_of_stops_none() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let warned = "\n## Milestones\n\n- [ ] 2027-1-31 — Report sent\n- [ ] STO-1 is Done\n";
+    s.write("projects/a.md", &of_work("A", "project", warned).replace("status: active", "status: todo"));
+    s.pinax(&["reindex"]).ok();
+    s.git(&["add", "-A"]).set_up();
+    s.commit_past_hooks("projects: 1 file");
+    let warnings = |s: &Sandbox| s.pinax(&["check"]).warnings().into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let before = warnings(&s);
+    assert_eq!(before.len(), 2, "{before:?}");
+    sync(&s, &[]).ok();
+    let now = s.read("projects/a.md");
+    assert!(now.contains("\nstatus: planned\n"), "{now}");
+    assert_eq!(codes_in(&now).len(), 2, "{now}");
+    assert_eq!(warnings(&s), before, "as it was warned of before, its code no part of the line");
 }

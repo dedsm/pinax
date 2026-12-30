@@ -63,7 +63,7 @@ mechanical phase: nothing to do
 store already stamped v23
 ```
 
-It changes no page you wrote, other than to put its fields in order.
+In the pages you wrote it puts the fields in order, and gives [each milestone](/pinax/guides/plan-the-quarter/#choose-the-new-ones) that has no code yet its code. It changes nothing else in them.
 
 When the manual changed, the last lines are `check against the new manual:` and the files where you wrote something for your agent, such as `PERSONAL.md`.
 What you wrote there may now go against the manual. Read them, or have your agent do it:

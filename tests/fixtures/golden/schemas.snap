@@ -1904,6 +1904,162 @@ expression: actual
     "title": "pinax.meetings/1",
     "type": "object"
   },
+  "pinax.milestones/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "MilestoneEntry": {
+        "description": "A milestone of a page, in the page's order. `code` is null until a commit gives it one, `date` when it has none.",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reached": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "reached",
+          "code",
+          "date"
+        ],
+        "type": "object"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.milestones/1: the milestones of a page. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "milestones": {
+        "items": {
+          "$ref": "#/$defs/MilestoneEntry"
+        },
+        "type": "array"
+      },
+      "page": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "schema": {
+        "enum": [
+          "pinax.milestones/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "milestones",
+      "page"
+    ],
+    "title": "pinax.milestones/1",
+    "type": "object"
+  },
   "pinax.perf/2": {
     "$defs": {
       "EvidenceLine": {

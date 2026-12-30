@@ -98,6 +98,31 @@ $ pinax set night-crew due 2027-03-31
 goals/night-crew.md: due = 2027-03-31
 ```
 
+Say what is reached on the way, and when. These are the goal's milestones:
+
+```console
+$ pinax milestone add night-crew 2027-02-26 "Three people have said yes"
+added ^mw4cf of [[night-crew]]: 2027-02-26 — Three people have said yes
+$ pinax milestone add night-crew 2027-01-29 "The shifts are agreed"
+added ^mdc8k of [[night-crew]]: 2027-01-29 — The shifts are agreed
+$ pinax milestone list night-crew
+^mdc8k  [ ] 2027-01-29 — The shifts are agreed
+^mw4cf  [ ] 2027-02-26 — Three people have said yes
+```
+
+A milestone is a line under `## Milestones` in the page, and the day tells you when it is due or late. What starts with `^m` is its code. Yours are made from
+your own words and dates, and a milestone keeps its code when you change them in the page. Say by the code that one is reached, or that it is not after all:
+
+```console
+$ pinax milestone done night-crew ^mdc8k
+reached ^mdc8k of [[night-crew]]: 2027-01-29 — The shifts are agreed
+$ pinax milestone reopen night-crew ^mdc8k
+reopened ^mdc8k of [[night-crew]]: 2027-01-29 — The shifts are agreed
+```
+
+You can type the line yourself too, `- [ ] 2027-01-29 — The shifts are agreed`, and the next `pinax commit` of the page gives it a code. `pinax sync` gives
+one to each milestone you had before there were codes. A project, an initiative and an area have milestones as a goal has.
+
 A goal that takes longer has a horizon, `half` or `year`. It is never called stalled or orphaned, and the goals of a quarter
 can stand under it:
 

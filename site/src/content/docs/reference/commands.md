@@ -31,6 +31,7 @@ A local-first second brain that coding agents keep
 * `set` — Set one frontmatter field, coerced and validated: a page the write would break is refused
 * `unset` — Remove one optional frontmatter field
 * `done` — Mark a page done: its status, and its finished date unless it has one
+* `milestone` — A page's milestones: add, reach, reopen or list them, each told by the code at the end of its line
 * `tag` — Add and remove tags: pinax tag PAGE +a -b
 * `mv` — Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event page (--event)
 * `commit` — Commit only the given paths (and the --log entry), with a message that names no page
@@ -376,6 +377,77 @@ Mark a page done: its status, and its finished date unless it has one
 **Arguments:**
 
 * `<PAGE>` — The page: a slug, or a path from the store's root
+
+
+
+## `pinax milestone`
+
+A page's milestones: add, reach, reopen or list them, each told by the code at the end of its line
+
+**Usage:** `pinax milestone <COMMAND>`
+
+**Subcommands:**
+
+* `add` — Add one to a goal, an initiative, a project or an area, in the order of the dates; its code is printed
+* `done` — Tick one that is reached
+* `reopen` — Untick one that is not reached after all
+* `list` — A page's milestones, in the page's order, each with its code
+
+
+
+### `pinax milestone add`
+
+Add one to a goal, an initiative, a project or an area, in the order of the dates; its code is printed
+
+**Usage:** `pinax milestone add <PAGE> <YYYY-MM-DD> <TEXT>`
+
+**Arguments:**
+
+* `<PAGE>` — The page: a slug, or a path from the store's root
+* `<YYYY-MM-DD>` — The day it is due
+* `<TEXT>` — What is reached then, on one line
+
+
+
+### `pinax milestone done`
+
+Tick one that is reached
+
+**Usage:** `pinax milestone done <PAGE> <CODE>`
+
+**Arguments:**
+
+* `<PAGE>` — The page: a slug, or a path from the store's root
+* `<CODE>` — The milestone: the code at the end of its line, with its ^ or without
+
+
+
+### `pinax milestone reopen`
+
+Untick one that is not reached after all
+
+**Usage:** `pinax milestone reopen <PAGE> <CODE>`
+
+**Arguments:**
+
+* `<PAGE>` — The page: a slug, or a path from the store's root
+* `<CODE>` — The milestone: the code at the end of its line, with its ^ or without
+
+
+
+### `pinax milestone list`
+
+A page's milestones, in the page's order, each with its code
+
+**Usage:** `pinax milestone list [OPTIONS] <PAGE>`
+
+**Arguments:**
+
+* `<PAGE>` — The page: a slug, or a path from the store's root
+
+**Options:**
+
+* `--json` — The document (pinax.milestones/1)
 
 
 
