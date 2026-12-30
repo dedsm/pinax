@@ -1,0 +1,89 @@
+{
+  "landed": 224,
+  "crossed": [],
+  "proposals": [
+    "P131",
+    "P132",
+    "P133"
+  ],
+  "test_speed": {
+    "proposal": "P131"
+  },
+  "dollars": {
+    "none": "Dollars are well under the baseline: S medium is at $6.36 a build over 17 builds against $10.63 (-40%, and -31% against its lines). The 20 builds cost $138.26 in all.\n\n- **The builder** is $73.87 of it (53%). Carrying what it read costs $40.60, $31.58 of that from the stretch between the brief and red, where it reads the code it is about to change. A limit on printed text was measured and dropped (P130), and P125, still open, takes up the part that is the loop's own rules.\n- **The tests reviewer**: $16.98 for 5 high and 58 medium findings, about $0.27 each.\n- **The general reviewer**: $20.42 for 3 high and 16 medium, about $1.07 each, and the re-rating of size and risk.\n- **The docs reviewer**: $5.12 for 2 high and 6 medium.\n- **The closing reviewer**: $12.24 for 1 high and 1 medium. It buys least for its size, but it alone checks that the fixes are right, and leaving it out was dropped for that reason (P97).\n- **The architecture reviewer**: $6.40 for 1 medium in 14 reads, about $0.32 a build. Calling it less was dropped three times (P76, P93, P107), and nothing new speaks for it.\n- **The design reviewer**: $1.88 over 3 builds, 1 low finding, too few to judge."
+  },
+  "minutes": {
+    "proposal": "P131"
+  },
+  "product": {
+    "none": "The costliest one is already decided. Tasks on a branch of their own (D-060, amended 5 times) need a second checkout with its own copy of the key, which Pinax makes, locks, unlocks and sends. D-098, accepted on 2026-12-30, makes tasks files of the store and takes the branch, that checkout and D-042's section on it away; its story is ST261.\n\nOf the rest:\n- D-042 was amended 15 times, but the code that cites it is spread thin: 33 places in 22 files. The most in one file is 5, in `crates/pinax-hc/src/sessions.rs`, the adapter of the program the sessions run in, which the app cannot do without.\n- D-043 (16 times), D-055 (6) and D-058 (14) are the web app, how it writes and its browser tests, which grew with each screen. Those tests gave 1 test that failed now and then in the last 21 builds.\n- D-077 (14 times) is how a release is made. It was amended as releases failed, and since ST259 one is rehearsed first. Whether that ends it shows at the next release, so it is asked again then."
+  },
+  "long_files": [
+    {
+      "path": ".claude/skills/pinax/loop/lib.mjs",
+      "lines": 1505,
+      "proposal": "P124"
+    }
+  ],
+  "driver": {
+    "cost": {
+      "sessions": 1,
+      "requests": 291,
+      "dollars": 30.9,
+      "unpriced": 0,
+      "by_kind": {
+        "builds": {
+          "requests": 31,
+          "dollars": 2.8
+        },
+        "looks": {
+          "requests": 43,
+          "dollars": 3.67
+        },
+        "specs": {
+          "requests": 35,
+          "dollars": 4.4
+        },
+        "retros": {
+          "requests": 12,
+          "dollars": 1.44
+        },
+        "main": {
+          "requests": 80,
+          "dollars": 9.43
+        },
+        "other": {
+          "requests": 66,
+          "dollars": 5.19
+        },
+        "agents": {
+          "requests": 24,
+          "dollars": 3.98
+        }
+      }
+    },
+    "waits": {
+      "started": 10,
+      "median_minutes": 2,
+      "longest_minutes": 167,
+      "waiting": 0,
+      "not_known": 0
+    },
+    "builds": {
+      "builds": 13,
+      "stopped": 0,
+      "still": 0,
+      "longest_minutes": null,
+      "not_known": 0
+    },
+    "spec_rounds": {
+      "read": 7,
+      "rounds": 10,
+      "most": 3,
+      "not_known": 0
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-30T22:06:45.882Z",
+  "run": "run-903e902f98a51620"
+}
