@@ -8521,6 +8521,228 @@
       "state": "dropped",
       "decided": "2026-12-30T21:05:00.000Z",
       "reason": "Measured and dropped on 2026-12-30: 236 of the 312 commands that printed more than 10,000 characters read files the builder had asked for, and tests, compiling and checks were 7 of them. A limit would have those files read again."
+    },
+    {
+      "id": "P131",
+      "retro": "2026-12-30T22:06:45.882Z",
+      "kind": "gate",
+      "title": "The gate runs no test twice: what its check has just run is not run again by name",
+      "why": "A gate first runs `scripts/dev check --no-browser`, which runs every test of the workspace that opens no browser. Then it runs the story's own tests by name: the done check's, the test files the story changes, the crates whose changed source holds unit tests, and those that failed last. For a file that opens no browser, that is the same test on the same tree, seconds later.\n\nThe second run also compiles again. `scripts/dev` says so itself: cargo compiles a dependency again for each choice of packages, and the whole workspace (the check) is one choice, the black-box tests alone (the run by name) another. It also runs after the gate has given back its turn on the machine, so it loads the checks of other builds.\n\nThe change: after a check that ran its tests, the gate runs by name only what the check left out: the browser's files, the loop's test files, and a test that failed last and is in one of those. Whether each file of the done check had a test that ran, and which tests failed, is read for the rest from the check's own report, which the gate already reads. Where the check ended before its tests (formatting, clippy, the build), everything is run by name as today.\n\nWhat is given up: a second run of the story's own tests, which now and then could show one that fails only sometimes. The browser's tests, where that happens most, are still run 20 times by `send`, and CI runs every test again.\n\nThis changes the loop's files, so it waits for the end of the pause.",
+      "arithmetic": "I set the time of each gate (`events.jsonl` of the kept builds) against the wall of its check. The difference is the run by name, the formatter, the epic reader and the briefs. Gates that ran only the loop's own test files by name differ by 7 to 31 s, so I leave 15 s a gate as not saved.\n\n| Build | Run by name | Gate less its check | Saved, about |\n|---|---|---|---|\n| ST239 | five crates and two or three black-box files, none a browser's | 155, 35, 53 s | 3.3 min |\n| ST251 | `install.rs` | 74, 20, 55 s | 1.7 min |\n| ST252 | `health.rs`, `notes.rs`, `sync.rs` | 39, 77 s | 1.4 min |\n| ST255 | two crates and five or six black-box files, and one browser file, which stays | 234, 260, 36, 22 s | part of 9 min, not split |\n| ST259 | four black-box files, and loop test files, which stay | 78, 91, 62 s | part of 4 min, not split |\n\nThe walls were measured with other builds beside, so they are somewhat high.\n\nAt least 7 of the last 20 builds ran such files by name (ST239, ST240, ST247, ST251, ST252, ST255, ST259). That is fewer than half, so the median moves little: I expect about half a minute on S medium, and 1.5 to 3 minutes on a build it touches. The gates' checks take 190 of the 983 build minutes (19%), and this comes on top of them.\n\nCPU on this machine, from `speed`: the tests of `install.rs` that the tally lists take 11.8 + 11.6 + 8.1 + 8.0 = 39.5 CPU s, so ST251's three gates spent about 120 CPU s on second runs, before what compiling again took.\n\nNo agent and no cache write is added. Dollars: 0.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/test/gate-suites.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-069-what-judges-a-change-runs-at-once.md",
+        "docs/design/epics/index.md",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/loop/review-brief.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/gate-suites.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-069-what-judges-a-change-runs-at-once.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": -0.5
+        },
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches the gate and the done check: every test still runs once on the tree, but the proof that a done check's file ran is read from another report, and a second run is given up, so it is no plain fault. It waits for the end of the pause."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P132",
+      "retro": "2026-12-30T22:06:45.882Z",
+      "kind": "script",
+      "title": "A proposal found between two retros is added by a command, held to what a retro's is",
+      "why": "While the loop's changes are paused, what the driver and the builds find goes to the list of proposals (`docs/design/proposals.json`). No command adds one there: `retro` has `run`, `facts` and `decide` alone. So on 2026-12-30 the driver wrote P125 to P130 into the file by hand, with their ids, a time in the place of a retro's, and for each path the guarantees it enforces, which are the script's to find.\n\nThe spec reviewer then found two faults in P126 alone: it said that `send` does not name a failed test, which the code does, and its files left out those that two of its six faults would change. A command cannot catch the first. It would ask for the files, and find their facts itself.\n\nThe change: `loop.mjs retro add <file>` takes one proposal, or several, in the shape the proposer answers in. It refuses one that lacks what a retro's must have, gives it the next id, finds the facts of its files, and marks it as found between retros. The drive skill names the command where it says that such a fault goes to the list. The code that checks a proposal and gives it its id is there already, in `retro run`.\n\nThis changes the loop's files, so it waits for the end of the pause. Until then the driver goes on by hand, and can ask `retro facts` for the guarantees.",
+      "arithmetic": "Six proposals were written by hand in one change of the specs, `spec-378ee214e33f`: $1.93 and 14 minutes, one round of review, five low findings, two of them on P126. How much of that the command would have saved is not measured, and I promise none: 0 dollars, 0 minutes in the builds' figures.\n\nThe driver's cost is in no build's dollars. It rose from $16.00 to $30.90 since the retro before, over 13 builds each time, and this would lower it by little. The gain is a list that every later retro can trust. It is small, and best built beside another change of the retro's script. No agent is added.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/loop.mjs",
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/retro.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/loop.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/retro.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It can be built as stated from code that is there, and changes no guarantee, though `loop.mjs`, where the command is listed, is named under several. It adds a command, so it is not only the mending of a fault."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P133",
+      "retro": "2026-12-30T22:06:45.882Z",
+      "kind": "fault",
+      "title": "Four more small faults of the loop that wait for the end of the pause",
+      "why": "The first two were noted by closing reviewers and are still so in the code. Neither is in P126, and one build can mend them all together:\n- the driver's figures start a program (`shfmt`) on an empty line for every piece of the driver's session that is no shell command: each text, each thought, each other tool. An empty command should run nothing (ST246);\n- the test that the loop's settings declare no trial of models leaves out the whole `release` section, so a trial declared there would pass. Only the two paths there that hold the word need leaving out (ST259);\n- the skill has the builder write code while its tests are reviewed, and `red` refuses a tree with code that is not committed. So to prove corrected tests red again, a builder sets its code aside by hand (ST256);\n- `drive/pulse` says \"no machine was found\" of a rehearsal that was cancelled by hand, and names it in place of the one that passed at the same content (2026-12-30). What changes is that case alone: with nothing changed since a rehearsal that passed, that one is named. A later one that found no machine at another content is told as today.\n\nI looked again at others that were noted and leave them:\n- **Mended since:** the note left in the folder of a version never published (ST252), and the slow reader that could hang a test (ST250).\n- **Already in P126:** `node --eval` and the line that cannot be parsed, the approved icons, the failed test with no path, the wording of the step limit, and the screens left out of the comparison.\n- **Too rare for what Pinax is built for:** log entries put back twice (ST255), which needs git to fail and another program to write an old copy of the log in the same short moment.\n- **Worth a line in the next story that changes the meeting's page, not a build:** a meeting's file overwritten with headings alone, where a refusal waits in silence (ST256).\n\nThe test that failed now and then, `ac213e` in `web_session_large.rs`, is left too. It failed once, in CI, in ST233, and in none of the 21 builds since. What it said then was not kept in full. Since ST260 a gate keeps the words of a test that fails there.",
+      "arithmetic": "No saving is promised: 0 dollars, 0 minutes. How many empty programs are started is not counted; it is one for each such piece of every driver session since the last retro, at each tally. Built with P126 it adds a few lines to a build of size S, whose median is $6.36 and 47 minutes. Alone it is not worth that. No agent is added.",
+      "files": [
+        ".claude/skills/pinax/loop/shell.mjs",
+        ".claude/skills/pinax/test/no-trial.test.mjs",
+        ".claude/skills/pinax/test/driver-judged.test.mjs",
+        ".claude/skills/pinax/loop/red.mjs",
+        ".claude/skills/pinax/loop/rehearsed.mjs",
+        ".claude/skills/pinax/test/red.test.mjs",
+        ".claude/skills/pinax/test/rehearsal.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/shell.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/no-trial.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/driver-judged.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/red.mjs",
+          "loop": true,
+          "guarantees": [
+            "red"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/rehearsed.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/red.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/rehearsal.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends plain faults and gives up no check. One of its files, `red.mjs`, enforces red, which stays as it is. Build it with P126."
+      },
+      "state": "open"
     }
   ]
 }
