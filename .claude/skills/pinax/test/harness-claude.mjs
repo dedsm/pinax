@@ -35,6 +35,8 @@ if (fs.existsSync(barrier)) {
   while (!all.every((k) => fs.existsSync(path.join(dir, 'started-' + k))) && waited < 5000) { sleep(20); waited += 20 }
   if (!all.every((k) => fs.existsSync(path.join(dir, 'started-' + k)))) fs.writeFileSync(path.join(dir, 'alone-' + kind), at)
 }
+// Another run's note may be half written, or gone since it was listed: a run that failed on it would be started again, its answer spent.
+const noteAt = (file) => { try { return [JSON.parse(fs.readFileSync(file, 'utf8'))] } catch { return [] } }
 const answers = path.join(dir, 'answers', kind + '.json')
 const count = path.join(dir, 'answers', kind + '.n')
 const list = fs.existsSync(answers) ? JSON.parse(fs.readFileSync(answers, 'utf8')) : []
@@ -53,7 +55,7 @@ const lines = [
   { type: 'assistant', timestamp: at, sessionId: session, effort: answer.effort || opt('--effort'), message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
 ]
 fs.writeFileSync(path.join(project, session + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\\n') + '\\n')
-fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, noted: fs.globSync(path.join(process.cwd(), 'tmp/loop/*/reviewing*.json')).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')))[0] || null, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')
+fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, noted: fs.globSync(path.join(process.cwd(), 'tmp/loop/*/reviewing*.json')).flatMap(noteAt)[0] || null, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')
 const result = { type: 'result', subtype: 'success', is_error: false, session_id: session, num_turns: 2, duration_ms: 10, total_cost_usd: 0.25, usage, modelUsage: { [model]: { inputTokens: 100, outputTokens: 20, costUSD: 0.25 } } }
 if (answer.fail) {
   process.stdout.write(JSON.stringify({ ...result, subtype: 'error_during_execution', is_error: true, result: answer.fail }) + '\\n')

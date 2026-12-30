@@ -3739,7 +3739,7 @@ Each of CI's Linux shares compiles every crate's unit tests, which take ten seco
 
 Every page a browser test opens fetches the app's script and stylesheet again, 1.9 MB, since the app tells the browser to keep nothing, and the harness then copies both out of the browser though almost no test reads them. The 299 browser tests of `main` at c37a66cc, measured on 2026-12-26 with and without what is below, three pairs of runs in turns, took 27% fewer instructions, 28% less CPU and 23% less time.
 
-- **AC177a** `test`: the app's script and stylesheet, whose names change with their bytes, are answered as kept for good. Every other answer, the page itself and all that holds a store's text among them, is still answered `no-store`, one refused and one not found too.
+- **AC177a** `test`: the app's script, stylesheet and icon, whose names change with their bytes, are answered as kept for good. Every other answer, the page itself and all that holds a store's text among them, is still answered `no-store`, one refused and one not found too.
 - **AC177b** `test`: a page opened again in a window asks for neither file again.
 - **AC177c** `test`: the harness reads the body of the script or the stylesheet only when a test asks for it, and a test that asks gets it whole. Every other answer is held as it is today.
 - **AC177d** `doc`: D-058 says that the tests' browser runs scripts without V8's optimising compilers, which a page that lives a second or two pays for and does not use (6% of `web_page`'s CPU over five rounds), as `tests/driver/browser.json` has it.
@@ -3752,7 +3752,7 @@ The commits `46f2240a`, `8d368ec2` and `c49ca0fa` on the branch `trial/cheap-loa
 
 - **Design**: none: no screen changes.
 - **Size**: S
-- **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the two files that may be kept and holds every other answer to `no-store`, and AC177g keeps a page's name from a locked store's answers.
+- **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the files that may be kept and holds every other answer to `no-store`, and AC177g keeps a page's name from a locked store's answers.
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none

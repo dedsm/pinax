@@ -2,6 +2,7 @@ import starlight from '@astrojs/starlight'
 import { defineConfig, passthroughImageService } from 'astro/config'
 import linksValidator from 'starlight-links-validator'
 import { commandsAlone } from './src/commands-alone.mjs'
+import insteadOf from './src/styles/code.json' with { type: 'json' }
 
 // Primer's colours follow attributes the app's page has; Starlight says its reader's choice in one of its own.
 const primerFollowsTheReader = {
@@ -14,6 +15,14 @@ const primerFollowsTheReader = {
       code,
     )
   },
+}
+
+// The themes of code write Primer's colours as they are: each becomes what Pinax has for it (scripts/check.d/colours).
+const codeInPinaxColours = (theme) => {
+  const coloured = (colour) => insteadOf[theme.type][colour?.toLowerCase()] ?? colour
+  for (const [name, colour] of Object.entries(theme.colors)) theme.colors[name] = coloured(colour)
+  for (const { settings } of theme.settings) settings.foreground = coloured(settings.foreground)
+  return theme
 }
 
 const codeInPrimer = {
@@ -53,10 +62,11 @@ export default defineConfig({
       // read would not be understood (WCAG 2.5.3).
       head: [{ tag: 'script', attrs: { type: 'module' }, content: nameTheSearchAsItReads }],
       plugins: [linksValidator()],
-      expressiveCode: { themes: ['github-dark-default', 'github-light-default'], defaultProps: { wrap: true }, plugins: [commandsAlone()], styleOverrides: codeInPrimer },
+      expressiveCode: { themes: ['github-dark-default', 'github-light-default'], customizeTheme: codeInPinaxColours, defaultProps: { wrap: true }, plugins: [commandsAlone()], styleOverrides: codeInPrimer },
       customCss: [
         '@primer/primitives/dist/css/functional/themes/light.css',
         '@primer/primitives/dist/css/functional/themes/dark.css',
+        './src/styles/colours.css',
         '@primer/primitives/dist/css/functional/typography/typography.css',
         './src/styles/primer.css',
       ],

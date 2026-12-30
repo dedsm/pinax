@@ -46,7 +46,12 @@
   box-shadow: inset 4px 0 var(--bgColor-accent-emphasis);
 }
 
-/* The front page: its words on the left and one green button, as the app's own are. */
+/* The browser's own ring, in the colour the app's has. */
+:where(:focus-visible) {
+  outline-color: var(--focus-outlineColor);
+}
+
+/* The front page: its words on the left and one main button, as the app's own are. */
 .hero {
   text-align: start;
 }

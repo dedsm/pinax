@@ -1230,7 +1230,7 @@ sent with another page's sheet.
   has none. Then the `summary`, unless the body's first paragraph opens with the same words.
 - The body. A section is a heading of the first or second level and what follows it; one that holds nothing, no section of a
   lower level either, is not shown.
-  A page with nothing under its band, the blue part its sheet opens with, has the band alone.
+  A page with nothing under its band, the tinted part its sheet opens with, has the band alone.
   A comment that a template of this version put in a page, in the same words, white space aside, is not shown, nor the
   item, list, quote or section it leaves with nothing; any other is shown as text. A list shows twelve items, then `Show <n> more`.
 - Under `## Milestones`, `<n> of <n> reached` counts its milestones as `pinax q` and the list of goals do, and a bulleted
@@ -1434,7 +1434,7 @@ within a moment; on a list nothing is marked and no line is said.
 - A row is its text, which opens its screen; `To <people>`, `From <people>` or `With <people>`, then `, for <page>`, the page it is tied to, else `, from <page>`, the one that mentioned it last, as on the day; at the right `<n> day(s) late`, else, when it
   is owed too long, `Owed for <n> day(s)`, else `Due <date>`, else `Owed for`, `For` (waited for) or `Open for <n> day(s)`, or `Added today`; then the tick a task has on the day. The first two are red. A finished one has the day it was finished and no tick.
 - With no task at all it says `No tasks here yet`; `No task is open.` or `No task is finished yet.` on a side with none; and why, as the day says it under `About your store`, when they are off or cannot be read, with neither box, switch nor `New task`.
-- *A task's screen* has its text as its title, its icon `Task`. Above it stand the page it is for and those above that one, else the first person it is with and what is above them. At the right is the green button that finishes it (`Sent`, `Got it` or `Done`, as below) and `Start a session` (Sessions). Under the title:
+- *A task's screen* has its text as its title, its icon `Task`. Above it stand the page it is for and those above that one, else the first person it is with and what is above them. At the right is the main button that finishes it (`Sent`, `Got it` or `Done`, as below) and `Start a session` (Sessions). Under the title:
   `You owe it to <people>`, `You wait for it from <people>` or `With <people>`, each a link; `Owed for`, `Waiting for` or `Open for <n> day(s)`, or `Added today`, in red with `, too long` when the day flags it `owed_alert`; and its date, `Due <date>`, or `Give it a date`, a button. One that is with nobody and tied to no page has `Put it under a page` too.
 - Its sheet is `Notes`, read as a page's text is, or `Nothing is noted yet.`. Beside it `Details`: `Added`, the day; `From`, the page that mentioned it last, when it is not the one it is for; `For`, the page it is tied to. Then `Also between you and <first names>`, the
   other open tasks with any of its people, or, when it is with nobody, `Also for <page>`, those tied to the same page: the oldest first, each a link, with `Owed for`, `Waiting for` or `Open for <n> day(s)`.
@@ -1689,7 +1689,7 @@ line, there or at the foot, and `Coming up` and what is beside it are not marked
 last marked as read, and stays until `Mark as read`, which takes every mark and line of the screen, or until the screen
 is left. What is out of view moves nothing in view. For it, and for a changed page the screen does not show, a line at
 the foot of the window says `<path> changed.`, by the page's path (a task's title on the day), with `Show it`, which
-goes to the mark or opens the page; a page gone is `<path> was removed.`. On a page such a line is of other pages alone, each with a cross, `Hide it: <path>`; of its own marks a blue line says `Changed since you last looked: <sections>`, in the
+goes to the mark or opens the page; a page gone is `<path> was removed.`. On a page such a line is of other pages alone, each with a cross, `Hide it: <path>`; of its own marks a line in the accent's colour says `Changed since you last looked: <sections>`, in the
 order of the page, `its details` standing for what is around the title and beside the text of the page's own, `its introduction` for the text above the first section and `its evidence` for evidence with no heading, with `Show me`, which goes to the first mark, and a cross,
 `Hide this line`, which hides the line alone until it would say something else. A change of the open page that alters nothing
 shown says nothing, nor does one of a file that is no page. A store locked, or gone, replaces every screen, those Back

@@ -40,8 +40,8 @@ const ITS_SERVER: &str = "its server ended";
 const A_PRESS: f64 = 1100.0;
 
 // D-074
-const MARK: &str = "width: 36px; height: 36px; border-radius: 50%; background: rgb(9 105 218 / 45%); \
-                    border: 2px solid rgb(9 105 218); opacity: 0; animation: pw-fade-out 700ms ease-in 550ms";
+const MARK: &str = "width: 36px; height: 36px; border-radius: 50%; background: rgb(136 70 28 / 45%); \
+                    border: 2px solid rgb(136 70 28); opacity: 0; animation: pw-fade-out 700ms ease-in 550ms";
 
 const RULES: [&str; 5] = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

@@ -3,6 +3,8 @@ use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
+use pinax_spec::colours::{Paint, Palette, is_near, is_painted, paint, palette, ring};
+use pinax_spec::icon::has_the_icon_of_a_tab;
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{
     BASE, FIRST_STORE, FOR_AN_AGENT, ONE_TO_ONE, SITE, Site, WAITING, address, links, page, pages, planted, sandbox,
@@ -169,34 +171,18 @@ fn ac185g_a_link_to_nothing_and_a_page_in_none_of_the_four_parts_are_refused() {
     client.has(script(parts).called("the four parts, in their order"), json!(PARTS));
 }
 
-const PAINTED: [(&str, &str, &str); 7] = [
-    ("body", "backgroundColor", "bgColor-default"),
-    ("h1", "color", "fgColor-default"),
-    ("main .sl-markdown-content p a", "color", "fgColor-accent"),
-    (".hero a.primary", "backgroundColor", "button-primary-bgColor-rest"),
-    (".sidebar-pane", "backgroundColor", "bgColor-muted"),
-    ("main .expressive-code pre", "backgroundColor", "bgColor-muted"),
-    ("header.header", "borderBottomColor", "borderColor-default"),
+type Named = fn(&Palette) -> Paint;
+
+const PAINTED: [(&str, &str, Named); 8] = [
+    ("body", "backgroundColor", |of| of.paper),
+    ("h1", "color", |of| of.ink),
+    ("main .sl-markdown-content p a", "color", |of| of.link),
+    (".hero a.primary", "backgroundColor", |of| of.strong),
+    (".sidebar-pane", "backgroundColor", |of| of.beside),
+    (".sidebar-content a[aria-current=page]", "boxShadow", |of| of.strong),
+    ("main .expressive-code pre", "backgroundColor", |of| of.beside),
+    ("header.header", "borderBottomColor", |of| of.line),
 ];
-
-const PAINT: &str = "((at, paints) => {
-    const found = document.querySelector(at);
-    return found ? getComputedStyle(found)[paints] : null;
-})";
-
-const SYSTEM: &str = "web/node_modules/@primer/primitives/dist/css/functional/themes";
-
-fn colour(scheme: &str, name: &str) -> String {
-    let theme = checkout().join(SYSTEM).join(format!("{scheme}.css"));
-    let theme = fs::read_to_string(theme).expect("the design system's colours");
-    let line = theme.lines().find_map(|line| line.trim().strip_prefix(&format!("--{name}: ")));
-    let hex = line.and_then(|line| line.split(';').next()).unwrap_or_else(|| panic!("{name} in {scheme}"));
-    if let Some(other) = hex.strip_prefix("var(--").and_then(|rest| rest.strip_suffix(')')) {
-        return colour(scheme, other);
-    }
-    let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).expect("a colour");
-    format!("rgb({}, {}, {})", part(1), part(3), part(5))
-}
 
 #[track_caller]
 fn reads_well_in(shape: (&str, u32)) {
@@ -208,29 +194,34 @@ fn reads_well_in(shape: (&str, u32)) {
         site.opened(client, &address(&page), shape.0, (shape.1, 900));
         client.offers("heading", title(&page).as_str());
         reads_well(client, &page, shape);
-        for (at, paints, name) in PAINTED {
-            let expected = json!(colour(shape.0, name));
-            let painted =
-                script(&format!("{PAINT}({at:?}, {paints:?})")).called(format!("{page} in {}: {at}", shape.0));
-            let painted = client.waits_for(painted, &format!("{expected}, or not there"), |painted| {
-                painted.is_null() || *painted == expected
-            });
-            if !painted.is_null() {
-                seen.insert(at);
+        for (part, paints, named) in PAINTED {
+            let wanted = named(palette(shape.0));
+            let painted = paint(&format!("document.querySelector({part:?})"), None, paints);
+            let painted = client.waits_for(
+                painted.called(format!("{page} in {}: {part}", shape.0)),
+                &format!("{wanted:?}, give or take 2, or not there"),
+                |painted| painted.is_none_or(|painted| is_near(painted, wanted)),
+            );
+            if painted.is_some() {
+                seen.insert(part);
             }
         }
         assert_eq!(client.complaints(), Vec::<String>::new(), "{page} in {}", shape.0);
+    }
+    for (part, what) in [("header a.site-title", "a link"), ("header button[data-open-modal]", "a button")] {
+        client.focuses(&at(part));
+        is_painted(client, &format!("the ring of {what} in {}", shape.0), ring(), palette(shape.0).strong);
     }
     assert_eq!(seen.len(), PAINTED.len(), "each is somewhere on the site: {seen:?}");
 }
 
 #[test]
-fn ac185h_the_site_is_in_the_design_system_s_colours_and_reads_well_in_the_first_shape() {
+fn ac185h_ac223a_ac223b_the_site_is_in_wood_and_wax_and_reads_well_in_the_first_shape() {
     reads_well_in(SHAPES[0]);
 }
 
 #[test]
-fn ac185h_the_site_is_in_the_design_system_s_colours_and_reads_well_in_the_second_shape() {
+fn ac185h_ac223a_ac223b_the_site_is_in_wood_and_wax_and_reads_well_in_the_second_shape() {
     reads_well_in(SHAPES[1]);
 }
 
@@ -328,4 +319,12 @@ fn ac222e_the_text_the_tutorial_gives_an_agent_is_served_whole_as_plain_markdown
     let named = |address: &str| text.matches(address).count();
     assert_eq!(named(&ours), named(&format!("{ours}{FOR_AN_AGENT}")), "it sends its reader to no page of the site");
     assert!(links(&text).iter().all(|link| link.starts_with("https://")), "nor to one beside it: {:?}", links(&text));
+}
+
+#[test]
+fn ac223c_the_tab_of_the_site_has_the_small_form_of_the_icon() {
+    let s = sandbox();
+    let client = &mut s.client();
+    Site::built().opened(client, &address(FIRST_STORE), "light", (1440, 900));
+    has_the_icon_of_a_tab(client);
 }

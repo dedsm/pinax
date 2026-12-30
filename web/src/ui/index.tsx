@@ -1,6 +1,7 @@
 import '@primer/primitives/dist/css/primitives.css'
 import '@primer/primitives/dist/css/functional/themes/light.css'
 import '@primer/primitives/dist/css/functional/themes/dark.css'
+import './colours.css'
 import './ground.css'
 import { BaseStyles, ThemeProvider } from '@primer/react'
 import type { ReactNode } from 'react'

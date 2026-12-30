@@ -70,7 +70,9 @@ const TINT_OF: &str = "((of) => {
     pen.fillStyle = getComputedStyle(at).backgroundColor;
     pen.fillRect(0, 0, 1, 1);
     const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data;
-    return red > green && red > blue ? 'red' : green > red && green > blue ? 'green' : [red, green, blue].join(' ');
+    const isRed = red - green > 4 * Math.abs(green - blue);
+    const isBrown = red - green > 30 && green - blue > 30;
+    return isRed ? 'red' : isBrown ? 'brown' : green > red && green > blue ? 'green' : [red, green, blue].join(' ');
 })";
 
 const IS_WRITTEN_IN_RED: &str = "((of) => {
@@ -94,9 +96,9 @@ pub fn is_written_in_red(words: &str) -> Reading<Value> {
     script(&red).called(format!("whether {words:?} is written in red"))
 }
 
-pub fn green_buttons() -> Reading<Vec<String>> {
+pub fn main_buttons() -> Reading<Vec<String>> {
     texts(&format!(
-        "[...document.querySelectorAll('button')].filter((at) => at.checkVisibility() && {TINT_OF}(at) === 'green')
+        "[...document.querySelectorAll('button')].filter((at) => at.checkVisibility() && {TINT_OF}(at) === 'brown')
             .map((at) => at.textContent.trim())"
     ))
 }

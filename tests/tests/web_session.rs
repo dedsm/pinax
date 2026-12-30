@@ -1,3 +1,4 @@
+use pinax_spec::colours::{DARK, LIGHT, Palette, ground_under, is_painted, nothing_is_cold, paint, that_says};
 use pinax_spec::reading::{SHAPES, long_lines, never_says, shuts_the_menu};
 use pinax_spec::session_beside::{
     AT_THE_TITLE_S_RIGHT, BUY, CLAUDE, FILLS, HARBOUR, IN_THE_SESSION, NAMES_ITSELF, NOW, PANEL, PLANNER, ROPE,
@@ -977,4 +978,36 @@ fn ac213a_ac213b_ac213c_a_session_goes_by_the_title_its_program_set_once_its_pag
         client.shows("the tide is in");
         is_said_to(client, "sh", "Running");
     });
+}
+
+#[track_caller]
+fn keeps_the_colours_of_its_program(of: &Palette) {
+    let s = store();
+    let writes = of.program_s.map(|(code, _)| format!("printf '\\033[{code}mthe sea in {code}\\033[0m\\n'\n"));
+    s.has_agent_write(&writes.concat());
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    client.open_as(&address_of(&web, "projects/x.md"), of.scheme, (1440, 900));
+    client.shows(PLANNER);
+    start(client);
+    client.shows("ready");
+    typed(client, "write");
+    let row = |words: &str| that_says(".xterm-rows *", words);
+    is_painted(client, "its screen", ground_under(&row("ready")), of.paper);
+    is_painted(client, "what has no colour of its own", paint(&row("ready"), None, "color"), of.ink);
+    for (code, wanted) in of.program_s {
+        let says = format!("the sea in {code}");
+        is_painted(client, "what its program coloured", paint(&row(&says), None, "color"), wanted);
+    }
+    nothing_is_cold(client);
+}
+
+#[test]
+fn ac223e_a_session_s_screen_is_warm_in_light_and_its_program_s_colours_are_its_own() {
+    keeps_the_colours_of_its_program(&LIGHT);
+}
+
+#[test]
+fn ac223e_a_session_s_screen_is_warm_in_dark_and_its_program_s_colours_are_its_own() {
+    keeps_the_colours_of_its_program(&DARK);
 }

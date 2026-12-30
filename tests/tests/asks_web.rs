@@ -168,7 +168,7 @@ fn files_named_by(app: &Heard) -> Vec<String> {
 }
 
 #[test]
-fn ac177a_the_app_s_script_and_stylesheet_are_kept_for_good_and_no_other_answer_is() {
+fn ac177a_the_app_s_icon_script_and_stylesheet_are_kept_for_good_and_no_other_answer_is() {
     let s = store();
     s.git_init();
     s.commit_on("2026-12-01", "the store");
@@ -176,9 +176,9 @@ fn ac177a_the_app_s_script_and_stylesheet_are_kept_for_good_and_no_other_answer_
     let mut app = web.asked_by(&s);
     let files = files_named_by(&app.answer("GET", "/", ""));
     let kinds: Vec<&str> = files.iter().filter_map(|file| file.rsplit('.').next()).collect();
-    assert_eq!(kinds, ["js", "css"], "the app names its script and its stylesheet: {files:?}");
+    assert_eq!(kinds, ["svg", "js", "css"], "the app names its icon, its script and its stylesheet: {files:?}");
     for file in &files {
-        let of_its_bytes = file.strip_prefix("/assets/index-").and_then(|name| name.split('.').next());
+        let of_its_bytes = file.split_once('-').and_then(|(_, name)| name.split('.').next());
         assert_eq!(of_its_bytes.map(str::len), Some(8), "named by its bytes, so a new build's is another: {file}");
     }
     let client = &mut s.client();
@@ -193,7 +193,7 @@ fn ac177a_the_app_s_script_and_stylesheet_are_kept_for_good_and_no_other_answer_
     let since = json!({"was": app.get("/api/day"), "own": null}).to_string();
     let since_the_page = json!({"was": app.page(PAGE), "own": null}).to_string();
     let change = json!({"path": PAGE, "change": {"standing": {"was": "active", "to": "blocked"}}}).to_string();
-    let (script, sheet) = (files[0].as_str(), files[1].as_str());
+    let (script, sheet) = (files[1].as_str(), files[2].as_str());
     let answered = [
         ("GET", "/", "", 200),
         ("GET", "/index.html", "", 200),

@@ -1,6 +1,8 @@
 export default {
   extends: ['@primer/stylelint-config'],
   ignoreDisables: true,
+  // Made and checked by scripts/check.d/colours (D-090).
+  ignoreFiles: ['src/ui/colours.css'],
   rules: {
     // Beyond Primer's own rules, which read no width, height or time: a length or a time is one of its tokens.
     'unit-disallowed-list': [

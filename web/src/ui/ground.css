@@ -1,3 +1,17 @@
 :root {
   background-color: var(--bgColor-default);
 }
+
+::selection {
+  background-color: var(--selection-bgColor);
+}
+
+:focus::-webkit-datetime-edit-day-field,
+:focus::-webkit-datetime-edit-month-field,
+:focus::-webkit-datetime-edit-year-field {
+  filter: hue-rotate(170deg);
+}
+
+:where(:focus-visible) {
+  outline-color: var(--focus-outlineColor);
+}

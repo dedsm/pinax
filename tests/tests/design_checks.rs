@@ -187,3 +187,88 @@ fn ac214d_a_hook_under_a_condition_an_effect_that_leaves_something_out_and_a_pro
         assert!(named, "expected line {line} refused by {rule}: {said}");
     }
 }
+
+const THEMES: &str = "node_modules/@primer/primitives/dist/css/functional/themes";
+
+const PRIMER: [&str; 2] = [
+    "--bgColor-default: #ffffff; --fgColor-muted: #59636e; --fgColor-accent: #0969da; --fgColor-danger: #d1242f;",
+    "--bgColor-default: #0d1117; --fgColor-muted: #9198a1; --fgColor-accent: #4493f8; --fgColor-danger: #f85149;",
+];
+
+const OTHERS: &str = "--bgColor-success-emphasis: #1f883d; --button-primary-bgColor-rest: var(--bgColor-success-emphasis); \
+                      --ansi-blue: #0969da; --ansi-white: #59636e; --fgColor-done: #8250df; --bgColor-danger-muted: #ffebe9; --shadow: 0 1px 2px 0 #1f232808;";
+
+fn primer(s: &Sandbox, app: &str, with: &str) {
+    for (scheme, colours) in ["light", "dark"].into_iter().zip(PRIMER) {
+        s.write(&format!("{app}/{THEMES}/{scheme}.css"), &format!(":root {{ {colours} {OTHERS} {with} }}\n"));
+    }
+}
+
+fn makes(s: &Sandbox, check: &str, args: &[&str]) -> Run {
+    let root = s.store();
+    let args = [args, &[root.to_str().expect("UTF-8")]].concat();
+    let script = checkout().join("scripts/check.d").join(check);
+    assert!(script.is_file(), "expected the check at {}", script.display());
+    s.tool_in(&script, &root, &args)
+}
+
+fn named<const N: usize>(run: &Run, made: [&str; N]) -> [bool; N] {
+    made.map(|file| run.stderr.lines().any(|line| line.contains(file)))
+}
+
+#[test]
+fn ac223d_the_colours_are_made_from_the_primer_in_use_and_a_file_out_of_step_is_refused() {
+    let s = Sandbox::new();
+    let made = ["web/src/ui/colours.css", "site/src/styles/colours.css", "site/src/styles/code.json"];
+    for file in made {
+        s.write(file, "");
+    }
+    for app in ["web", "site"] {
+        primer(&s, app, "");
+    }
+    assert_eq!(named(&makes(&s, "colours", &[]).code(1), made), [true; 3], "nothing is made yet");
+    makes(&s, "colours", &["--write"]).code(0);
+    makes(&s, "colours", &[]).code(0);
+    for file in &made[..2] {
+        let css = s.read(file);
+        for name in ["--bgColor-default", "--fgColor-muted", "--button-primary-bgColor-rest"] {
+            assert!(css.matches(&format!("{name}: #")).count() >= 2, "{name} in both schemes of {file}: {css}");
+        }
+        for (kept, why) in [("danger", "red"), ("done", "purple"), ("ansi", "a program's"), ("success", "a status")] {
+            assert!(!css.contains(kept), "{why} stays Primer's in {file}: {css}");
+        }
+        assert!(css.contains("--shadow: 0 1px 2px 0 #") && !css.contains("#1f2328"), "within a longer value: {css}");
+        for approved in ["#fffffb", "#676155", "#88461c", "#160f09", "#9d958e", "#e5a37b"] {
+            assert!(css.contains(approved), "{approved} in {file}: {css}");
+        }
+    }
+    let code: serde_json::Value = serde_json::from_str(&s.read(made[2])).expect("what each colour of code becomes");
+    assert_eq!((&code["light"]["#0969da"], &code["dark"]["#4493f8"]), (&"#88461c".into(), &"#e5a37b".into()));
+    assert!(code["light"].get("#1f883d").is_none(), "a green of code is no main button's: {code}");
+
+    primer(&s, "site", "--new-bgColor: #54aeff;");
+    let run = makes(&s, "colours", &[]).code(1);
+    assert_eq!(named(&run, made), [false, true, true], "another Primer for the site: {}", run.stderr);
+    assert!(run.stderr.contains("scripts/dev conform colours --write"), "what makes it again: {}", run.stderr);
+    makes(&s, "colours", &["--write"]).code(0);
+    assert!(s.read(made[1]).contains("--new-bgColor: #"), "a new colour is made too");
+    s.write(made[0], &s.read(made[0]).replace("#fffffb", "#ffffff"));
+    let run = makes(&s, "colours", &[]).code(1);
+    assert_eq!(named(&run, made), [true, false, false], "by hand: {}", run.stderr);
+}
+
+#[test]
+fn ac223c_an_icon_out_of_step_with_the_approved_one_is_refused() {
+    let s = Sandbox::new();
+    let made = ["web/src/ui/icon.svg", "site/public/favicon.svg"];
+    s.write("docs/design/web-app/app-icon-small.svg", "<svg/>");
+    for (web, site) in [("<svg></svg>", "<svg/>"), ("<svg/>", "<svg></svg>")] {
+        s.write(made[0], web);
+        s.write(made[1], site);
+        let run = makes(&s, "icon", &[]).code(1);
+        assert_eq!(named(&run, made), [web != "<svg/>", site != "<svg/>"], "{}", run.stderr);
+        assert!(run.stderr.contains("scripts/dev conform icon --write"), "what makes it again: {}", run.stderr);
+    }
+    makes(&s, "icon", &["--write"]).code(0);
+    makes(&s, "icon", &[]).code(0);
+}

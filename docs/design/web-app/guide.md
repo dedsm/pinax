@@ -1,6 +1,6 @@
 # How the web app looks and speaks
 
-Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `session-menu`, `session-large`, `review-session`, `find`, `capture` and `day-step-done` as tall as a window.
+Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. The colours are those of the pictures named `warm-` (D-090); the others were drawn before, in Primer's own, and hold for all else. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `session-menu`, `session-large`, `review-session`, `find`, `capture` and `day-step-done` as tall as a window.
 
 `Blankslate`, below, is experimental in Primer: the first story that uses it writes the decision record D-043 asks for, and so for a component named as ours (`Row`, `Lead`, the calendar tile).
 
@@ -10,8 +10,8 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 2. **Group, then list.** A person scans four headings, not eleven rows. Every group has a name that means something to act on.
 3. **Say it once.** The heading says why a row is there, the right edge says when, the second line says what next. Nothing twice.
 4. **Nothing hidden behind a sentence.** What is left out of the main list has its own place on the screen.
-5. **Colour is urgency or news.** Everything else is black, grey and white, but for a status and what is done.
-6. **One surface.** White sheets on a grey ground, never a box inside a box. Ground is `--page-header-bgColor`; sheet, bar and side bar `--card-bgColor`. In the dark that is Primer's softer pair.
+5. **Colour is urgency or news.** Everything else is ink, wood and paper, but for a status and what is done.
+6. **One surface.** Sheets of pale wax on paper, never a box inside a box. Ground is `--page-header-bgColor`; sheet, bar and side bar `--card-bgColor`. In the dark, dark wood, the sheet the lighter.
 7. **Pinax decides.** Groups, order, dates and words come from the server. The browser only lays them out.
 
 ## The frame
@@ -38,7 +38,7 @@ Reviews: **Coming**, by date, yours among them as `Your review`; one with no pag
 
 ## A task (`task`, `task-for`, `task-page`, `task-plain`)
 
-- It looks like a page: above the title the page it is for, else the person; the icon of a task, the text as title, and the one green button that finishes it, `Sent`, `Got it` or `Done`, beside `Start a session`.
+- It looks like a page: above the title the page it is for, else the person; the icon of a task, the text as title, and the main button that finishes it, `Sent`, `Got it` or `Done`, beside `Start a session`.
 - Under the title, the facts: whom you owe it to or wait for, a link; how long, in red with `too long` when it is; its date, a button. With nobody and no page, `Put it under a page` too, which opens a small `Dialog` with one menu.
 - **Notes** on the sheet, as written, or `Nothing is noted yet.`. In the pane, **Details**, then the other open tasks with the same person, or for the same page.
 - Finished, it stays where it is: `Done` and the day in grey, and `Open it again`, a plain button.
@@ -50,7 +50,7 @@ Reviews: **Coming**, by date, yours among them as `Your review`; one with no pag
 - A promise is settled where it stands: `Sent` for yours, `Got it` for theirs. On Today it is a tick at the row's end, always shown.
 - One field to fill opens a `Dialog`. A choice needs no dialog. A meeting's notes are written in place.
 - Every change answers at the bottom: a green `Banner` that names it, with `Undo` (`day-step-done`). It leaves by the cross, the next change, or the second page after it. Nothing asks "are you sure" but the end of a session, which no `Undo` brings back.
-- One green button at most on a screen: `Close the meeting`, the one that finishes a task on its screen, or a dialog's own.
+- One main button at most on a screen, in the accent: `Close the meeting`, the one that finishes a task on its screen, or a dialog's own.
 
 ## The day (`day`, `day-quiet`, `day-small`)
 
@@ -73,7 +73,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 | Title | Icon of its kind, title, `Start a session` at the right | `PageHeader` |
 | Under the title | Status, date and focus, each a button that changes it; when it was worked on | `ActionMenu`, `Button` |
 | Under that | The page's sections, to jump to; the one being read is underlined | `UnderlineNav` |
-| Top of the sheet | One blue band: the thing to know first | our `Lead` |
+| Top of the sheet | One band in the accent's pale tint: the thing to know first | our `Lead` |
 | Sheet | The summary in 20 px, then the sections as written; an empty one is not shown, but for a meeting's `What you decided`, which says `Nothing decided yet.` beside its button, its `To talk about` while a topic can be added there, and a review's parts, which say what is still to be written | `Heading`, text |
 | Decisions | Newest first, reason under each, date at the right edge; a replaced one struck through and dated | `Timeline` |
 | History | The log's lines, five, then `Show n more` | `Timeline`, condensed |
@@ -83,7 +83,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held. An open project, goal, initiative or area has its own open **Tasks** after the work under it (`goal-tasks`), rows as on the list, with the tick.
 - **Person** (`person`): all of them on one page, below.
 - **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
-- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field, `Saved` and its `Undo` beside it; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
+- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field, `Saved` and its `Undo` beside it; `Add a decision`; `Close the meeting` is the one main button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no main button yet.
 - **Preparing** (`meeting-prepared`, `series-no-date`): `Since you last met` stands after the topics, and first on a regular meeting's page: each page of the work with where it stands at the right edge and its news under it in grey, then what was done between you. `Prepare with an agent` is a quiet button beside the heading. A regular meeting with no next date says so in its band.
 - **No page yet**: the band of the person and of the regular meeting says when you meet, with the same field.
 - **Meeting held** (`meeting-held`): the band is when you meet again. Then what was decided, what was talked about, the notes.
@@ -133,7 +133,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 ## Something changed (`changed`, `project-changed`)
 
 - **What changed**: `Not seen yet`, then `Already seen`, folded, two weeks. Opening a page counts as seeing it: it stays marked while open and is seen once left. What you change in the app is never new. No row says who made a change, since nothing records it: where a picture says `By an agent session`, it is left out. A section is `changed`, not rewritten or added to by a count. `Already seen` says when and not what.
-- On the page the block gets a blue bar at its left, `Changed` or `Just added`, the new sentences on a blue ground, and `What it said before`, which opens in place. A day's row gets the same bar, and `New` or `Changed just now` beside its title.
+- On the page the block gets a bar in the accent at its left, `Changed` or `Just added`, the new sentences on its pale tint, and `What it said before`, which opens in place. A day's row gets the same bar, and `New` or `Changed just now` beside its title.
 - A `Banner` floats at the bottom and names the places, with `Show me` and a cross that hides the line and marks nothing as read. Nothing scrolls by itself.
 
 ## States
@@ -148,8 +148,12 @@ Short, plain, said as to a colleague. It says task or promise, never the name of
 
 ## Colour and icons
 
-- **Red** late or blocked. **Amber** soon, over a limit, or waiting for you. **Blue** a link, new, or the one thing to know first; also a limit's bar and the mark of where you are. **Green** active, or the one main button. **Purple** done or held. A word always stands beside the colour.
+- **The accent**, wood brown in light and terracotta in dark: a link, new, the one thing to know first, or the one main button; also a limit's bar, the ring of the focus, the line under the tab you are on and the mark of where you are. **Red** late or blocked. **Amber** soon, over a limit, or waiting for you. **Green** active, or a change that was made. **Purple** done or held. A word always stands beside the colour.
+- No blue anywhere, and no grey that leans to it, but what a session's program coloured itself.
+- They are Primer's names, with colours `scripts/check.d/colours` makes by one rule (D-090). None is written by hand.
 - Icons, 16 px, one meaning each: project board, goal target, person, organisation, meeting speech bubbles, task checklist, milestone signpost, review scroll, initiative rocket, area loop, page sheet. Then warning (late), calendar (a date), stop sign (blocked), arrow (next step), tick (decided), terminal (session).
+
+The icon is two hinged tablets (`app-icon.svg`); a tab shows its small form (`app-icon-small.svg`), with two lines on each where the large one has three.
 
 ## Checklist for a screenshot
 

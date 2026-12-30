@@ -32,7 +32,7 @@
 
 .Find {
   width: 100%;
-  background: var(--page-header-bgColor);
+  background: var(--control-bgColor-rest);
 }
 
 .Key {

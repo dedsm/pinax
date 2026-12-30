@@ -877,7 +877,7 @@ many files run at once as there are cores, and one fewer beside the check's othe
 A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --class` the change's class
 (`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>`
 with `--since`, as CI asks). Two classes run no Rust phase: a change of documents alone (the config's `documents`) runs
-only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck, commits), and a change of the
+only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck, commits, icon), and a change of the
 loop's own files alone (the config's `loopOwn`, the proposals list among them, so a spec change that records a retro's
 decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, the
 loop's tests, which run only when the change touches a loop path but its epic); either builds archcheck alone for its own, leaves out
