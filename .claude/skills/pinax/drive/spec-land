@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# drive/spec-land [<minutes>]: takes the specs checkout's committed change to main: waits while a story's pull request is
-# open (40 minutes, or those given), rebases onto origin/main, then runs what the loop's next names until the change is
+# drive/spec-land [<minutes>]: takes the specs checkout's committed change to main: waits as long as a story's pull
+# request is open, saying which when that changes (no longer than the minutes given), rebases onto origin/main, then runs what the loop's next names until the change is
 # merged: the gate, and send, which sends it as a draft beside its reviewers and merges it once they and CI have answered
 # (D-069), its report written; then main compiled where it landed (drive/compile-main, whose failure is said and is none of the
 # landing's). A commit made while it runs is what next is asked of, so it is gated and read before anything lands. Ends 0
@@ -10,20 +10,21 @@
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 spec=$here/spec
-minutes=${1:-40}
-[[ $minutes =~ ^[0-9]+$ ]] || { echo "usage: drive/spec-land [<minutes to wait for a story's pull request>]" >&2; exit 2; }
+minutes=${1-}
+[[ $# == 0 || $minutes =~ ^[0-9]+$ ]] || { echo "usage: drive/spec-land [<minutes to wait for a story's pull request>]" >&2; exit 2; }
 stop() { echo "stopped at $1: $2"; exit 1; }
 cd "$(cd "$here/../../../../.." && pwd)/specs" || stop start "no specs checkout beside this one"
 
 # A landing now would put the story's pull request behind main, and its CI to run again.
-began=$(date +%s)
+began=$(date +%s) said=
 while :; do
   open=$(gh pr list --state open --limit 100 --json number,headRefName \
     --jq '.[] | select(.headRefName | test("^story/ST")) | "#\(.number) (\(.headRefName))"' 2>&1) || stop wait "gh pr list failed: $open"
   open=$(paste -sd' ' <<<"$open")
   [[ -n $open ]] || break
-  (($(date +%s) - began < minutes * 60)) || stop wait "$open still open after $minutes minutes: nothing landed"
-  echo "waiting: a story's pull request is open: $open"
+  [[ -z $minutes ]] || (($(date +%s) - began < minutes * 60)) || stop wait "$open still open after $minutes minutes: nothing landed"
+  [[ $open == "$said" ]] || echo "waiting: a story's pull request is open: $open"
+  said=$open
   sleep 60
 done
 

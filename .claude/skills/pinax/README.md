@@ -160,7 +160,8 @@ marks a story paused. `drive/start` of such a story makes no worktree: it starts
 effort of its brief, renames the notes `resumed.md`, and tells the session to read them, rebase onto `origin/main` and go on
 from `next`.
 
-`drive/spec-land` takes a committed change to the specs to `main` by asking `next` what is due and running it, until it
+`drive/spec-land` waits as long as a story's pull request is open (or the minutes it is given, then ends), saying which
+when that changes, then takes a committed change to the specs to `main` by asking `next` what is due and running it, until it
 is merged, so a reviewer that is due is started by it and a commit made meanwhile is gated and read. What only the driver
 can do (a finding, a conflict) ends it, saying which and how to go on.
 
@@ -576,7 +577,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   beside a job that never ran is no fault of the change either. Once a story's pushed head is in the base and the base has moved past
   it, `next` says the story landed and points at `drive/next`. The step of a job that names what its
   compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
-  loop's tests (`loopJob`, a pattern of their names).
+  loop's tests (`loopJob`, a pattern of their names), and those that are there to run tests, the check's shares and the loop's
+  (`testJob`, a pattern too; the jobs of `sums` are none, whatever it matches).
 
 ## On macOS
 
@@ -601,7 +603,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   build's; clippy and the build, whose CPU scales with the crates they compile, only against the same phase that
   compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s
   threshold, so a slow test or a new dependency shows in the build that added it: the gate flags a phase by its own
-  CPU, never by its wall, which another build's load stretches. A check measured cold, or on a machine whose power state is not known, is set against nothing.
+  CPU, never by its wall, which another build's load stretches. A check measured cold, noisy (a load past the machine's cores as it began or as its tests ended, which raises its CPU too), or on a machine whose power state is not known, is set against nothing, and nothing against it.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
   job's start, end and wall, and what each check job's compile cache restored, read from its cache, never predicted:
   a step after rust-cache's restore in `ci.yml` runs for warm (an exact hit, its `cache-hit`), partial (a previous
@@ -616,7 +618,9 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a warm job is past its own median
   (its last `health.ci.last` warm runs) by the same threshold, or a loop share runs longer than every other job (add a
   Linux share, or make the tests cheaper); a job with fewer warm runs than that is set against
-  none, and named. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
+  none, and named. A job that ran none of the tests it is there for (`ci.testJob`: a share of the check or of the loop's
+  tests, which ends in seconds where the change calls for none), or whose report of them did not reach the record, enters no median and is set against none, so a job of the
+  loop's tests is compared with runs that ran them, in health and in the closing reviewer's brief; a job that runs none by its nature (a package, one of `ci.sums`) is judged as any. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
   baseline and the flags. The latest run is set only against runs of its class: its baseline and its jobs' medians
   among them, so a run of the loop's own files alone, whose check jobs end in seconds, is never set against a run of
   every check nor one of those against it; the config's baseline is a run of every check's, so a run of another class
@@ -647,8 +651,10 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   no longer measured at a build), and the report carries the last check's: each suite's test
   count, CPU and critical path (its costliest test, or the loop's costliest file, whose tests run one after another),
   each test's CPU as measured, and its share of its suite's CPU; a check with a load
-  past the machine's cores when it began (`machine.json`'s `load`, before the check's own side-by-side work, which loads
-  it past its cores every run) is kept and marked `noisy`. Seconds compare only on the machine
+  past the machine's cores when it began (`machine.json`'s `load`) or when its tests ended (their phase's, in
+  `phases.tsv`: a quick check that ran undisturbed does not pass them) is kept and marked `noisy`: its phases, its suites and its
+  tests are set against nothing, nothing is set against them, and it raises no flag. A record from when the load at the start alone was asked is
+  read by both loads it holds. Seconds compare only on the machine
   that measured them, in the power state it was in, as the same suite's wall moved threefold with load alone: health sets a suite's CPU, its
   critical path and each test's CPU, as measured, only against the median of the same machine in the same power state, a noisy build entering no
   median and raising no flag, and flags only growth past `health.speed`'s threshold in consecutive builds of that

@@ -89,6 +89,34 @@ test('AC159a, AC159c: CI follows the draft while the reviewers read, and follows
   assert.ok(merged(w))
 })
 
+for (const order of [['CI', 'docs', 'general'], ['general', 'CI', 'docs'], ['docs', 'general', 'CI']]) {
+  test(`ac233d: what each reviewer found is said and holds the change from main, in the order ${order.join(', ')}`, async () => {
+    const w = world(`ac233d-${order[0]}`, { ...round, at: 'gated', code: { ...FIXED, 'docs/guide.md': '# Guide\n' } })
+    // Another reviewer's note, half written: what a stand-in that failed on it was started again for, its answer spent.
+    fs.writeFileSync(path.join(w.records, 'reviewing-1.json'), '{ "pid": ')
+    w.answers({ 'runs.json': running(8) })
+    const said = { general: '(low) a nit', docs: '(low) a word', CI: 'CI passed at' }
+    finds(w, 'general', finding('low', 'a nit'))
+    finds(w, 'docs', finding('low', 'a word'))
+    const ends = { general: hold(w, 'general'), docs: hold(w, 'docs'), CI: () => w.answers({ 'runs.json': runOf(8, 'success') }) }
+    const going = begun(w, 'send')
+    await going.until(() => started(w).includes('general') && started(w).includes('docs') && followed(w), 'both reviewers and CI, none ended')
+    for (const one of order.slice(0, 2)) {
+      ends[one]()
+      // The last of the reviewers ends the round, whatever CI does.
+      if (one !== 'general' || order[2] !== 'CI') await going.until(() => going.said().includes(said[one]), one)
+    }
+    if (order[2] !== 'CI') ends[order[2]]()
+    const { status, out } = await going.ended
+    assert.equal(status, 1, out)
+    const list = out.slice(out.lastIndexOf('to answer'))
+    for (const found of [said.general, said.docs]) assert.ok(list.includes(found), out)
+    assert.doesNotMatch(out, /(general|docs) reviewer found nothing/)
+    assert.deepEqual(kindsRun(w), ['docs', 'general'], 'each asked once')
+    assert.ok(isDraft(w) && !merged(w))
+  })
+}
+
 test('AC159a, AC159c: a commit no gate passed is sent nowhere', () => {
   const w = world('ac159a-ungated', { ...round, at: 'pushed' })
   const before = branch(w)

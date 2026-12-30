@@ -266,6 +266,45 @@ test("ac108d: the report records the class of the change CI ran on, from its net
   assert.equal(classOf(world('ci-class-restored', own), restored), 'loop')
 })
 
+test("ac233b: a job of the check's or the loop's tests that ran none enters no median and is set against none, and a job that runs none by its nature is judged as ever", () => {
+  const w = world('ci-health-idle', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  const [CHECK, SHARE, SUM] = ['check (linux, 1/2)', 'loop tests (linux, 1/2)', 'loop tests (linux, 1/1)']
+  let k = 9
+  // A run whose jobs say which tests they ran, as the ci step records them: none, for one with no report of any.
+  const landed = (seconds, { ran = true, pkg = 150, sum = 4, check = 280 } = {}) => {
+    k += 1
+    const r = timed(`ST${k}`, String(k), { wall: 300, jobs: { [CHECK]: check, [PACKAGE]: pkg, [SHARE]: seconds, [SUM]: sum } })
+    const tests = { [CHECK]: check > 10 ? [{ suite: 'cargo', name: 'a one', seconds: 1 }] : null, [SHARE]: ran ? [{ suite: 'loop', name: 'gate.test.mjs', seconds: 90 }] : null }
+    for (const j of r.ci.runs[0].jobs) j.tests = tests[j.name] || null
+    w.report(`ST${k}`, r)
+  }
+  const judged = (...run) => {
+    landed(...run)
+    const said = w.loop('health', '--json')
+    const { flags, unmeasured } = JSON.parse(said.out).ci
+    return { flags: flags.map((f) => [f.kind, f.name, f.median]), unmeasured, line: lineOf(said.err, 'CI', `ST${k}`) }
+  }
+  // As many that ran none as ran them, in turn: one median of both would be 57 s.
+  for (let i = 0; i < 4; i++) {
+    landed(110)
+    landed(5, { ran: false })
+  }
+  // Four runs that ran them: a run that ran none is no fifth.
+  assert.deepEqual(judged(112).unmeasured, [{ name: SHARE, runs: 4 }])
+  assert.deepEqual(judged(120).flags, [], 'an ordinary run of them')
+  assert.deepEqual(judged(160).flags, [['job', SHARE, 110]])
+  // One that ran none, slow to start, past its median and every other job: set against none, and not for want of runs.
+  const idle = judged(290, { ran: false })
+  assert.deepEqual([idle.flags, idle.unmeasured], [[], []])
+  assert.doesNotMatch(idle.line, /no median yet/)
+  // The package, and the job that passes when both shares did, run no test in any run.
+  assert.deepEqual(judged(110, { pkg: 230, sum: 9 }).flags, [['job', PACKAGE, 150], ['job', SUM, 4]])
+  // A share of the check is there for tests as well: three runs that ran none leave its median what it was.
+  for (let i = 0; i < 3; i++) landed(110, { check: 5 })
+  assert.deepEqual(judged(110, { check: 9 }).flags.filter(([, name]) => name === CHECK), [])
+  assert.deepEqual(judged(110, { check: 360 }).flags, [['job', CHECK, 280]])
+})
+
 test('ac160b: health and the tally read a report that holds a run with late answers, whose jobs and checks took what they took', () => {
   const w = world('late-health', { config: (c) => Object.assign(c.health, { ci: { baseline: null, settle: 5, threshold: 1.25, ceiling: 180, last: 5 } }) })
   const job = 'check (linux, 1/2)'

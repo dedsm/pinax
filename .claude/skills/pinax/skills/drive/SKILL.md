@@ -107,7 +107,7 @@ scratch file or in the session's memory.
    decision, and no worktree here. It knows of this machine's builds alone: a story whose pull request `drive/pulse` shows
    open (`story/<id>`) builds on another, and is not started here. As many stories build at once as change different files, since none runs the whole suites here (D-069):
    CI does. The machine's load limits them: start another only while the load stays under its cores, both in the last
-   line, since past that a run is noisy and is judged by nothing. Each one more has a price at every landing too: the others are
+   line, since a check that begins or ends its tests past that is noisy and is judged by nothing. Each one more has a price at every landing too: the others are
    brought up to date with `main` and run in CI again. The list gives the day it was said first; start another before it
    where it mends what costs most today or others wait for it.
 2. `drive/start <epic> <story>`, **in the background**, starts the build and watches it to its end: there is nothing else to run.
@@ -186,8 +186,8 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 thing at a time: what is on its way there lands before another change, or a retro, begins.
 
 1. `drive/spec reset`, then edit there, `drive/build` and `drive/checked` among the ways to, and commit (`docs(build): …`, no `Story:` trailer).
-2. `drive/spec-land [<minutes>]` in the background takes it the whole way: it waits while a story's pull request is open,
-   saying which (40 minutes, or those given; a story's is open from its first round to its landing, so give it more while one builds), rebases, then runs what the loop names next: the gate, and `send`, which has the specs' reviewers
+2. `drive/spec-land [<minutes>]` in the background takes it the whole way: it waits as long as a story's pull request is open,
+   saying which when that changes (given minutes, it ends once they ran out, nothing landed), rebases, then runs what the loop names next: the gate, and `send`, which has the specs' reviewers
    read it beside CI, lands it and writes its report. The gate refuses a problem the
    change gives any epic that the base has not (`scripts/dev epic problems` lists them), and names those already there. A
    commit made while it runs is gated and read before anything lands. It ends 0 only when the change is merged, its last

@@ -108,3 +108,25 @@ test("AC159i: the closing reviewer is given the tests the change adds, in all an
   assert.match(text, /150 s[^\n]*median[^\n]*100 s/)
   assert.doesNotMatch(text, /\b999(?:\.0)? s\b/)
 })
+
+test("ac233b: the closing reviewer is given a job of the loop's tests against the runs that ran them, and one that ran none against none", () => {
+  const w = world('ac233b-time', { ...round, at: 'gated' })
+  const [ONE, TWO, SUM, PACKAGE] = ['loop tests (linux, 1/2)', 'loop tests (linux, 2/2)', 'loop tests (linux, 1/1)', 'package (linux, nix)']
+  for (const [day, seconds, ran] of [['10', 100, true], ['11', 5, false], ['12', 120, true], ['13', 6, false]]) {
+    const r = ofBefore(day, 90)
+    for (const name of [ONE, TWO]) r.ci.runs[0].jobs.push({ name, state: 'done', wall_seconds: seconds, cache: null, cold: null, tests: ran ? [{ suite: 'loop', name: 'gate.test.mjs', seconds: 80 }] : null })
+    for (const [name, wall] of [[SUM, 4], [PACKAGE, 200]]) r.ci.runs[0].jobs.push({ name, state: 'done', wall_seconds: wall, cache: null, cold: null, tests: null })
+    w.report(`ST${day}`, r)
+  }
+  w.answers({ 'runs.json': runOf(43, 'success'), 'jobs-43.json': { jobs: [jobOf(ONE, 'success', { seconds: 130 }), jobOf(TWO, 'success', { seconds: 7 }), jobOf(SUM, 'success', { seconds: 3 }), jobOf(PACKAGE, 'success', { seconds: 210 })] } })
+  artifact(w, 43, ONE, { 'loop.xml': suite(['gate', '80']) })
+  sent(w, 0)
+  const text = briefText(w.records, 'closing')
+  const lineFor = (name) => text.split('\n').find((l) => l.includes(`${name}: `)) || ''
+  assert.match(lineFor(ONE), /130 s[^\n]*median[^\n]*2 warm runs[^\n]*110 s/)
+  assert.match(lineFor(TWO), /7 s[^\n]*ran no test/)
+  assert.doesNotMatch(lineFor(TWO), /median/)
+  // Those that run none in any run keep theirs.
+  assert.match(lineFor(SUM), /3 s[^\n]*median[^\n]*4 warm runs[^\n]*4 s/)
+  assert.match(lineFor(PACKAGE), /210 s[^\n]*median[^\n]*4 warm runs[^\n]*200 s/)
+})

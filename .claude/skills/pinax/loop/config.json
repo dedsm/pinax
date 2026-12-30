@@ -272,6 +272,7 @@
     "update": 120,
     "cacheStep": "^compile cache: (warm|partial|cold)$",
     "loopJob": "^loop tests\\b",
+    "testJob": "^(check|loop tests) \\([a-z]+, \\d+/\\d+\\)$",
     "setUp": "^(Set up (job|runner)|Initialize containers|Stop containers|Pre .*|Post .*|Complete (job|runner))$",
     "sums": ["check (linux, nix)", "loop tests (linux, 1/1)"],
     "workflow": "ci.yml",

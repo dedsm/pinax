@@ -109,17 +109,34 @@ test('AC150e: spec-land waits while a story pull request is open, saying which, 
   assert.ok(done.steps.includes('send') && !done.steps.includes('report'), String(done.steps))
 })
 
-test('AC150e: spec-land lands nothing once its wait runs out, 40 minutes or the time given, and ends 1 saying so', () => {
-  for (const [args, least, most] of [[[], 2400, 2520], [['5'], 300, 420]]) {
-    const t = planted(`ac150e-out-${args.length}`, {}, [STORY])
-    const done = t.run('spec-land', ...args)
-    assert.equal(done.status, 1, done.out)
-    assert.match(done.last, /#7/)
-    assert.doesNotMatch(done.last, /^landed/)
-    assert.deepEqual(done.steps.filter((s) => ['send', 'report'].includes(s)), [], 'nothing landed')
-    const slept = fs.readFileSync(path.join(t.d, 'slept'), 'utf8').split('\n').reduce((n, s) => n + Number(s || 0), 0)
-    assert.ok(slept >= least && slept <= most, `${slept} s waited`)
-  }
+const waited = (t) => fs.readFileSync(path.join(t.d, 'slept'), 'utf8').split('\n').reduce((n, s) => n + Number(s || 0), 0)
+
+test('ac233c: spec-land waits as long as a story pull request is open, however long, and says which only when that changes', () => {
+  const OTHER = { number: 8, headRefName: 'story/ST156', title: 'feat(y): another' }
+  // Ten looks, two days between the first two: one alone, a second beside it, the second alone.
+  const t = planted('ac233c-waits', {}, [STORY, STORY, STORY, STORY, [...STORY, OTHER], [...STORY, OTHER], [...STORY, OTHER], [OTHER], [OTHER], [OTHER], []])
+  fs.writeFileSync(path.join(t.d, 'look-1'), 'echo 172800 >> "$D/slept"\n')
+  const done = t.run('spec-land')
+  assert.equal(done.status, 0, done.out)
+  assert.match(done.last, /^landed\b/)
+  assert.ok(waited(t) > 172800, `${waited(t)} s waited`)
+  const said = done.out.split('\n').filter((l) => /story\/ST15[56]/.test(l))
+  assert.deepEqual(said.map((l) => l.match(/#\d+/g)), [['#7'], ['#7', '#8'], ['#8']], done.out)
+})
+
+test('AC150e, ac233c: given minutes, spec-land lands nothing once they ran out, and ends 1 saying so', () => {
+  const t = planted('ac150e-out', {}, [STORY])
+  const done = t.run('spec-land', '5')
+  assert.equal(done.status, 1, done.out)
+  assert.match(done.last, /#7/)
+  assert.doesNotMatch(done.last, /^landed/)
+  assert.deepEqual(done.steps.filter((s) => ['send', 'report'].includes(s)), [], 'nothing landed')
+  assert.ok(waited(t) >= 300 && waited(t) <= 420, `${waited(t)} s waited`)
+  assert.equal(done.out.match(/^waiting: /gm).length, 1, 'said once, as nothing changed')
+  // None to wait: it ends at its first look.
+  const none = planted('ac233c-none', {}, [STORY])
+  assert.equal(none.run('spec-land', '0').status, 1)
+  assert.ok(!fs.existsSync(path.join(none.d, 'slept')))
 })
 
 test('AC150e: spec-land takes up a round that has not answered, and says landed only of a merged change', () => {

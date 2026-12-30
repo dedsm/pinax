@@ -151,7 +151,7 @@ const timeLines = (root, cfg, dir, mine) => {
             : `- The tests it adds: ${tests.length ? `${tests.length} ${tests.length === 1 ? 'test' : 'tests'}, ${total} s in all${tests.length > SHOWN ? `, the ${SHOWN} slowest` : ''}:` : 'none.'}`,
           ...(tests || []).slice(0, SHOWN).map((t) => `  - ${t.name}: ${t.seconds} s`),
           `- Its jobs${left.length ? ' that had ended' : ''}:${jobs.length ? '' : ' none.'}`,
-          ...jobs.map((j) => `  - ${j.name}: ${j.seconds} s${j.cache ? ` (cache ${j.cache})` : ''}${j.median === null ? ', no median yet' : `, its median over ${j.runs} warm ${j.runs === 1 ? 'run' : 'runs'} ${j.median} s`}`),
+          ...jobs.map((j) => `  - ${j.name}: ${j.seconds} s${j.cache ? ` (cache ${j.cache})` : ''}${j.idle ? ', ran no test, or kept no record of one: set against none' : j.median === null ? ', no median yet' : `, its median over ${j.runs} warm ${j.runs === 1 ? 'run' : 'runs'} ${j.median} s`}`),
           ...(left.length ? [`- Its jobs that had not ended when the fixes replaced it: ${left.map((j) => j.name).join(', ')}. The time they add, their tests' too, is no question of yours: health sets it against its baseline once the story lands.`] : []),
         ]),
     ...(cfg.costs?.units || []).map((u) => `- A unit cost: ${u.what}: ${u.cost} (measured on ${u.platform}, ${u.at || 'undated'}${u.from ? `, by ${u.from}` : ''})`),
