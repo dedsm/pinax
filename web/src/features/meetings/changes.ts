@@ -64,10 +64,23 @@ export function decide(what: string, why: string) {
 
 export const notesPlace = (path: string) => placeOf(path, 'notes')
 
-function notesHeld(path: string) {
+function pageAt(path: string) {
   const now = openAt(addressOf(path))
-  if (typeof now !== 'object' || now === null || !('page' in now) || !('sheet' in now.page.laid)) return null
-  return now.page.laid.sheet.meeting?.notes?.text ?? null
+  return typeof now === 'object' && now !== null && 'page' in now ? now.page : null
+}
+
+function sheetAt(path: string) {
+  const laid = pageAt(path)?.laid
+  return laid && 'sheet' in laid ? laid.sheet : null
+}
+
+const notesHeld = (path: string) => sheetAt(path)?.meeting?.notes?.text ?? null
+
+function isBoxToCome(path: string) {
+  if (openAt(addressOf(path)) === null) return true
+  const sheet = sheetAt(path)
+  const isEmpty = sheet?.body.length === 0 && !pageAt(path)?.takes_notes
+  return isEmpty || (sheet?.meeting ?? null) !== null
 }
 
 const draftOf = (on: Drafts, path: string, to: string, title: Draft['title']): Draft => ({
@@ -77,6 +90,7 @@ const draftOf = (on: Drafts, path: string, to: string, title: Draft['title']): D
   saved: () => areSaved(on, path, to, isFocused(notesPlace(path))),
   met: (theirs) => meetTheirs(on, path, theirs, notesHeld(path)),
   isUnsaved: () => isUnsaved(path, on),
+  isBoxToCome: () => isBoxToCome(path),
 })
 
 const notKept = (isUnsure: boolean) => `Your notes ${isUnsure ? 'may not be' : 'are not'} saved`

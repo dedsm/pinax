@@ -1116,7 +1116,7 @@ Since ST237 a refusal that comes while the page is drawn without the box waits f
 - **Design**: none: what is told today, told sooner
 - **Size**: S: one more way the box can go.
 - **Risk**: medium: a person could think that notes are saved.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST237
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`

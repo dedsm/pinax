@@ -23,7 +23,7 @@ import { Stopped } from './shared/opening/stopped'
 import type { Lost, Opened, Visit } from './shared/opening/visit'
 import { WaitingScreen } from './shared/opening/waiting'
 import { AskedBox, type Drawn } from './shared/saving/box'
-import { follower as saving } from './shared/saving/saving'
+import { follower as saving, tellOnceNoBoxComes } from './shared/saving/saving'
 import { BesideASession } from './shared/sheet/sheet'
 import { isNarrow, onSize } from './shared/window'
 
@@ -107,6 +107,7 @@ export function App() {
   useLayoutEffect(() => {
     if (turns > 0) document.title = APP
   }, [turns])
+  useLayoutEffect(tellOnceNoBoxComes, [visit, lost])
   return (
     <BesideASession value={shown !== null}>
       <Frame
