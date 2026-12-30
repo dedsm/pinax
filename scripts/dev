@@ -442,7 +442,7 @@ inside_check() {
 }
 
 # The load average now (its last minute's), as the system gives it: each phase's at its start and end, a record the
-# gate keeps (a run is noisy by the load its check began under, machine.json's, never by these).
+# gate keeps (a run is noisy by the load its check began under, machine.json's, or the one its tests ended under).
 load_now() {
     local l=
     if [[ -r /proc/loadavg ]]; then read -r l _ </proc/loadavg; else l=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }'); fi

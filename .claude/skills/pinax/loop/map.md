@@ -37,7 +37,7 @@ the gate, once per commit.
 - `gate` 61–256
 - `dependenciesAdded` 342–353
 - `phasesOf` 415–441
-- `lastGated` 463–482
+- `lastGated` 461–480
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -245,19 +245,23 @@ the loop's records (each run's report, each retro's entry) written clean and sha
 - `powerStateOf` 164–168
 - `withPowerState` 170–173
 - `sameConditions` 176–176
-- `whoOf` 188–195
-- `cleanRecord` 250–298
-- `landedAt` 311–311
-- `publishedOf` 324–337
-- `runsOf` 400–413
-- `retrosOf` 415–418
-- `buildMinutesOf` 438–465
-- `keepReport` 468–472
-- `keepRetro` 473–476
-- `shareRecords` 524–561
-- `shareText` 565–570
-- `readRecords` 572–580
-- `records` 589–675
+- `QUICK` 178–178
+- `LOOP_CHECK` 179–179
+- `loudIn` 183–189
+- `noisyIn` 192–192
+- `whoOf` 204–211
+- `cleanRecord` 266–314
+- `landedAt` 327–327
+- `publishedOf` 340–353
+- `runsOf` 416–429
+- `retrosOf` 431–434
+- `buildMinutesOf` 454–481
+- `keepReport` 484–488
+- `keepRetro` 489–492
+- `shareRecords` 540–577
+- `shareText` 581–586
+- `readRecords` 588–596
+- `records` 605–691
 
 ## red.mjs
 the proof that a story's tests failed before its code.
@@ -362,15 +366,15 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `shellReads` 170–170
 - `builds` 223–230
 - `baselineOf` 262–287
-- `addedTimeOf` 567–584
-- `factsOf` 624–631
-- `tallyOf` 770–1039
-- `PRINTED` 1151–1151
-- `measuresOver` 1170–1170
-- `tally` 1172–1192
-- `health` 1205–1225
-- `proposalsSchema` 1241–1265
-- `retro` 1478–1490
+- `addedTimeOf` 574–592
+- `factsOf` 632–639
+- `tallyOf` 778–1047
+- `PRINTED` 1159–1159
+- `measuresOver` 1178–1178
+- `tally` 1180–1200
+- `health` 1213–1233
+- `proposalsSchema` 1249–1273
+- `retro` 1486–1498
 
 ## test-reports.mjs
 the tests a run's JUnit reports hold, by path, and whether the gate ran those a CI job saw fail: what the gate, its done check, CI and send each decide by.

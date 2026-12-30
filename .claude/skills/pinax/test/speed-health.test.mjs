@@ -26,15 +26,15 @@ const suiteOf = (tests, { factor = null, count = tests.length, files = null } = 
 // A landed build whose report carries its gate's suite: the machine, whether it was noisy, and its loop and workspace
 // suites. Builds are an hour apart from ST10.
 // `loop: null` is a build whose check skipped the loop's tests (no loop path changed): no loop suite.
-const measured = (w, story, { browser = null, apart = false, on = A, noisy = false, loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = null, counts = {}, ci = null } = {}) => {
+const measured = (w, story, { browser = null, apart = false, on = A, noisy = false, load = null, began = load?.[0], loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = null, counts = {}, ci = null } = {}) => {
   const h = String(Number(story.slice(2))).padStart(2, '0')
   const r = reportOf(story, { size: 'M', dollars: 10, start: `2026-12-02T${h}:00:00Z`, end: `2026-12-02T${h}:30:00Z`, at: `2026-12-02T${h}:40:00Z` })
   r.suite = [
     {
       commit: 'a'.repeat(40),
       wall_seconds: 100,
-      phases: [{ name: 'tests', seconds: 60, cpu: 100 }],
-      machine: { ...on, ...(factor ? { speed: { at: 1, seconds: factor / 10, reference: 0.1, factor } } : {}) },
+      phases: [{ name: 'tests (no browser)', seconds: 60, cpu: 100, ...(load ? { load: { start: began, end: load[1] } } : {}) }],
+      machine: { ...on, ...(load ? { load: load[0] } : {}), ...(factor ? { speed: { at: 1, seconds: factor / 10, reference: 0.1, factor } } : {}) },
       noisy,
       suites: { ...(loop ? { loop: suiteOf(loop, { factor, count: counts.loop ?? 40, files: loop.length }) } : {}), cargo: suiteOf(cargo, { factor, count: counts.cargo ?? 300 }) },
     },
@@ -158,6 +158,21 @@ test('ac104e: a measurement under a load past the cores is kept, marked noisy, e
   assert.ok(cpu, JSON.stringify(after.json.speed))
   assert.equal(cpu.median, 100)
   assert.deepEqual(cpu.builds, ['ST20', 'ST21'])
+})
+
+test("ac233a: a build whose tests ended under a load past the cores enters no median and raises no flag, a record from before that calls it quiet among them", () => {
+  const w = speedWorld('speed-health-noisy-end')
+  const at = (n) => [['gate.test.mjs', n / 2], ['tally.test.mjs', n / 2]]
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s, { load: [2, 7] })
+  for (const s of ['ST13', 'ST14', 'ST15', 'ST16']) measured(w, s, { load: [2, 54], loop: at(300) })
+  const loaded = healthOf(w)
+  assert.deepEqual(flagsOf(loaded), [], JSON.stringify(loaded.json.speed))
+  assert.equal(loaded.json.speed?.noisy, true)
+  lineOf(loaded.text, 'test speed', 'ST16', 'noisy')
+  // Quiet as its tests ended, whatever they began under: judged as ever, against the quiet builds' median alone (100).
+  for (const s of ['ST17', 'ST18']) measured(w, s, { load: [2, 8], began: 30, loop: at(150) })
+  const cpu = healthOf(w).json.speed.flags.find((f) => f.kind === 'cpu' && f.suite === 'loop')
+  assert.deepEqual([cpu?.median, cpu?.builds], [100, ['ST17', 'ST18']])
 })
 
 test('ac181a: health compares the CPU as measured, whatever factor a record from before divided it by', () => {

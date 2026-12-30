@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { longFilesAnswered, longFilesBrief, longFilesOf, longFilesSchema, longFilesText, toBuild } from './long-files.mjs'
 import { notPutRight, nowAndThenOver } from './now-and-then.mjs'
-import { buildMinutesOf, cleanRecord, keepRetro, landedAt, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
+import { buildMinutesOf, cleanRecord, keepRetro, landedAt, noisyIn, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
 import {
   CLASS_WORDS,
@@ -290,7 +290,11 @@ export const baselineOf = (cfg, key, all, root = null) => {
 // runs going side by side), its longest job, each job's wall, whether the compile cache was cold, and the full check's
 // wall per phase from its last gate that measured them. A report written before CI was recorded records none.
 const phasesOfReport = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases))?.phases || null
-const ciBuildOf = (r) => {
+// A job is `idle` when it ran none of the tests it is there for (the config's ci.testJob, but the jobs that only sum
+// others): it ends in seconds, so it is no measure of a run that ran them. One of a report from before a job's tests were
+// recorded says nothing of them, and is none.
+const isIdle = (cfg, j) => j.tests !== undefined && !j.tests?.length && new RegExp(cfg.ci?.testJob || '^$').test(j.name) && !(cfg.ci?.sums || []).includes(j.name)
+const ciBuildOf = (cfg, r) => {
   const runs = Array.isArray(r.ci?.runs) ? r.ci.runs : []
   const phases = phasesOfReport(r)
   // A report from before the class was recorded ran every check.
@@ -299,7 +303,7 @@ const ciBuildOf = (r) => {
   const walls = runs.map((x) => x.wall_seconds).filter(Number.isFinite)
   // Each job's cache as the ci step named it (AC99), when it did: a report from before named the run's alone.
   const jobs = runs.flatMap((x) =>
-    (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds, ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}) })),
+    (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds, ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}), ...(isIdle(cfg, j) ? { idle: true } : {}) })),
   )
   const longest = jobs.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
   return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases, class: kind }
@@ -310,7 +314,7 @@ const ciBuildOf = (r) => {
 // comparable only on the machine that measured them (its identity and its cores), in the same power state, so a suite's
 // CPU, its critical path and a test's CPU are set against the median of the last `last` quiet builds of that machine and
 // state before each, and those of a build whose state is not known against nothing; a
-// noisy build (a load past its cores) is kept, enters no median and raises no flag; a flag needs growth past
+// noisy build (a load past its cores as its check began or as its tests ended) is kept, enters no median and raises no flag; a flag needs growth past
 // `threshold`, by `least` CPU seconds at least, in each of the last `consecutive` of those builds, never one
 // reading. A count and a share are the same anywhere: a test's share of its suite's CPU is set against the median of
 // every machine's last quiet builds, flagged the same way, and each suite's count against the build before. The browser
@@ -357,7 +361,7 @@ const speedBuildOf = (r) => {
   const suites = Object.fromEntries(Object.entries(suitesOf(s.suites)).map(([suite, x]) => [suite, asMeasured(x)]))
   // Each suite's tests by name, built once: health looks each test up in every build it sets against.
   const byName = Object.fromEntries(Object.entries(suites).map(([suite, x]) => [suite, new Map((x.tests || []).map((t) => [t.name, t]))]))
-  return { story: r.story, at: r.at, machine: s.machine || null, key: machineKey(s.machine), noisy: s.noisy === true, suites, byName }
+  return { story: r.story, at: r.at, machine: s.machine || null, key: machineKey(s.machine), noisy: noisyIn(s), suites, byName }
 }
 const itemOf = (b, suite, name) => b.byName[suite]?.get(name) || null
 const speedHealthOf = (cfg, measured) => {
@@ -478,7 +482,7 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // CI's health (AC73): the baseline, the config's (a decision taken at a date) until `settle` warm runs are recorded,
 // then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
 // run passes the baseline by the threshold, a warm job passes its own median by the threshold (the median of its last
-// `last` warm runs before the latest, a job with fewer set against none and named), or a loop share (a job the config's
+// `last` warm runs before the latest, a job with fewer set against none and named, one that ran none of its tests in no median and set against none), or a loop share (a job the config's
 // ci.loopJob names) runs longer than the longest other job: add a Linux share, or make the
 // tests cheaper. The ceiling is the target, printed with the longest job's gap to it, and flags nothing (ST102). A
 // cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
@@ -490,6 +494,8 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // slowdown. The config's baseline names its own number (`shares`).
 const linuxSharesOf = (b) => Math.max(1, ...b.jobs.map((j) => Number(j.name.match(/^check \(linux, \d+\/(\d+)\)$/)?.[1] || 1)))
 const isWarmJob = (b, j) => (typeof j.cold === 'boolean' ? !j.cold : b.cold !== true)
+// The last runs of a job that its median is made of: warm, and none it was idle in.
+const measuredRuns = (builds, name, last) => builds.flatMap((b) => b.jobs.filter((x) => x.name === name && !x.idle && isWarmJob(b, x)).map((x) => x.seconds)).slice(-last)
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
   const runs = builds.filter((b) => b.recorded && Number.isFinite(b.run))
@@ -517,7 +523,7 @@ const ciHealthOf = (cfg, builds) => {
     if (latest.cold !== true && baseline && latest.run > baseline.seconds * h.threshold) {
       flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
     }
-    const warmJobs = latest.jobs.filter((j) => isWarmJob(latest, j))
+    const warmJobs = latest.jobs.filter((j) => !j.idle && isWarmJob(latest, j))
     // A loop share longer than every other job is flagged as that, with its remedy, and not again against its own median;
     // only in a run of every check: in another class the check jobs end in seconds, so a loop share is the run's longest
     // by design, and is set against its own median as any job.
@@ -527,7 +533,7 @@ const ciHealthOf = (cfg, builds) => {
     const loopShares = kind === 'all' ? warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds) : []
     const before = recorded.slice(0, recorded.indexOf(latest))
     for (const j of warmJobs.filter((x) => !loopShares.includes(x))) {
-      const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-h.last)
+      const runs = measuredRuns(before, j.name, h.last)
       if (runs.length < h.last) {
         unmeasured.push({ name: j.name, runs: runs.length })
         continue
@@ -563,7 +569,8 @@ const ciHealthOf = (cfg, builds) => {
 // What a change's own CI run says of the time it adds, for its closing reviewer: `first`, the record of CI's first run of
 // it, set against the landed builds' reports. The tests it ran that no landed build's CI had, the slowest first (null when
 // it kept no test, or no report did to tell a new one from), and each job's wall beside the median of its last warm runs of
-// the change's class (null with none).
+// the change's class (null with none,
+// and for one that ran none of its tests, `idle`).
 export const addedTimeOf = (cfg, landed, first, kind) => {
   const jobs = (first.runs || []).flatMap((x) => x.jobs || [])
   const testsOf = (js) => js.flatMap((j) => (j.tests || []).map((t) => ({ suite: t.suite, name: t.name, seconds: t.seconds || 0 })))
@@ -571,14 +578,15 @@ export const addedTimeOf = (cfg, landed, first, kind) => {
   const known = new Set(landed.flatMap((x) => testsOf((x.ci?.runs || []).flatMap((y) => y.jobs || []))).map(keyOf))
   const ran = testsOf(jobs)
   const last = cfg.health.ci?.last || 10
-  const before = landed.map(ciBuildOf).filter((b) => b.recorded && b.class === kind)
+  const before = landed.map((r) => ciBuildOf(cfg, r)).filter((b) => b.recorded && b.class === kind)
   return {
     tests: ran.length && known.size ? ran.filter((t) => !known.has(keyOf(t))).sort((a, b) => b.seconds - a.seconds) : null,
     jobs: jobs
       .filter((j) => Number.isFinite(j.wall_seconds))
       .map((j) => {
-        const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-last)
-        return { name: j.name, seconds: j.wall_seconds, cache: j.cache || null, median: runs.length ? round(median(runs), 1) : null, runs: runs.length }
+        const idle = isIdle(cfg, j)
+        const runs = idle ? [] : measuredRuns(before, j.name, last)
+        return { name: j.name, seconds: j.wall_seconds, cache: j.cache || null, median: runs.length ? round(median(runs), 1) : null, runs: runs.length, idle }
       }),
   }
 }
@@ -843,7 +851,7 @@ export const tallyOf = (root, cfg, found = null) => {
       return { ...b, text: `baseline ${b.size}: ${money(b.dollars)}${measured} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
     })
   // CI and the full check beside each landed build, and CI's health (AC73).
-  const ciBuilds = every.map(ciBuildOf)
+  const ciBuilds = every.map((r) => ciBuildOf(cfg, r))
   const ci = { builds: ciBuilds.slice(-(cfg.health.last || 20)), ...ciHealthOf(cfg, ciBuilds) }
   // The test suites' speed, over every landed build that measured its tests.
   const measuredSpeed = every.map(speedBuildOf).filter(Boolean)

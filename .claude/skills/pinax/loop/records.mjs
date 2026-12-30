@@ -174,6 +174,22 @@ export const withPowerState = (machine) => {
 // Whether a kept check ran as `now` does: on one machine (its identity, or its host name in a record from before) in one
 // power state, known of both.
 export const sameConditions = (kept, now) => Boolean(kept?.id && now?.id) && machineId(kept.id) === machineId(now.id) && powerStateOf(now) !== null && powerStateOf(kept) === powerStateOf(now)
+// The phases of a check that hold its tests: all of them, those that open no browser, or, where neither ran, the loop's.
+export const QUICK = 'tests (no browser)'
+export const LOOP_CHECK = 'scripts/check.d/loop'
+const TESTS = ['tests', QUICK, LOOP_CHECK]
+// Where a check's load was past its machine's cores, as it began or as its tests ended: the work of others, since the
+// quick check, all a gate runs, does not pass them by itself. Empty where it was not, or where the check kept no load.
+export const loudIn = ({ machine, phases }) => {
+  const tests = TESTS.map((name) => (phases || []).find((p) => p.name === name)).find(Boolean)
+  return [
+    { when: 'the check began', load: machine?.load },
+    { when: 'its tests ended', load: tests?.load?.end },
+  ].filter((x) => Number.isFinite(x.load) && x.load > machine?.cores)
+}
+// Whether a kept check is noisy, set against nothing and nothing against it: as its record says, or as its loads do, which
+// a record from when the load at its start alone was asked holds too.
+export const noisyIn = (suite) => suite.noisy === true || loudIn(suite).length > 0
 // A report as this machine reads its own from before: its machine and checkouts under the identities it now writes.
 const identified = (r) => {
   const own = (s) => s && typeof s === 'object' && (s.machine?.id === os.hostname() || path.isAbsolute(String(s.checkout || '')))

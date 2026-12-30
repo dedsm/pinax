@@ -243,6 +243,32 @@ test("ac181b: the gate sets a check's phases only against a build of this machin
   }
 })
 
+test("ac233a: a noisy check's phases are set against no build's, and no check's against a noisy one's", () => {
+  const w = world('gate-phases-noisy', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const EIGHT = { ...HERE, cores: 8, load: 2 }
+  // Each phase with the load as it began and ended.
+  const under = (load) => PHASES.map((p) => [...p, ...Array(6 - p.length).fill(''), 2, load])
+  landedBefore(w)
+  // Later, and noisy: by the load as it began, then by the one its tests ended under, its record from before saying no.
+  landedBefore(w, { machine: { ...EIGHT, load: 9 }, noisy: true }, { story: 'ST03', minute: '40' })
+  const phases = [{ name: 'tests', seconds: 40, cpu: 400, load: { start: 2, end: 9 } }]
+  landedBefore(w, { machine: EIGHT, noisy: false, phases }, { story: 'ST04', minute: '50' })
+  plantPhases(w, under(3), EIGHT)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const suiteOf = () => readJson(path.join(w.records, `gate-${tip}.json`)).suite
+  assert.equal(suiteOf()?.against, 'ST00')
+  assert.deepEqual(suiteOf()?.grew, [{ name: 'tests', cpu: 150, before: 100 }])
+  for (const [rows, machine] of [[under(9), EIGHT], [under(3), { ...EIGHT, load: 9 }]]) {
+    plantPhases(w, rows, machine)
+    const said = wholeGate(w)
+    assert.deepEqual([suiteOf()?.against, suiteOf()?.grew], [null, []])
+    assert.equal(suiteOf()?.phases?.length, PHASES.length, 'its measurements kept')
+    assert.match(said.out + said.err, /noisy: [^\n]*set against nothing/)
+    assert.doesNotMatch(said.out + said.err, /grown past|no landed build/)
+  }
+})
+
 test("the gate leaves unflagged a phase whose wall grew on a loaded machine while its own CPU did not, and never flags one measured cold", () => {
   const w = world('gate-phases-apart', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)

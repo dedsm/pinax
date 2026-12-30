@@ -2758,7 +2758,7 @@ the 900 lines that hid it, its decision amended twice in two days.
   output holds a conformance check's own line of failure has that line beside its name. Example: `prose::ac119i_the_checkout_passes`
   fails since `prose` refused a comment in `work.rs`: the gate prints the test's name and the line of `prose` that names the file.
 - **AC150d** `test`: after a push refused because `main` moved, `next` names the rebase and the gate, not the push.
-- **AC150e** `test`: `drive/spec-land` waits while a story's pull request is open, saying which, for 40 minutes or the time it is given;
+- **AC150e** `test`: `drive/spec-land` waits while a story's pull request is open, saying which, for the time it is given (40 minutes without one until ST233, as long as there is one since: AC233c);
   when that runs out it lands nothing and ends with 1. It ends 0 only when the change is merged, and its last line says `landed`,
   or what stopped it. A step that refuses ends it there.
 - **AC150f** `test`: `drive/start` prints why the loop refused a start, and `drive/watch` ends with 1 for a session that is not there or
@@ -4043,7 +4043,7 @@ A new worktree starts as a copy of `main`, compiled. The tree the screens are dr
 
 ### ST233: The loop raises no false alarm, and specs wait their turn
 
-Four small faults of the loop, met in the night of 2026-12-30: two figures that mislead (P114, P115), a wait that gives up, and a test that fails now and then. None changes what a build must pass.
+Four small faults of the loop, met in the night of 2026-12-30: two figures that mislead (P114, P115), a wait that gives up, and a test that fails now and then. None changes what a build must pass. Of that last one, what the test plants lost the finding, not `send`: its stand-in for a reviewer failed on another reviewer's note, half written or just gone, and was started again with its answer spent, so it found nothing. A pause put there gives CI's failure word for word, and with ST223's change of the stand-in, landed since, it does not. AC159a's test then passed 50 runs, ten side by side on a machine other builds had loaded.
 
 - **AC233a** `test`: a check is noisy, set against nothing and raising no flag, when the load was past the machine's cores as it began or as its tests ended. One with neither is judged as today.
 - **AC233b** `test`: a job of CI that ran no test of those it is there for enters no median of its time and is set against none, so that a job of the loop's tests is compared with runs that ran them. A job that runs no tests by its nature is judged as today.
@@ -4056,7 +4056,7 @@ Four small faults of the loop, met in the night of 2026-12-30: two figures that 
 - **Design**: none: nothing on a screen
 - **Size**: S: four small changes, in the gate, the tally, a script and a test.
 - **Risk**: medium: `send` merges; what a figure is compared with never decides whether a gate passes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

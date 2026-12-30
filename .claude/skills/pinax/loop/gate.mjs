@@ -53,7 +53,7 @@ import {
   writeJson,
 } from './lib.mjs'
 import { keepFailures } from './now-and-then.mjs'
-import { powerStateOf, sameConditions } from './records.mjs'
+import { LOOP_CHECK, QUICK, loudIn, noisyIn, powerStateOf, sameConditions } from './records.mjs'
 import { dueBriefs, gapText, glossaryGap } from './review-brief.mjs'
 import { behind, fixBase, reviewRecords, testsFindings } from './review-state.mjs'
 import { casesOf, failedTests } from './test-reports.mjs'
@@ -448,16 +448,14 @@ export const phasesOf = (dir, since) => {
 // alone) runs no tests: it is set only against one of the same class, and one that ran them never against it, whose
 // clippy and tests would have nothing to grow from. Its class is read from its phases: the tests ran (every check), or
 // the loop's tests' check ran (the loop's own files alone), or neither (documents alone).
-const LOOP_CHECK = 'scripts/check.d/loop'
-const QUICK = 'tests (no browser)'
 const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests' || p.name === QUICK) ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
 const comparable = (r, rust, kind, machine) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]
     .reverse()
-    .find((x) => Array.isArray(x?.phases) && sameConditions(x.machine, machine) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
+    .find((x) => Array.isArray(x?.phases) && !noisyIn(x) && sameConditions(x.machine, machine) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
 
 // The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
-// measured warm on this machine in the power state `machine` says, doing the same kind of work (a build measured cold, on
+// measured warm on this machine in the power state `machine` says, doing the same kind of work (a build measured cold, noisy, on
 // another machine or in another state, is no measure of this one, AC100, AC158e), and whose head the base this change left holds (a build landed after it is not its
 // base's), from the reports the clone keeps (P10) and this worktree's records. Null when none does.
 export const lastGated = (root, cfg, story, from, machine, rust = true, kind = 'all') => {
@@ -486,8 +484,8 @@ export const lastGated = (root, cfg, story, from, machine, rust = true, kind = '
 // build measured alike (AC74, AC100): the build they are set against with its phases, and those whose own CPU grew past
 // the config's threshold. A phase that counts the workspace's crates it compiled (clippy, the build) is set only against
 // the same phase that compiled as many: its CPU scales with them, so a broad change set against a narrow one is no
-// growth (`apart`, named, never flagged). A run measured cold, or with no count of what it compiled, is set against
-// nothing.
+// growth (`apart`, named, never flagged). A run measured cold, noisy, or with no count of what it compiled, is set
+// against nothing.
 const phasesAgainst = (root, cfg, story, from, reports, since, machine) => {
   const read = phasesOf(reports, since)
   if (!read) return { phases: null }
@@ -496,7 +494,7 @@ const phasesAgainst = (root, cfg, story, from, reports, since, machine) => {
   const rust = crates ? Object.values(crates).some((n) => n > 0) : null
   const own = { phases, checkout: root, warm, rust, compiled, crates }
   const none = { ...own, against: null, before: null, grew: [], apart: [] }
-  if (warm !== true || rust === null) return none
+  if (warm !== true || rust === null || noisyIn({ machine, phases })) return none
   const last = lastGated(root, cfg, story, from, machine, rust, classOfPhases(phases))
   if (!last) return none
   const { threshold, least } = timeCfg(cfg)
@@ -515,8 +513,8 @@ const phasesAgainst = (root, cfg, story, from, reports, since, machine) => {
   return { ...own, against: last.story, before: last.phases, grew, apart }
 }
 
-// The test suites' speed as this run of the check measured it: the machine it ran on (machine.json, which the check writes before any phase), whether it ran noisy (a load past the machine's cores when
-// the check began: kept, and set against nothing), and each suite (the workspace's, `cargo`, and the loop's) with
+// The test suites' speed as this run of the check measured it: the machine it ran on (machine.json, which the check writes before any phase), whether it ran noisy (a load past the machine's cores as
+// the check began or as its tests ended: kept, and set against nothing), and each suite (the workspace's, `cargo`, and the loop's) with
 // its tests (tests.tsv: a workspace test or a loop test file a line, its wall and own CPU, a loop file's steps), each
 // test's share of its suite's CPU, the suite's test
 // count (the loop's from its JUnit report, its files apart) and its critical path: the longest test by CPU, which
@@ -549,9 +547,7 @@ const machineOf = (dir, since) => {
 }
 const speedOf = (dir, since, phases, machine) => {
   const rows = fresh(path.join(dir, 'tests.tsv'), since)
-  // Noisy by the load when the check began: its own side-by-side work loads the machine past its cores every run, so
-  // the phases' loads are records, never the verdict.
-  const noisy = machine && Number.isFinite(machine.cores) && Number.isFinite(machine.load) ? machine.load > machine.cores : null
+  const noisy = machine && Number.isFinite(machine.cores) && Number.isFinite(machine.load) ? noisyIn({ machine, phases }) : null
   if (!rows) return machine ? { machine, noisy } : {}
   const suites = {}
   let browser = null
@@ -589,7 +585,7 @@ const speedText = (suite) => {
   const lines = []
   const m = suite.machine
   if (m) lines.push(`  measured on ${m.id} (${m.cpu}, ${m.cores} cores)`)
-  if (suite.noisy) lines.push(`  noisy: a load of ${m.load} when the check began, past the machine's ${m.cores} cores: kept, set against nothing, and no flag`)
+  if (suite.noisy) lines.push(`  noisy: ${loudIn(suite).map((x) => `a load of ${x.load} when ${x.when}`).join(' and ')}, past the machine's ${m.cores} cores: kept, set against nothing, and no flag`)
   for (const [name, x] of Object.entries(suite.suites || {})) {
     lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.browser ? `, the browser of the run ${x.browser.cpu} of them` : ''}, critical path ${x.critical.name}`)
   }
@@ -603,6 +599,8 @@ const measuredText = (suite) => {
     return [`  measured cold (dependencies compiled: ${what}): set against none, never flagged as grown`]
   }
   if (suite.warm !== true || suite.rust === null) return ['  measured with no count of the dependencies compiled: set against none, never flagged as grown']
+  // The line that says it is noisy says it is set against nothing.
+  if (suite.noisy) return []
   if (!suite.against) {
     if (powerStateOf(suite.machine) === null) return ["  set against: none: the machine's power state is not known, and a check is set only against one of the same state"]
     const kind = suite.rust ? "compiling the workspace's crates as this check did" : "compiling none of the workspace's crates, as this check did"

@@ -24,12 +24,16 @@ const MACHINE = {
   clock_mhz: 2400,
 }
 // The phases with the load at each one's start and end (the 7th and 8th fields).
-const phases = (load = [1.5, 2.5]) =>
+const phases = (given = [1.5, 2.5], tests = 'tests') => {
+  const load = (name) => (typeof given === 'function' ? given(name) : given)
+  return phaseRows(load).map(([name, ...rest]) => [name === 'tests' ? tests : name, ...rest])
+}
+const phaseRows = (load) =>
   [
-    ['formatting', 1000, 1001, 0.8, '', '', ...load],
-    ['clippy', 1001, 1031, 60, 0, 2, ...load],
-    ['tests', 1031, 1100, 150, '', '', ...load],
-    ['scripts/check.d/loop', 1000, 1050, 90, '', '', ...load],
+    ['formatting', 1000, 1001, 0.8, '', '', ...load('formatting')],
+    ['clippy', 1001, 1031, 60, 0, 2, ...load('clippy')],
+    ['tests', 1031, 1100, 150, '', '', ...load('tests')],
+    ['scripts/check.d/loop', 1000, 1050, 90, '', '', ...load('scripts/check.d/loop')],
   ]
 // The tests: three of the workspace and two loop test files, each with its wall and own CPU, the files their steps.
 const TESTS = [
@@ -40,10 +44,10 @@ const TESTS = [
   ['loop', 'tally.test.mjs', 9, 10, ''],
 ]
 const LOOP_XML = `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n${['g1', 'g2', 'g3', 't1'].map((n) => `<testcase name="${n}" time="1" classname="test" file="/x/${n.startsWith('g') ? 'gate' : 'tally'}.test.mjs"/>`).join('\n')}\n</testsuites>\n`
-const plant = (w, { machine = MACHINE, load } = {}) => {
+const plant = (w, { machine = MACHINE, load, tests } = {}) => {
   const dir = path.join(w.fake, 'check-junit')
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, 'phases.tsv'), phases(load).map((p) => `${p.join('\t')}\n`).join(''))
+  fs.writeFileSync(path.join(dir, 'phases.tsv'), phases(load, tests).map((p) => `${p.join('\t')}\n`).join(''))
   fs.writeFileSync(path.join(dir, 'tests.tsv'), TESTS.map((t) => `${t.join('\t')}\n`).join(''))
   fs.writeFileSync(path.join(dir, 'loop.xml'), LOOP_XML)
   if (machine) fs.writeFileSync(path.join(dir, 'machine.json'), JSON.stringify(machine))
@@ -92,11 +96,30 @@ test('ac104a: a check begun under a load past the machine\'s cores is kept, mark
   assert.equal(suite.suites?.cargo?.tests?.length, 3, 'its measurements kept')
   const again = wholeGate(w)
   assert.match(again.out + again.err, /noisy: a load of 9\.5 when the check began, past the machine's 8 cores/)
-  // The check's own work loads the machine past its cores (its tests run side by side): no noise of another's.
-  const own = world('speed-gate-own-load', { at: 'tested' })
-  plant(own, { machine: { ...MACHINE, load: 1.2 }, load: [30, 60] })
-  builtToGate(own)
-  assert.equal(gated(own).suite?.noisy, false)
+})
+
+test("ac233a: a check whose tests ended under a load past the machine's cores is noisy however quiet it began, and one past them at any other moment is not", () => {
+  const w = world('speed-gate-noisy-end', { at: 'tested' })
+  // The phases' loads as each ended: the tests' own, then every other's.
+  const ended = (tests, others) => (name) => [1.5, name === 'tests' ? tests : others]
+  plant(w, { load: ended(9.5, 3) })
+  builtToGate(w)
+  const { suite } = gated(w)
+  assert.equal(suite?.noisy, true)
+  assert.equal(suite.suites?.cargo?.tests?.length, 3, 'its measurements kept')
+  const said = wholeGate(w)
+  assert.match(said.out + said.err, /noisy: a load of 9\.5 when its tests ended, past the machine's 8 cores/)
+  // Past them in another phase, at them, or past them as the tests began alone.
+  for (const load of [ended(3, 9.5), ended(8, 8), [30, 3]]) {
+    plant(w, { load })
+    const quiet = wholeGate(w)
+    assert.equal(gated(w).suite?.noisy, false)
+    assert.doesNotMatch(quiet.out + quiet.err, /noisy/)
+  }
+  // The tests that open no browser, all a build's gate runs, are its tests as well.
+  plant(w, { load: ended(9.5, 3), tests: 'tests (no browser)' })
+  wholeGate(w)
+  assert.equal(gated(w).suite?.noisy, true)
 })
 
 test("ac181a: the gate keeps and says each test's, file's and suite's CPU as measured, and divides none", () => {
