@@ -86,19 +86,33 @@ test("the proposer's brief gives it the loop's files and the guarantees each enf
   for (const g of GUARANTEES) assert.ok(text.includes(g), `the brief names the guarantee ${g}`)
   assert.ok(text.includes(LOOP_FILE('red.mjs')) && text.includes(LOOP_FILE('gate.mjs')), "the brief gives the loop's files")
   assert.ok(text.includes('retro facts'), 'the brief says how to ask for any other path')
-  assert.ok(text.includes('David'), 'the brief says every proposal waits for David')
   const red = text.split('\n').find((l) => l.startsWith('- red: '))
   assert.ok(red.includes(LOOP_FILE('red.mjs')) && !red.includes(LOOP_FILE('gate.mjs')), `the files that enforce red: ${red}`)
 })
 
-test("each recorded proposal keeps the script's facts for its files, its expectations and its advice, and waits for David", () => {
+// Who decides a proposal, as what the retro prints says it: the driver takes one that only mends a plain fault, the owner
+// any other, and neither has it built.
+const whoDecides = (text) => {
+  assert.match(text, /only mends a plain fault[^.;:]*\bdriver\b[^.;:]*\baccept\b[^.;:]*\bwrite (it )?as a story\b/i, text)
+  assert.match(text, /\bany other\b[^.;:]*\bowner\b/i, text)
+  assert.match(text, /\b(none|nothing)\b[^.;:]*\bbuilt\b[^.;:]*\bbefore a person says so\b/i, text)
+  assert.doesNotMatch(text, /(each|every) proposal waits|decides every proposal|wait for (David|the owner)[^.;]*whatever/i, text)
+}
+test('AC235i: the brief of a retro and its record say that the driver takes a proposal that only mends a plain fault, that any other is a person\'s, and that none is built before a person says so', () => {
+  const w = world('ac235i')
+  whoDecides(retroBrief(w).text)
+  const done = retroBy(w, [assessed("Narrow the gate's output", [LOOP_FILE('gate.mjs')])])
+  assert.equal(done.status, 0, done.out + done.err)
+  whoDecides(done.err)
+})
+
+test("each recorded proposal keeps the script's facts for its files, its expectations and its advice, and is open", () => {
   const w = world('retro-record')
   const gateFile = LOOP_FILE('gate.mjs')
   const claims = assessed("Narrow the gate's output", [gateFile], { facts: [{ path: gateFile, loop: false, guarantees: [] }] })
   const other = assessed('Widen the fact sheet', ['crates/pinax-kernel/src/lib.rs'], { advice: { route: 'design', why: 'the brief decides what the builder reads' } })
   const done = retroBy(w, [claims, other])
   assert.equal(done.status, 0, done.out + done.err)
-  assert.match(done.err, /David/)
   const [gate, kernel] = proposalsOf(w)
   assert.deepEqual(gate.files, [gateFile])
   assert.equal(gate.facts.length, 1)
@@ -108,7 +122,7 @@ test("each recorded proposal keeps the script's facts for its files, its expecta
   assert.deepEqual(gate.expectations, claims.expectations)
   assert.deepEqual(gate.advice, claims.advice)
   assert.deepEqual(kernel.advice, { route: 'design', why: 'the brief decides what the builder reads' })
-  assert.ok([gate, kernel].every((p) => p.state === 'open'), 'an obvious proposal waits for David as a design one does')
+  assert.ok([gate, kernel].every((p) => p.state === 'open'), 'an obvious proposal is open as a design one is')
 })
 
 test('a block in which a proposal lacks its files, expectations or advice is refused, and none of it is recorded', () => {

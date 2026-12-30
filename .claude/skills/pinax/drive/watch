@@ -2,7 +2,8 @@
 # drive/watch <name> <story>: waits until the build session has written its story's report and gone idle (or ended),
 # then closes it and prints its last screen; once the story landed, removes its worktree (drive/remove, which leaves one it
 # would lose work with and says why) and compiles main where it landed (drive/compile-main). Then it prints the report's
-# line, what is due (a retro) and main's last CI run. Run it in the background; it gives up after 6 hours.
+# line, what is due (a retro) and main's last CI run. drive/start goes on as it; by hand it is for a build whose watch ended
+# with the session that ran it, in the background. It gives up after 6 hours.
 # A build drive/pause paused meanwhile is said to be, and nothing more is done: 1.
 # It ends 0 when the report is written, 1 for a session that is not there, that ended with no report, or that it gave up on.
 set -uo pipefail

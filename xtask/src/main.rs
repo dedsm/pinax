@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::too_many_lines))]
 
 mod agreed;
+mod by_hand;
 mod design;
 mod switches;
 
@@ -36,7 +37,12 @@ struct Story {
     commands: Vec<String>,
     refactor: Option<String>,
     design: Option<Design>,
+    build: Option<String>,
     section: Option<Section>,
+    #[serde(skip)]
+    checked: Vec<String>,
+    #[serde(skip)]
+    owed: Vec<String>,
     #[serde(skip)]
     agreed: Option<String>,
     #[serde(skip)]
@@ -117,7 +123,12 @@ struct Held<'a> {
 #[derive(Serialize)]
 struct Placed<'a> {
     id: &'a str,
+    title: &'a str,
     status: &'a str,
+    build: Option<&'a str>,
+    waits: Vec<String>,
+    by_hand: Vec<&'a str>,
+    owed: Vec<by_hand::Owed<'a>>,
     section: Option<Section>,
 }
 
@@ -224,6 +235,8 @@ fn run() -> Result<ExitCode> {
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "problems": problems }))?);
         return Ok(ExitCode::SUCCESS);
     }
+    let done: HashMap<&str, bool> =
+        epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
     if target == "stories" {
         let held: Vec<Held> = epics
             .iter()
@@ -233,7 +246,16 @@ fn run() -> Result<ExitCode> {
                 stories: e
                     .stories
                     .iter()
-                    .map(|s| Placed { id: &s.id, status: &s.status, section: s.section })
+                    .map(|s| Placed {
+                        id: &s.id,
+                        title: &s.title,
+                        status: &s.status,
+                        build: s.build.as_deref(),
+                        waits: waits(e, s, &done),
+                        by_hand: by_hand::labels(s, &e.criteria),
+                        owed: by_hand::owed(s, &e.criteria),
+                        section: s.section,
+                    })
                     .collect(),
                 criteria: &e.criteria,
             })
@@ -241,9 +263,6 @@ fn run() -> Result<ExitCode> {
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "epics": held }))?);
         return Ok(ExitCode::SUCCESS);
     }
-    let done: HashMap<&str, bool> =
-        epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
-
     let chosen: Vec<&Epic> = if target == "next" {
         epics.iter().collect()
     } else {
@@ -304,6 +323,13 @@ fn run() -> Result<ExitCode> {
 fn not_ready(reasons: &[String]) -> Result<ExitCode> {
     println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "not_ready": reasons }))?);
     Ok(ExitCode::from(1))
+}
+
+fn waits(epic: &Epic, story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
+    if story.status == "done" {
+        return Vec::new();
+    }
+    epic.problems.iter().map(|p| p.said.clone()).chain(blockers(story, done)).collect()
 }
 
 fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
@@ -466,6 +492,9 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
                         "Commands" => story.commands = commands(&value),
                         "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
                         "Design" => story.design = Some(Design::of(&value)),
+                        "Build" => story.build = Some(value),
+                        "Checked" => story.checked.push(value),
+                        "Owed" => story.owed.extend(ids(&value)),
                         "Agreed" => story.agreed = Some(value),
                         "Files" => story.has_files = true,
                         _ => {}
@@ -497,6 +526,7 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
                 epic.problems.push(format!("story {} has no {name}", e.id).into());
             }
         }
+        epic.problems.extend(by_hand::problems(e, &epic.criteria).into_iter().map(Fault::from));
         if e.status != "done" {
             epic.problems.extend(declared(e, names));
             epic.problems.extend(agreed::problem(&e.id, e.agreed.as_deref()).map(Fault::from));

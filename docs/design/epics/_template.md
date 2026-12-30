@@ -35,6 +35,7 @@ records (AGENTS.md, "What defines Pinax"); and what this epic rests on beside th
 - **Contexts**: <the declaration's names of the contexts it works in, separated by semicolons> (index.md, D-010)
 - **Design**: <picture>.png, …, approved <YYYY-MM-DD> | none: <why no eye would notice, or that words change and the look does not> (needed when its Contexts name
   `Web` or `Web app (the browser's side)`: the approved pictures under docs/design/web-app/, index.md)
+- **Build**: <YYYY-MM-DD> (the day a person said to build it, written by `drive/build`; none until then)
 - **Commands**: `pinax <verb>`, … (optional: the commands it adds or extends)
 - **Refactor**: <what it keeps; what it deletes, and the tool in its place> (optional: a story that changes no
   behaviour, index.md)

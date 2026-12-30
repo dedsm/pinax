@@ -65,6 +65,7 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`, `pinax uninstall`
+- **Build**: 2026-12-30
 
 ### ST238: The app's first start makes a store with no terminal
 

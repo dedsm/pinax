@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { EPIC, world, pushStory, nextOf } from './harness.mjs'
 import { nextIn, stepNext } from './harness-next.mjs'
 
-test("once a story's pushed head is in the base, next says it landed and points at the next ready story", () => {
+test("once a story's pushed head is in the base, next says it landed and points at what a person said to build", () => {
   const w = world('landed', { at: 'landed' })
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   // The base moves past the story's push: another change lands on main.
@@ -21,7 +21,7 @@ test("once a story's pushed head is in the base, next says it landed and points 
     assert.equal(next.story, 'ST01')
     assert.equal(next.step, 'done', `${args.join(' ')}: ${next.why}`)
     assert.match(next.why, /ST01 landed/)
-    assert.match(next.run, /^scripts\/dev epic next$/)
+    assert.match(next.run, /^\.claude\/skills\/pinax\/drive\/next$/)
   }
 })
 

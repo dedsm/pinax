@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// drive/next: what is built, from the specs on origin/main and this machine's worktrees, with no agent: the stories
+// building; those a person said to build that are ready, the day it was said first; those that wait, and for what; the open
+// ones no person said to build; the criteria a person checks that landed stories still owe; and the machine's load beside its cores, by which the
+// driver judges whether another build fits. drive/pulse ends with the same list, shortened.
+import { builds, listOf, loadLine, stateOf } from './driving.mjs'
+
+const part = (heading, lines) => [`${heading}:`, ...(lines.length ? lines : ['none']).map((l) => `  ${l}`)]
+const named = (s) => `${s.id} ${s.title}`
+try {
+  const list = listOf(builds())
+  const lines = [
+    ...(list.behind ? [list.behind] : []),
+    ...part('building', list.building.map((b) => `${b.story} ${b.title} (${stateOf(b)})`)),
+    ...part('to build, ready', list.ready.map((s) => `${named(s)} (said ${s.build}): drive/start ${s.epic} ${s.id}`)),
+    ...part('to build, waiting', list.waiting.map((s) => `${named(s)}: ${s.waits.join('; ')}`)),
+    ...part('open, and no person said to build', list.unsaid.map((s) => `${named(s)}${s.waits.length ? `: ${s.waits.join('; ')}` : ''}`)),
+    ...part('owed, to be looked at by hand', list.owed.map((c) => `${c.label} (${c.story}): ${c.text}`)),
+    loadLine(),
+  ]
+  console.log(lines.join('\n'))
+} catch (e) {
+  console.error(`what is to be built is not known: ${e.message}`)
+  process.exitCode = 1
+}

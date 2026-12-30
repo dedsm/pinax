@@ -25,9 +25,14 @@ case $1 in
         *) break ;;
       esac
     done
+    for ((i = 1; i < $#; i++)); do if [[ \${!i} == --session-id ]]; then j=$((i + 1)); echo "\${!j}" > "$FAKE_DIR/session-id"; fi; done
     (cd "$cwd" && PATH="$FAKE_DIR/login" && exec "$@") >> "$FAKE_DIR/session.log" 2>&1 || true ;;
   wait) if [[ -f "$FAKE_DIR/wait-fails" ]]; then exit 1; fi ;;
   get) echo '{"address":"t1"}' ;;
+  send)
+    projects=\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/p
+    mkdir -p "$projects"
+    jq -nc --arg said "$3" '{type: "user", message: {content: $said}}' > "$projects/$(cat "$FAKE_DIR/session-id").jsonl" ;;
 esac
 `
 const HERDR = `#!/usr/bin/env bash
@@ -69,6 +74,8 @@ export const driven = (w, owner, { waitFails = false } = {}) => {
   const main = path.join(dir, 'main')
   w.sh(['git', 'clone', '-q', w.remote, main], dir)
   fs.cpSync(DRIVE, path.join(main, '.claude/skills/pinax/drive'), { recursive: true })
+  // The watch a start goes on as is drive-worktree.test.mjs's to prove: here it only says that it began.
+  fs.writeFileSync(path.join(main, '.claude/skills/pinax/drive/watch'), '#!/bin/sh\necho watched >> "$FAKE_DIR/hc-calls"\n', { mode: 0o755 })
   if (owner) {
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
     fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify(owner))

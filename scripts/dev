@@ -6,7 +6,8 @@
 #   scripts/dev epic problems [--at <rev>]
 #       Every epic's problems, as JSON: what keeps the reader from reading a story of it.
 #   scripts/dev epic stories [--at <rev>]
-#       Every epic's stories, each with the lines of its section, and its criteria, as JSON.
+#       Every epic's stories, each with the lines of its section, the day a person said to build it, what it waits for and
+#       what it still owes once landed, and its criteria, as JSON.
 #   scripts/dev test [--junit <file>] [--repeat <n>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
 #       (tests/tests/<name>.rs, a module of the one black-box binary), one test in it (tests/tests/<name>.rs::<test

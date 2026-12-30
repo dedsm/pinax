@@ -23,9 +23,9 @@ One agent judges what the tally cannot: it proposes what to change, each proposa
 it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces
 which guarantee). Its proposals go into the project's list,
 `docs/design/proposals.json`, each with an id and the state open; the list is committed and pushed as a change to the
-specs alone, and the owner accepts each one, naming the story that builds it, or drops it with a reason
-(`loop.mjs retro decide`). Every proposal waits for the owner, whatever its advice: nothing in the loop is built or lands
-without the owner. An accepted proposal is built through `/pinax:feat`, as any story is.
+specs alone, and each is accepted, naming the story that builds it, or dropped with a reason
+(`loop.mjs retro decide`). One that only mends a plain fault is the driver's to accept and to write as a story
+(`/pinax:drive`, "Who decides what"); any other waits for the owner, whatever its advice. None is built before a person says so. An accepted proposal is built through `/pinax:feat`, as any story is.
 
 `node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed story, says when a retro is due: every
 ten landed builds, or at once when a measure crosses its threshold.
@@ -60,10 +60,10 @@ $ARGUMENTS
    put right since, and the low findings the closing reviewers noted since the last retro. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
    script's facts for its files (never the proposer's word), its expectations and its advice, and marks the retro done;
    it records none of an answer in which a proposal lacks them, or that leaves a question unanswered, and a run
-   that fails is started again once. Every proposal waits for the owner whatever its advice.
-3. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
+   that fails is started again once. Who decides each is as above, whatever its advice.
+3. **Send**: the list is a spec, and names no person. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, then `send`, which has a spec reviewer read it beside CI and lands it.
-4. **Decide**: when the owner decides on a proposal, record it with
+4. **Decide**: when a proposal is decided, by the driver where it only mends a plain fault and by the owner else, record it with
    `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<the reason>"`, and send
    the list out the same way.
 
