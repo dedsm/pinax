@@ -63,8 +63,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 - **capture / inbox** — raw/inbox/ capture files. Clash: `inbox` is a health token, not a command. [Capture]
 - **raw** — raw/ notes, immutable once committed; **digest** — a resource page summarising a raw file (`digest_of`).
   [Pages rule, Capture writes]
-- **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly archives.
-  [Capture]
+- **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly
+  archives, which a commit that adds an entry does by itself. [Capture; Commits says when]
 - **config key / layer / machine key / cleared name** — registry entry; default < pinax.toml < local.toml; local-only
   keys (tasks.enabled, web.agent, web.labels) and machine keys (notify.*, activity.budget_seconds, hooks.warm), which a store's local.toml
   table may set; cleared names (`ui` and `tasks.timeout_seconds` in pinax.toml; `ui` and `session` in this store's table of local.toml), names that
@@ -995,7 +995,7 @@ message is `-m`'s, a mechanical subject without a trailer (`pinax rotate-log: <n
 without `-m`, the generated message: one `<bucket>: <n> file` / `<n> files` part per bucket the staged paths are in
 (goals, projects, areas, resources, mocs, archive, raw, log-archive, in that order, then `store` for every other path,
 `modules/` among them; a `modules` part in history is still generated), `; `-joined, then `, log` when the commit adds a
-log entry or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. The
+log entry or log.md (`log` alone when that is all), the archives it writes counted in `log-archive`, the generated files counted only when nothing else is staged. The
 commit is judged once, by Pinax, as `pinax check --staged` judges it (its findings on stderr, its warnings too), with
 the generated files as `pinax reindex --staged` gives them, and its message by G6; refused, it adds `pinax: commit
 failed (pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, no file written, the index and HEAD as
@@ -1508,7 +1508,7 @@ These go into log.md as `pinax commit --log` puts them, in the commit of the pag
 `finished, the last step: <the step>` from the box, `set aside`. A first step and work opened again leave no entry.
 
 A change writes the fields `pinax set` or `pinax unset` writes for it and commits them at once, through the gate, under
-the message `pinax commit` generates, pushed as any commit is. The commit holds that change, its log entry and the generated files alone: edits of the
+the message `pinax commit` generates, pushed as any commit is. The commit holds that change, its log entry, the archives that entry makes log.md move to (Capture) and the generated files alone: edits of the
 page nobody committed stay in its file, in no commit, and what is staged stays staged. The fact changed is the same in both. A
 change to what the page says already writes nothing and says nothing, but for a step that was done: it has its entry, whatever comes next.
 
@@ -1532,9 +1532,10 @@ what the last lines of it name:
   remove that file.`
 - `A merge|A cherry-pick|A revert|A rebase is not finished in this store. Finish it, or drop it with git <it> --abort, then try
   again.`
-- `Another program wrote “<title>”|log.md just now. Try again.`
+- `Another program wrote “<title>”|log.md|log-archive/<YYYY>.md just now. Try again.`
 - After any of what stopped the commit itself, `<path>: written by another program meanwhile, so it keeps the change` when one wrote the
-  page while the commit was tried (from a log.md so written the change's entry alone is taken out, or put back, and the line names it only when that fails), and `<path>: cannot be put back (<why>)`. When git ended badly and cannot say more:
+  page while the commit was tried (from a log.md so written the change's entry alone is taken out, or put back, and the entries it moved to an archive go back under those that
+  stayed; from an archive so written those entries alone are taken out; the line names either only when that fails), and `<path>: cannot be put back (<why>)`. When git ended badly and cannot say more:
   `Git does not say whether it saved the change (<why>), so the page keeps it: run git reset -q -- <the commit's paths>,
   then see git status.`
 - `<path> is gone, or is no work any more. If it was moved or renamed, open it from where it is now.`
@@ -1590,7 +1591,7 @@ done with it. A meeting is named here, in the box, on the button and in what is 
   cut at the last whole word within 60 characters; `project` when nothing is left; then `-2`, `-3`… while `pinax new` would refuse it as taken.
 - `Something else`, `Take it off`, removes it: `Taken off the Inbox`.
 
-Each is one commit, by the rules above, of these files, the entry and the generated files alone. A capture nobody committed is committed first, by itself, and stays so even if the gate then refuses the change; whatever else stops
+Each is one commit, by the rules above, of these files, the entry, the archives it makes log.md move to and the generated files alone. A capture nobody committed is committed first, by itself, and stays so even if the gate then refuses the change; whatever else stops
 it is found before, and leaves the capture in no commit. `Undo` is one commit too: it puts the capture back byte for byte, committed, takes the entry out and removes the page it made, going back to the Inbox from it (`Undone: it waits in the Inbox again`), or removes the new
 capture (`Undone: it is no longer captured`). What was changed since, the capture, the entry or the page, refuses it as above. What stops the box's change is said in the box, which keeps its words. Beside what stops any change, `Nothing was changed`, or `It was not captured` in the capture box, says:
 
@@ -1936,7 +1937,7 @@ entry. With no message, or an empty one: `pinax: log needs a message (or --for <
 (MissingArgument), exit 1. `pinax log --for P` (a page reader; an empty `--for` is none) prints, newest first (the lines
 sorted in reverse), each once, the lines starting with `- ` of log.md that hold `[[<P's stem>]]` or `[[<P's path without
 .md>]]` and those of the yearly archives (the `.md` files directly in log-archive/ that no
-rule ignores) that hold `[[<P's stem>]]`; `(no log entries for <stem>)` when there is none; P is resolved as a page reference
+rule ignores) that hold either; `(no log entries for <stem>)` when there is none; P is resolved as a page reference
 (`no page matching 'P'`, NotFound; `ambiguous ref …`, Ambiguous); a log file that cannot be read adds nothing. `pinax
 rotate-log [--threshold LINES] [--keep N] [--force]` (a writer; 400, 150) prints `no log.md` when there is none, and
 `log.md is <n> lines (<= <threshold>) — nothing to rotate` when it is within the threshold and not forced. Otherwise
@@ -1951,6 +1952,12 @@ first.\n\n`), each file written ending in one newline, the archives then log.md.
 be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG
 key)` (StoreLocked) or `pinax: <path>: cannot be read (<why>)` (BadValue), exit 1; `log MSG` refuses a log.md that
 cannot be read the same way.
+
+Nobody has to run `rotate-log`: a commit that adds an entry (`pinax commit --log`, or a change in the web app) and leaves log.md past
+400 lines moves the older entries in that same commit, by the same rules (400, 150), and prints nothing of it. It moves none, and is
+made all the same, while log.md or an archive it would write holds what is not committed, or such an archive cannot be read: the
+next such commit that finds nothing of the kind does. A commit of log.md by its path moves none, nor does an `Undo` or the commit of
+`pinax sync`, and they leave the archives as they are (D-097).
 
 ### Check
 `pinax check [paths] [--strict]` (no command class: it judges the store's state itself) on the working tree. G1 first: a

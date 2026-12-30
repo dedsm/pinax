@@ -5,7 +5,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 use pinax_links::generated::GeneratedFile;
 
-use crate::apart::{Change, Halted, LogEdit, Undone, Written, and_what_stays, not_held};
+use crate::apart::{Change, Halted, LogEdit, Sides, Undone, and_what_stays, not_held};
 use crate::ports::{HoldIndex, Holds, Judge, Recorded};
 use crate::related::{moved_on, unchecked};
 use crate::writeset::{add, claimed, generated_files, git_refusal};
@@ -56,9 +56,8 @@ pub fn commit(request: &Request, store: &Store<'_>, index: &dyn HoldIndex) -> Re
             Err(ReadError::Missing) => None,
             Err(e) => return Err(Refusal::new(RefusalCode::BadValue, format!("{log}: cannot be read ({e})"))),
         };
-        change.texts.push((log.clone(), log::insert(staged.as_deref(), entry)));
-        let (named, now) = (format!("`{log}`"), Some(log::insert(was.as_deref(), entry)));
-        change.files.push(Written { path: log.clone(), named, was, now, logged: Some(LogEdit::Adds(entry)) });
+        let now = Sides { committed: log::insert(staged.as_deref(), entry), file: log::insert(was.as_deref(), entry) };
+        change.enters(LogEdit::Adds(entry), was, now, store, held.as_ref())?;
     }
     add(&todo, commit)?;
     let staged = commit.staged(false).map_err(git_refusal)?;
@@ -80,7 +79,8 @@ pub fn commit(request: &Request, store: &Store<'_>, index: &dyn HoldIndex) -> Re
             let is_generated = content.is_empty() && request.log.is_none();
             let named = if is_generated { staged.iter().map(String::as_str).collect() } else { content };
             let with_log = request.log.is_some() || named.contains(&log.as_str());
-            message::generated(named.into_iter().filter(|n| *n != log.as_str()), with_log)
+            let archives = change.texts.iter().map(|(path, _)| path.as_str());
+            message::generated(named.into_iter().chain(archives).filter(|n| *n != log.as_str()), with_log)
                 .ok_or_else(nothing_to_commit)?
         }
     };

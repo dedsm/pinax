@@ -4,6 +4,7 @@ use pinax_spec::changing::{FROM_ELSEWHERE, State, commits, committed, message, s
 use pinax_spec::inbox::{
     FLEET, LOG, ROUTE, SAIL, captured, is_there, of_a_person, of_today, saved, store, store_of, work,
 };
+use pinax_spec::long_log::{LIMIT, as_rotate_log_leaves, commits_a_log, committed_logs, log_of, logs};
 use pinax_spec::{Asking, Sandbox};
 use serde_json::{Value, json};
 
@@ -534,4 +535,29 @@ fn ac147a_ac147b_ac147c_a_page_whose_name_another_shares_is_named_by_its_path_an
     let asked = json!({"path": note, "mark": held[0]["mark"], "filed": filed});
     assert_eq!(app.post("/api/inbox", &asked)["made"]["said"], "Added to the history of “The pier's upkeep”");
     assert_eq!(of_today(&s.read(LOG)), ["- 2026-01-05 — [[areas/pier]]: Oil the winch"]);
+}
+
+#[test]
+fn ac255a_ac255c_a_note_filed_with_an_entry_archives_the_older_ones_and_its_undo_leaves_the_archive_as_it_is() {
+    let s = store();
+    let note = today(&s, &["--about", "route", "--item", "dstask:42", NOTE]);
+    commits_a_log(&s, &log_of(LIMIT, "- 2025-12-29 — the oldest of all"));
+    let start = s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
+    let before = logs(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for write in WRITES.iter().filter(|write| write.entry.is_some()) {
+        let (name, entry) = (write.name, write.entry.expect("an entry"));
+        let undo = write.is_made(&mut app, &note);
+        let after = logs(&s);
+        let logged = before[0].as_deref().expect("a log").replacen("\n- ", &format!("\n{entry}\n- "), 1);
+        assert_eq!(after, as_rotate_log_leaves(&s, &before, &logged), "{name}");
+        assert_eq!((&after, status(&s)), (&committed_logs(&s), String::new()), "{name}");
+        is_undone(&mut app, &undo, name);
+        let back = logs(&s);
+        let kept = after[0].as_deref().map(|log| log.replacen(&format!("{entry}\n"), "", 1));
+        assert_eq!((&back[0], &back[1..]), (&kept, &after[1..]), "{name}");
+        assert_eq!((&back, status(&s)), (&committed_logs(&s), String::new()), "{name}");
+        s.git(&["reset", "-q", "--hard", &start]).ok();
+    }
 }

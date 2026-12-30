@@ -95,7 +95,7 @@ Today `log.md` past 400 lines is told by `pinax health`, and somebody runs `pina
 - **Design**: none: nothing on a screen
 - **Size**: S: what one command does, done by a commit too.
 - **Risk**: high: it adds to what a commit writes, and the log is the only account in words of what happened.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/log.rs tests/tests/commit.rs tests/tests/asks_change.rs tests/tests/activity.rs` passes, then `scripts/dev check`

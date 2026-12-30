@@ -8,7 +8,7 @@ commands:
   pinax normalize: for agents, which run it after they edit pages by hand
   pinax links: for agents, and what it finds is in what pinax check says
   pinax reindex: for agents, and pinax commit does it
-  pinax rotate-log: for agents, which move old entries when pinax health asks
+  pinax rotate-log: for who wants the old entries moved at once, since the log archives itself
   pinax activity: what the day and the review tell activity by, for agents and other programs
   pinax hook: git runs it, never a person
   pinax session-start: an agent's hook runs it, never a person

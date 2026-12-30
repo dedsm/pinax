@@ -1,6 +1,7 @@
 use std::io::Write;
 
 use pinax_capture::rotate::{KEEP_ENTRIES, Limits, MAX_LINES, Rotation, Unread, rotate};
+use pinax_kernel::store::log_path;
 
 use super::{Context, Ran, apply, unreadable};
 
@@ -21,7 +22,9 @@ pub fn run(args: &RotateLogArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let limits = Limits { threshold: args.threshold, keep: args.keep, force: args.force };
     let rotation = rotate(cx.files, limits).map_err(|Unread { path, error }| unreadable(&path, error))?;
     if let Rotation::Rotated(rotated) = &rotation {
-        apply(cx, rotated.writes.iter().map(|(path, text)| (path, text.as_str())))?;
+        let log = log_path();
+        let archives = rotated.archives.iter().map(|archive| (&archive.path, archive.now.as_str()));
+        apply(cx, archives.chain([(&log, rotated.log.as_str())]))?;
     }
     writeln!(out, "{rotation}")?;
     Ok(0)

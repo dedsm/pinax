@@ -1,6 +1,11 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::long_log::{
+    ARCHIVES, LIMIT, THEIRS, as_rotate_log_leaves, commits_a_log, committed_logs, git_that_fails_after, lines_of,
+    log_of, logs,
+};
+use pinax_spec::work_changed::is_a_program;
 use pinax_spec::{GITKEEP, PAGE, Run, STAMP, Sandbox, fm};
 
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
@@ -925,4 +930,209 @@ fn ac207e_the_refusal_names_the_search_that_finds_what_still_says_the_old_thing(
     assert!(!run.stderr.contains("pinax links --to"), "in place of the search by hand: {}", run.stderr);
     let found = s.pinax(&["find", "--changed", "route", "Ask the port, not the harbour"]).ok().stdout;
     assert!(found.contains("[[pat]] Pat") && found.contains(" · linked\n"), "{found}");
+}
+
+const OLDEST: &str = "- 2025-12-29 — the oldest of all";
+
+const MINE: &str = "- 2026-01-15 — [[mine]]: made";
+
+const LOGGED: [&str; 3] = ["--log", "[[mine]]: made", "projects/mine.md"];
+
+fn with_a_log_of(lines: usize) -> Sandbox {
+    let s = store();
+    commits_a_log(&s, &log_of(lines, OLDEST));
+    s.write("projects/mine.md", &project("Mine"));
+    s
+}
+
+fn with_an_entry(log: &str, entry: &str) -> String {
+    log.replacen("\n- ", &format!("\n{entry}\n- "), 1)
+}
+
+#[test]
+fn ac255a_a_commit_that_leaves_the_log_past_its_limit_archives_the_older_entries_as_rotate_log_does() {
+    let s = with_a_log_of(LIMIT);
+    let (before, n) = (logs(&s), count(&s));
+    let logged = with_an_entry(before[0].as_deref().expect("a log"), MINE);
+    commit(&s, &LOGGED).ok();
+    let after = logs(&s);
+    assert_eq!(count(&s), n + 1, "in that same commit");
+    assert_eq!(after, as_rotate_log_leaves(&s, &before, &logged));
+    assert_eq!(after, committed_logs(&s));
+    assert_eq!(state(&s).2, "", "nothing is left to commit");
+    assert_eq!(message(&s), "projects: 1 file; log-archive: 2 files, log");
+    let mut every = lines_of(&before);
+    every.push(MINE.to_owned());
+    every.sort();
+    assert_eq!(lines_of(&after), every, "no entry is lost, changed or put twice");
+    let [log, old, _] = after.map(|text| text.expect("a file of the log"));
+    assert!(log.contains(MINE) && log.lines().count() == 154, "the newest 150 stay: {log}");
+    assert!(
+        old.starts_with("# Kept head\n\n- 2025-12-30") && old.ends_with("- 2025-01-02 — archived long ago\n"),
+        "{old}"
+    );
+
+    commit(&s, &["--log", "one more"]).ok();
+    assert_eq!(message(&s), "log", "a log within its limit is left as it is");
+}
+
+#[test]
+fn ac255a_a_commit_that_leaves_the_log_at_its_limit_or_writes_no_entry_archives_nothing() {
+    let s = with_a_log_of(LIMIT - 1);
+    let before = logs(&s);
+    commit(&s, &LOGGED).ok();
+    let after = logs(&s);
+    assert_eq!(after[0].as_deref().map(|log| log.lines().count()), Some(LIMIT));
+    assert_eq!(after[1..], before[1..]);
+
+    let s = with_a_log_of(LIMIT + 1);
+    let before = logs(&s);
+    commit(&s, &["projects/mine.md"]).ok();
+    assert_eq!(logs(&s), before);
+}
+
+#[test]
+fn ac255a_the_commit_of_a_sync_archives_nothing_and_leaves_it_to_the_next() {
+    let s = Sandbox::new();
+    s.committed_store();
+    commits_a_log(&s, &log_of(LIMIT, OLDEST));
+    s.write("AGENTS.md", "# An edited manual\n");
+    s.commit_all_past_the_gate("store: an older manual");
+    let before = logs(&s);
+    s.pinax(&["sync"]).ok();
+    let after = logs(&s);
+    assert_eq!(after[0].as_deref().map(|log| log.lines().count()), Some(LIMIT + 1), "its own entry");
+    assert_eq!(after[1..], before[1..]);
+    commit(&s, &["--log", "the next"]).ok();
+    let next = logs(&s);
+    assert_eq!(next[0].as_deref().map(|log| log.lines().count()), Some(154));
+    assert_eq!(lines_of(&next).len(), lines_of(&after).len() + 1);
+}
+
+#[test]
+fn ac255a_a_commit_that_fails_archives_nothing_and_keeps_what_another_session_logged_meanwhile() {
+    let s = with_a_log_of(LIMIT);
+    let (before, n) = (logs(&s), count(&s));
+    s.write("projects/bad.md", "---\ntitle: Bad\nkind: nonsense\n---\n");
+    commit(&s, &["--log", "[[bad]]: made", "projects/bad.md"]).code(1);
+    assert_eq!((logs(&s), count(&s)), (before.clone(), n), "the gate refused it");
+    let failing = |s: &Sandbox, does: &str| {
+        let git = git_that_fails_after(s, does);
+        let args = [&["commit"][..], &LOGGED].concat();
+        s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &args).code(1);
+    };
+    failing(&s, "true");
+    assert_eq!((logs(&s), count(&s)), (before.clone(), n), "git refused it");
+    let log = s.store().join("log.md");
+    failing(&s, &format!("sed -i '0,/^- /s//{THEIRS}\\n- /' '{}'", log.display()));
+    let theirs = with_an_entry(before[0].as_deref().expect("a log"), THEIRS);
+    let [log, archives @ ..] = logs(&s);
+    assert_eq!(log, Some(theirs));
+    assert_eq!((&archives[..], count(&s)), (&before[1..], n));
+
+    let s = with_a_log_of(LIMIT);
+    let before = logs(&s);
+    failing(&s, &format!("sed -i '/: made$/d' '{}'", s.store().join("log.md").display()));
+    assert_eq!(logs(&s), before, "the new entry taken out meanwhile takes no older one with it");
+
+    for at in ARCHIVES {
+        let s = with_a_log_of(LIMIT);
+        let (before, n) = (logs(&s), count(&s));
+        let theirs = "- 2025-01-01 — theirs, put there by hand";
+        let git = git_that_fails_after(&s, &format!("echo '{theirs}' >>'{}'", s.store().join(at).display()));
+        let args = [&["commit"][..], &LOGGED].concat();
+        s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &args).code(1);
+        let mut every = lines_of(&before);
+        every.push(theirs.to_owned());
+        every.sort();
+        assert_eq!((lines_of(&logs(&s)), count(&s)), (every, n), "{at}: each entry stands once");
+        assert_eq!(logs(&s)[0], before[0], "{at}");
+    }
+}
+
+#[test]
+fn ac255b_nothing_is_archived_while_the_log_holds_what_another_session_has_not_committed() {
+    let s = with_a_log_of(LIMIT);
+    let before = logs(&s);
+    let was = before[0].clone().expect("a log");
+    s.write("log.md", &with_an_entry(&was, THEIRS));
+    commit(&s, &LOGGED).ok();
+    let committed = committed_logs(&s);
+    assert_eq!(committed[0], Some(with_an_entry(&was, MINE)));
+    assert_eq!(logs(&s)[0], Some(with_an_entry(&with_an_entry(&was, THEIRS), MINE)), "that text stays as it is");
+    assert_eq!((&committed[1..], &logs(&s)[1..]), (&before[1..], &before[1..]));
+
+    commit(&s, &["log.md"]).ok();
+    commit(&s, &["--log", "the next"]).ok();
+    let after = logs(&s);
+    assert_eq!(after, committed_logs(&s));
+    assert_eq!(after[0].as_deref().map(|log| log.lines().count()), Some(154), "the next that finds none of it does");
+    assert_eq!(lines_of(&after).len(), lines_of(&before).len() + 3);
+}
+
+#[test]
+fn ac255b_nothing_is_archived_over_an_archive_that_holds_what_nobody_committed() {
+    for at in ARCHIVES {
+        let s = with_a_log_of(LIMIT);
+        s.write(at, "# Mended by hand\n\n- 2025-01-02 — archived, and long ago\n");
+        let before = logs(&s);
+        commit(&s, &LOGGED).ok();
+        assert_eq!(logs(&s)[1..], before[1..], "{at}");
+        assert_eq!(logs(&s)[0].as_deref().map(|log| log.lines().count()), Some(LIMIT + 1), "{at}");
+        commit(&s, &[at]).ok();
+        commit(&s, &["--log", "the next"]).ok();
+        assert_eq!(logs(&s)[0].as_deref().map(|log| log.lines().count()), Some(154), "{at}");
+        assert!(s.read(at).starts_with("# Mended by hand\n\n- "), "{at}");
+    }
+}
+
+#[test]
+fn ac255a_a_commit_archives_a_log_of_any_shape_as_rotate_log_does() {
+    let note = |lines: usize| "\n  a line of its note".repeat(lines - 1);
+    let of = |entries: usize, lines: usize| {
+        let entries = (1..=entries).map(|n| format!("- 2025-12-{:02} — thing {n}{}\n", 31 - n % 30, note(lines)));
+        format!("# Log\n\n{}", entries.collect::<String>())
+    };
+    let tail = "\nFree text someone appended.\n- 2025-01-01 — after the free text\n";
+    for (what, log, moves) in [
+        ("long entries, of which fewer than 150 stay", of(40, 15), true),
+        ("very long ones, of which 20 stay", of(30, 40), true),
+        ("free text at the end, which stays", of(LIMIT, 1) + tail, true),
+        ("too few to move any", of(12, 40), false),
+    ] {
+        let s = store();
+        commits_a_log(&s, &log);
+        s.write("projects/mine.md", &project("Mine"));
+        let before = logs(&s);
+        commit(&s, &LOGGED).ok();
+        let after = logs(&s);
+        assert_eq!(after, as_rotate_log_leaves(&s, &before, &with_an_entry(&log, MINE)), "{what}");
+        assert_eq!((&after, after[1] != before[1]), (&committed_logs(&s), moves), "{what}");
+        assert_eq!(lines_of(&after).len(), lines_of(&before).len() + 1, "{what}");
+    }
+}
+
+#[test]
+fn ac255b_what_another_session_writes_to_the_log_or_an_archive_while_a_commit_archives_is_kept() {
+    for (at, theirs) in [("log.md", THEIRS), (ARCHIVES[0], "- 2025-01-01 — theirs, put there by hand")] {
+        for when in ["filter.git-crypt.clean=", " add "] {
+            let s = with_a_log_of(LIMIT);
+            let (before, n) = (logs(&s), count(&s));
+            let (git, once) = (s.root().join("git-with-another-beside-it"), s.root().join("written"));
+            let writes = format!("echo '{theirs}' >>'{}'; : >'{}'", s.store().join(at).display(), once.display());
+            let is_time =
+                format!("case \" $* \" in *'{when}'*) [ -e '{}' ] || {{ {writes}; }} ;; esac", once.display());
+            is_a_program(&git, &format!("{is_time}\nexec git \"$@\""));
+            let args = [&["commit"][..], &LOGGED].concat();
+            s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &args).ok();
+            let mut every = lines_of(&before);
+            every.extend([theirs, MINE].map(str::to_owned));
+            every.sort();
+            assert_eq!(lines_of(&logs(&s)), every, "{at}, {when}: nothing is lost or put twice");
+            assert_eq!(count(&s), n + 1, "{at}, {when}");
+            commit(&s, &["--log", "the next"]).ok();
+            assert!(s.read(at).ends_with(&format!("{theirs}\n")), "{at}, {when}: that text stays as it is");
+            assert!(committed_logs(&s).iter().flatten().all(|text| !text.contains(theirs)), "{at}, {when}");
+        }
+    }
 }

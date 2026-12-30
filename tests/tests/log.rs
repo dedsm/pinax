@@ -139,8 +139,28 @@ fn for_lists_the_entries_naming_the_page_archives_included_newest_first() {
          - 2026-12-06 — [[projects/project-x]] by its path\n\
          - 2026-12-04 — [[project-x]] and [[home]]\n\
          - 2026-01-03 — began [[project-x]]\n\
+         - 2026-01-02 — [[projects/project-x]]\n\
          - 2025-06-01 — idea for [[project-x]]\n"
     );
+}
+
+#[test]
+fn ac255e_an_entry_that_links_the_page_by_its_path_is_listed_the_same_once_it_is_archived() {
+    let s = store();
+    s.write("resources/x/y.md", &fm("Y", "resource", "active", &[], ""));
+    s.write("areas/y.md", &fm("Another Y", "area", "active", &[], ""));
+    let moved = "- 2026-01-01 — Moved: [[resources/x/y]]\n";
+    let another = "- 2026-01-02 — Another: [[areas/y]]\n";
+    s.write("log.md", &format!("{HEADER}- 2026-12-08 — [[y]] again\n{another}{moved}"));
+    let listed = |named: &str| log(&s, &["--for", named]).ok().stdout;
+    let before = ["resources/x/y.md", "areas/y.md"].map(listed);
+    let again = "- 2026-12-08 — [[y]] again\n";
+    assert_eq!(before, [format!("{again}{moved}"), format!("{again}{another}")]);
+    rotate(&s, &["--force", "--keep", "1"]).ok();
+    assert!(s.read("log-archive/2026.md").ends_with(moved) && !s.read("log.md").contains(moved));
+    assert_eq!(["resources/x/y.md", "areas/y.md"].map(listed), before);
+    std::fs::remove_file(s.store().join("areas/y.md")).expect("the other page removed");
+    assert_eq!(listed("y"), before[0], "by its name, once one page has it");
 }
 
 #[test]

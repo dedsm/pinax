@@ -69,11 +69,11 @@ changes where a live page stands is refused (`capture-and-query.md`, "When a fac
 
 Git cannot merge encrypted files, so that stops when a later commit changed one of the same files, as `log.md` nearly
 always is. Take it back with `git -C <store> revert --abort`. Look for pages that repeat what you take back, as above,
-then put the pages back as they were before `<sha>`, the log and the catalog aside:
+then put the pages back as they were before `<sha>`, the log, its archives and the catalog aside:
 
 ```sh
 # take back an older one
-changed() { git -C "$STORE" diff --name-only --no-renames -z <sha>~1 <sha> -- . ':!log.md' ':!index.md'; }
+changed() { git -C "$STORE" diff --name-only --no-renames -z <sha>~1 <sha> -- . ':!log.md' ':!log-archive' ':!index.md'; }
 since="$(git -C "$STORE" status --short; changed | xargs -0 git -C "$STORE" log --oneline <sha>.. --)"
 if [ -n "$since" ]; then
   echo "nothing taken back, this was written since: $since"

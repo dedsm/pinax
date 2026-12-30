@@ -84,9 +84,9 @@ frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
   `pinax commit` regenerates it on **every commit** (`pinax reindex` previews it).
   Everything outside the markers (preamble, the `▶ Current focus` pointer, hand-listed
   reference files) is preserved.
-- `log.md` — append-only activity log, newest first. **Every entry is dated** — `- YYYY-MM-DD — <what changed> — [[page]]` — making it the canonical "what happened when" timeline. Past ~400 lines
-  run **`pinax rotate-log`** — it moves the older tail verbatim into
-  `log-archive/YYYY.md` (`health` flags this; just run it and commit); `git log` is the backstop.
+- `log.md` — append-only activity log, newest first. **Every entry is dated** — `- YYYY-MM-DD — <what changed> — [[page]]` — making it the canonical "what happened when" timeline. It archives
+  itself: past ~400 lines the commit that adds an entry moves the older tail, verbatim, into
+  `log-archive/YYYY.md`, and `pinax log --for` reads both; `git log` is the backstop.
   The other mechanical touch: **`pinax mv` retargets `[[links]]`** inside entries when
   a page moves; the entry's text never changes.
 - `tmp/` — scratch for agents and scripts (drafts, intermediate output). Git-ignored and never
@@ -182,7 +182,7 @@ pinax capture "<text>" | - [--title SLUG] [--about P] [--item ID]
                                    # one file in raw/inbox/, or with --title a raw file
 pinax log "<what changed> — [[page]]"  # prepend a dated log.md entry (date from the clock)
 pinax log --for <page>             # read that page's log entries (don't re-narrate them in the body)
-pinax rotate-log [--keep N]        # move log.md's older tail into log-archive/, verbatim
+pinax rotate-log [--keep N]        # move log.md's older tail by hand
 pinax health [--json] [--no-fetch] # one-line vitals; SILENT + exit 0 when clean
 pinax sync [--dry-run]             # mechanical template refresh, committed
 pinax version [--stamp]            # CLI vs store template version; --stamp writes .pinax-version

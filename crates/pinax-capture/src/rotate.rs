@@ -42,10 +42,44 @@ pub enum Rotation {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rotated {
-    pub writes: Vec<(RelPath, String)>,
-    moved: usize,
+    pub archives: Vec<Archive>,
+    pub log: String,
+    pub moved: Moved,
+    entries: usize,
     lines: usize,
     kept: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Archive {
+    pub path: RelPath,
+    pub was: Option<String>,
+    pub now: String,
+    pub moved: Block,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block(String);
+
+impl Block {
+    pub fn taken_out(&self, archive: &str) -> Option<String> {
+        archive.contains(&self.0).then(|| archive.replacen(&self.0, "", 1))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Moved(Vec<String>);
+
+impl Moved {
+    pub fn put_back(&self, log: &str) -> String {
+        let lines: Vec<&str> = log.lines().collect();
+        let Groups { head, entries, tail } = Groups::of(&lines);
+        let mut back = head;
+        back.extend(entries.iter().flatten());
+        back.extend(self.0.iter().map(String::as_str));
+        back.extend(tail);
+        file(&back)
+    }
 }
 
 struct Groups<'a> {
@@ -103,7 +137,11 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
         Err(ReadError::Missing) => return Ok(Rotation::NoLog),
         Err(error) => return Err(Unread { path: log, error }),
     };
-    let lines: Vec<&str> = text.lines().collect();
+    rotated(&text, store, limits)
+}
+
+pub fn rotated(log: &str, archives: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread> {
+    let lines: Vec<&str> = log.lines().collect();
     if lines.len() <= limits.threshold && !limits.force {
         return Ok(Rotation::WithinThreshold { lines: lines.len(), threshold: limits.threshold });
     }
@@ -123,11 +161,16 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
     for entry in cold {
         by_year.entry(&entry[0][2..6]).or_default().extend(entry);
     }
-    let mut writes = Vec::new();
+    let mut written = Vec::new();
     for (year, moved) in &by_year {
         let path = RelPath::new(&format!("{LOG_ARCHIVE_DIR}/{year}.md")).expect("a year makes a store path");
-        let body = match store.read_text(&path) {
-            Ok(old) => {
+        let was = match archives.read_text(&path) {
+            Ok(old) => Some(old),
+            Err(ReadError::Missing) => None,
+            Err(error) => return Err(Unread { path, error }),
+        };
+        let now = match &was {
+            Some(old) => {
                 let old_lines: Vec<&str> = old.lines().collect();
                 let old = Groups::of(&old_lines);
                 let mut body = old.head;
@@ -136,26 +179,25 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
                 body.extend(old.tail);
                 file(&body)
             }
-            Err(ReadError::Missing) => {
+            None => {
                 let header =
                     format!("# Log archive {year}\n\nRotated out of {LOG_FILE} by `pinax rotate-log`. Newest first.\n");
                 format!("{header}\n{}", file(moved))
             }
-            Err(error) => return Err(Unread { path, error }),
         };
-        writes.push((path, body));
+        written.push(Archive { path, was, now, moved: Block(file(moved)) });
     }
     let mut new_lines = head.clone();
     new_lines.extend(hot.iter().flatten());
     new_lines.extend(&tail);
-    writes.push((log, file(&new_lines)));
-    Ok(Rotation::Rotated(Rotated { writes, moved: cold.len(), lines: new_lines.len(), kept }))
-}
-
-impl Rotated {
-    fn archives(&self) -> impl Iterator<Item = &RelPath> {
-        self.writes.iter().map(|(path, _)| path).filter(|p| p.as_str() != LOG_FILE)
-    }
+    Ok(Rotation::Rotated(Rotated {
+        archives: written,
+        log: file(&new_lines),
+        moved: Moved(cold.iter().flatten().map(|line| (*line).to_owned()).collect()),
+        entries: cold.len(),
+        lines: new_lines.len(),
+        kept,
+    }))
 }
 
 impl fmt::Display for Rotation {
@@ -167,16 +209,16 @@ impl fmt::Display for Rotation {
             }
             Rotation::TooFew { entries } => write!(f, "{LOG_FILE} has only {entries} entries — nothing to rotate"),
             Rotation::Rotated(r) => {
-                let archives: Vec<&str> = r.archives().map(RelPath::as_str).collect();
+                let archives: Vec<&str> = r.archives.iter().map(|archive| archive.path.as_str()).collect();
                 writeln!(
                     f,
                     "rotated {} entries → {}; {LOG_FILE} now {} lines ({} entries)",
-                    r.moved,
+                    r.entries,
                     archives.join(", "),
                     r.lines,
                     r.kept
                 )?;
-                let subject = Mechanical::RotateLog { entries: r.moved }.to_string();
+                let subject = Mechanical::RotateLog { entries: r.entries }.to_string();
                 let quoted = shlex::try_quote(&subject).expect("a subject holds no NUL");
                 write!(f, "commit with: pinax commit -m {quoted} {LOG_FILE} {}", archives.join(" "))
             }
@@ -220,29 +262,51 @@ mod tests {
     }
 
     #[test]
-    fn a_rotation_writes_the_archives_then_the_log() {
+    fn a_rotation_gives_the_archives_and_the_log() {
         let store = MemoryStore::new()
             .with(path("log.md"), "# L\n- 2026-01-03 — c\n- 2026-01-02 — b\n- 2025-12-31 — a\n")
             .with(path("log-archive/2026.md"), "# A\n- 2026-01-01 — z\n");
         let Ok(Rotation::Rotated(r)) = rotate(&store, forced(1)) else { panic!("a rotation") };
-        let written: Vec<(&str, &str)> = r.writes.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+        let written: Vec<(&str, Option<&str>, &str)> =
+            r.archives.iter().map(|a| (a.path.as_str(), a.was.as_deref(), a.now.as_str())).collect();
         assert_eq!(
             written,
             [
                 (
                     "log-archive/2025.md",
+                    None,
                     "# Log archive 2025\n\nRotated out of log.md by `pinax rotate-log`. Newest first.\n\n\
                      - 2025-12-31 — a\n"
                 ),
-                ("log-archive/2026.md", "# A\n- 2026-01-02 — b\n- 2026-01-01 — z\n"),
-                ("log.md", "# L\n- 2026-01-03 — c\n"),
+                ("log-archive/2026.md", Some("# A\n- 2026-01-01 — z\n"), "# A\n- 2026-01-02 — b\n- 2026-01-01 — z\n"),
             ]
         );
+        assert_eq!(r.log, "# L\n- 2026-01-03 — c\n");
         assert_eq!(
             Rotation::Rotated(r).to_string(),
             "rotated 2 entries → log-archive/2025.md, log-archive/2026.md; log.md now 2 lines (1 entries)\n\
              commit with: pinax commit -m 'pinax rotate-log: 2 entries' log.md log-archive/2025.md log-archive/2026.md"
         );
+    }
+
+    #[test]
+    fn what_moved_goes_back_under_the_entries_that_stayed_and_those_written_since() {
+        let log = "# L\n\n- 2026-01-03 — c\n\n- 2026-01-02 — b\n  more\n- 2025-12-31 — a\n\nEnd.\n";
+        let Ok(Rotation::Rotated(r)) = rotated(log, &MemoryStore::new(), forced(1)) else { panic!("a rotation") };
+        assert_eq!(r.moved.put_back(&r.log), log);
+        let since = |log: &str| log.replacen("- ", "- 2026-01-04 — theirs\n- ", 1);
+        assert_eq!(r.moved.put_back(&since(&r.log)), since(log));
+    }
+
+    #[test]
+    fn what_moved_is_taken_out_of_an_archive_written_since_and_never_of_one_that_lacks_it() {
+        let store = MemoryStore::new().with(path("log-archive/2026.md"), "# A\n- 2026-01-01 — z\n");
+        let log = "- 2026-01-03 — c\n- 2026-01-02 — b\n  more\n";
+        let Ok(Rotation::Rotated(r)) = rotated(log, &store, forced(1)) else { panic!("a rotation") };
+        let Archive { was, now, moved, .. } = &r.archives[0];
+        let since = |text: &str| format!("{text}theirs\n");
+        assert_eq!(moved.taken_out(&since(now)), was.as_deref().map(since));
+        assert_eq!(moved.taken_out("# A\n"), None);
     }
 
     #[test]

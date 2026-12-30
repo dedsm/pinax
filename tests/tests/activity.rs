@@ -1,3 +1,4 @@
+use pinax_spec::long_log::{LIMIT, commits_a_log, log_of};
 use pinax_spec::{ADOPTED_PAGES, Run, Sandbox};
 use serde_json::Value;
 
@@ -462,4 +463,29 @@ fn ac119b_the_clock_passes_over_what_brain_s_syncs_committed_in_an_adopted_store
     for (slug, date) in ADOPTED_PAGES {
         assert_eq!(doc["pages"][format!("projects/{slug}.md")]["date"], date, "{slug}: {}", doc["pages"]);
     }
+}
+
+#[test]
+fn ac255d_a_page_s_activity_says_the_same_before_and_after_the_log_archives_itself() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    for name in ["old", "older", "other"] {
+        project(&s, &format!("{P}{name}.md"), "2025-12-01");
+    }
+    s.commit_on("2025-12-01", "projects: 3 files");
+    let dated = "- 2025-12-29 — called about [[old]]\n- 2025-12-28 — wrote to [[projects/older]]";
+    s.write("log.md", &format!("# Log\n\n{dated}\n"));
+    s.commit_on("2025-12-30", "log");
+    commits_a_log(&s, &log_of(LIMIT - 1, dated));
+    let of = |s: &Sandbox| {
+        let pages = activity(s)["pages"].clone();
+        ["old", "older"].map(|name| pages[format!("{P}{name}.md")].clone())
+    };
+    let before = of(&s);
+    assert_eq!(before.clone().map(|page| page["date"].clone()), ["2025-12-30", "2025-12-30"], "{before:?}");
+    s.pinax(&["commit", "--log", "met about [[other]]"]).ok();
+    assert!(s.read("log-archive/2025.md").contains(dated), "both are archived");
+    assert_eq!(of(&s), before);
+    std::fs::remove_file(s.store().join(".git/pinax/activity-v2.json")).expect("the cache is there");
+    assert_eq!(of(&s), before, "read again from the start of the history");
 }

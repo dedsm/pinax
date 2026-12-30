@@ -216,6 +216,7 @@ surface = ["writeset", "apart", "seen", "commit", "reindex_staged", "hooks", "po
 owns = [
   "the commit write-set: only own paths, foreign staged paths refused, --log on staged and working log",
   "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, checked once before a file is written, the index held meanwhile, its push owed until the index follows (D-055, D-067)",
+  "a log past its limit archived by the commit that adds an entry to it, when nothing nobody committed stands in the log or in those archives (D-097)",
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
   "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
@@ -233,7 +234,7 @@ published = [
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
   { context = "links", surface = ["generated", "headings", "region", "wikilink"] },
-  { context = "capture", surface = ["log"] },
+  { context = "capture", surface = ["log", "rotate"] },
   { context = "gate", surface = ["message_rules", "push", "ports"] },
   { context = "pages", surface = ["frontmatter", "page", "schema", "discover", "new", "statelint"] },
 ]
