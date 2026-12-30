@@ -112,7 +112,7 @@ const COMES_IN: &str = "(() => {
     document.title = 'Comes in'
     document.documentElement.lang = 'en'
     document.body.innerHTML = '<main><h1>Comes in</h1><p>Words that come in</p><div>.</div></main>'
-    document.body.style = 'background: white; color: black'
+    document.body.style = 'background: #fffffb; color: black'
     const [words, turns] = document.querySelectorAll('p, div')
     const faint = { opacity: 0.1, transform: 'translateX(100vw)' }
     words.animate([faint, faint], 1000).onfinish = () => words.animate([faint, { opacity: 1, transform: 'none' }], 1000)

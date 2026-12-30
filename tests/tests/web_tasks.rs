@@ -1,7 +1,7 @@
 use std::fs;
 
 use pinax_spec::changing::{
-    FOCUSED, LISTS_WHAT_IS_ASKED, UNDO, answers, done, green_buttons, is_written_in_red, stopped, tab_to, tint,
+    FOCUSED, LISTS_WHAT_IS_ASKED, UNDO, answers, done, is_written_in_red, main_buttons, stopped, tab_to, tint,
 };
 use pinax_spec::reading::{SHAPES, above, bar, breaks_no_rule, headings, in_order, under};
 use pinax_spec::tasks_shown::{
@@ -359,7 +359,7 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         client.shows("Owed for 7 days, too long");
         client.has(under("Notes"), ["Two things:", "the", "rota", "the route, in", "Berth data feed"]);
         client.has(headings(), ["Notes", "Details", "Also between you and Pat"]);
-        client.has(green_buttons(), ["Sent"]);
+        client.has(main_buttons(), ["Sent"]);
         breaks_no_rule(client, "a promise", SHAPES[0]);
         client.has(
             "document.querySelector('[aria-label=\"Lists\"] [aria-current=page]')?.textContent.includes('Tasks')",
@@ -371,7 +371,7 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         client.shows("Open for 6 days");
         client.shows(NO_NOTES);
         client.has(above(), json!([]));
-        client.has(green_buttons(), ["Done"]);
+        client.has(main_buttons(), ["Done"]);
         breaks_no_rule(client, "a task of nobody's", SHAPES[0]);
     });
     step(client, "it is given a date by keyboard, and the focus comes back", |client| {
@@ -430,7 +430,7 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         client.shows("Done 9 December");
         client.has(BUTTONS, json!(["Open it again"]));
         client.stands_still();
-        client.has(green_buttons(), Vec::<String>::new());
+        client.has(main_buttons(), Vec::<String>::new());
         client.until("document.activeElement !== document.body");
         breaks_no_rule(client, "a finished task", SHAPES[0]);
         client.choose("button", UNDO);

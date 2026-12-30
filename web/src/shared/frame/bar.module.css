@@ -7,6 +7,8 @@
 }
 
 .Work {
+  --fgColor-accent: var(--bgColor-accent-emphasis);
+
   border-top: var(--borderWidth-thin) solid var(--borderColor-default);
   margin-top: var(--base-size-8);
   padding: var(--base-size-8) var(--base-size-8) 0;

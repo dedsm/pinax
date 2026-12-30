@@ -16,6 +16,7 @@ use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 
 use crate::browser::{Browser, Window, hidden};
+use crate::colours::nothing_is_cold;
 use crate::request::request;
 use crate::waiting::{Part, Reads, items, menu};
 use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin};
@@ -726,11 +727,13 @@ impl Client {
 
     #[track_caller]
     pub fn audit(&mut self) -> Value {
+        nothing_is_cold(self);
         self.ask("audit", self.window().audit(false))
     }
 
     #[track_caller]
     pub fn violations_but_in_a_session(&mut self) -> Value {
+        nothing_is_cold(self);
         broken(&self.ask("audit", self.window().audit(true)))
     }
 

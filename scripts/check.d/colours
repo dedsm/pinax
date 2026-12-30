@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+/*
+# check.d: beside the build
+scripts/check.d/colours [--write] [<root>]
+    Pinax's colours (D-090), made from those of the version of Primer each package has, by one rule: a file for the web app and
+    one for the site, each laid over Primer's own. Each colour goes to where its lightness falls between the few approved ones:
+    greys to paper and wood; blue, and the green of the main button, to wood brown in light and terracotta in dark. The rest stay,
+    and so does what a session's program colours itself (`ansi`) and a colour whose name says which it is (`display-blue`).
+    The themes of code the site has write Primer's colours as they are, with no name: what each becomes is a file of its own.
+    A file out of step fails; make them again with: scripts/dev conform colours --write
+    Run by `scripts/dev check`. <root> is the tree that is read and written, this one by default.
+*/
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const packages = createRequire(join(here, 'web/package.json'))
+const { clampChroma, converter, formatHex, formatHex8, interpolate } = packages('culori')
+const postcss = packages('postcss')
+const { format } = packages('prettier')
+const how = JSON.parse(readFileSync(join(here, 'web/.prettierrc.json'), 'utf8'))
+const words = process.argv.slice(2)
+const write = words[0] === '--write'
+const root = words[write ? 1 : 0] || here
+const again = 'scripts/dev conform colours --write'
+
+// Primer's colour, then Pinax's, as the approved pictures have it.
+const APPROVED = {
+  light: {
+    grey: { '#1f2328': '#272218', '#59636e': '#676155', '#d1d9e0': '#ded7c9', '#f6f8fa': '#fdf7ed', '#ffffff': '#fffffb' },
+    accent: { '#0969da': '#88461c', '#ddf4ff': '#f4efe5' },
+    button: { '#1f883d': '#88461c' },
+    // How much more colour a grey that is seen through has, which the ground under it takes most of.
+    through: 2.5,
+    named: { '--underlineNav-borderColor-active': 'var(--borderColor-accent-emphasis)' },
+  },
+  dark: {
+    grey: { '#0d1117': '#160f09', '#151b23': '#201913', '#3d444d': '#4a423b', '#9198a1': '#9d958e', '#f0f6fc': '#fcf4ec' },
+    // The middle one is only seen through, under words: as light as it was, or red would be too faint on it.
+    accent: { '#1f6feb': '#9c5731', '#388bfd': '#bf7c54', '#4493f8': '#e5a37b' },
+    button: { '#238636': '#9c5731' },
+    through: 1.8,
+    // A box over the page is raised from it, where Primer has it near black.
+    named: { '--underlineNav-borderColor-active': 'var(--borderColor-accent-emphasis)', '--overlay-bgColor': '#251b15' },
+  },
+}
+const KEPT = /^--(color-)?ansi-|^--(display|data|label)-/
+const OF_THE_MAIN_BUTTON = /^--button[A-Za-z]*-primary-/
+
+const oklch = converter('oklch')
+const between = (approved) => {
+  const stops = Object.entries(approved).map(([from, to]) => [to, oklch(from).l])
+  const ends = [['#000000', 0], ...stops, ...(stops.at(-1)[1] < 0.9999 ? [['#ffffff', 1]] : [])]
+  return interpolate(ends, 'oklch')
+}
+// Primer's greys lean to blue, so a pale red or purple is told from one by its hue.
+const isGrey = ({ c, h }) => c < 0.002 || (c < 0.025 && h > 200 && h < 290)
+const isBlue = (of) => !isGrey(of) && of.h > 200 && of.h < 275
+const isGreen = (of) => !isGrey(of) && of.h > 130 && of.h < 170
+
+function ruled({ grey, accent, button, through }) {
+  const [greys, accents, buttons] = [grey, accent, button].map(between)
+  return (name, hex) => {
+    const from = oklch(hex)
+    const isSeenThrough = from.alpha !== undefined && from.alpha < 1
+    if (from.alpha === 0) return hex
+    const to = isGrey(from) ? greys(from.l) : isBlue(from) ? accents(from.l) : isGreen(from) && OF_THE_MAIN_BUTTON.test(name) ? buttons(from.l) : null
+    if (!to) return hex
+    const c = to.c * (isGrey(from) && isSeenThrough ? through : 1)
+    const made = clampChroma({ ...to, c, alpha: from.alpha }, 'oklch')
+    return isSeenThrough ? formatHex8(made) : formatHex(made)
+  }
+}
+
+const HEX = /#[0-9a-f]{3,8}\b/gi
+function madeOf(theme, approved) {
+  const rule = ruled(approved)
+  const held = new Map()
+  theme.walkDecls((one) => held.set(one.prop, one.value))
+  const comesTo = (value) => {
+    const named = value.match(/^var\((--[^)]+)\)$/)?.[1]
+    return named ? comesTo(held.get(named) ?? '') : value
+  }
+  const made = new Map()
+  for (const [name, value] of held) {
+    if (KEPT.test(name)) continue
+    const isGreenByName = OF_THE_MAIN_BUTTON.test(name) && value.startsWith('var(') && /^#/.test(comesTo(value)) && isGreen(oklch(comesTo(value)))
+    const from = isGreenByName ? comesTo(value) : value
+    const to = approved.named[name] ?? from.replace(HEX, (hex) => rule(name, hex.toLowerCase()))
+    if (to !== value) made.set(name, to)
+  }
+  return made
+}
+
+const THEMES = 'node_modules/@primer/primitives/dist/css/functional/themes'
+const themeOf = (app, scheme) => postcss.parse(readFileSync(join(root, app, THEMES, `${scheme}.css`), 'utf8'))
+const coloursOf = (app) => Object.fromEntries(Object.entries(APPROVED).map(([scheme, approved]) => [scheme, madeOf(themeOf(app, scheme), approved)]))
+const block = (selectors, colours) => `${selectors} { ${[...colours].map(([name, value]) => `${name}: ${value};`).join(' ')} }`
+
+const written = (blocks) => format(blocks.join('\n\n'), { ...how, parser: 'css' })
+// By the attributes each page says its reader's scheme in, as Primer's own files have the app's.
+const appFile = ({ light, dark }) =>
+  written([
+    block(`[data-color-mode='light'][data-light-theme='light'], [data-color-mode='auto'][data-light-theme='light']`, light),
+    block(`[data-color-mode='dark'][data-dark-theme='dark']`, dark),
+    `@media (prefers-color-scheme: dark) { ${block(`[data-color-mode][data-color-mode='auto'][data-dark-theme='dark']`, dark)} }`,
+  ])
+const siteFile = ({ light, dark }) => written([block(`:root[data-theme='light']`, light), block(`:root[data-theme='dark']`, dark)])
+const codeFile = (app) => {
+  const instead = Object.entries(APPROVED).map(([scheme, approved]) => {
+    const rule = ruled(approved)
+    const held = [...new Set(themeOf(app, scheme).toString().toLowerCase().match(HEX))].sort()
+    return [scheme, Object.fromEntries(held.map((hex) => [hex, rule('', hex)]).filter(([from, to]) => from !== to))]
+  })
+  return `${JSON.stringify(Object.fromEntries(instead), null, 2)}\n`
+}
+
+const files = {
+  'web/src/ui/colours.css': await appFile(coloursOf('web')),
+  'site/src/styles/colours.css': await siteFile(coloursOf('site')),
+  'site/src/styles/code.json': codeFile('site'),
+}
+let failed = 0
+for (const [file, text] of Object.entries(files)) {
+  const at = join(root, file)
+  if (existsSync(at) && readFileSync(at, 'utf8') === text) continue
+  if (write) {
+    writeFileSync(at, text)
+    console.log(`wrote ${file}`)
+  } else {
+    failed = 1
+    console.error(`colours: ${file} is not what the rule of D-090 gives; make it again with: ${again}`)
+  }
+}
+process.exit(failed)

@@ -34,7 +34,7 @@ guide names as a component of ours, as D-043 asks a record for.
    page's own sheet has its title (D-056). The plain pages of 6 keep their
    `Above` and `Linked from`, titles included, until their own stories, but a meeting's, which tells nothing of a review
    or of evidence there (D-054).
-5. **`Lead` is ours** (`web/src/shared/sheet/lead.tsx`): a blue band with an icon, an arrow unless another is given, and what is
+5. **`Lead` is ours** (`web/src/shared/sheet/lead.tsx`): a band in the accent's pale tint (D-090) with an icon, an arrow unless another is given, and what is
    to be known first: a next step, with a caption, or the meeting to come (D-054). Primer's `Banner`
    is a message that comes and goes, is announced as one, and has a title and a button of its own; a page's next step is
    its first line of text. It is a `div` with Primer's tokens, and holds no behaviour.

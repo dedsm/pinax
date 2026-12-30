@@ -1,5 +1,5 @@
 use pinax_spec::changing::{
-    FOCUSED, LISTS_WHAT_IS_ASKED, SAID, UNDO, commits, committed, done, green_buttons, press_in, state, tab_to, tint,
+    FOCUSED, LISTS_WHAT_IS_ASKED, SAID, UNDO, commits, committed, done, main_buttons, press_in, state, tab_to, tint,
     touched,
 };
 use pinax_spec::inbox::is_there;
@@ -289,7 +289,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         client.follow("9 December");
         is_at(client, &path);
         client.offers("button", CLOSE);
-        client.has(green_buttons().called("it is the one green button"), [CLOSE]);
+        client.has(main_buttons().called("it is the one main button"), [CLOSE]);
     });
     step(client, "the dialog says what was talked about, what comes along and when they meet again", |client| {
         client.fill(NOTES, "Pat is tired.");

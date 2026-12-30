@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# check.d: reads documents
+# The icon a tab shows, the web app's (web/src/ui/icon.svg) and the site's (site/public/favicon.svg), is the small form that was
+# approved (docs/design/web-app/app-icon-small.svg, D-090): each is a copy, since each is built from its own folder alone. One
+# out of step fails; copy it again with: scripts/dev conform icon --write
+# Usage: scripts/check.d/icon [--write] [<root>]   (<root> is the tree that is read and written, this one by default). Run by
+# `scripts/dev check`.
+set -euo pipefail
+
+write=
+if [[ ${1-} == --write ]]; then write=1; shift; fi
+cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
+approved=docs/design/web-app/app-icon-small.svg
+failed=0
+for icon in web/src/ui/icon.svg site/public/favicon.svg; do
+    if cmp -s "$approved" "$icon"; then continue; fi
+    if [[ $write ]]; then
+        cp "$approved" "$icon"
+        echo "wrote $icon"
+    else
+        echo "icon: $icon is not $approved; copy it again with: scripts/dev conform icon --write" >&2
+        failed=1
+    fi
+done
+exit "$failed"

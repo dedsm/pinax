@@ -44,7 +44,7 @@
 #       A change no Rust phase reads runs none, as .claude/skills/pinax/loop/touches.mjs --class answers (from where
 #       HEAD left origin/main with the working tree's changes, or the range since <rev> with --since, as CI asks):
 #       one of documents alone (the loop config's `documents`) runs only the conformance checks whose header says
-#       `# check.d: reads documents` (prose, archcheck, commits), and one of the loop's own files alone (the loop config's
+#       `# check.d: reads documents` (prose, archcheck, commits, icon), and one of the loop's own files alone (the loop config's
 #       `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, the
 #       loop's tests); archcheck built alone for its own, and it says what it left out and why. Any other change,
 #       one of no file, or one it cannot tell runs every check.

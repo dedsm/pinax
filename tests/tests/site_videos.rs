@@ -216,15 +216,15 @@ const SEEN: &str = "(async (from, to) => {
         }
         const { data } = pen.getImageData(0, 0, width, height);
         const box = [width, height, 0, 0];
-        let [ink, blue] = [0, 0];
+        let [ink, brown] = [0, 0];
         for (let i = 0; i < data.length; i += 4) {
             if (Math.min(data[i], data[i + 1], data[i + 2]) > 200) continue;
             const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
             ink++;
-            if (data[i + 2] - data[i] > 40) blue++;
+            if (data[i] - data[i + 1] > 20) brown++;
             box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
         }
-        frames.push(ink ? [...box, blue, Math.round((255 - data[data.length - 2]) / 15)] : null);
+        frames.push(ink ? [...box, brown, Math.round((255 - data[data.length - 2]) / 15)] : null);
     }
     return frames;
 })";
