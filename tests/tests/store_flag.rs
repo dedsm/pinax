@@ -186,3 +186,50 @@ fn a_symlink_to_the_default_store_is_the_default_store() {
         assert!(run.stderr.contains("pinax: refusing `today` on the default store"), "stderr:\n{}", run.stderr);
     }
 }
+
+#[test]
+fn ac224m_local_toml_names_the_store_and_pinax_dir_and_the_flag_win_over_it() {
+    let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
+    let root = s.root().canonicalize().expect("the test's folder");
+    let at = |name: &str| root.join(name).display().to_string();
+    let (named, set, flagged) = (at("named"), at("set"), at("flagged"));
+    s.write_local(&format!("store = '{named}'\nfetch_timeout = 9\n"));
+    for store in [&named, &set, &flagged, &s.home().join("notes").display().to_string()] {
+        std::fs::create_dir_all(store).expect("a store");
+        std::fs::write(format!("{store}/.pinax-version"), "23\n").expect("a store");
+    }
+    let store = |run: Run| run.stdout.lines().find_map(|line| line.strip_prefix("store: ").map(str::to_owned));
+    let asks = ["where", "--hook", "--dir", "/"];
+    assert_eq!(store(s.pinax(&asks)), Some(named));
+    s.write_local("store = '~/notes'\n");
+    assert!(store(s.pinax(&asks)).is_some_and(|store| store.ends_with("/home/notes")));
+    let s = s.with_env("PINAX_DIR", &set);
+    assert_eq!(store(s.pinax(&asks)), Some(set));
+    assert_eq!(store(s.pinax(&["--store", &flagged, "where", "--hook", "--dir", "/"])), Some(flagged));
+}
+
+#[test]
+fn ac224m_under_the_fixed_clock_the_store_local_toml_names_is_refused_as_the_default_one_is() {
+    let s = Sandbox::new().without("PINAX_DIR");
+    let store = s.store().display().to_string();
+    s.write_local(&format!("store = '{store}'\n"));
+    for run in [s.pinax(&["today"]), s.pinax(&["--store", &store, "today"])] {
+        let run = run.code(1);
+        assert!(run.stderr.contains(&format!("refusing `today` on the default store {store}")), "{}", run.stderr);
+    }
+}
+
+#[test]
+fn ac224m_a_store_that_cannot_be_read_of_local_toml_is_refused_and_never_taken_for_the_default_one() {
+    for (text, why) in [
+        ("store = 'notes'\n", "local.toml: store: not a path in quotes that starts with / or ~/"),
+        ("store = \n", "local.toml:1:"),
+    ] {
+        let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
+        s.write_local(text);
+        let run = s.pinax(&["today"]).code(1);
+        assert!(run.stderr.contains(why) && run.stderr.contains("pass --store"), "{}", run.stderr);
+        let set = s.root().join("set").display().to_string();
+        s.pinax(&["--store", &set, "today"]).ok();
+    }
+}

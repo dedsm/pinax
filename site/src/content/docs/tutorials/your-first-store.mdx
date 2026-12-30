@@ -209,6 +209,6 @@ It finds the project, writes what happened, sets the next step and commits.
 - [Why plain files](/pinax/explanation/why-plain-files/): what you gain from a store like this, and what it costs.
 - [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with the key you put away.
 - [Keep the store's key](/pinax/guides/keep-the-stores-key/), if you have not put it away yet.
-- To keep the store in another folder, name it to `pinax init`, and tell the other commands with `PINAX_DIR` or
-  [`--store`](/pinax/reference/commands/#pinax). The reminders look after `~/pinax` alone.
+- To keep the store in another folder, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
+  For one run, [`--store`](/pinax/reference/commands/#pinax) or `PINAX_DIR` names another.
 - [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

@@ -245,7 +245,7 @@ When the person wants no remote, tell them what that leaves: the pages are on th
 
 `pinax setup` connects Claude Code and Antigravity to the store, so that a new session knows it in any folder, and starts reminders, a timer that shows on the desktop when the store needs the person. It writes
 Claude Code's folder always, and Antigravity's when `~/.gemini` is there, so it may propose one folder or both. The reminders need systemd or launchd to answer, which a container, for one, may not have: without it they are
-left out, and the rest is done. Skip this when Home Manager installed Pinax:
+left out, and the rest is done. Do not run it when Home Manager installed Pinax:
 its module, which `programs.pinax.enable` turns on, does both. When the person does not want a part of it, say which line of their configuration leaves it out:
 `programs.pinax.claudeCode.enable = false` for Claude Code, `programs.pinax.antigravity.enable = false` for Antigravity, `programs.pinax.notify.enable = false` for the reminders.
 
@@ -256,6 +256,29 @@ pinax setup
 Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want all of it, `pinax setup --yes` does it. When it proposes the agents and the reminders and they want one of these alone, have them run
 `pinax setup` in a terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders. When it said that the reminders are left out, tell the person why, in its
 words: the store works without them, and `pinax setup` adds them on another day.
+
+**With Home Manager, ask whether they want the app too.** It is Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it, and it
+brings a browser of a few hundred megabytes. It comes with Home Manager alone for now. When they want it, `programs.pinax.app.enable = true` in their configuration adds it, once they switch to it, and they pick `Pinax`
+from the menu.
+
+On Ubuntu 23.10 or later no window opens until the administrator gives the app's browser leave to make its sandbox, which keeps a page away from the rest of the computer. Never start the app without its
+sandbox, and never turn off what Ubuntu holds all programs to. Say what this does: it gives leave to any program that Nix
+installs in a folder with Electron's name, so whoever can install programs with Nix on this computer could give another program that name. On a computer shared with people they do not trust, advise against it. When they want it,
+have them run it in a terminal of their own:
+
+```sh
+sudo tee /etc/apparmor.d/pinax-app >/dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile pinax-app /nix/store/*-electron-unwrapped-*/libexec/electron/electron flags=(unconfined) {
+  userns,
+}
+EOF
+sudo apparmor_parser --replace /etc/apparmor.d/pinax-app
+```
+
+When they would rather not, they go on with `pinax web` and their browser.
 
 ## 10. End with the day
 

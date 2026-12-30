@@ -30,12 +30,13 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **AC224h** `check`: `programs.pinax.app.enable` of the Home Manager module, off unless set, puts the app and its entry in the menu, named `Pinax`, with its icon; off, nothing of it or of Electron is in the generation. The app starts the `pinax` of the module.
 - **AC224j** `check`: nothing that Pinax installs starts the app with its engine's sandbox off, whatever the system.
 - **AC224k** `doc`: the site says what the app is and how the module gives it, and what to do on an Ubuntu, where no window opens until leave is given to its sandbox; the text an agent installs from has it too; the glossary has the option, what the app says and its keys.
+- **AC224m** `test`: `store` in this machine's `local.toml` says where the store is, for every command and the app; `PINAX_DIR`, when set, overrides it, and `--store` both. A file that cannot say it is refused, never passed over for `~/pinax`. `fetch_timeout` stands there too.
 - **AC224l** `person`: used on Linux and on a Mac for a day, with a session in it; on Linux its engine says that its sandbox is on.
 
 - **Size**: M: one small program with one job, and the option that installs it; what keeps the store's words off the disk and other pages out is most of it.
 - **Risk**: high: it is a second program that shows the store in the clear, and a new language and tool of the build.
 - **Agreed**: 2026-12-30, D-089
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST222, ST223
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

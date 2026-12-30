@@ -258,7 +258,9 @@ fn an_unknown_top_level_table_does_not_discard_this_stores_table() {
     let e = faulted(
         None,
         Some("[stores.\"{store}\".notify]\nenabled = false\n\n[stuff]\nx = 1\n"),
-        &["local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables"],
+        &[
+            "local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them",
+        ],
     );
     assert_eq!(e.get("notify.enabled"), (json!(false), "local.toml".into()));
 }
@@ -596,7 +598,7 @@ fn an_invalid_file_shows_the_defaults_and_says_so() {
         [
             no_table_note(&s).as_str(),
             "error: pinax.toml: quiet.ordinary: expected integer, got boolean (that file is ignored)",
-            "error: local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables (that \
+            "error: local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them (that \
          file is ignored)",
         ]
     );
@@ -630,7 +632,7 @@ fn the_document_lists_both_files_errors_and_escapes_what_is_not_ascii() {
     assert!(
         run.stdout.contains(
             "  \"errors\": [\n    \"pinax.toml: quiet.ordinry: unknown key \\u2014 did you mean 'quiet.ordinary'?\",\n    \
-             \"local.toml: stuff: unknown table \\u2014 local.toml holds [stores.\\\"<absolute store path>\\\"] tables\"\n  ]\n}\n"
+             \"local.toml: stuff: unknown table \\u2014 local.toml holds [stores.\\\"<absolute store path>\\\"] tables, and `store` and `fetch_timeout` before them\"\n  ]\n}\n"
         ),
         "{}",
         run.stdout
@@ -659,7 +661,7 @@ fn the_check_counts_both_files_errors() {
         [
             no_table_note(&s).as_str(),
             "error: pinax.toml: quiet.focus: must be between 0 and 365, got -1",
-            "error: local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables",
+            "error: local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them",
             "pinax config: 2 error(s)",
         ]
     );

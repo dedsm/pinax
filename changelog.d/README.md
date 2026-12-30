@@ -1,6 +1,6 @@
 # Notes for the changelog
 
-A story that changes what a release holds (`crates/`, `web/`, `skills/`, `nix/`) writes one here: a file named by the story
+A story that changes what a release holds (`crates/`, `web/`, `app/`, `skills/`, `nix/`) writes one here: a file named by the story
 and the kind of change, `ST123.fixed.md`, that holds one line in the words of who uses Pinax and, under it, how to get or try it.
 `pinax sync` tells each `new` and `changed` note once, with that second line (D-091).
 

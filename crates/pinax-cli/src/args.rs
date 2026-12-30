@@ -46,7 +46,7 @@ use crate::cmd::workspaces::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 #[derive(Debug, Parser)]
 #[command(name = "pinax", version, subcommand_required = true)]
 pub struct Cli {
-    /// The store for this run (before the verb), as PINAX_DIR sets it; wins over PINAX_DIR.
+    /// The store for this run (before the verb), as PINAX_DIR sets it; wins over PINAX_DIR, which wins over `store` in this machine's local.toml.
     ///
     /// Taken as given, an empty value included: an empty one is refused (`--store needs a path`, exit 1).
     #[arg(long, value_name = "PATH")]

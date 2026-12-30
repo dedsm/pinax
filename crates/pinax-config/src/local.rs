@@ -1,10 +1,13 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use pinax_kernel::store::ReadError;
+
 use crate::ports::MachineConfig;
 use crate::registry::{self, Scope};
 use crate::validate::{
-    self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, check_value, flatten,
+    self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, Unavailable, check_value,
+    flatten,
 };
 
 #[derive(Debug, Default)]
@@ -15,6 +18,43 @@ pub(crate) struct LocalLayer {
     pub warnings: Vec<ConfigWarning>,
     pub notes: Vec<NoTable>,
     pub leftovers: Vec<Leftover>,
+}
+
+const STORE: &str = "store";
+const FETCH_TIMEOUT: &str = "fetch_timeout";
+const BEFORE_THE_STORES: [&str; 2] = [STORE, FETCH_TIMEOUT];
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Said {
+    pub store: Result<Option<PathBuf>, String>,
+    pub fetch_timeout: Option<u32>,
+}
+
+pub fn said_of_the_machine(machine: &dyn MachineConfig) -> Said {
+    let read = machine.read_local().and_then(|bytes| String::from_utf8(bytes).map_err(|_| ReadError::NotText));
+    let text = Unavailable::text_of(LOCAL_NAME, read).map_err(|why| why.to_string());
+    let table = text.and_then(|text| {
+        validate::parse(LOCAL_NAME, text.as_deref().unwrap_or_default()).map_err(|why| why.to_string())
+    });
+    match table {
+        Err(why) => Said { store: Err(why), fetch_timeout: None },
+        Ok(table) => Said {
+            store: store_of(&table).map_err(|why| why.to_string()),
+            fetch_timeout: fetch_timeout_of(&table).ok().flatten(),
+        },
+    }
+}
+
+fn store_of(table: &toml::Table) -> Result<Option<PathBuf>, ConfigError> {
+    let Some(value) = table.get(STORE) else { return Ok(None) };
+    let path = value.as_str().filter(|text| text.starts_with('/') || text.starts_with("~/"));
+    path.map(|text| Some(PathBuf::from(text))).ok_or_else(|| Place::local().error(Problem::NotAPath { name: STORE }))
+}
+
+fn fetch_timeout_of(table: &toml::Table) -> Result<Option<u32>, ConfigError> {
+    let Some(value) = table.get(FETCH_TIMEOUT) else { return Ok(None) };
+    let seconds = value.as_integer().and_then(|seconds| u32::try_from(seconds).ok());
+    seconds.map(Some).ok_or_else(|| Place::local().error(Problem::NotSeconds { name: FETCH_TIMEOUT }))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,9 +125,11 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         }
     };
     let top = Place::local();
-    for name in table.keys().filter(|name| *name != "stores") {
+    for name in table.keys().filter(|name| *name != "stores" && !BEFORE_THE_STORES.contains(&name.as_str())) {
         layer.errors.push(top.error(Problem::LocalTable { name: name.clone() }));
     }
+    layer.errors.extend(store_of(&table).err());
+    layer.errors.extend(fetch_timeout_of(&table).err());
     let empty = toml::Table::new();
     let stores = match table.get("stores") {
         None => &empty,
@@ -147,6 +189,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         }
     }
     match mine {
+        None if stores.is_empty() && BEFORE_THE_STORES.iter().any(|name| table.contains_key(*name)) => {}
         None => {
             let mut named: Vec<String> = stores.keys().cloned().collect();
             named.sort_unstable();
@@ -182,7 +225,6 @@ fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) ->
 mod tests {
     use super::*;
     use crate::value::Value;
-    use pinax_kernel::store::ReadError;
 
     struct Machine;
 
@@ -196,10 +238,44 @@ mod tests {
         }
     }
 
-    const STORE: &str = "/stores/s";
+    const HERE: &str = "/stores/s";
+
+    struct Holds(Result<&'static str, ReadError>);
+
+    impl MachineConfig for Holds {
+        fn read_local(&self) -> Result<Vec<u8>, ReadError> {
+            self.0.clone().map(|text| text.as_bytes().to_vec())
+        }
+
+        fn store_key(&self, path: &Path) -> PathBuf {
+            path.to_path_buf()
+        }
+    }
+
+    #[test]
+    fn what_stands_before_the_stores_is_the_machine_s_and_a_fault_there_is_told() {
+        let of = |text| said_of_the_machine(&Holds(Ok(text)));
+        let all = of("store = \"~/notes\"\nfetch_timeout = 9\n[stores.\"/o\"]\n");
+        assert_eq!(all, Said { store: Ok(Some(PathBuf::from("~/notes"))), fetch_timeout: Some(9) });
+        let nothing = Said { store: Ok(None), fetch_timeout: None };
+        assert_eq!(said_of_the_machine(&Holds(Err(ReadError::Missing))), nothing);
+        for (wrong, why) in [
+            ("store = \"notes\"", "store: not a path in quotes that starts with / or ~/"),
+            ("store = 1", "store: not a path in quotes that starts with / or ~/"),
+            ("fetch_timeout = -1", "fetch_timeout: not a whole number of seconds"),
+        ] {
+            assert_eq!(errors(&read_here(wrong)), [format!("local.toml: {why}")]);
+        }
+        assert!(of("store = 1").store.is_err());
+        let why = of("store = ").store.expect_err("a fault");
+        assert!(why.starts_with("local.toml:1:"), "{why}");
+        assert!(said_of_the_machine(&Holds(Err(ReadError::Unreadable("no".to_owned())))).store.is_err());
+        let layer = read_here("store = \"/stores/s\"\n");
+        assert!(layer.errors.is_empty() && layer.notes.is_empty(), "{layer:?}");
+    }
 
     fn read_here(text: &str) -> LocalLayer {
-        read(text, Path::new(STORE), &Machine)
+        read(text, Path::new(HERE), &Machine)
     }
 
     fn errors(layer: &LocalLayer) -> Vec<String> {

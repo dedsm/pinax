@@ -4,7 +4,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 
 ## Terms
 - **store** — the git repository Pinax manages; chosen by --store PATH (before the verb; absolute, `~` expanded; empty
-  refused with `pinax: --store needs a path`) > PINAX_DIR (empty means unset) > ~/pinax; --store over a PINAX_DIR naming
+  refused with `pinax: --store needs a path`) > PINAX_DIR (empty means unset) > `store` in local.toml > ~/pinax; --store over a PINAX_DIR naming
   another store warns `warning: --store PATH wins over PINAX_DIR=VALUE`. [cli]
 - **page** — a markdown file with frontmatter in a bucket; the unit everything else refers to. [Pages]
 - **slug / stem** — a page's filename without .md; stems are store-unique. A *slug* may carry subdirectories
@@ -72,7 +72,9 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   `pinax sync` removes it` or `warning: local.toml: <name>: no setting, ignored — delete it`, the file's other settings
   holding and no commit refused; `session` in pinax.toml is an unknown name. [Configuration]
 - **local.toml** — this machine's configuration: `$XDG_CONFIG_HOME/pinax/local.toml` (`~/.config/pinax/local.toml` when
-  XDG_CONFIG_HOME is unset or empty), holding `[stores."<absolute store path>"]` tables; a table applies to the store
+  XDG_CONFIG_HOME is unset or empty), holding first what is of no one store, `store` (the store's path in quotes, from `/` or `~/`) and `fetch_timeout` (whole seconds), then `[stores."<absolute store path>"]` tables. A setting of Pinax's is in a file, and a variable that is set overrides it for
+  the run: PINAX_DIR `store`, PINAX_FETCH_TIMEOUT `fetch_timeout`; the programs Pinax runs are no settings, and are PATH's (Tools). When neither `--store` nor PINAX_DIR names the store and this file cannot be read, or its `store` is no such path, the run is refused, exit 1 (BadValue): `pinax: <the file's error> — so the store
+  it names is not known: mend it, or pass --store (or set PINAX_DIR) to the store you mean`; a table applies to the store
   its path names once trailing slashes are dropped and symlinks resolved. [Configuration, read by the fs adapter]
 - **notify ledger** — this machine's `notify.json` under `$XDG_STATE_HOME/pinax/` (`~/.local/state/pinax/` when
   XDG_STATE_HOME is unset or empty), changed under an exclusive lock on its sibling `notify.lock` and replaced whole;
@@ -271,7 +273,7 @@ maps, `index.md`, `workspaces.md`, PERSONAL.md, README.md, a log.md whose first 
 
 ### Init
 `pinax init [DIR] [--gpg-key K|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
-without DIR, the store the run names: `--store`, PINAX_DIR, `~/pinax`). Refused before anything is made, exit 1: a place
+without DIR, the store the run names: `--store`, PINAX_DIR, local.toml's, `~/pinax`). Refused before anything is made, exit 1: a place
 that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
 new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
@@ -287,7 +289,7 @@ written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init
 when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch
 main, v23, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
 --cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a
-shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else `~/pinax`),
+shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else local.toml's, else `~/pinax`),
 else `PINAX_DIR=<dest> pinax`. Then what opens the store: with `--no-gpg`, `The key is in this store alone: without a copy of it, nobody can
 open the store on another computer. Write it to a file:`, `  git -C <dest> crypt export-key ~/pinax.key` and `Put that file where you keep your secrets, off this
 computer, then delete it here.`; with a GPG key, `The GPG key <K> opens this store: if you lose that key, you lose the store.` Its class is none the table refuses, and it waits on no unlock.
@@ -1645,8 +1647,8 @@ a click outside the dialog, and Escape while the focus is in the dialog but not 
 the cross hides or closes it as beside the page, and hiding what is private takes the dialog away. Under 768 px there is no such button, and a window made that narrow puts a large session back. A session opened later, or after a reload, is beside the page.
 
 While its screen has the focus the browser acts on no key it lets a page keep, as F5 or Ctrl+Shift with a letter, and the program is sent what a terminal sends for it, which for some is nothing. Left to the browser are what pastes (Ctrl+Shift+V, Shift+Insert), Ctrl+Insert, Ctrl with plus, minus or 0, every key with Cmd, and
-Ctrl+W, Ctrl+T and Ctrl+N, which a browser gives no page. The app takes four, never sent as they are: Shift+Enter sends the program what Alt+Enter does (`ESC`, then a carriage return), once for each press, which the agents read as a new line; Ctrl+Shift+C copies what is selected on the screen, and does nothing when nothing is; Ctrl+Shift+L goes to the cross; and
-Ctrl+Shift+H hides what is private. Escape is the program's there, in the dialog too. Once the focus leaves the screen every key is the browser's again.
+Ctrl+W, Ctrl+T and Ctrl+N, which a browser gives no page and the Pinax app does (App, below). The app takes five, never sent as they are: Shift+Enter sends the program what Alt+Enter does (`ESC`, then a carriage return), once for each press, which the agents read as a new line; Ctrl+Shift+C copies what is selected on the screen, and does nothing when nothing is; Ctrl+Shift+L goes to the cross; and
+Ctrl+Shift+H hides what is private; and Ctrl+Shift+N, which a browser keeps and the Pinax app does not, sends the program what Ctrl+N does. Escape is the program's there, in the dialog too. Once the focus leaves the screen every key is the browser's again.
 
 `End the session` asks first, `End this session?`: `<program> stops, and what it was doing is left as it is. What it wrote in the store stays.`, with `End the session` and
 `Keep it running`, which has the focus. Once agreed the program is stopped, and the session is removed from hc however it ended. Beside a page or a task that is not its own, but a finished review or a finished task, a session that has not ended has
@@ -1770,10 +1772,32 @@ Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or
 random value: <why>`; `pinax: serving stopped (<why>)`. What the server's addresses answer is not published: both sides
 are the one binary (D-043).
 
+### App
+The Pinax app is a window around `pinax web`, optional (D-089). It starts the Pinax it was installed with. Which store that opens is what a bare `pinax` says of it (Terms, store). An app that a menu starts has not a terminal's variables, `PATH` among
+them, so at each start it asks the person's shell for them, started as a terminal starts it (`$SHELL -l -i -c`), and gives Pinax those; a shell that has not said them within ten seconds, or ends without, is passed over, and Pinax gets the app's own. The address is never shown. Started while it is open, it brings its window to the front and starts nothing. Closing the window interrupts `pinax web` as Ctrl+C
+does, and the app ends when that has ended; sessions go on. Started again meanwhile, it opens a window with `Pinax is starting`, and then the store. Closed while the shell is still asked, it ends that at once. When the page holds words not saved, closing or reloading asks first: `Not kept yet`, `What you wrote is not kept yet.`, `Keep the page open` or `Leave it`. When Pinax
+stopped under such a page it asks the same, saying `Pinax has stopped, and what you wrote is not kept yet. Keep the page open to copy it, then load the page again to start Pinax.`
+
+The window is never empty and never closes by itself. Until `pinax web` says its address it has `Pinax is starting`. When it cannot show the store it has one of these, and the button `Start it again`:
+
+- `Pinax was not found`, `The app looked for it at <path>. Install Pinax again, then start it here.`
+- `Pinax did not start`, when it ended before it said its address.
+- `Pinax has stopped`, when it ended while the window was open.
+
+Under the last two stands `This is what it said:` with what Pinax wrote on stderr, its last 4,000 characters, or `It did not say why.`
+
+It shows the pages of that address and no other. A link to another place opens in the person's browser or mail program when it is `http`, `https` or `mailto`, and nothing else opens. A page
+is in the engine's sandbox, and every permission it asks for is refused but the clipboard's; nothing is downloaded, and the engine asks no other computer for anything. Where the system lets it make no sandbox, no
+window opens. After it is closed it has one file, `window.json` in the folder `pinax-app` of the person's settings (`$XDG_CONFIG_HOME`, else `~/.config`; `~/Library/Application Support` on a Mac), with the size and the
+place of the window.
+
+Its keys: Ctrl+W closes the window, Ctrl+R loads the page again, and Ctrl with plus, minus and 0 make it larger, smaller and as it was. While a session's screen has the focus these but the last three are the program's, with Ctrl+T and Ctrl+N
+(Web, above). On a Mac Cmd does all this in place of Ctrl, a session having the focus or not, and undoes, cuts, copies, pastes, selects all and quits as in any app.
+
 ### Health
 `pinax health [--stale DAYS] [--no-fetch] [--json] [--class store|workload] [--hook | --notify]` (no command class, as
 day) computes the briefing day computes, from the same reads, after a fetch from `origin` (`git fetch --quiet origin
-<branch>`, the branch HEAD is on, bounded by PINAX_FETCH_TIMEOUT seconds, a whole number, 4 when unset or not one; its
+<branch>`, the branch HEAD is on, bounded by PINAX_FETCH_TIMEOUT seconds, a whole number, or, when unset, local.toml's `fetch_timeout`; 4 with neither, or when the variable is not one; its
 git sees GIT_SSH_COMMAND, `ssh -oBatchMode=yes` unless set) unless `--no-fetch`; a fetch that fails or runs out of time
 leaves the state the last fetch left. Day never fetches. `--stale DAYS` (a whole number) stands in for every page's
 quiet threshold (source `flag`), the quiet token's detail then `<n> gone quiet ><DAYS>d`. `--class` keeps the tokens of
@@ -2291,7 +2315,7 @@ are `reminders: <each file, joined by ` and `> — <what>`. On Linux the files a
 and `pinax-health.service`, which runs `<pinax> notify --show`; on a Mac `~/Library/LaunchAgents/pinax-health.plist`, of that label, at minutes 0, 15, 30 and 45. The name, the description and the
 minutes are `skills/reminders.json`'s, which Home Manager reads too. Who wrote each is `X-InstalledBy` in a unit's `[Unit]` and `InstalledBy` in the list, with the manifest's two marks. `setup` writes them and starts
 the timer (`systemctl --user`, or `launchctl` in the person's `gui` domain): `written, and the timer started`, `brought up to date, and the timer started again`, or `the timer started` when its files are right and it does not
-run, each followed by `: every 15 minutes it looks whether a reminder of the store in ~/pinax is due`: it runs with no `--store` and none of a shell's PINAX_DIR, so a store elsewhere has no reminders of it; `--remove` stops it, then takes the files away: `taken away, and the timer stopped`. Nothing is asked when it runs as this Pinax writes it (`nothing to change`). A file
+run, each followed by `: every 15 minutes it looks whether a reminder of the store in <store> is due`, `<store>` being `~/pinax` or the one local.toml names: it runs with no `--store` and none of a shell's PINAX_DIR, so a store that only these name has no reminders of it; `--remove` stops it, then takes the files away: `taken away, and the timer stopped`. Nothing is asked when it runs as this Pinax writes it (`nothing to change`). A file
 of that name with no mark of `setup`'s is named and `left as it is`, as a folder is, and then none of them is written, stopped or taken away. When
 systemd or launchd does not answer, nothing is written nor taken away: `left out: your systemd does not answer (<why>)` (`your launchd …`); one that answers and does not do it is `left out: the timer did not start (<why>)` (`did not stop`).
 `pinax uninstall [--yes]` (no command class; it changes no store) takes Pinax off, when its install script put it there (D-080): what `pinax setup --remove` takes away; Pinax's record of the reminders shown, `notify.json` and `notify.lock`; and what the
@@ -2315,12 +2339,12 @@ the agent. It always exits 0. Claude Code gets `{systemMessage?, hookSpecificOut
 additionalContext}}` (nothing when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}`
 (else `{}`). SKIP_PINAX_HOOK in the environment, any value, silences it.
 The timer runs `pinax notify --show`. The flake's Home Manager module (`homeManagerModules.default`,
-options under `programs.pinax`: `enable`, `package`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
+options under `programs.pinax`: `enable`, `package`, `app.enable` (off by default), `notify.enable`, `notify.sender`, `claudeCode.enable`,
 `antigravity.enable`; and, deprecated, `claudeCode.sessionStart`) installs the package
 (its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and the git-crypt it bakes in; on every switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
 ~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); at the end of every switch, health's manual_behind line for `~/pinax` when it is raised, and nothing else of it; the reminders' timer `pinax-health`, as `pinax setup` starts
 it but for its mark, its own Pinax and, when `notify.sender` (a list, empty by default) is not empty, `--` and that command after `notify --show`; and for each agent the folder `pinax setup` writes, the same files but for its own mark, and its own Pinax
-in the hook.
+in the hook. With `app.enable` it installs the Pinax app too (App, above), which starts the module's own Pinax: on Linux the command `pinax-app` and an entry named `Pinax` in the menu, on a Mac `Pinax.app`; without it, nothing of the app or of Electron.
 An option of the module, or a file it links, is deprecated before it goes: it still works, and warns who reads it. `claudeCode.sessionStart` (since D-078) gives the SessionStart entry for `~/.claude/settings.json`
 it always gave (none with `claudeCode.enable` off), whose script, `~/.local/bin/claude-pinax-health.sh`, is linked, prints nothing and exits 0: the hook of the folder does its work.
 
@@ -2330,7 +2354,7 @@ an offset is local time as given, even in a daylight saving gap or overlap; an o
 in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar: `pinax:
 PINAX_NOW='…' is not an ISO date-time (YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]])`, exit 1); an empty value is no override.
 stderr announces `pinax: clock overridden (PINAX_NOW, today = YYYY-MM-DD)`, once. When it is in force, a store at the
-default path (however it is named: --store, PINAX_DIR or neither) is refused for every command before it reads anything
+default path, or at the one local.toml names (however it is named: --store, PINAX_DIR or neither), is refused for every command before it reads anything
 (RealStoreGuard, exit 1: `pinax: refusing `VERB` on the default store PATH: …`, naming --store as the remedy), and
 commit verbs (`check --staged`, `commit`, and every git verb that records a commit, which the git adapter refuses before
 git starts: commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am) are refused, FixedClockCommit, `pinax:

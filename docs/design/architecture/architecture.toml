@@ -328,6 +328,7 @@ owns = [
   "the config key registry (declared once: type, default, bounds, local-only, machine), and the names a store or machine file is cleared of",
   "validation, cross-key rules, near-miss (0.6), TOML error positions",
   "layers: default < pinax.toml < local.toml [stores.\"<abs path>\"] (< page fields < flags, applied by readers)",
+  "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`",
   "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
   "context switches contexts.meetings / contexts.workspaces (auto|on|off)",
 ]
@@ -725,6 +726,22 @@ reads = [{ context = "web", surface = ["app"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address, with its history (web/src/history.ts)", "the browser's clock (web/src/clock.ts)"]
 
+[[context]]
+id = "app"
+name = "App"
+kind = "interface"
+pattern = "a window of Electron's around `pinax web`, optional (D-089)"
+paths = ["app/**"]
+owns = [
+  "asking the person's shell for a terminal's variables, starting `pinax web` with them, showing what it serves, and interrupting it when the window is closed",
+  "what the window says while Pinax starts, when it did not or has stopped",
+  "which addresses the window shows, which it hands to the person's browser, and what a page of it may ask of the computer",
+  "the window's keys, its size and its place, and that nothing else of it stays on the disk (D-092)",
+]
+published = [{ part = "output", paths = ["app/main.js", "app/says.html"] }, { part = "files", paths = ["app/main.js"] }]
+reads = []
+uses = ["Electron", "processes (`pinax web`, and the person's shell, asked for its variables)", "file system (the app's own folder in the person's settings)", "the person's browser and mail program (a link to another place)"]
+
 # ---------------------------------------------------------------- adapters (one per outside program, but hc and its window, D-071, and what starts a timer, D-078)
 [[context]]
 id = "fs"
@@ -905,7 +922,7 @@ paths = ["crates/pinax-cli/**"]
 surface = []
 owns = [
   "argv surface (clap), command classes, exit statuses",
-  "choosing adapters: SystemClock or FixedClock (PINAX_NOW), store path (--store > PINAX_DIR > ~/pinax), real-store guard",
+  "choosing adapters: SystemClock or FixedClock (PINAX_NOW), store path (--store > PINAX_DIR > local.toml's `store` > ~/pinax), real-store guard",
   "wiring FindingSources, GeneratedFiles, ManualTables, contributors, hooks by context switches",
 ]
 published = [
@@ -938,9 +955,10 @@ published = [
   { part = "hook-protocol", paths = ["nix/module.nix", "flake.nix"] },
   { part = "environment", paths = ["nix/package.nix", ".github/build-setup.yml", "scripts/dev"] },
   { part = "contracts", paths = ["nix/package.nix"] },
+  { part = "commands", paths = ["nix/app.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
 
 [[context]]
 id = "acceptance"
@@ -949,7 +967,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "towncrier", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
+uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "towncrier", "curl", "zsh", "temp dirs", "node", "headless Chromium", "Electron, on a virtual screen (Xvfb, openbox and xdotool, on Linux, D-092)", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"

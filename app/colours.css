@@ -1,0 +1,11 @@
+:root {
+  --bgColor-default: light-dark(#fffffb, #160f09);
+  --bgColor-muted: light-dark(#fdf7ed, #201913);
+  --borderColor-default: light-dark(#ded7c9, #4a423b);
+  --fgColor-default: light-dark(#272218, #fcf4ec);
+  --fgColor-muted: light-dark(#676155, #9d958e);
+  --button-primary-bgColor-rest: light-dark(#88461c, #9c5731);
+  --button-primary-bgColor-hover: light-dark(#81421a, #a3623f);
+  --button-primary-fgColor-rest: light-dark(#fffffb, #ffffff);
+  --focus-outline-color: light-dark(#88461c, #9c5731);
+}

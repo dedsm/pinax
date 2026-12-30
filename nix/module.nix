@@ -13,7 +13,7 @@
 let
   cfg = config.programs.pinax;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-  flakePinax = packages.${pkgs.stdenv.hostPlatform.system}.pinax;
+  flakePackages = packages.${pkgs.stdenv.hostPlatform.system};
   pinax = cfg.package;
 
   # What an agent's folder holds and where, and who wrote it: the files the CLI embeds, for `pinax setup` to write.
@@ -70,10 +70,12 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = flakePinax;
+      default = flakePackages.pinax;
       defaultText = lib.literalMD "the flake's `pinax`";
       description = "The pinax package; the git-crypt it bakes in (its `git-crypt` attribute) is installed beside it.";
     };
+
+    app.enable = lib.mkEnableOption "the Pinax app, which shows `pinax web` in a window of its own and is picked from the menu; it brings Electron, a browser of a few hundred megabytes";
 
     notify = {
       enable = lib.mkOption {
@@ -173,6 +175,8 @@ in
               if [ -n "$behind" ]; then echo "$behind"; fi
             '';
       }
+
+      (lib.mkIf cfg.app.enable { home.packages = [ (flakePackages.app.override { inherit pinax; }) ]; })
 
       # Home Manager declares both systemd.user and launchd.agents on every platform; mkIf on the platform keeps the
       # attribute names independent of pkgs.

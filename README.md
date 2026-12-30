@@ -87,7 +87,8 @@ To try Pinax with Nix, run `nix run github:dedsm/pinax -- --help`. With [Home Ma
 ```
 
 The module installs the command with the git-crypt it uses, and what `pinax setup` does: the folders of Claude Code and Antigravity, and the
-reminders, which come only when your schedule says so. The options are in
+reminders, which come only when your schedule says so. With `programs.pinax.app.enable = true;` it adds Pinax to your menu,
+[an app](https://dedsm.github.io/pinax/guides/open-pinax-as-an-app/) with a window of its own. The options are in
 [`nix/module.nix`](nix/module.nix).
 
 Pinax is young: its format and its commands may still change. It builds for Linux (x86-64 and

@@ -97,6 +97,7 @@ pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     pub store: &'a Path,
     pub bare_store: Option<&'a Path>,
+    pub store_with_no_variable: Option<&'a Path>,
     pub cwd: &'a Path,
     pub files: &'a dyn StoreFiles,
     pub writer: &'a dyn StoreWriter,

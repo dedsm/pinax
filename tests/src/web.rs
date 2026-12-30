@@ -30,7 +30,7 @@ pub struct Serving<'s> {
     address: String,
 }
 
-fn lines_of(from: impl Read + Send + 'static) -> Receiver<String> {
+pub(crate) fn lines_of(from: impl Read + Send + 'static) -> Receiver<String> {
     let (send, lines) = channel();
     std::thread::spawn(move || {
         for line in BufReader::new(from).lines().map_while(Result::ok) {
@@ -193,6 +193,20 @@ impl Client {
         let text = |text: &OsStr| text.to_string_lossy().into_owned();
         let env = command.get_envs().filter_map(|(name, value)| Some((text(name), text(value?)))).collect();
         Client { runtime, env, whose, browser: None, window: None }
+    }
+
+    #[track_caller]
+    pub(crate) fn of_the_app(sandbox: &Sandbox, at: &str) -> Client {
+        let mut client = Client::start(sandbox, Whose::ItsOwn);
+        let (browser, window) = client.ask("connect", Browser::of_the_app(at));
+        (client.browser, client.window) = (Some(browser), Some(window));
+        client
+    }
+
+    #[track_caller]
+    pub(crate) fn is_shut(&self) {
+        let shut = self.ask("shut", self.window().is_shut());
+        assert!(shut, "expected the window to be shut");
     }
 
     #[track_caller]

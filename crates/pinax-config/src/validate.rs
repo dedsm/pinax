@@ -311,6 +311,8 @@ pub enum Problem {
     NotAStoreKey { key: &'static str },
     NotAMachineKey { key: &'static str },
     LocalTable { name: String },
+    NotAPath { name: &'static str },
+    NotSeconds { name: &'static str },
     TableExpected { got: &'static str },
     NotAbsolute,
     SameStore { other: String },
@@ -343,8 +345,13 @@ impl fmt::Display for Problem {
                 machine_keys_named()
             ),
             Problem::LocalTable { name } => {
-                write!(f, "{name}: unknown table — {LOCAL_NAME} holds [stores.\"<absolute store path>\"] tables")
+                write!(
+                    f,
+                    "{name}: unknown table — {LOCAL_NAME} holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them"
+                )
             }
+            Problem::NotAPath { name } => write!(f, "{name}: not a path in quotes that starts with / or ~/"),
+            Problem::NotSeconds { name } => write!(f, "{name}: not a whole number of seconds"),
             Problem::TableExpected { got } => write!(f, "expected a table, got {got}"),
             Problem::NotAbsolute => {
                 f.write_str("not an absolute path — name the store by its absolute path (no ~, no relative path)")

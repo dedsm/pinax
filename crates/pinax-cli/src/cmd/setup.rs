@@ -29,7 +29,7 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     let pinax = program(cx)?;
     let timer = timer(cx, &home, pinax);
     let agents = agents::Plan::new(act, &home, pinax);
-    let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax);
+    let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax, &timed(cx));
     let parts: [&dyn Part; 2] = [&agents, &reminders];
     let mut is_whole = true;
     for part in parts {
@@ -94,4 +94,12 @@ pub(super) fn say(said: &[Said], out: &mut dyn Write, err: &mut dyn Write) -> io
         }
     }
     Ok(!said.iter().any(|one| matches!(one, Said::LeftOut(_))))
+}
+
+pub(super) fn timed(cx: &Context<'_>) -> String {
+    let store = cx.store_with_no_variable.unwrap_or(cx.store);
+    match cx.home.and_then(|home| store.strip_prefix(home).ok()) {
+        Some(under) => format!("~/{}", under.display()),
+        None => store.display().to_string(),
+    }
 }

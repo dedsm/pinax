@@ -74,6 +74,8 @@
       packages = forAll (pkgs: rec {
         pinax = pinaxFor pkgs;
         git-crypt = pinax.git-crypt;
+        # The app, a window around `pinax web`, for who asks for it (D-089).
+        app = pkgs.callPackage ./nix/app.nix { inherit pinax; };
         default = pinax;
       });
 
@@ -91,6 +93,8 @@
             PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD = "1";
             # The hc the black-box tests run the web app's sessions in (tests/src/hc.rs), never the person's own.
             PINAX_SPEC_HC = "${pkgs.herdr-core}/bin/hc";
+            # What the app runs in, which the black-box tests start on a screen of their own (tests/src/app.rs, D-089).
+            PINAX_ELECTRON = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${pkgs.electron}/bin/electron";
             # The fontconfig file of the fonts that browser draws with; macOS's browser reads none and draws with its own.
             PINAX_FONTS = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${fontsFor pkgs}/fonts.conf";
             packages =
@@ -120,6 +124,10 @@
                 bubblewrap
                 # What the test that a run opens each file once watches a run with (tests/src/opened.rs, D-082).
                 strace
+                # The screen the tests open the app on, what puts its windows in front, and the hands that press its keys (tests/src/app.rs).
+                xvfb
+                openbox
+                xdotool
                 tini
                 util-linux
               ]

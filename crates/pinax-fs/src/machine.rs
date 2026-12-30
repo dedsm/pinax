@@ -23,6 +23,7 @@ impl DiskMachine {
     }
 
     pub fn remembered_with(self, store: &DiskStore) -> DiskMachine {
+        self.memory.hands_on(&store.memory);
         DiskMachine { memory: store.memory.clone(), ..self }
     }
 }

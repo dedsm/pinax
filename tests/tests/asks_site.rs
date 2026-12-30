@@ -558,7 +558,7 @@ fn gains_choices(root: &Path) {
     rewritten(root, MODULE, |module| {
         let before = "    antigravity.enable = lib.mkOption {";
         assert!(module.contains(before), "{module}");
-        let more = "    app.enable = lib.mkEnableOption \"the app\";
+        let more = "    badge.enable = lib.mkEnableOption \"a badge\";
     menu = {
       icon = lib.mkOption {
         default = false;
@@ -589,7 +589,8 @@ fn refusals(said: &str, choice: &str) -> Vec<&'static str> {
 #[test]
 fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_name_is_refused_by_name() {
     let s = sandbox();
-    let near = "\n`pinax uninstall --yes`, `pinax setup --application` and `programs.pinax.app.enabled` are others.\n";
+    let near =
+        "\n`pinax uninstall --yes`, `pinax setup --application` and `programs.pinax.badge.enabled` are others.\n";
     let root = planted(&s, |root| {
         gains_choices(root);
         for guide in [FIRST_STORE, CONNECT] {
@@ -607,7 +608,7 @@ fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_na
     assert_eq!(code, Some(1), "{said}");
     let both = vec![IN_THE_GUIDES, IN_THE_TEXT];
     for (choice, by) in [
-        ("programs.pinax.app.enable", both.clone()),
+        ("programs.pinax.badge.enable", both.clone()),
         ("programs.pinax.menu.icon", both.clone()),
         ("pinax setup --app", both.clone()),
         ("Add the app?", both),
@@ -631,7 +632,7 @@ fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_othe
         gains_choices(root);
         let edits = [
             "held.choices = held.choices || {}",
-            "held.choices['programs.pinax.app.enable'] = 'for who builds it'",
+            "held.choices['programs.pinax.badge.enable'] = 'for who builds it'",
             "held.choices['pinax setup --app'] = 'for who builds it'",
             "held.choices['programs.pinax.antigravity.enable'] = 'named by the guides alone'",
             "held.choices['Add the app?'] = ''",
@@ -645,7 +646,7 @@ fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_othe
     });
     let (code, said) = site_check("site", &[], &root);
     assert_eq!(code, Some(1), "{said}");
-    for choice in ["programs.pinax.app.enable", "pinax setup --app", "programs.pinax.antigravity.enable"] {
+    for choice in ["programs.pinax.badge.enable", "pinax setup --app", "programs.pinax.antigravity.enable"] {
         assert!(!said.contains(choice), "{choice} has its reason: {said}");
     }
     assert_eq!(refusals(&said, "programs.pinax.menu.icon"), [IN_THE_GUIDES, IN_THE_TEXT], "{said}");

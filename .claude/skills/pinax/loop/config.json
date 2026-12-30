@@ -133,7 +133,7 @@
   ],
   "release": {
     "about": "What a release holds (D-077): `holds`, the folders it is made of, a change of which needs a note (scripts/check.d/notes) and keeps its story's type, unless its notes are all of what nobody who uses Pinax meets; `built`, the root's files it is built from as the tests' and the site's tools are, which keep the type only with a note for who uses Pinax; `notes`, the folder of the notes; and `unseen`, the kind of a note of what nobody who uses Pinax meets (.github/towncrier.toml).",
-    "holds": ["crates/**", "web/**", "skills/**", "nix/**"],
+    "holds": ["crates/**", "web/**", "app/**", "skills/**", "nix/**"],
     "built": ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock"],
     "notes": "changelog.d",
     "unseen": "internal"

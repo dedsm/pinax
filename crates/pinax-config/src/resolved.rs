@@ -13,7 +13,7 @@ use crate::validate::{
 use crate::value::Value;
 
 pub use crate::layer::Layer;
-pub use crate::local::{Leftover, NoTable};
+pub use crate::local::{Leftover, NoTable, Said, said_of_the_machine};
 pub use crate::registry::{DAYS, REPEATS};
 
 #[derive(Clone, Debug)]
@@ -256,7 +256,9 @@ mod tests {
         let problems: Vec<String> = r.problems().map(ToString::to_string).collect();
         assert_eq!(
             problems,
-            ["local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables"]
+            [
+                "local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them"
+            ]
         );
     }
 

@@ -978,6 +978,32 @@
       ]
     },
     {
+      "id": "app",
+      "name": "App",
+      "crate": null,
+      "paths": [
+        "app/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "app/main.js",
+            "app/says.html"
+          ]
+        },
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "app/main.js"
+          ]
+        }
+      ]
+    },
+    {
       "id": "fs",
       "name": "File system adapter",
       "crate": "crates/pinax-fs",
@@ -1333,6 +1359,13 @@
           "what": "contracts",
           "paths": [
             "nix/package.nix"
+          ]
+        },
+        {
+          "part": "commands",
+          "what": "commands and flags",
+          "paths": [
+            "nix/app.nix"
           ]
         }
       ]
