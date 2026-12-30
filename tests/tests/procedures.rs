@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use pinax_spec::long_log::{LIMIT, log_of};
 use pinax_spec::{Run, Sandbox};
 
 const CANNOT_MERGE: &str = "changed here and on the remote, and git cannot merge encrypted files.\nThe rebase was taken \
@@ -188,4 +189,25 @@ fn ac162h_a_page_changed_on_two_machines_is_taken_back_named_and_left_to_a_perso
     assert_eq!(two.git(&two.b, &["status", "--porcelain"]).ok().stdout, "");
     assert!(!two.b.join(".git/rebase-merge").exists() && !two.b.join(".git/rebase-apply").exists());
     assert!(two.b.join("projects/pb.md").is_file() && !two.b.join("projects/pa.md").exists());
+}
+
+#[test]
+fn ac255a_an_older_commit_that_archived_is_taken_back_by_the_steps_as_written_and_no_entry_is_lost() {
+    let two = Two::new("trunk");
+    two.page_on(&two.a, "pa", "A entry");
+    let write = |rel: &str, text: String| std::fs::write(two.a.join(rel), text).expect("the file");
+    write("log.md", log_of(LIMIT, "- 2025-12-29 — the oldest of all"));
+    two.pinax(&two.a, &["commit", "log.md"]);
+    let pa = two.read(&two.a, "projects/pa.md");
+    write("projects/pa.md", format!("{pa}\nWrong.\n"));
+    two.pinax(&two.a, &["commit", "--log", "one", "projects/pa.md"]);
+    let first = two.head(&two.a);
+    let archives = || ["2025", "2026"].map(|year| two.read(&two.a, &format!("log-archive/{year}.md")));
+    let archived = archives();
+    two.page_on(&two.a, "pb", "B entry");
+
+    let run = two.block_on(&two.a, "take back an older one", Some(&first)).ok();
+    assert_eq!(two.read(&two.a, "projects/pa.md"), pa, "{}", run.stderr);
+    assert_eq!(archives(), archived, "what moved stays where it is");
+    assert_eq!(two.git(&two.a, &["status", "--porcelain"]).ok().stdout, "");
 }

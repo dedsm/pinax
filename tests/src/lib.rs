@@ -25,6 +25,7 @@ mod hooks;
 pub mod icon;
 pub mod inbox;
 pub mod lists_shown;
+pub mod long_log;
 mod machine;
 pub mod meeting_open;
 pub mod news;

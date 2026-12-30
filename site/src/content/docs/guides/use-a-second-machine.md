@@ -109,7 +109,8 @@ In what the first of these prints, a line with `-` is the other computer's and a
 both changed it, open it now and write in what you want to keep of theirs.
 
 Two things are done in another way. When `log.md` is on the list, do not take yours, which lacks the other's lines: add your
-lines to the file that is there. When you moved a page or took one away, do that again.
+lines to the file that is there. When a file of `log-archive` is on the list, leave it as the other computer sent it: it holds
+older lines alone, which Pinax moved out of `log.md`. When you moved a page or took one away, do that again.
 
 Then commit all of it, and look whether something of yours is still missing. Your pages may say another status or next step than the other computer's did, and a
 third page often still says the old thing: `--checked` tells `pinax commit` that you looked for it, and without it such a commit is refused.
@@ -119,7 +120,7 @@ pinax commit --checked projects/berth-feed.md projects/cranes.md
 git -C ~/pinax diff --stat HEAD mine
 ```
 
-What it lists now is what the other computer wrote, and `index.md`. When nothing of yours is among it, let go of the name:
+What it lists now is what the other computer wrote, `index.md` and the files of `log-archive`. When nothing of yours is among it, let go of the name:
 
 ```sh unrun="it needs two computers that wrote at once"
 git -C ~/pinax branch -D mine

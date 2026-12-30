@@ -53,8 +53,9 @@ It mends what a command finds, and leaves what pages say to a round (`consolidat
 - **`pinax links`** for anything the gate predates (broken/ambiguous wikilinks, relative-path
   warnings); pages whose `status` is `done`/`archived`, but a history, which stays while its page does → **`pinax mv <page> archive/<slug>`**
   (it rewrites every `[[reference]]`, including path-qualified ones, and reindexes).
-- `log.md` past ~400 lines → run **`pinax rotate-log`** (mechanical, verbatim, no approval needed;
-  `health` flags this too — react to the flag by running it, don't wait for a lint pass).
+- `log.md` past ~400 lines archives itself with the next `pinax commit --log`: nothing to run
+  (**`pinax rotate-log`** does it at once, mechanical, no approval needed). When it stays long, something in it or
+  in `log-archive/` was never committed, or cannot be read: find whose it is, and have it committed, or mend it.
 - **`pinax reindex`**; append a summary of changes to `log.md`; commit.
 
 Git is the safety net.

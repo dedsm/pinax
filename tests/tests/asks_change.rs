@@ -3,6 +3,7 @@ use std::fs;
 use pinax_spec::Sandbox;
 use pinax_spec::changing::{commits, state, touched};
 use pinax_spec::inbox::{FLEET, LOG, ROUTE, SAIL};
+use pinax_spec::long_log::{LIMIT, THEIRS, as_rotate_log_leaves, commits_a_log, committed_logs, log_of, logs};
 use pinax_spec::work_changed::{
     CHANGE, DUE, HARBOUR, JIB, JUDGED, KEEL, MAST, OAR, QUOTED, RAISE, SEA, SHELF, STEP, TIDES, a_step, aside, asked,
     due, entries, finish, focus, head, is_undone, moved, puts, puts_back, reopen, saved, standing, stepped, stepping,
@@ -468,4 +469,69 @@ fn ac143a_ac143h_ac144b_ac144c_ac144d_no_kind_of_change_is_made_or_offered_on_a_
     puts(&s, ROUTE, "\nowner: me", "\nparent: \"[[n-abc123]]\"\nowner: me");
     s.commit_all_past_the_gate("projects: 1 file");
     app.is_not_undone(&s, &undo, "a page that became sensitive", "is no work any more");
+}
+
+const OLDEST: &str = "- 2025-12-29 — the oldest of all";
+
+fn with_an_entry(log: &str, entry: &str) -> String {
+    log.replacen("\n- ", &format!("\n{entry}\n- "), 1)
+}
+
+#[test]
+fn ac255a_ac255c_a_change_archives_the_older_entries_and_its_undo_takes_out_its_own_entry_alone() {
+    let s = the_work();
+    commits_a_log(&s, &log_of(LIMIT, OLDEST));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let (before, n) = (logs(&s), commits(&s));
+    let entry = "- 2026-01-05 — [[sail]]: done: Ask the harbour";
+    let undo = app.makes(CHANGE, &asked(SAIL, &a_step()));
+    let after = logs(&s);
+    let logged = with_an_entry(before[0].as_deref().expect("a log"), entry);
+    assert_eq!(after, as_rotate_log_leaves(&s, &before, &logged));
+    assert_eq!((&after, commits(&s), status_of(&s)), (&committed_logs(&s), n + 1, String::new()));
+    assert_eq!(touched(&s), [SAIL, "log-archive/2025.md", "log-archive/2026.md", LOG]);
+
+    is_undone(&mut app, &undo, "a change that archived");
+    let back = logs(&s);
+    let kept = after[0].as_deref().expect("a log").replacen(&format!("{entry}\n"), "", 1);
+    assert_eq!(back[0].as_deref(), Some(kept.as_str()), "its own entry is out");
+    assert_eq!(back[1..], after[1..], "the archive is left as it is");
+    assert_eq!((&back, commits(&s), status_of(&s)), (&committed_logs(&s), n + 2, String::new()));
+}
+
+#[test]
+fn ac255b_a_change_archives_nothing_while_the_log_holds_what_nobody_committed() {
+    let s = the_work();
+    commits_a_log(&s, &log_of(LIMIT, OLDEST));
+    let was = s.read(LOG);
+    s.write(LOG, &with_an_entry(&was, THEIRS));
+    let before = logs(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    app.makes(CHANGE, &asked(SAIL, &a_step()));
+    assert_eq!(logs(&s)[1..], before[1..]);
+    assert!(s.read(LOG).contains(THEIRS) && !saved(&s, LOG).contains(THEIRS));
+    s.write(LOG, &saved(&s, LOG));
+    app.makes(CHANGE, &asked(ROUTE, &a_step()));
+    assert_eq!(s.read(LOG).lines().count(), 154, "the next that finds none of it does");
+}
+
+#[test]
+fn ac255a_ac255c_a_change_that_writes_no_entry_and_an_undo_archive_nothing_of_a_log_past_its_limit() {
+    let s = the_work();
+    commits_a_log(&s, &log_of(LIMIT + 1, OLDEST));
+    let before = logs(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let undo = app.makes(CHANGE, &asked(ROUTE, &moved()));
+    assert_eq!(logs(&s), before, "a date");
+    is_undone(&mut app, &undo, "a date");
+    assert_eq!(logs(&s), before, "a date undone");
+
+    s.write(LOG, &with_an_entry(&s.read(LOG), THEIRS));
+    let undo = app.makes(CHANGE, &asked(SAIL, &a_step()));
+    s.write(LOG, &saved(&s, LOG));
+    is_undone(&mut app, &undo, "a step");
+    assert_eq!((logs(&s), committed_logs(&s)), (before.clone(), before), "its entry alone is out");
 }

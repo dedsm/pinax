@@ -1,4 +1,5 @@
 use pinax_capture::log;
+use pinax_capture::rotate::{Archive, Block, Limits, Moved, Rotated, Rotation, rotated};
 use pinax_gate::message_rules;
 use pinax_kernel::message;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -161,13 +162,27 @@ pub(crate) struct Written<'a> {
     pub(crate) named: String,
     pub(crate) was: Option<String>,
     pub(crate) now: Option<String>,
-    pub(crate) logged: Option<LogEdit<'a>>,
+    pub(crate) in_the_log: Option<InTheLog<'a>>,
+}
+
+pub(crate) enum InTheLog<'a> {
+    Entry { edit: LogEdit<'a>, moved: Option<Moved> },
+    Archived(Block),
 }
 
 impl Written<'_> {
     fn without_the_change(&self, now: Option<&[u8]>) -> Option<String> {
         let now = std::str::from_utf8(now?).ok()?;
-        self.logged?.undone().on(Some(now)).ok()
+        match self.in_the_log.as_ref()? {
+            InTheLog::Entry { edit, moved } => {
+                let without = edit.undone().on(Some(now)).ok();
+                match moved {
+                    Some(moved) => Some(moved.put_back(without.as_deref().unwrap_or(now))),
+                    None => without,
+                }
+            }
+            InTheLog::Archived(moved) => moved.taken_out(now),
+        }
     }
 
     fn is_as_read(&self, store: &Store<'_>) -> bool {
@@ -221,9 +236,8 @@ impl Before<'_> {
             if now == *was {
                 continue;
             }
-            let is_theirs =
-                |wrote: &&Written| wrote.path == *path && now.as_deref() != wrote.now.as_deref().map(str::as_bytes);
-            if let Some(wrote) = wrote.iter().find(is_theirs) {
+            let Some(wrote) = wrote.iter().find(|wrote| wrote.path == *path) else { continue };
+            if now.as_deref() != wrote.now.as_deref().map(str::as_bytes) {
                 let without = wrote.without_the_change(now.as_deref());
                 if without.is_none_or(|text| self.store.writer.replace(path, text.as_bytes()).is_err()) {
                     stay.push(format!("{path}: written by another program meanwhile, so it keeps the change"));
@@ -288,6 +302,7 @@ pub(crate) struct Change<'a> {
     pub(crate) gone: Vec<RelPath>,
     pub(crate) files: Vec<Written<'a>>,
     pub(crate) is_staged: bool,
+    pub(crate) written: usize,
 }
 
 impl<'a> Change<'a> {
@@ -326,10 +341,36 @@ impl<'a> Change<'a> {
         };
         let committed = logged.on(held.of_the_commit().staged_text(&log).map_err(git_refusal)?.as_deref());
         let (Ok(committed), Ok(now)) = (committed, logged.on(was.as_deref())) else { return Ok(Err(EntryGone)) };
-        self.texts.push((log.clone(), committed));
-        let named = format!("`{log}`");
-        self.files.push(Written { path: log, named, was, now: Some(now), logged: Some(logged) });
+        self.enters(logged, was, Sides { committed, file: now }, store, held)?;
         Ok(Ok(()))
+    }
+
+    // D-097
+    pub(crate) fn enters(
+        &mut self,
+        edit: LogEdit<'a>,
+        was: Option<String>,
+        mut now: Sides<String>,
+        store: &Store<'_>,
+        held: &dyn HeldIndex,
+    ) -> Result<(), Refusal> {
+        let is_whole = matches!(edit, LogEdit::Adds(_)) && now.committed == now.file;
+        let archived = if is_whole { archived(&now.file, store, held)? } else { None };
+        let moved = archived.map(|Rotated { archives, log, moved, .. }| {
+            for Archive { path, was, now, moved } in archives {
+                self.texts.push((path.clone(), now.clone()));
+                let named = format!("`{path}`");
+                let in_the_log = Some(InTheLog::Archived(moved));
+                self.files.push(Written { path, named, was, now: Some(now), in_the_log });
+            }
+            now = Sides { committed: log.clone(), file: log };
+            moved
+        });
+        let (log, in_the_log) = (log_path(), Some(InTheLog::Entry { edit, moved }));
+        let named = format!("`{log}`");
+        self.texts.push((log.clone(), now.committed));
+        self.files.push(Written { path: log, named, was, now: Some(now.file), in_the_log });
+        Ok(())
     }
 
     fn whole<E: From<Refusal> + From<Differs>>(
@@ -366,7 +407,7 @@ impl<'a> Change<'a> {
         if now.is_none() {
             self.gone.push((*path).clone());
         }
-        self.files.push(Written { path: (*path).clone(), named: (*named).to_owned(), was, now, logged: None });
+        self.files.push(Written { path: (*path).clone(), named: (*named).to_owned(), was, now, in_the_log: None });
         Ok(unsaved)
     }
 
@@ -378,9 +419,13 @@ impl<'a> Change<'a> {
         })
     }
 
-    fn written(&self, store: &Store<'_>) -> Result<(), Refusal> {
+    fn written(&mut self, store: &Store<'_>) -> Result<(), Refusal> {
         self.is_as_read(store)?;
-        self.files.iter().try_for_each(|file| file.write(store))
+        for file in &self.files {
+            file.write(store)?;
+            self.written += 1;
+        }
+        Ok(())
     }
 
     fn placed(&mut self, store: &Store<'_>, held: &dyn HeldIndex) -> Result<(), Halted> {
@@ -391,7 +436,7 @@ impl<'a> Change<'a> {
         for Regenerated { path, text, file } in regenerated(store.generated, commit, store.files).unwrap_or_default() {
             if let Some(was) = file {
                 let (named, now) = (format!("`{path}`"), Some(text.clone()));
-                self.files.push(Written { path: path.clone(), named, was, now, logged: None });
+                self.files.push(Written { path: path.clone(), named, was, now, in_the_log: None });
             }
             last.push((path, text));
         }
@@ -428,8 +473,19 @@ impl<'a> Change<'a> {
         } else {
             self.written(store).map(|()| None).map_err(Halted::Refused)
         };
-        done.map_err(|halted| Undone { halted, stay: before.comes_back(&self.files) })
+        done.map_err(|halted| Undone { halted, stay: before.comes_back(&self.files[..self.written]) })
     }
+}
+
+fn archived(log: &str, store: &Store<'_>, held: &dyn HeldIndex) -> Result<Option<Rotated>, Refusal> {
+    let Ok(Rotation::Rotated(rotated)) = rotated(log, store.files, Limits::default()) else { return Ok(None) };
+    for Archive { path, was, .. } in &rotated.archives {
+        let is_staged = held.stands(path).map_err(git_refusal)? == Stands::Staged;
+        if is_staged || held.of_the_commit().staged_text(path).map_err(git_refusal)? != *was {
+            return Ok(None);
+        }
+    }
+    Ok(Some(rotated))
 }
 
 fn unread(path: &RelPath, error: ReadError) -> Refusal {
@@ -473,7 +529,7 @@ impl<'a> Read<'a> {
         }
         if let Some(now) = now.file.filter(|text| *text != texts.file) {
             let (named, was) = (format!("“{title}”"), Some(texts.file.clone()));
-            change.files.push(Written { path: (*path).clone(), named, was, now: Some(now), logged: None });
+            change.files.push(Written { path: (*path).clone(), named, was, now: Some(now), in_the_log: None });
         }
     }
 }
@@ -737,6 +793,49 @@ mod tests {
             assert_eq!(files.read_text(&path()).as_deref(), Ok("file"));
             assert_eq!(files.read_text(&log_path()), Ok(left));
             assert!(!refusal.message().contains("meanwhile"), "{refusal}");
+        }
+    }
+
+    struct WrittenOnceRead<'a>(&'a MemoryStore, &'a RelPath, &'a str);
+
+    impl StoreFiles for WrittenOnceRead<'_> {
+        fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+            self.0.read_raw(path)
+        }
+
+        fn read_raw_anew(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+            let read = self.0.read_raw(path);
+            if path == self.1 {
+                self.0.write(path, self.2.as_bytes()).expect("written");
+            }
+            read
+        }
+    }
+
+    #[test]
+    fn a_log_or_an_archive_written_since_a_commit_that_archives_read_it_keeps_what_was_written() {
+        let archive = at("log-archive/2025.md");
+        let entries: String = (0..401).map(|n| format!("- 2025-12-09 — thing {n}\n")).collect();
+        let entries = format!("{ENTRY}\n{entries}");
+        let logged = log::insert(Some(&entries), "- 2026-12-09 — theirs");
+        for (theirs, wrote) in [(&log_path(), logged.as_str()), (&archive, "# A\n- 2025-01-01 — theirs\n")] {
+            let files = files().with(log_path(), entries.as_str()).with(archive.clone(), "# A\n");
+            let head = [("projects/a.md", "committed"), ("log.md", &entries), (archive.as_str(), "# A\n")];
+            let held = MemoryHold::of(MemoryIndex::new(&head, files.clone()));
+            let read = WrittenOnceRead(&files, theirs, wrote);
+            let store = Store { files: &read, writer: &files, generated: &[], judge: UNASKED };
+            let edit = |_: Sides<&str>| -> Result<_, Refusal> {
+                Ok(Sides { committed: Some("NEW".to_owned()), file: Some("NEW".to_owned()) })
+            };
+            let page = OnPage { path: &path(), title: TITLE };
+            let refusal = commit_apart(page, Some(LogEdit::Adds(ENTRY)), edit, &store, &held).expect_err("refused");
+            assert_eq!(refusal.message(), format!("Another program wrote `{theirs}` just now. Try again."));
+            assert!(held.index.indexed(archive.as_str()).is_some_and(|text| text.contains("thing 400")));
+            for (kept, was) in [(&log_path(), entries.as_str()), (&archive, "# A\n"), (&path(), "file")] {
+                let left = if kept == theirs { wrote } else { was };
+                assert_eq!(files.read_text(kept).as_deref(), Ok(left), "{kept}");
+            }
+            assert!(held.index.commits.borrow().is_empty());
         }
     }
 

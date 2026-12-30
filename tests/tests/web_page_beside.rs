@@ -119,6 +119,7 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
                 "2026-12-05 — resources/p",
                 "2025-04-01 — p again",
                 "2025-03-01 — began p",
+                "2025-02-01 — resources/p",
             ];
             assert_eq!(shown, lines);
         },

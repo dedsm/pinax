@@ -107,6 +107,8 @@ $ pinax log --for berth-feed
 - 2027-01-11 — Halmsund called: the feed is up — [[berth-feed]]
 ```
 
+You never have to look after its length. Once `log.md` is longer than 400 lines, the next change in the app that writes a line of the history, or the next `pinax commit` with `--log`, moves the older ones, word for word, to a file for their year, such as `log-archive/2026.md`. A page's history has them all the same.
+
 Commit what you changed, and name only that. `--log` writes a line of the history with the commit, which is one step less:
 
 ```console

@@ -151,8 +151,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      goals (within the configured limits) worked backwards from impact and wire `parent` on the projects that serve them; the
      NOT-doing list goes to `mocs/goals.md`, judgment only — the rollup is `review`'s.
    - **Lint** → run the mechanical pass (`pinax check --strict` and `pinax links` for
-     schema/link issues; file orphans; `pinax rotate-log` if the log is large — mechanical,
-     no approval needed; `pinax reindex`). Move `done`/`archived` pages (a history stays while its page does) with
+     schema/link issues; file orphans; `pinax reindex`; a long log archives itself with the
+     next `pinax commit --log`). Move `done`/`archived` pages (a history stays while its page does) with
      **`pinax mv <page> archive/<slug>`** — it rewrites every `[[reference]]` (a hand `mv` breaks
      the path-qualified ones). Long pages, copies of a fact, contradictions and splits are a
      round's: propose one (Consolidate, below).

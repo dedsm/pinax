@@ -74,11 +74,11 @@ pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) ->
 pub fn entries_by_page(files: &[RelPath], store: &dyn StoreFiles) -> ByPage {
     let mut naming = ByPage::default();
     for line in entries(store, &log_path()).into_iter().take(RECENT) {
-        naming.adds(&line, |_| true);
+        naming.adds(&line);
     }
     for archive in archives(files) {
         for line in entries(store, archive) {
-            naming.adds(&line, |name| !name.contains('/'));
+            naming.adds(&line);
         }
     }
     naming
@@ -93,15 +93,15 @@ pub struct ByPage {
 impl ByPage {
     pub fn of_the_entry(entry: &str) -> ByPage {
         let mut naming = ByPage::default();
-        naming.adds(entry, |_| true);
+        naming.adds(entry);
         naming
     }
 
-    fn adds(&mut self, line: &str, is_known_by: impl Fn(&str) -> bool) {
+    fn adds(&mut self, line: &str) {
         self.read += 1;
         for (at, open) in line.match_indices("[[") {
             let name = line[at + open.len()..].split_once("]]").map(|(name, _)| name);
-            if let Some(name) = name.filter(|name| is_known_by(name)) {
+            if let Some(name) = name {
                 self.named.entry(name.to_owned()).or_default().entry(line.to_owned()).or_insert(self.read);
             }
         }
@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slice_reads_log_md_by_stem_or_path_and_the_archives_by_stem() {
+    fn a_slice_reads_log_md_and_the_archives_by_stem_or_path() {
         let files = [
             path("log-archive/2025.md"),
             path("log-archive/.hidden.md"),
@@ -251,7 +251,13 @@ mod tests {
             .with(files[3].clone(), "- 2023-01-01 — [[p]]\n");
         assert_eq!(
             entries_for(&path("a/p.md"), &files, &store),
-            ["- 2026-02-01 — [[a/p]]", "- 2026-01-01 — [[p]]", "- 2025-05-01 — [[p]]", "- 2025-01-01 — [[p]]"]
+            [
+                "- 2026-02-01 — [[a/p]]",
+                "- 2026-01-01 — [[p]]",
+                "- 2025-05-01 — [[p]]",
+                "- 2025-02-01 — [[a/p]]",
+                "- 2025-01-01 — [[p]]"
+            ]
         );
         assert!(entries_for(&path("a/r.md"), &files, &store).is_empty());
         let entry = ByPage::of_the_entry("- 2026-12-09 — [[a/p]] and [[q|the q]] by [[r]]");
