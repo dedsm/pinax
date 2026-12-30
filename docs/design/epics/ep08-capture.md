@@ -77,3 +77,28 @@ Brain's behaviour (brain.py lines): — (no behaviour changes)
 - **Contexts**: Kernel; Links; Commits; Activity; Capture
 - **Refactor**: every command's output, exit and files stay, their black-box tests unchanged; it deletes the copies of
   the log's names outside Kernel. It answers ST56's rejected R1, with `Fixes-story: ST56`.
+
+### ST255: The log archives itself
+
+Who keeps a store never has to think of the length of its log.
+
+Today `log.md` past 400 lines is told by `pinax health`, and somebody runs `pinax rotate-log`, which keeps the newest 150 entries and moves the older ones, word for word, to the archive of their year.
+
+- **AC255a** `test`: a commit that writes a log entry, by `pinax commit --log` or from the web app, and leaves `log.md` past the limit, archives the older entries in that same commit, as `pinax rotate-log` does. No entry is lost, changed or put twice. The commit of `pinax sync` archives nothing and leaves it to the next.
+- **AC255b** `test`: while `log.md` holds what another session has not committed, nothing is archived and that text stays as it is; the next commit that finds none of it does.
+- **AC255c** `test`: `Undo` of a change of the web app that archived takes its own entry out and leaves the archive as it is.
+- **AC255d** `test`: `pinax rotate-log` and its options work as today, and `pinax health` tells of a log past the limit as today. A page's activity says the same before and after.
+- **AC255e** `test`: `pinax log --for` lists an entry the same before and after it is archived, also when it links the page by its path, which it finds in `log.md` alone today. Example: `- 2026-01-01 — Moved: [[resources/x/y]]`, in `log-archive/2026.md`, is listed for `resources/x/y.md`.
+- **AC255f** `doc`: the manual, the agent's skill, the glossary and the site say that the log archives itself, where they said to run the command, and the site's guide on the history tells of the yearly archives.
+
+- **Agreed**: 2026-12-30: the older entries are moved by Pinax when it commits
+- **Design**: none: nothing on a screen
+- **Size**: S: what one command does, done by a commit too.
+- **Risk**: high: it adds to what a commit writes, and the log is the only account in words of what happened.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/log.rs tests/tests/commit.rs tests/tests/asks_change.rs tests/tests/activity.rs` passes, then `scripts/dev check`
+- **Contexts**: Commits; Capture; Store lifecycle (manual and versions); Web; Command line (composition root); Site
+- **Commands**: `pinax commit`, `pinax log`
+- **Build**: 2026-12-30

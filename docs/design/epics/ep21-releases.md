@@ -218,3 +218,4 @@ Who goes from 0.5.0 to 0.6.1 is told what is new since 0.5.0, on the release's p
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/sync.rs tests/tests/notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Build and verification
+- **Build**: 2026-12-30
