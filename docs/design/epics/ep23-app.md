@@ -70,19 +70,54 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 
 ### ST238: The app's first start makes a store with no terminal
 
-Who installs the app and has no store yet is led through making one or opening theirs, in the app.
+Who installs the app and has no store yet makes one in the app, and knows at the end what opens it and where it is.
 
-- **AC238a** `test`: the app opened with no store offers to make one or to open one that is there, and each goes to its end with nothing typed in a terminal.
-- **AC238b** `test`: a new store is made with a GPG key the person has or with a key of its own, as `pinax init` makes it. With a key of its own, the app writes the copy of it where the person says, checks that the copy is whole, and says that without it nobody opens the store on another computer; until that is done or refused in so many words, the store is not shown as ready.
-- **AC238c** `test`: a store that is there is opened from its address, as `pinax clone` does, with the person's GPG key or with the key file, which the app asks for; a key that does not open it is said to be the wrong one, and another can be given.
-- **AC238d** `doc`: a remote for a new store is not asked for: the app says that the pages are on this computer alone until one is added, and names the guide that says how.
+The screens are the approved ones, words included, but for the first one's row `Open a brain you have`, which comes with ST263; a store is called a brain there, as people call it. They are the web app's, so `pinax web` with no store shows them in a browser too. That is where a person chooses their password when an agent installs Pinax for them.
 
-- **Agreed**: 2026-12-30: an app a person without expertise can use; its screens are still to be drawn and approved
-- **Design**: none: not drawn yet, which its open decision holds it for
-- **Size**: M: what `pinax init` and `pinax clone` take, on screens of their own.
+- **AC238a** `test`: the app, or `pinax web`, opened with no store shows the first start, and from there a store is made to its end with nothing typed in a terminal. What it makes is what `pinax init` makes, with its first commit made. Then the day opens.
+- **AC238b** `test`: where it is kept is asked with the place the settings name, or `~/pinax`, filled in. A folder with files in it is said to be so and left as it is. When another place is chosen it is written to this computer's settings, so every command finds the store, and what else is in them stays as it was, comments included. Settings that cannot be written are told before the store is made. `pinax uninstall` leaves that file as today, and no longer says that the person wrote it. In the app a folder can be chosen in the system's own window; in a browser it is typed.
+- **AC238c** `test`: what opens it is asked after that: a password, chosen beforehand; the GPG key that is here, named, offered only when there is one; or a key file. Each says what it asks for on another computer.
+- **AC238d** `test`: the password is six words from Pinax, which can be copied and changed for others, or one of the person's own, typed twice. Two that differ are said to, and nothing is made until they are the same. A weak one is warned of once, in the words approved, and taken.
+- **AC238e** `test`: with a key file, a copy of the key is saved where the person says and read back. A copy that is whole, one that is still on this computer, one that could not be written and one that is not the same are each told, and the person may go on without one.
+- **AC238f** `test`: when git or git-crypt is missing, that is told before anything is made: which one, what it is for, and how this system installs it. `Look again` goes on once it is there. When git has no name and address for the commits, they are asked for before the place, and kept in the store's own git settings.
+- **AC238g** `test`: the last screen says where the store is, what opens it, that its pages are on this computer alone, with the guide that says how to keep a copy online, and that only an encrypted disk protects a computer that is taken while the store is open.
+- **AC238h** `test`: neither the words nor a password is in an address, in what Pinax prints, in a file, or in what the server answers to another page than the one that asked.
+- **AC238i** `test`: the text an agent follows leaves the making of a store to this screen: it opens Pinax for the person, says that the password is chosen there, and goes on once the store is there. It never asks for the password nor reads it.
+- **AC238j** `doc`: the site has a guide on installing the programs Pinax needs, and its first tutorial makes the store in the app, with the terminal's way beside it.
+
+- **Agreed**: 2026-12-30: the first start with a password, and the programs that are missing installed by the person as they are told
+- **Design**: start-first-light-wide.png, start-first-dark-wide.png, start-name-light-wide.png, start-new-where-light-wide.png, start-folder-there-light-wide.png, start-program-missing-light-wide.png, start-program-missing-mac-light-wide.png, start-new-opens-light-wide.png, start-password-six-light-wide.png, start-password-six-dark-wide.png, start-password-own-light-wide.png, start-password-differ-light-wide.png, start-password-weak-light-wide.png, start-key-save-light-wide.png, start-key-good-light-wide.png, start-key-still-here-light-wide.png, start-copy-not-written-light-wide.png, start-copy-not-whole-light-wide.png, start-ready-light-wide.png, start-ready-gpg-light-wide.png, start-ready-file-light-wide.png, approved 2026-12-30
+- **Size**: M: one way through, from no store to a day. Its screens serve nobody apart.
 - **Risk**: high: it makes the only key of a store.
 - **Status**: open
-- **Depends on**: ST225
-- **Open decisions**: the screens, drawn and approved; their pictures then take the place of `none` in the Design field, before this decision is closed
-- **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/init.rs tests/tests/clone.rs` passes, then `scripts/dev check`
-- **Contexts**: App; Store lifecycle (manual and versions); Web; Web app (the browser's side); Command line (composition root)
+- **Build**: 2026-12-30
+- **Depends on**: ST225, ST257, ST262
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/init.rs tests/tests/uninstall.rs tests/tests/asks_site.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Configuration; Store lifecycle (manual and versions); Web; Web app (the browser's side); App; File system adapter; git adapter; gpg adapter; Command line (composition root); Site
+
+### ST263: A store that is locked or on another computer is opened in the app
+
+Who has a store opens it in the app: the one that is here and locked, and the one that is kept online.
+
+Today a locked store's page names a command to run in a terminal, and a store is brought to a new computer by `pinax clone`. The screens are the approved ones, words included.
+
+- **AC263a** `test`: the first start offers, beside making a store, to open one there is. Its address and a place are asked for, it is brought there as `pinax clone` does, and what opens it is asked next. While it is on its way that is shown, and it can be stopped, with nothing left behind.
+- **AC263b** `test`: an address that cannot be fetched says so with git's own words, leaves nothing on this computer, keeps what was typed, and names the guide on signing in to a private address.
+- **AC263c** `test`: a locked store, just brought or here before, opens with its password. A wrong one is said to be wrong, nothing is changed, and it can be tried again. A store with other ways, a GPG key or a key file, offers those too, and one with no password offers those alone.
+- **AC263d** `test`: once it is open, the page that was asked for is shown, or the day after the first start, and other pages that are open follow by themselves, as after an unlock in a terminal.
+- **AC263e** `test`: a password typed here is in no address, in nothing Pinax prints and in no file.
+- **AC263f** `doc`: the site has a guide on signing in to a private address, and the one on a second machine opens a store with a password in the app.
+
+What it changes of what landed: the page of a locked store, which named the command alone. For a store that nothing here can open it still names it.
+
+- **Agreed**: 2026-12-30: opening a store in the app, with its password first
+- **Design**: start-open-address-light-wide.png, start-open-bringing-light-wide.png, start-not-fetched-light-wide.png, start-open-password-light-wide.png, start-password-wrong-light-wide.png, start-open-other-ways-light-wide.png, start-locked-here-light-wide.png, start-open-done-light-wide.png, approved 2026-12-30
+- **Size**: M: one capability, opening a store there is. Bringing it here ends in the same question a locked one starts with.
+- **Risk**: high: it unlocks a store from a page.
+- **Status**: open
+- **Build**: 2026-12-30
+- **Depends on**: ST238
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/clone.rs tests/tests/unlock.rs tests/tests/web_live.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Store lifecycle (manual and versions); Web; Web app (the browser's side); App; Command line (composition root); Site

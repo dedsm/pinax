@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-100
 date: 2026-12-30
 ---
 

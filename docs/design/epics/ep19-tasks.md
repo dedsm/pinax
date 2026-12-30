@@ -177,3 +177,34 @@ One fix rides with it, in a commit of its own (`Fixes-story: ST135`) and with no
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/dstask.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/set.rs tests/tests/day_tasks.rs tests/tests/meet.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/archcheck.rs tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_reviews.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Gate; Tasks; Store lifecycle (manual and versions); dstask adapter; Command line (composition root); Build and verification
 - **Commands**: `pinax task`, `pinax sync`, `pinax check`
+
+### ST261: Tasks are files of the store, and their branch goes
+
+Who keeps tasks has them beside their pages, in one history, and nothing of them is kept apart.
+
+Since D-060 the tasks have a branch of their own, checked out in a folder inside the repository's own directory, with a copy of the key. That second checkout has to be made, locked, unlocked and sent by itself, and ST248 is a fault of it: tasks that could not be read after an unlock. Here the tasks become ordinary files of the store, in the format they have, and the branch, its folder and what served them alone are deleted. A task's text, its commands, its contracts and its screens stay as they are.
+
+- **AC261a** `test`: a task is `tasks/open/<permanent id>.toml` in the store, and `tasks/done/<permanent id>.toml` once it is finished, encrypted as a page is. Every command and screen that reads or changes tasks prints and shows what it does today.
+- **AC261b** `test`: a change of a task, in a terminal and in the app, is committed at once, alone, with the message it has today, and is sent as any commit of the store is. What else is changed or staged in the store stays as it was. Example: with a page half written and another one staged, `pinax task done <id>` makes one commit of that task's files, and the two pages are as before.
+- **AC261c** `test`: a task's file is no page: it is in no list of pages, no index, no `What changed`, no activity of a page and no search, and it makes no line of the log, as today.
+- **AC261d** `test`: the store's format is 24. `pinax sync` on a store of 23 moves the tasks there are, open and finished, with the bytes they have, and the stamp, in one commit. Until then what reads or changes tasks says that they wait to be moved, names `pinax sync` and changes nothing. A store with no tasks is stamped alone.
+- **AC261e** `test`: before the move is committed each task is there once, with the bytes it had. When one is not, when the store's own `tasks` folder holds anything already, when the branch here and on `origin` cannot be joined, or when git refuses the commit, nothing is changed, the tasks are where they were, and what stopped it is said.
+- **AC261f** `test`: once the move is committed the folder in the repository's own directory, its key and the local branch `pinax-tasks` are gone. The branch on `origin` is deleted by a `pinax sync` that finds the move's commit on `origin`, the same one or a later one, and never before. When `origin` cannot be reached it is left, and the next sync does it.
+- **AC261g** `test`: a clone of a store that was moved elsewhere loses its own folder, key and local branch at its next `pinax sync`. When that branch, or `origin`'s, holds changes that the move did not have, the sync says how many and the command that shows them, and leaves that branch.
+- **AC261h** `test`: a lock leaves no task readable, and after an unlock the tasks are readable by the open page, with nothing done to it, and by `pinax day`, whenever in the unlock they were asked for.
+- **AC261i** `test`: `pinax health` counts the commits not sent once, a task's among them.
+- **AC261j** `doc`: the manual, the site and the glossary say where tasks are, and name the branch only where the move is told.
+
+What it changes of what landed: ST156's branch, folder and key, and the push of its own; the second count of ST156 in `pinax health`; the way back of a task in the clear, which becomes that of any file. ST248 is dropped, its fault being AC261h. The stamp of 24 is what makes a Pinax of before refuse to commit there, as it refuses any newer store today.
+
+- **Agreed**: 2026-12-30, tasks are ordinary files of the store, moved by Pinax itself, and the branch and its folder are removed
+- **Design**: none: every screen shows what it shows today
+- **Size**: M: one thing, where a task's file is, with the move of what there is. The move and the new place cannot land apart: either alone would leave tasks nobody reads.
+- **Risk**: high: it moves every task a person has, deletes a branch on the remote, and changes what a lock does and what is committed.
+- **Status**: open
+- **Build**: 2026-12-30
+- **Depends on**: ST156
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/sync.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/health.rs tests/tests/clone.rs tests/tests/version_stamp.rs tests/tests/find.rs tests/tests/reindex.rs tests/tests/asks_changed.rs tests/tests/asks_change_tasks.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Commits; Attention (day, health, review); Tasks; Store lifecycle (manual and versions); Web; git adapter; Command line (composition root); Site
+- **Commands**: `pinax task`, `pinax sync`, `pinax health`

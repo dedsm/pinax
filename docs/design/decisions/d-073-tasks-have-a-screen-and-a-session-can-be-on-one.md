@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-098 (point 2)
 date: 2026-12-26
 ---
 

@@ -109,3 +109,36 @@ Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, t
 - **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Commands**: `pinax clone`
+
+### ST262: A password opens a store
+
+Who has no GPG key opens their store with a password, here after a lock and on another computer with the store's address alone.
+
+Today such a store is made with `--no-gpg`, and only a file with its key, exported by hand and kept somewhere, opens it elsewhere. Here the store's key is locked with a password, and the locked key is a file of the store, so it travels with it. A GPG key and a key file stay as they are, and a store may have several of the three.
+
+- **AC262a** `test`: `pinax init --password` makes a store with no GPG key that a password opens. At a terminal it offers six words chosen at random and takes them or a password of the person's own, typed twice, never shown as it is typed. The locked key is in `.git-crypt/`, in the files of the first commit. Its last lines say that the password opens the store on any computer, and that nobody can set it again for who forgets it. `--password` with `--gpg-key` or `--no-gpg` is a usage error.
+- **AC262b** `test`: `pinax encrypt --password` gives an unlocked store a password, or another one, and leaves its GPG keys. It names the file to commit, and says that a copy of the store from before still opens with the old one. A locked store refuses it.
+- **AC262c** `test`: `pinax encrypt --unlock`, and a command that unlocks by itself, ask for the password at the terminal when the store has one and no GPG key here opens it. A wrong one is said and asked for again, three times in all, and nothing is changed. The key is then kept as after any unlock, so it is not asked for again until a lock.
+- **AC262d** `test`: `pinax clone` of a store with a password says that its password opens it. So does every line that says today that a locked store needs a GPG key: each names what opens the store at hand, a GPG key, a password or a key file.
+- **AC262e** `test`: with no terminal to ask at, each of these is refused and says to run it in one. A password is never taken as an argument, from a variable or from a pipe, and neither it nor the six words is in what is printed to anything but the terminal.
+- **AC262f** `test`: a password that is easy to guess is told so in one line, with what it risks: who gets a copy of the store can try passwords for as long as they like. It is taken all the same, with no second question.
+- **AC262g** `test`: the look before a push, which judges the keys GPG locked, judges this file too: under its name nothing is sent but a key locked with a password, and a key in the clear is refused.
+- **AC262h** `test`: `pinax encrypt --lock` says, in one line, when `~/pinax.key`, the file `pinax init` proposes for a copy, is there and is this store's key: whoever has it opens the store. It looks nowhere else, and locks all the same.
+- **AC262i** `test`: `pinax encrypt --status` says what opens the store: GPG keys, a password, or a key file alone, in text and in `--json`.
+- **AC262j** `doc`: the manual, the guide on keys and the glossary say how a store is given a password, where to keep it, and what each of the three ways risks. The text an agent follows says that the password is typed by the person alone.
+
+Locking a key with a password needs an adapter of its own, which D-099 names and the build declares.
+
+The six words are of the English long list of the Electronic Frontier Foundation, by the system's source of randomness.
+
+- **Agreed**: 2026-12-30: a password for who has no GPG key, its locked key kept in the store, strong ones suggested and a weak one warned of once; and a line at a lock while the copy of the key is still in the home
+- **Design**: none: a terminal's questions. The screens are ST238's
+- **Size**: M: one capability, a password, set and asked for. Setting one that nothing asks for, or asking for one that nothing sets, serves nobody.
+- **Risk**: high: it is what keeps a store shut.
+- **Status**: open
+- **Build**: 2026-12-30
+- **Depends on**: ST261
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/init.rs tests/tests/clone.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/auto_unlock.rs tests/tests/encrypt_status.rs tests/tests/push_rules.rs tests/tests/health.rs` passes, then `scripts/dev check`
+- **Contexts**: Gate; Encryption; Attention (day, health, review); Store lifecycle (manual and versions); Views; File system adapter; Command line (composition root); Site
+- **Commands**: `pinax init`, `pinax clone`, `pinax encrypt`
