@@ -16,6 +16,9 @@ let
   flakePackages = packages.${pkgs.stdenv.hostPlatform.system};
   pinax = cfg.package;
 
+  # Pinax on the store of the person's own settings.
+  ofThePerson = "env -u PINAX_DIR ${pinax}/bin/pinax";
+
   # What an agent's folder holds and where, and who wrote it: the files the CLI embeds, for `pinax setup` to write.
   shipped = ../skills;
   declared = lib.importJSON (shipped + "/agents.json");
@@ -145,16 +148,15 @@ in
         ];
 
         # The hook shims and the store's git-crypt filter name this build's binaries by store path, so every switch
-        # points them at it again. Both are idempotent; a locked clone's filter is left as it is.
+        # points them at it again. Both are idempotent; a locked clone's filter is left as it is. Pinax itself finds the
+        # store, by local.toml or in its usual place: a PINAX_DIR of the terminal that rebuilds is of that terminal alone.
         home.activation.pinax = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          store="$HOME/pinax"
-          if [ -e "$store/.git" ]; then
-            run env PINAX_DIR="$store" ${pinax}/bin/pinax hooks --install >/dev/null \
-              || echo "pinax: could not install the commit hooks in $store; run \`pinax hooks --install\`" >&2
-            run env PINAX_DIR="$store" ${pinax}/bin/pinax encrypt --repoint >/dev/null \
-              || echo "pinax: could not point $store's git-crypt filter at this build; \`pinax encrypt --status\` names the remedy" >&2
+          if run ${ofThePerson} hooks --install >/dev/null; then
+            run ${ofThePerson} encrypt --repoint >/dev/null \
+              || echo "pinax: could not point the store's git-crypt filter at this build; \`pinax encrypt --status\` names the remedy" >&2
           else
-            echo "no store at ~/pinax: run \`pinax init ~/pinax\`, or \`pinax clone <url> ~/pinax\`" >&2
+            run ${ofThePerson} encrypt --repoint >/dev/null 2>&1 || true
+            echo "pinax: no commit hooks were installed: with no store yet, run \`pinax init\`, or \`pinax clone <url>\`; with one, \`pinax hooks --install\`" >&2
           fi
         '';
 
@@ -170,7 +172,7 @@ in
               "setupLaunchAgents"
             ]
             ''
-              behind=$(PINAX_DIR="$HOME/pinax" ${pinax}/bin/pinax health --no-fetch --class store --json 2>/dev/null \
+              behind=$(${ofThePerson} health --no-fetch --class store --json 2>/dev/null \
                 | ${pkgs.jq}/bin/jq -r '.tokens[] | select(.key == "manual_behind") | .detail') || true
               if [ -n "$behind" ]; then echo "$behind"; fi
             '';

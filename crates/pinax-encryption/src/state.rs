@@ -189,6 +189,15 @@ impl CryptState {
         }
     }
 
+    pub fn missing_program(&self) -> Option<&str> {
+        match self {
+            CryptState::Locked(Locked {
+                cause: Cause::Filter(FilterProblem::MissingProgram { program, .. }), ..
+            }) => Some(program),
+            _ => None,
+        }
+    }
+
     pub fn needs_key(&self) -> bool {
         matches!(self, CryptState::Locked(Locked { cause: Cause::NoKey, .. }))
     }

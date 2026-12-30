@@ -1,8 +1,8 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::hc::script;
-use crate::{Sandbox, SetUp};
+use crate::{Run, Sandbox, SetUp};
 
 const SYSTEMCTL: &str = r#"#!/bin/sh
 at=${0%/*}/../timers
@@ -73,7 +73,44 @@ pub fn reminders_files(s: &Sandbox) -> Vec<PathBuf> {
     files.iter().map(|file| s.home().join(file)).collect()
 }
 
+struct Started {
+    words: Vec<String>,
+    path: Option<String>,
+}
+
+fn started_by_systemd(service: &str) -> Started {
+    let words = |key: &str| {
+        let line = service.lines().find_map(|line| line.strip_prefix(key))?;
+        Some(shlex::split(&line.replace("%%", "%")).set_up("the words of a unit"))
+    };
+    let path = words("Environment=")
+        .and_then(|set| set.iter().find_map(|variable| variable.strip_prefix("PATH=").map(str::to_owned)));
+    Started { words: words("ExecStart=").set_up("what the unit starts"), path }
+}
+
+fn started_by_launchd(agent: &Path) -> Started {
+    let said = std::process::Command::new("/usr/bin/plutil").args(["-convert", "json", "-o", "-"]).arg(agent).output();
+    let agent: serde_json::Value = serde_json::from_slice(&said.set_up("plutil").stdout).set_up("a property list");
+    let word = |word: &serde_json::Value| word.as_str().map(str::to_owned);
+    let words = agent["ProgramArguments"].as_array().set_up("what the agent starts").iter().filter_map(word).collect();
+    Started { words, path: word(&agent["EnvironmentVariables"]["PATH"]) }
+}
+
 impl Sandbox {
+    #[track_caller]
+    pub fn the_timer_runs_with(&self, more: &[&str]) -> Run {
+        let files = reminders_files(self);
+        let held = files.last().set_up("a file that starts the reminder");
+        let Started { words, path } = if cfg!(target_os = "macos") {
+            started_by_launchd(held)
+        } else {
+            started_by_systemd(&fs::read_to_string(held).set_up("the unit that starts the reminder"))
+        };
+        let path = path.unwrap_or_else(|| self.folder_of_programs("no-programs", &[]));
+        let args: Vec<&str> = words[1..].iter().map(String::as_str).chain(more.iter().copied()).collect();
+        self.runner(&words[0]).env(&[("PATH", &path)]).run(&args)
+    }
+
     #[track_caller]
     pub fn with_timers(self) -> Sandbox {
         fs::create_dir_all(self.timers().at).set_up("what the timers' program keeps");

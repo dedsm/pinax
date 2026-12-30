@@ -11,6 +11,8 @@ use crate::token::{Class, Token};
 
 pub const FAILED: &str = "pinax notify failed — run: pinax notify --status";
 
+pub const NO_GIT: &str = "the reminders do not find git — in a terminal that finds it, run: pinax setup";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum Repeat {
     Always,

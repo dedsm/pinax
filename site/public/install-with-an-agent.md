@@ -255,7 +255,7 @@ pinax setup
 
 Without a terminal to ask on, it says what it would write, and writes nothing. Show that to the person. When they want all of it, `pinax setup --yes` does it. When it proposes the agents and the reminders and they want one of these alone, have them run
 `pinax setup` in a terminal of their own, where it asks about each: `Write this?` is about the agents, and `Start the reminders?` about the reminders. When it said that the reminders are left out, tell the person why, in its
-words: the store works without them, and `pinax setup` adds them on another day.
+words: the store works without them, and `pinax setup` adds them on another day. The reminders look for git where the terminal that runs `pinax setup` finds it, so run it with the `PATH` the person's own terminal has.
 
 **Ask whether they want the app too.** It is Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it. It
 brings a browser of its own, Electron: about 125 MB to download, and 300 MB on the disk. Say so, and take a no. On Ubuntu 23.10 or later, say this too before they choose: no window opens until the administrator gives the app's browser leave to make

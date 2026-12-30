@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use pinax_kernel::relpath::RelPath;
@@ -52,7 +53,15 @@ struct Agent<'a> {
     label: &'a str,
     installed_by: &'a str,
     program_arguments: Vec<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    environment_variables: Option<Environment<'a>>,
     start_calendar_interval: Vec<At>,
+}
+
+#[derive(Serialize)]
+struct Environment<'a> {
+    #[serde(rename = "PATH")]
+    path: &'a str,
 }
 
 #[derive(Serialize)]
@@ -74,11 +83,14 @@ fn quoted(word: &str) -> String {
     format!("\"{}\"", word.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%"))
 }
 
-fn service_unit(pinax: &str) -> String {
+fn service_unit(pinax: &str, path: Option<&str>) -> String {
     let Declared { description, .. } = &*DECLARED;
     let mark = &marks().setup;
     let starts = [&[quoted(pinax).as_str()], &SHOWS[..]].concat().join(" ");
-    format!("[Unit]\nDescription={description}\n{UNIT_MARK}{mark}\n\n[Service]\nType=oneshot\nExecStart={starts}\n")
+    let looks_in = path.map(|path| format!("Environment={}\n", quoted(&format!("PATH={path}")))).unwrap_or_default();
+    format!(
+        "[Unit]\nDescription={description}\n{UNIT_MARK}{mark}\n\n[Service]\nType=oneshot\n{looks_in}ExecStart={starts}\n"
+    )
 }
 
 fn timer_unit() -> String {
@@ -90,11 +102,12 @@ fn timer_unit() -> String {
     )
 }
 
-fn agent(pinax: &str) -> Vec<u8> {
+fn agent(pinax: &str, path: Option<&str>) -> Vec<u8> {
     let agent = Agent {
         label: name(),
         installed_by: &marks().setup,
         program_arguments: [&[pinax], &SHOWS[..]].concat(),
+        environment_variables: path.map(|path| Environment { path }),
         start_calendar_interval: (0..60).step_by(DECLARED.every_minutes.0.into()).map(|minute| At { minute }).collect(),
     };
     let mut held = Vec::new();
@@ -103,16 +116,40 @@ fn agent(pinax: &str) -> Vec<u8> {
 }
 
 impl Service {
-    pub fn files(self, pinax: &str) -> Vec<(RelPath, Vec<u8>)> {
+    fn looks_in(self) -> &'static [&'static str] {
+        match self {
+            Service::Systemd => &["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"],
+            Service::Launchd => &["/usr/bin", "/bin", "/usr/sbin", "/sbin"],
+        }
+    }
+
+    // D-095
+    fn path(self, tools_in: &[PathBuf]) -> Option<String> {
+        let its_own = self.looks_in();
+        let is_its_own = |folder: &Path| its_own.iter().any(|one| Path::new(one) == folder);
+        if tools_in.iter().all(|folder| is_its_own(folder)) {
+            return None;
+        }
+        let folders = tools_in.iter().filter_map(|folder| folder.to_str());
+        let others = its_own.iter().copied().filter(|one| !tools_in.iter().any(|folder| folder == Path::new(one)));
+        Some(folders.chain(others).collect::<Vec<_>>().join(":"))
+    }
+
+    pub fn files(self, pinax: &str, tools_in: &[PathBuf]) -> Vec<(RelPath, Vec<u8>)> {
+        let path = self.path(tools_in);
+        let path = path.as_deref();
         let at = |folder: &str, kind: &str| {
             RelPath::new(&format!("{folder}/{}.{kind}", name())).unwrap_or_else(|_| unreachable!("a file of the home"))
         };
         let unit = |kind| at(".config/systemd/user", kind);
         match self {
             Service::Systemd => {
-                vec![(unit("timer"), timer_unit().into_bytes()), (unit("service"), service_unit(pinax).into_bytes())]
+                vec![
+                    (unit("timer"), timer_unit().into_bytes()),
+                    (unit("service"), service_unit(pinax, path).into_bytes()),
+                ]
             }
-            Service::Launchd => vec![(at("Library/LaunchAgents", "plist"), agent(pinax))],
+            Service::Launchd => vec![(at("Library/LaunchAgents", "plist"), agent(pinax, path))],
         }
     }
 
@@ -197,9 +234,10 @@ impl<'h> Plan<'h> {
         home: &'h dyn PersonHome,
         timer: &'h dyn Timer,
         pinax: &str,
+        tools_in: &[PathBuf],
         store: &str,
     ) -> Plan<'h> {
-        let files = service.files(pinax);
+        let files = service.files(pinax, tools_in);
         let stand = stand(service, act, &files, home, timer);
         Plan { act, home, timer, files, stand, store: store.to_owned() }
     }
@@ -224,7 +262,9 @@ impl<'h> Plan<'h> {
                 format!("written, and the timer started: {every}"),
             )),
             (Act::Write, Stand::Older) => Some((
-                format!("of another Pinax, would be brought up to date, and the timer started again: {every}"),
+                format!(
+                    "not as this Pinax writes it, would be brought up to date, and the timer started again: {every}"
+                ),
                 format!("brought up to date, and the timer started again: {every}"),
             )),
             (Act::Write, Stand::Stopped) => Some((
@@ -357,14 +397,14 @@ mod tests {
 
     #[test]
     fn systemd_is_told_pinax_s_path_as_one_word_with_no_specifier_in_it() {
-        let unit = service_unit(PINAX);
+        let unit = service_unit(PINAX, None);
         let starts = "ExecStart=\"/home/a b/it's/100%%/\\\"pinax\\\" & <co>\" notify --show\n";
         assert!(unit.ends_with(starts), "{unit}");
     }
 
     #[test]
     fn launchd_is_told_the_words_and_each_quarter_of_an_hour() {
-        let held = plist::from_bytes::<plist::Dictionary>(&agent(PINAX)).expect("a property list");
+        let held = plist::from_bytes::<plist::Dictionary>(&agent(PINAX, None)).expect("a property list");
         let words = held["ProgramArguments"].as_array().expect("its words").iter();
         assert_eq!(words.filter_map(|word| word.as_string()).collect::<Vec<_>>(), [PINAX, "notify", "--show"]);
         let times = held["StartCalendarInterval"].as_array().expect("its times").iter();
@@ -374,10 +414,30 @@ mod tests {
     }
 
     #[test]
+    fn a_timer_is_told_where_the_tools_are_only_when_it_would_not_look_there() {
+        let folders = |all: &[&str]| all.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let path = |service: Service, all: &[&str]| service.path(&folders(all));
+        for service in [Service::Systemd, Service::Launchd] {
+            assert_eq!((path(service, &[]), path(service, &["/bin", "/usr/bin"])), (None, None), "{service:?}");
+        }
+        assert_eq!(path(Service::Systemd, &["/usr/local/bin"]), None);
+        let of_a_mac = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+        assert_eq!(path(Service::Launchd, &["/usr/local/bin", "/usr/bin"]).as_deref(), Some(of_a_mac));
+
+        let tools = folders(&["/my tools/100%"]);
+        let unit = service_unit(PINAX, Service::Systemd.path(&tools).as_deref());
+        assert!(unit.contains("\nEnvironment=\"PATH=/my tools/100%%:/usr/local/sbin:"), "{unit}");
+        let held = agent(PINAX, Service::Launchd.path(&tools).as_deref());
+        let held = plist::from_bytes::<plist::Dictionary>(&held).expect("a property list");
+        let set = held["EnvironmentVariables"].as_dictionary().expect("its variables");
+        assert_eq!(set["PATH"].as_string(), Some("/my tools/100%:/usr/bin:/bin:/usr/sbin:/sbin"));
+    }
+
+    #[test]
     fn on_either_system_what_setup_wrote_is_known_as_its_own_and_what_another_wrote_is_left() {
         for service in [Service::Systemd, Service::Launchd] {
             let (home, timer) = (MemoryHome::default(), MemoryTimer::default());
-            let plan = |act, pinax| Plan::new(act, service, &home, &timer, pinax, "~/pinax");
+            let plan = |act, pinax| Plan::new(act, service, &home, &timer, pinax, &[], "~/pinax");
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Free);
             plan(Act::Write, PINAX).carry_out();
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Current);
@@ -385,7 +445,7 @@ mod tests {
             timer.0.set(false);
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Stopped);
 
-            let files = service.files(PINAX);
+            let files = service.files(PINAX, &[]);
             let (path, bytes) = &files[0];
             let by_home_manager = String::from_utf8_lossy(bytes).replace("pinax setup", "Home Manager");
             for (held, why) in [

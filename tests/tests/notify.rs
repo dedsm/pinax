@@ -459,6 +459,50 @@ fn ac196a_show_asks_the_remote_once_when_a_slot_is_due_and_never_when_none_is() 
     }
 }
 
+const NO_GIT: &str = "the reminders do not find git — in a terminal that finds it, run: pinax setup";
+
+#[test]
+fn ac239a_show_names_a_git_it_does_not_find_and_how_it_is_put_right() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    let without_git = s.path_without("git");
+    let s = s.with_env("PATH", &without_git);
+    shows(&s, DUE, Some(NO_GIT));
+    shows(&s, "2026-12-14T10:05", Some(NO_GIT));
+    shows(&s, "2026-12-14T10:20", None);
+}
+
+fn encrypted() -> Sandbox {
+    let s = Sandbox::new().at("2026-12-07T10:05:00Z");
+    s.crypt_store();
+    s.install_hooks();
+    overdue(&s);
+    s
+}
+
+#[test]
+fn ac239a_show_names_a_git_crypt_that_is_not_where_the_store_s_filter_looks_for_it() {
+    let s = encrypted();
+    let gone = s.root().join("gone/git-crypt");
+    let gone = gone.to_str().expect("UTF-8");
+    for (key, verb) in [("filter.git-crypt.clean", "clean"), ("filter.git-crypt.smudge", "smudge")] {
+        s.git(&["config", key, &format!("\"{gone}\" {verb}")]).ok();
+    }
+    let says = format!("new: git-crypt is not at {gone}, where the store looks for it — run `pinax encrypt --repoint`");
+    shows(&s, DUE, Some(&says));
+}
+
+#[test]
+fn ac239a_show_looks_for_no_git_crypt_and_no_gpg_on_path_and_misses_neither() {
+    let shown = |s: &Sandbox| show(s, DUE).1.expect("a message");
+    let with_both = shown(&encrypted());
+    for missing in ["git-crypt", "gpg"] {
+        let s = encrypted();
+        let path = s.path_without(missing);
+        assert_eq!(shown(&s.with_env("PATH", &path)), with_both, "without {missing}");
+    }
+}
+
 #[test]
 fn ac196a_show_tells_of_a_locked_store_once() {
     let s = Sandbox::new().at("2026-12-07T10:05:00Z");

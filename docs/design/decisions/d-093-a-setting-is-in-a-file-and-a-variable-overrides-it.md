@@ -28,8 +28,8 @@ The map says so in two contexts' `owns`: Configuration has what `local.toml` say
 
 ## Costs
 
-Pinax reads `local.toml` before it knows its store, once, and hands on what it read. A fault in that file stops every command of who names the store nowhere else, with the line that is wrong. The Home Manager module and the
-reminders it starts look after `~/pinax`, as before, but for what the timer runs, which follows the file.
+Pinax reads `local.toml` before it knows its store, once, and hands on what it read. A fault in that file stops every command of who names the store nowhere else, with the line that is wrong. The Home Manager module
+looks after the store the file names too, and sets a `PINAX_DIR` of the terminal that rebuilds aside.
 
 ## Reversal
 

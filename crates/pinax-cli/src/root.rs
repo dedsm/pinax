@@ -15,7 +15,7 @@ use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::fixed::GITATTRIBUTES;
 use pinax_encryption::keys::give_key;
 use pinax_encryption::refusal::{CommandClass, refusal};
-use pinax_exec::tool::Tool;
+use pinax_exec::tool::{Tool, folders_of};
 use pinax_fs::ledger::DiskLedger;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, is_dir, store_key};
@@ -287,6 +287,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
     let herdr = Tool::find("herdr-app", HERDR_VAR, env.herdr_var.as_deref(), None);
     let spaces: Arc<dyn Spaces> = Arc::new(Herdr::new(herdr, env.path_var.clone(), env.cwd.clone()));
     let (service, timers) = timers(env);
+    let tools_in = || folders_of(&[git_tool(env), gitcrypt_tool(env), gpg_tool(env)], env.path_var.as_deref());
     let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), None);
     let electron = Release::new(curl, env.path_var.clone());
     let cx = Context {
@@ -316,6 +317,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         data_home: env.data_home.as_deref(),
         zsh_home: env.zsh_home.as_deref(),
         timers: (service, &timers),
+        tools_in: &tools_in,
         electron: &electron,
         system: System::of(std::env::consts::OS, std::env::consts::ARCH),
         installed: BAKED_GIT.map_or(Installed::WithoutNix, |_| Installed::WithNix),

@@ -169,7 +169,7 @@ One page can have its own: `pinax set`, the page, `quiet_days` and a number. Whe
 
 ## When it reminds you
 
-Pinax can show a notification on your desktop when something is late, owed or quiet, or the store in `~/pinax` needs you. This starts it:
+Pinax can show a notification on your desktop when something is late, owed or quiet, or your store needs you: the one in `~/pinax`, or the one that `local.toml` names (below). This starts it:
 
 ```sh unrun="it asks before it writes"
 pinax setup
@@ -178,6 +178,8 @@ pinax setup
 It asks about your agents first, and then about the reminders: answer `y` to that one. From then on your computer looks every 15 minutes whether it
 is time. If you use [Pinax's module for Home Manager](/pinax/guides/connect-an-agent/#with-home-manager), that is done already. Run it again after you
 install a newer Pinax.
+
+When a reminder says that it does not find git, run it again too, in a terminal where git works: a reminder looks for git where it was when you last did.
 
 When it is time, is yours to say. At first it is Monday at 10:00:
 

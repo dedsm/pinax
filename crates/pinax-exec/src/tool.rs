@@ -105,6 +105,25 @@ impl Tool {
     }
 }
 
+pub fn folders_of(tools: &[Tool], path: Option<&OsStr>) -> Vec<PathBuf> {
+    let of = |source: Source| -> Vec<PathBuf> {
+        let tools = tools.iter().filter(|tool| tool.source == source);
+        let programs = tools.filter_map(|tool| {
+            tool.locate(path, Path::new("/")).filter(|program| program.file_name() == Some(OsStr::new(tool.name)))
+        });
+        programs.filter_map(|program| program.parent().map(Path::to_path_buf)).collect()
+    };
+    let on_path = of(Source::Path);
+    let in_order = path.into_iter().flat_map(std::env::split_paths).filter(|folder| on_path.contains(folder));
+    let mut folders: Vec<PathBuf> = Vec::new();
+    for folder in of(Source::Variable).into_iter().chain(in_order) {
+        if !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
+    folders
+}
+
 pub fn is_executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
@@ -145,6 +164,28 @@ mod tests {
         assert_eq!(gc(Some(exe.as_os_str())).locate(None, Path::new("/")), Some(exe.clone()));
         assert_eq!(gc(Some(OsStr::new("./git-crypt"))).locate(None, dir.path()), Some(dir.path().join("./git-crypt")));
         assert_eq!(gc(Some(OsStr::new("/nonexistent/git-crypt"))).locate(Some(&path), Path::new("/")), None);
+    }
+
+    #[test]
+    fn the_folders_of_tools_are_those_path_finds_them_in_in_its_order_and_once() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let [first, second, other] = ["first", "second", "other"].map(|name| dir.path().join(name));
+        for (folder, name) in [(&first, "gpg"), (&second, "git"), (&second, "gpg"), (&other, "sh")] {
+            std::fs::create_dir_all(folder).expect("a folder");
+            let exe = folder.join(name);
+            std::fs::write(&exe, "#!/bin/sh\n").expect("written");
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).expect("its mode");
+        }
+        let path = std::env::join_paths([&other, &first, &second, &first]).expect("a PATH");
+        let gpg = || Tool::find("gpg", "PINAX_GPG", None, None);
+        let missing = Tool::find("git-crypt", "PINAX_GITCRYPT", None, None);
+        assert_eq!(folders_of(&[git(None, None), missing, gpg()], Some(&path)), [first.clone(), second.clone()]);
+        assert_eq!(folders_of(&[git(None, Some("/b/git")), gpg()], Some(&path)), std::slice::from_ref(&first));
+        assert!(folders_of(&[gpg()], None).is_empty());
+        let named = |program: &Path| git(program.to_str(), None);
+        assert_eq!(folders_of(&[gpg(), named(&second.join("git"))], Some(&path)), [second.clone(), first.clone()]);
+        let another_name = second.join("gpg");
+        assert_eq!(folders_of(&[gpg(), named(&another_name)], Some(&path)), [first]);
     }
 
     #[test]

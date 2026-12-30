@@ -218,6 +218,7 @@ mod tests {
             data_home: None,
             zsh_home: None,
             timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
+            tools_in: &Vec::new,
             electron: &Release::new(Tool::find("curl", "PINAX_CURL", None, None), None),
             system: None,
             installed: pinax_lifecycle::notes::Installed::WithoutNix,

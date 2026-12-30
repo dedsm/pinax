@@ -45,7 +45,8 @@ pub fn run(args: &UninstallArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mu
     let installer = uninstall::Plan::new(Places { root, home: &home, config: &config, zsh, program: &folder });
     let timer = timer(cx, &home, pinax);
     let agents = agents::Plan::new(Act::Remove, &home, pinax);
-    let reminders = reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax, &timed(cx));
+    let reminders =
+        reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed(cx));
     let of_the_app = AppHomes::new(cx, root);
     let app = of_the_app.as_ref().map(|homes| homes.plan(Act::Remove, cx, pinax));
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];

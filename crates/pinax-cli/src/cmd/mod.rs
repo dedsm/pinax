@@ -122,6 +122,7 @@ pub struct Context<'a> {
     pub data_home: Option<&'a Path>,
     pub zsh_home: Option<&'a Path>,
     pub timers: (Service, &'a Tool),
+    pub tools_in: &'a dyn Fn() -> Vec<PathBuf>,
     pub electron: &'a dyn Electron,
     pub system: Option<System>,
     pub installed: Installed,
