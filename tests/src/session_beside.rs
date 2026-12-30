@@ -73,6 +73,19 @@ pub const FOCUSED: &str = "(() => {
     return `${place}: ${at?.tagName === 'TEXTAREA' ? 'keys' : at?.textContent.trim() || at?.getAttribute('aria-label') || document.getElementById(at?.getAttribute('aria-labelledby'))?.textContent || ''}`;
 })()";
 
+pub const UNDER_THE_BAR: &str = "(says) => {
+    const session = document.querySelector('[aria-label=\"Agent sessions\"]');
+    const is = (text) => (says instanceof RegExp ? says.test(text) : text === says);
+    const said = [...session.querySelectorAll('p')].find((at) => is(at.textContent.trim()));
+    const named = (at) => at.ariaLabel ?? document.getElementById(at.getAttribute('aria-labelledby'))?.textContent;
+    const cross = [...session.querySelectorAll('button')].find((at) => ['Hide the session', 'Close the session'].includes(named(at)));
+    if (!said) return false;
+    const [red, green, blue] = getComputedStyle(said).color.match(/[\\d.]+/g).map(Number);
+    const top = said.getBoundingClientRect().top;
+    const [bar, screen] = [cross, session.querySelector('.xterm')].map((at) => at.getBoundingClientRect());
+    return top >= bar.bottom && top < screen.top && red > green + 60 && red > blue + 60;
+}";
+
 pub fn stored(s: Sandbox) -> Sandbox {
     s.clean_store();
     s.write("projects/x.md", &project("Route planner", &[]));
@@ -255,3 +268,8 @@ pub fn roped(text: &str) -> Value {
 pub const ROPE: &str = "0000000b-1111-4111-8111-111111111111";
 
 pub const BUY: &str = "Buy the rope";
+
+#[track_caller]
+pub fn says_under_the_bar(client: &mut Client, says: &str) {
+    client.until(&format!("({UNDER_THE_BAR})({says:?})"));
+}

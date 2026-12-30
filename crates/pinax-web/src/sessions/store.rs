@@ -199,7 +199,8 @@ pub enum Started {
     Failed(String),
 }
 
-/// What is answered to ending a session, or to moving it to another page or task: that it is done, or why it is not.
+/// What is answered to ending a session, to moving it to another page or task, or to having it prepare a
+/// meeting: that it is done, or why it is not.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Settled {
@@ -219,6 +220,7 @@ pub struct StoreSessions {
     sessions: Arc<dyn Sessions>,
     spaces: Arc<dyn Spaces>,
     outside: Arc<Mutex<BTreeMap<String, String>>>,
+    untold: Arc<Mutex<BTreeSet<String>>>,
 }
 
 fn said(message: Message) -> Option<Said> {
@@ -264,6 +266,8 @@ const NOT_ENDED: &str = "The session was not ended";
 
 const NOT_TOLD: &str = "The session was not told";
 
+const NOT_READY: &str = "it did not say in time that it is ready. Look at it, then ask again.";
+
 fn listed(listed: &Listed) -> String {
     dumps(listed, NonAscii::Keep)
 }
@@ -287,7 +291,7 @@ fn outside(why: NoSpace) -> Option<String> {
 
 impl StoreSessions {
     pub fn new(store: String, sessions: Arc<dyn Sessions>, spaces: Arc<dyn Spaces>) -> StoreSessions {
-        StoreSessions { store, sessions, spaces, outside: Arc::default() }
+        StoreSessions { store, sessions, spaces, outside: Arc::default(), untold: Arc::default() }
     }
 
     fn label(&self) -> Label<'_> {
@@ -347,6 +351,7 @@ impl StoreSessions {
         match self.sessions.start(&start) {
             Ok(address) => {
                 outside.extend(why_outside.map(|why| (address.clone(), why)));
+                held(&self.untold).insert(address.clone());
                 Started::Session(address)
             }
             Err(why) => not_started(&why),
@@ -420,6 +425,20 @@ impl StoreSessions {
             own.sessions.tell(&session.address, &told).map_err(|why| format!("{NOT_TOLD}: {why}"))?;
             let noted = to.labels().into_iter().try_for_each(|label| own.sessions.label(&session.address, label));
             noted.map_err(|why| format!("The session was told, but what it is on was not changed: {why}"))
+        };
+        self.settles(address, settle, NOT_TOLD)
+    }
+
+    pub(crate) fn prepares(&self, address: String, told: String) -> Settling {
+        let settle = move |own: &StoreSessions, session: &Held| {
+            let address = &session.address;
+            let may_still_start = session.doing == Doing::Running && held(&own.untold).contains(address);
+            let ready = if may_still_start { own.sessions.is_ready(address) } else { Ok(true) };
+            let told = ready.and_then(|is_ready| {
+                held(&own.untold).remove(address);
+                if is_ready { own.sessions.tell(address, &told) } else { Err(NOT_READY.to_owned()) }
+            });
+            told.map_err(|why| format!("{NOT_TOLD}: {why}"))
         };
         self.settles(address, settle, NOT_TOLD)
     }
@@ -567,5 +586,23 @@ mod tests {
         assert_eq!(addresses(&sessions), ["t1", "t3"]);
         assert_eq!(*sessions.told.lock().expect("one thread"), ["t3: now x"]);
         assert_eq!((store.on("t3"), store.on("t1")), (Some(On::named("x.md")), None));
+    }
+
+    #[test]
+    fn one_this_run_started_is_told_only_once_it_is_ready_and_one_asked_again_or_already_there_at_once() {
+        let readiness = vec![Ok(false), Err("hc is away".to_owned())].into();
+        let sessions = Arc::new(HeldSessions { readiness, ..HeldSessions::default() });
+        let store = StoreSessions::new(STORE.to_owned(), sessions.clone(), Arc::new(Err(NoSpace::NoProgram)));
+        store.start(Ok(agent(&[])), &On::Day, Size { cols: 80, rows: 24 })();
+        sessions.held.lock().expect("one thread").extend(["t1", "t2"].map(|at| of_the_store(at, Doing::Running)));
+        let prepares = |address: &str| store.prepares(address.to_owned(), "prepare".to_owned())();
+        let not_told = |why: &str| Some(Settled::Failed(format!("{NOT_TOLD}: {why}")));
+        assert_eq!(
+            (prepares("t1"), prepares("t2"), prepares("t9")),
+            (not_told("hc is away"), Some(Settled::Done), None)
+        );
+        assert_eq!(prepares("t1"), not_told(NOT_READY), "it is waited for again when hc could not say");
+        assert_eq!(*sessions.told.lock().expect("one thread"), ["t2: prepare"]);
+        assert_eq!(prepares("t1"), Some(Settled::Done));
     }
 }

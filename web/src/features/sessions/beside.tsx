@@ -41,6 +41,7 @@ import {
   isOver,
   isShownOf,
   isStarting,
+  isToldToPrepare,
   isUnderway,
   listedAs,
   liveOf,
@@ -49,6 +50,7 @@ import {
   onSessions,
   openLarge,
   openSession,
+  prepare,
   putBack,
   returnFromSession,
   sessionsSeen,
@@ -186,6 +188,23 @@ export function PageSessions({ address, isFinished = false }: OfPageProps) {
         </ActionMenu.Overlay>
       </ActionMenu>
     </ButtonGroup>
+  )
+}
+
+export function PrepareButton({ address }: { address: string }) {
+  const { held, missing } = useSessions()
+  if (held === null || missing !== null) return null
+  const page = pathAt(address)
+  return (
+    <Button
+      variant="invisible"
+      size="small"
+      leadingVisual={TerminalIcon}
+      loading={isToldToPrepare(page)}
+      onClick={() => prepare(page)}
+    >
+      Prepare with an agent
+    </Button>
   )
 }
 

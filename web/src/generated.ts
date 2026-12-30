@@ -466,7 +466,8 @@ export type Filed =
       project: ProjectAsked;
     };
 /**
- * What is answered to ending a session, or to moving it to another page or task: that it is done, or why it is not.
+ * What is answered to ending a session, to moving it to another page or task, or to having it prepare a
+ * meeting: that it is done, or why it is not.
  */
 export type Settled =
   | "done"

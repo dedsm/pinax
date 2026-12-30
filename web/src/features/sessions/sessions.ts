@@ -5,6 +5,7 @@ import {
   type Size,
   endSession,
   moveSession,
+  prepareSession,
   startSession,
   theSessions,
   theTerminal,
@@ -20,9 +21,10 @@ export interface Shown {
   asked: number
   isLarge: boolean
   last: Session | null
+  prepares: boolean
 }
 
-type Act = 'end' | 'move' | 'close'
+type Act = 'end' | 'move' | 'prepare' | 'close'
 
 interface Failure {
   address: string
@@ -186,7 +188,7 @@ export function forgetSessions() {
   now({ ...NONE, width: seen.width })
 }
 
-const opening = (from: string | null, address: string | null): Shown => ({
+const opening = (from: string | null, address: string | null, prepares = false): Shown => ({
   id: made++,
   from,
   address,
@@ -195,17 +197,18 @@ const opening = (from: string | null, address: string | null): Shown => ({
   asked: 0,
   isLarge: false,
   last: null,
+  prepares,
 })
 
 const failureLeft = ({ shown, failure }: Sessions) => (failure?.address === shown?.address ? null : failure)
 
-const show = (from: string | null, address: string | null) =>
-  now({ shown: opening(from, address), isInFront: true, unstarted: null, failure: failureLeft(seen) })
+const show = (from: string | null, address: string | null, prepares = false) =>
+  now({ shown: opening(from, address, prepares), isInFront: true, unstarted: null, failure: failureLeft(seen) })
 
-export function startFrom(page: string) {
+export function startFrom(page: string, prepares = false) {
   const open = seen.shown?.address ?? null
   instead = seen.held?.some(({ address }) => address === open) ? open : null
-  show(page, null)
+  show(page, null, prepares)
 }
 
 export function openSession(address: string) {
@@ -231,13 +234,15 @@ export function hideSession() {
 
 type Settled = Answers['settled'] | 'refused' | 'missing' | 'silent'
 
-const NOT_DONE = { end: 'The session was not ended', move: 'The session was not told' }
+const NOT_TOLD = 'The session was not told'
+
+const NOT_DONE = { end: 'The session was not ended', move: NOT_TOLD, prepare: NOT_TOLD }
 
 function whyNot(act: Act, settled: Settled) {
   if (typeof settled === 'object') return settled.failed
   if (act === 'close' || settled === 'done') return null
   if (settled !== 'missing') return `${NOT_DONE[act]}: \`pinax web\` does not answer.`
-  return act === 'move' ? `${NOT_DONE.move}: it has ended, or the page is gone.` : null
+  return act === 'end' ? null : `${NOT_TOLD}: it has ended, or the page is gone.`
 }
 
 const named = (act: Act, address: string) => `${act} ${address}`
@@ -248,8 +253,11 @@ export const isUnderway = ({ shown, underway }: Sessions, act: Act) =>
 export const failureOf = ({ shown, failure }: Sessions) =>
   failure !== null && failure.address === shown?.address ? failure : null
 
-async function settle(act: Act, ask: (token: string, address: string) => Promise<Settled>) {
-  const address = seen.shown?.address
+async function settle(
+  act: Act,
+  ask: (token: string, address: string) => Promise<Settled>,
+  address = seen.shown?.address,
+) {
   if (!address || seen.underway.has(named(act, address))) return false
   const mine = forgotten
   now({ underway: new Set(seen.underway).add(named(act, address)), failure: null })
@@ -264,6 +272,26 @@ async function settle(act: Act, ask: (token: string, address: string) => Promise
 export const endShown = () => settle('end', endSession)
 
 export const moveShown = (page: string) => settle('move', (token, address) => moveSession(token, address, page))
+
+const toPrepare = (page: string) =>
+  liveOf(seen, page)[0]?.address ?? (isShownOf(seen, page) ? seen.shown?.address : undefined)
+
+export const isToldToPrepare = (page: string) => {
+  const address = toPrepare(page)
+  return !!address && seen.underway.has(named('prepare', address))
+}
+
+const tellToPrepare = (address: string, page: string) =>
+  void settle('prepare', (token, at) => prepareSession(token, at, page), address)
+
+export function prepare(page: string) {
+  const address = toPrepare(page)
+  if (address) {
+    openSession(address)
+    tellToPrepare(address, page)
+  } else if (address === undefined) startFrom(page, true)
+  else if (seen.shown) about(seen.shown.id, { prepares: true })
+}
 
 export async function closeShown() {
   const { shown, held } = seen
@@ -316,7 +344,9 @@ export function join(shown: Shown, size: Size, drawn: (bytes: ArrayBuffer) => vo
   let left = false
   void addressOf(shown, token, size).then((started) => {
     if ('failed' in started) return notStarted(shown, started.failed)
+    const { from, prepares } = seen.shown?.id === shown.id ? seen.shown : shown
     about(shown.id, { address: started.session })
+    if (from !== null && prepares) tellToPrepare(started.session, from)
     if (left) return
     const opened = theTerminal(
       token,

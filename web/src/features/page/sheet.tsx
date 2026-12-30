@@ -319,7 +319,7 @@ export function SheetPage(props: SheetPageProps) {
           >
             {work && <Work {...work} id={ids[before.length] ?? ''} isOverTasks={!!tasks} />}
             {tasks && <TasksUnder {...tasks} id={ids[under - 1] ?? ''} />}
-            {talking && <Talked {...talking} ids={ids.slice(under, stands)} />}
+            {talking && <Talked {...talking} ids={ids.slice(under, stands)} address={address} />}
           </Sections>
           {history.length > 0 && (
             <section className={styles.Section}>

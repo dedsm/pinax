@@ -7,14 +7,21 @@ use pinax_spec::meeting_open::{
     opens, owed, person, read_alone, saved_with, the_dialog, the_notes_hold, undone, weekly, with, write,
 };
 use pinax_spec::page_read::joined as said;
-use pinax_spec::prepared::{LEADS, SINCE, a_group_and_its_promises, met, of_the_meeting, promised, work};
-use pinax_spec::reading::{SHAPES, at, bar, blocks, headings, in_order, long_lines, reads_well, shows_a_block, under};
-use pinax_spec::waiting::{field, focus_where, leaves, named, page_text, script, text_of, texts};
+use pinax_spec::prepared::{
+    LEADS, PREPARE, SINCE, a_group_and_its_promises, met, of_the_meeting, prepares, promised, work,
+};
+use pinax_spec::reading::{
+    SHAPES, at, bar, blocks, headings, in_order, long_lines, never_says, reads_well, shows_a_block, under,
+};
+use pinax_spec::session_beside::{
+    SESSIONS, SHOW, START, ends, heard, hide, is_said_to, listed, says_under_the_bar, works_on,
+};
+use pinax_spec::waiting::{field, focus_where, leaves, named, page_text, script, text_of, texts, the_session};
 use pinax_spec::walking::step;
 use pinax_spec::work_changed::PAT;
 use pinax_spec::workload::project;
 use pinax_spec::{Client, Sandbox, path_of_meeting, series_page};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const EARLIER: &str = "Earlier meetings";
 
@@ -817,6 +824,246 @@ fn ac220k_both_screens_read_well_in_light_wide_and_in_dark_narrow_and_are_gone_t
             client.shows("No next date");
             reads_well(client, "the regular meeting with no next date", shape);
             std::fs::rename(s.root().join("aside.md"), s.store().join(&ahead)).expect("the meeting put back");
+        });
+    }
+}
+
+const AT_ITS_HEADING_S_RIGHT: &str = "(() => {
+    const shown = (of) => [...document.querySelectorAll(of)].filter((at) => at.checkVisibility());
+    const button = shown('main button').filter((at) => at.textContent.trim() === 'Prepare with an agent');
+    const heading = shown('main h2').find((at) => at.textContent.trim() === 'Since you last met');
+    const [at, beside] = [button[0], heading].map((one) => one?.getBoundingClientRect());
+    return button.length === 1 && at.left >= beside.right && at.top < beside.bottom && at.bottom > beside.top;
+})()";
+
+fn prepared_in_a_session() -> Sandbox {
+    let s = met(NOW).with_hc();
+    s.write(&path_of_meeting(ONE, AHEAD), &of_series(ONE, AHEAD, "planned", &with(&["The rota"], &[])));
+    s
+}
+
+#[test]
+fn ac221a_the_button_is_beside_what_moved_and_nowhere_before_a_first_meeting() {
+    let s = prepared_in_a_session();
+    s.write("resources/n-abc126.md", &series_page("The new crew", &["pat-doe"], ""));
+    let first = of_series("n-abc126", AHEAD, "planned", &with(&["The tents"], &[]));
+    s.write(&path_of_meeting("n-abc126", AHEAD), &first);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "on the regular meeting's page, also with nothing new", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, SERIES, NOTHING_NEW);
+        client.until(AT_ITS_HEADING_S_RIGHT);
+    });
+    step(client, "on that of a meeting to come, with nothing new and with news", |client| {
+        at(client, &web, &path_of_meeting(ONE, AHEAD), NOTHING_NEW);
+        client.until(AT_ITS_HEADING_S_RIGHT);
+        s.write("projects/new.md", &of_the_meeting("A new one", "begin"));
+        at(client, &web, &path_of_meeting(ONE, AHEAD), "Next: begin");
+        client.until(AT_ITS_HEADING_S_RIGHT);
+    });
+    step(client, "not on one held, nor where no meeting was held yet", |client| {
+        at(client, &web, &path_of_meeting(ONE, LAST), "You meet again");
+        never_says(client, START, &[SINCE, PREPARE]);
+        at(client, &web, "resources/n-abc126.md", "The new crew");
+        never_says(client, START, &[SINCE, PREPARE]);
+        at(client, &web, &path_of_meeting("n-abc126", AHEAD), "The tents");
+        never_says(client, START, &[SINCE, PREPARE]);
+    });
+}
+
+const MAY_BE_PRESSED: &str = "[...document.querySelectorAll('main button')]
+    .some((at) => at.textContent.includes('Prepare with an agent') && at.getAttribute('aria-disabled') !== 'true')";
+
+const PRESSED_TWICE: &str = "(() => {
+    const button = [...document.querySelectorAll('main button')].find((at) => at.textContent.includes('Prepare with an agent'));
+    button.click();
+    button.click();
+})()";
+
+#[test]
+fn ac221b_ac221d_it_starts_a_session_of_the_page_and_sends_it_one_message_once_it_takes_a_line() {
+    let s = prepared_in_a_session().with_hc_that_refuses_at_times();
+    s.runs_the_slow_agent();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let message = prepares(ONE);
+
+    step(client, "pressed twice it starts one session beside the page, and sends nothing yet", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, SERIES, SINCE);
+        client.offers("button", PREPARE);
+        client.does(PRESSED_TWICE);
+        works_on(client, "Working on 1:1 with Pat", Some("/resources/n-abc123.md"));
+        s.hc_is_asked("terminal.wait");
+        client.does(PRESSED_TWICE);
+        assert!(!s.hc_was_asked().iter().any(|asked| asked.contains("terminal.send")), "it takes no line yet");
+    });
+    step(client, "once it takes a line it is sent the message, once", |client| {
+        s.lets_the_slow_agent("take");
+        client.shows("did Prepare me for this meeting");
+        heard(&s, &[&message]);
+        let held = s.terminals();
+        assert_eq!((held.len(), &held[0]["labels"]["pinax.page"]), (1, &json!(SERIES)));
+        for asked in s.hc_was_asked() {
+            assert!(!asked.contains("Pat"), "hc is told a person's name: {asked}");
+        }
+    });
+    let sent = || s.hc_was_asked().iter().filter(|asked| asked.contains("terminal.send")).count();
+    step(client, "pressed twice while a line is half typed, the same session is sent it once, after it", |client| {
+        client.focuses(&the_session());
+        client.type_on(&the_session(), "half");
+        client.shows("half");
+        client.until(MAY_BE_PRESSED);
+        client.does(PRESSED_TWICE);
+        assert!((0..20000).any(|_| sent() == 2), "expected hc to be asked to send it: {:?}", s.hc_was_asked());
+        client.focuses(&the_session());
+        client.press_on(&the_session(), "Enter");
+        heard(&s, &[&message, "half", &message]);
+    });
+    step(client, "hidden, it is shown and sent it again", |client| {
+        client.until(MAY_BE_PRESSED);
+        hide(client);
+        client.shows(SHOW);
+        client.choose("button", PREPARE);
+        client.shows("did Prepare me for this meeting");
+        heard(&s, &[&message, "half", &message, &message]);
+        client.until(MAY_BE_PRESSED);
+        client.stands_still();
+        assert_eq!((sent(), s.terminals().len()), (3, 1), "{:?}", s.hc_was_asked());
+    });
+}
+
+#[test]
+fn ac221b_ac221c_beside_another_page_s_session_it_starts_its_own_and_of_its_own_it_tells_the_one_started_last() {
+    let s = prepared_in_a_session();
+    let ahead = path_of_meeting(ONE, AHEAD);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let message = prepares(ONE);
+    let screen = |at: &Value| s.hc(&[], &["read", at.as_str().expect("an address")]).ok().stdout;
+
+    step(client, "a session of another page stays open beside this one", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, &ahead, SINCE);
+        s.write_local(&format!("[stores.\"{}\".web]\nagent = \"cat\"\n", s.store().display()));
+        client.choose("button", START);
+        is_said_to(client, "cat", "Running");
+        s.runs_the_slow_agent();
+        client.follow("All meetings");
+        client.shows(START);
+        is_said_to(client, "cat", "Running");
+    });
+    step(client, "it is told nothing, and one of this page is started and told", |client| {
+        client.choose("button", PREPARE);
+        works_on(client, "Working on 1:1 with Pat", Some("/resources/n-abc123.md"));
+        s.lets_the_slow_agent("take");
+        client.shows("did Prepare me for this meeting");
+        heard(&s, &[&message]);
+        let held = s.terminals();
+        let on: Vec<_> = held.iter().map(|one| one["labels"]["pinax.page"].clone()).collect();
+        assert_eq!(on, [json!(ahead), json!(SERIES)]);
+        assert!(!screen(&held[0]["address"]).contains("Prepare me"), "another page's session was told");
+    });
+    step(client, "of two of this page that do not wait it tells the one started last", |client| {
+        client.until(MAY_BE_PRESSED);
+        s.tell(s.terminals()[1]["address"].as_str().expect("an address"), "work");
+        is_said_to(client, "slow-agent", "Working");
+        let last = s.session(Some(SERIES), &["cat"]);
+        let its_own = "1:1 with Pat";
+        let of_the_next = "1:1 with Pat — 2026-12-16";
+        let all: [&[&str]; 3] = [&[its_own, "Running"], &[its_own, "Working"], &[of_the_next, "Running"]];
+        listed(client, SESSIONS, &all);
+        client.choose("button", PREPARE);
+        client.shows("Prepare me for this meeting");
+        is_said_to(client, "cat", "Running");
+        client.until(MAY_BE_PRESSED);
+        assert!(screen(&json!(last)).contains("Prepare me for this meeting"), "the one started last was not told");
+        heard(&s, &[&message, "work"]);
+    });
+}
+
+#[test]
+fn ac221c_ac221d_a_session_that_waits_or_ends_is_sent_nothing_and_says_so_in_red() {
+    let s = prepared_in_a_session().with_hc_that_refuses_at_times();
+    s.runs_the_slow_agent();
+    let ahead = path_of_meeting(ONE, AHEAD);
+    let asks = "The session was not told: it is waiting for your answer. Answer it first.";
+    let waits = s.session(Some(&ahead), &["claude"]);
+    s.tell(&waits, "wait");
+    s.hc(&[], &["wait", &waits]).ok();
+    s.session(Some(&ahead), &["cat"]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "it opens the one the title's button would, and says that it waits", |client| {
+        opens(client, &web, SHAPES[0]);
+        at(client, &web, &ahead, SHOW);
+        client.choose("button", PREPARE);
+        client.shows("did wait");
+        says_under_the_bar(client, asks);
+        heard(&s, &["wait"]);
+        assert_eq!(s.terminals().len(), 2, "none is started");
+    });
+    step(client, "one that ends before it takes a line says that it was not told", |client| {
+        at(client, &web, SERIES, START);
+        client.choose("button", PREPARE);
+        works_on(client, "Working on 1:1 with Pat", Some("/resources/n-abc123.md"));
+        s.lets_the_slow_agent("end");
+        says_under_the_bar(client, "The session was not told: hc refused (the session has ended).");
+        heard(&s, &["wait"]);
+    });
+    step(client, "one that never says that it takes a line is told nothing, and it says so", |client| {
+        let sent = || s.hc_was_asked().iter().filter(|asked| asked.contains("terminal.send")).count();
+        let before = sent();
+        s.has_hc_tire_of_waiting();
+        at(client, &web, SERIES, START);
+        client.choose("button", PREPARE);
+        says_under_the_bar(
+            client,
+            "The session was not told: it did not say in time that it is ready. Look at it, then ask again.",
+        );
+        assert_eq!(sent(), before, "nothing was sent");
+        client.choose("button", "End the session");
+        ends(client);
+        is_said_to(client, "slow-agent", "Ended");
+        heard(&s, &["wait"]);
+    });
+    step(client, "one that cannot start says why at the title, as any other", |client| {
+        s.write_local(&format!("[stores.\"{}\".web]\nagent = \"not-there\"\n", s.store().display()));
+        at(client, &web, SERIES, START);
+        client.choose("button", PREPARE);
+        client.shows("No session was started: not-there cannot be run. Put it on PATH");
+        client.offers("button", PREPARE);
+    });
+}
+
+#[test]
+fn ac221e_it_is_pressed_with_the_keyboard_and_reads_well_in_both_shapes_beside_a_session_too() {
+    let is_it = format!("{FOCUSED} === {PREPARE:?}");
+    for shape in SHAPES {
+        let s = prepared_in_a_session();
+        s.runs_the_slow_agent();
+        let web = s.serve(&[]);
+        let client = &mut s.client();
+        step(client, "the button, reached with Tab", |client| {
+            opens(client, &web, shape);
+            at(client, &web, SERIES, SINCE);
+            client.until(AT_ITS_HEADING_S_RIGHT);
+            tab_to(client, &is_it);
+            reads_well(client, "the regular meeting, to prepare", shape);
+        });
+        step(client, "pressed with Enter, while the session starts", |client| {
+            client.press_on(&focus_where(&is_it), "Enter");
+            client.until("document.querySelector('[aria-label=\"Agent sessions\"]') !== null");
+            works_on(client, "Working on 1:1 with Pat", Some("/resources/n-abc123.md"));
+            assert_eq!(client.violations_but_in_a_session(), json!([]), "starting, in {shape:?}");
+        });
+        step(client, "told", |client| {
+            s.lets_the_slow_agent("take");
+            client.shows("did Prepare me for this meeting");
+            assert_eq!(client.violations_but_in_a_session(), json!([]), "told, in {shape:?}");
         });
     }
 }
