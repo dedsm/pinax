@@ -68,10 +68,15 @@ the hook, workflows, guardrails, or the skill's behavior:
   owner runs it. You run it with `--yes`, which starts the reminders too, only on their word for both) and
   `pinax hooks --install` (the store's git hooks).
 
-Either way, **`pinax sync`** then brings the store's manual up to date.
+Either way, **`pinax sync`** then brings the store's manual up to date. When that changed the manual, sync ends with
+`check against the new manual:` and the files the owner wrote for agents. Read each against the manual as it is now: a line
+conflicts when following it has an agent skip, replace or go around what the manual says; one that asks for more, or is
+about what the manual leaves open, is the owner's. Tell the owner each conflict with its file and line, what the manual
+says and the words you propose, and change nothing before the owner agrees.
 
-`pinax check` prints a note whenever the store's `.pinax-version` is behind the CLI, so a machine
-that has rebuilt but not synced says so on every commit. A sync that is interrupted or refused puts the store back as it was.
+`pinax check` prints a note, and `pinax health` a line, whenever the store's `.pinax-version` or its manual is not the
+CLI's, so a machine that has rebuilt but not synced says so on every commit. When a newer Pinax synced the store, they ask
+for this machine to be brought up to date, and sync refuses until it is. A sync that is interrupted or refused puts the store back as it was.
 
 Nothing creates a missing store for you: `pinax init <dir>` makes an encrypted one and
 `pinax clone <url> <dir>` copies one. Neither updates an existing store's content — `pinax sync`

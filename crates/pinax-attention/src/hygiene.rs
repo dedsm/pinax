@@ -4,7 +4,7 @@ use pinax_commits::remote::RemoteState;
 use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_lifecycle::version::CLI_VERSION;
+use pinax_lifecycle::version::{Behind, CLI_VERSION};
 use pinax_tasks::task::TASKS_BRANCH;
 
 use crate::token::{Key, Token};
@@ -43,6 +43,7 @@ pub struct NowPage {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Upkeep {
     pub version: Option<i64>,
+    pub behind: Option<Behind>,
     pub attribute_sources: Vec<String>,
     pub fixed_moved: Vec<RelPath>,
     pub ciphertext: Vec<RelPath>,
@@ -180,6 +181,13 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     if upkeep.version != Some(CLI_VERSION) && *crypt != CryptState::Plain {
         let seen = upkeep.version.map_or_else(|| "unstamped".to_owned(), |v| format!("v{v}"));
         tokens.push(Token::new(Key::VersionDrift, 1, format!("store {seen} < cli v{CLI_VERSION} — run pinax sync")));
+    }
+    if let Some(behind) = upkeep.behind.filter(|_| *crypt != CryptState::Plain) {
+        let key = match behind {
+            Behind::Manual => Key::ManualBehind,
+            Behind::Pinax => Key::PinaxBehind,
+        };
+        tokens.push(Token::new(key, 1, behind.to_string()));
     }
     if upkeep.hooks_missing {
         tokens.push(hooks_token());

@@ -205,3 +205,21 @@ fn ac220l_the_skill_sends_who_asks_to_prepare_a_meeting_to_the_rules_on_meetings
         "{told}"
     );
 }
+
+#[test]
+fn ac227e_a_sync_has_the_owner_s_files_read_against_the_new_manual_before_the_report() {
+    let text = skill();
+    let sync = text.split("## Sync (`/pinax --sync`)").nth(1).and_then(|rest| rest.split(" ## ").next());
+    let sync = sync.expect("the skill's sync");
+    let at = |words: &str| sync.find(words).unwrap_or_else(|| panic!("the sync says {words:?}: {sync}"));
+    assert!(at("then **`pinax sync`**") < at("check against the new manual"), "after the sync");
+    assert!(at("check against the new manual") < at("then report a summary"), "before the report");
+    let maintaining = checkout().join("crates/pinax-lifecycle/templates/.agents/rules/maintaining.md");
+    let maintaining = std::fs::read_to_string(maintaining).expect("maintaining.md reads");
+    let maintaining = maintaining.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (which, text) in [("the skill", sync), ("maintaining.md", &maintaining)] {
+        for words in ["skip, replace or go around", "asks for more", "file and line", "before the owner agrees"] {
+            assert!(text.contains(words), "{which} says {words:?}: {text}");
+        }
+    }
+}

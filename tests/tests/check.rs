@@ -1,3 +1,4 @@
+use pinax_spec::store::{MANUAL_BEHIND, PINAX_BEHIND};
 use pinax_spec::{PAGE, Run, Sandbox, fm};
 
 fn count(n: usize) -> String {
@@ -405,4 +406,69 @@ fn ac182b_dstask_tag_is_a_near_miss_to_the_check_and_the_gate_as_any_other() {
             assert_eq!(s.read("resources/pat-doe.md"), page);
         }
     }
+}
+
+#[test]
+fn ac227a_a_manual_that_is_not_this_pinax_s_is_a_note_and_the_check_passes() {
+    let s = store(&[("projects/p.md", &good("P"))]);
+    assert_eq!(check(&s, &[]).ok().said(), Vec::<&str>::new(), "the manual of this Pinax");
+    let note = format!("note: {MANUAL_BEHIND}");
+    let topic = s.read(".agents/rules/schema.md");
+    std::fs::remove_file(s.store().join(".agents/rules/schema.md")).expect("a topic removed");
+    assert_eq!(check(&s, &[]).ok().said(), [&note], "a file that is missing");
+    s.write(".agents/rules/schema.md", &topic);
+    s.write(".agents/rules/retired.md", "# A topic of old\n");
+    assert_eq!(check(&s, &[]).ok().said(), [&note], "a file Pinax no longer has");
+    std::fs::remove_file(s.store().join(".agents/rules/retired.md")).expect("the topic removed");
+    s.write("AGENTS.md", "# An older manual\n");
+    for args in [&[][..], &["--strict"], &["projects/p.md"]] {
+        assert_eq!(check(&s, args).ok().said(), [&note], "{args:?}");
+    }
+    s.write("projects/b.md", &format!("{}see [[nope]]\n", good("B")));
+    let run = check(&s, &[]).code(1);
+    assert_eq!(run.said()[1..], [note.as_str(), &count(1)], "after the errors");
+    std::fs::remove_file(s.store().join("projects/b.md")).expect("the page removed");
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    assert_eq!(check(&s, &[]).ok().said(), [format!("note: {PINAX_BEHIND}")]);
+    s.write(".pinax-version", "22\n");
+    assert_eq!(check(&s, &[]).ok().said(), ["note: store is v22, CLI expects v23 — run `pinax sync`"], "alone");
+}
+
+#[test]
+fn ac227b_a_record_of_the_sync_that_cannot_be_read_blames_no_stamp() {
+    let s = Sandbox::new();
+    s.committed_store();
+    std::fs::write(s.store().join(".pinax-synced"), b"version = \"\xff\"\n").expect("a record that is no text");
+    s.git(&["add", ".pinax-synced"]).set_up();
+    let blames_it_alone = |why: &str| {
+        let said = check(&s, &["--staged"]).code(1).stderr;
+        assert!(said.contains(&format!(".pinax-synced: {why}")) && !said.contains(".pinax-version"), "{said}");
+    };
+    blames_it_alone("not UTF-8");
+    let object = s.git(&["rev-parse", ":.pinax-synced"]).set_up().stdout.trim().to_owned();
+    let stages: String = (1..=3).map(|stage| format!("100644 {object} {stage}\t.pinax-synced\n")).collect();
+    s.git(&["update-index", "--force-remove", ".pinax-synced"]).set_up();
+    s.write("tmp/stages", &stages);
+    s.shell(&format!("git -C '{0}' update-index --index-info < '{0}/tmp/stages'", s.store().display()), &[]).set_up();
+    blames_it_alone("unmerged");
+}
+
+#[test]
+fn ac227a_the_commit_gate_notes_the_manual_as_it_notes_the_format() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    assert_eq!(check(&s, &["--staged"]).ok().said(), Vec::<&str>::new());
+    let ours = s.read("CLAUDE.md");
+    s.write("CLAUDE.md", "# An older manual\n");
+    assert_eq!(check(&s, &["--staged"]).ok().said(), Vec::<&str>::new(), "the index has the manual of this Pinax");
+    s.git(&["add", "CLAUDE.md"]).set_up();
+    s.write("CLAUDE.md", &ours);
+    assert_eq!(check(&s, &["--staged"]).ok().said(), [format!("note: {MANUAL_BEHIND}")], "the index has another");
+    s.git(&["add", "CLAUDE.md"]).set_up();
+    s.write(".agents/rules/retired.md", "# A topic of old\n");
+    s.git(&["add", ".agents/rules/retired.md"]).set_up();
+    assert_eq!(check(&s, &["--staged"]).ok().said(), [format!("note: {MANUAL_BEHIND}")], "a topic of old in the index");
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    s.git(&["add", ".pinax-synced"]).set_up();
+    assert_eq!(check(&s, &["--staged"]).ok().said(), [format!("note: {PINAX_BEHIND}")]);
 }

@@ -16,10 +16,12 @@ pinax-pages = { path = "../pinax-pages" }
 plist.workspace = true
 # The stamp's grammar (a whole number in base 10), one pattern.
 regex.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha1_smol.workspace = true
 shlex.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

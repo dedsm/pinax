@@ -666,6 +666,13 @@
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs"
           ]
+        },
+        {
+          "part": "environment",
+          "what": "environment variables",
+          "paths": [
+            "crates/pinax-lifecycle/src/version.rs"
+          ]
         }
       ]
     },
@@ -1315,7 +1322,9 @@
           "part": "environment",
           "what": "environment variables",
           "paths": [
-            "nix/package.nix"
+            "nix/package.nix",
+            ".github/build-setup.yml",
+            "scripts/dev"
           ]
         },
         {

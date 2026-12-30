@@ -1,7 +1,22 @@
 use std::path::PathBuf;
 
 use crate::starting::Runs;
-use crate::{BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
+use crate::{
+    BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, Run, Sandbox, SetUp, copy_tree, fm,
+};
+
+pub const SYNCED: &str = ".pinax-synced";
+
+pub const MANUAL_BEHIND: &str = "the store's manual is not this Pinax's — run pinax sync";
+
+pub const PINAX_BEHIND: &str = "the store was synced by a newer Pinax — bring this machine up to date";
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub const SOURCE: Option<&str> = option_env!("PINAX_SOURCE_DATE");
+
+pub const NEWER: [(&str, &str); 3] =
+    [("99.0.0", "2020-01-01T00:00:00Z"), ("0.1000.0", "2020-01-01T00:00:00Z"), (VERSION, "2999-01-01T00:00:00Z")];
 
 pub const ADOPTED_PAGES: [(&str, &str); 3] = [("a", "2026-01-05"), ("b", "2026-01-05"), ("c", "2026-01-08")];
 
@@ -36,6 +51,19 @@ impl Sandbox {
         self.warm("off");
         self.git(&["add", "-A"]).set_up();
         self.commit_past_hooks("store: the new store's files");
+    }
+
+    #[track_caller]
+    pub fn manual(&self) {
+        let made = Sandbox::new().built("committed", Runs::Pinax, Sandbox::build_committed_store).join("store");
+        for file in ["AGENTS.md", "CLAUDE.md"] {
+            self.write(file, &std::fs::read_to_string(made.join(file)).set_up("the manual"));
+        }
+        copy_tree(&made.join(".agents"), &self.store().join(".agents"));
+    }
+
+    pub fn synced_by(&self, version: &str, source: &str) {
+        self.write(SYNCED, &format!("version = \"{version}\"\nsource = {source}\n"));
     }
 
     #[track_caller]

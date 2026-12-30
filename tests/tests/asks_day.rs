@@ -3,6 +3,7 @@ use pinax_spec::day_shown::{
     ALSO, COMING, FOCUS, LATE, NOTHING, NOW, OWED, SOON, TIME, TODAY, WAITING, all_groups, coming, dated, grouped,
     list, meets, no_pick, outside, owed, person, quiet, text, token, with_due, with_milestone, worded,
 };
+use pinax_spec::store::{MANUAL_BEHIND, PINAX_BEHIND};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Sandbox, fm, golden, meeting_with, task};
 use serde_json::{Value, json};
@@ -531,4 +532,17 @@ fn ac137g_the_page_is_told_neither_the_balance_a_limit_on_a_row_nor_a_next_miles
     let listed: Vec<String> = list(&also["rows"]).iter().map(worded).collect();
     let listed = listed.join("\n");
     assert!(listed.contains("Cross the Alps") && !listed.contains("port sign-off"), "{listed}");
+}
+
+#[test]
+fn ac227a_a_manual_behind_or_a_pinax_behind_is_told_under_about_your_store() {
+    let s = clean_store(NOW);
+    assert_eq!(asked(&s)["about"], Value::Null, "the manual of this Pinax");
+    s.write("AGENTS.md", "# An older manual\n");
+    assert_eq!(
+        asked(&s)["about"],
+        json!({"name": "About your store", "said": [MANUAL_BEHIND.replace("pinax sync", "`pinax sync`")]})
+    );
+    s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
+    assert_eq!(asked(&s)["about"], json!({"name": "About your store", "said": [PINAX_BEHIND]}));
 }

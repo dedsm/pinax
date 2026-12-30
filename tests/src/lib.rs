@@ -40,7 +40,7 @@ pub mod session_beside;
 pub mod sheets;
 pub mod site;
 mod starting;
-mod store;
+pub mod store;
 mod tasks;
 pub mod tasks_shown;
 mod timers;

@@ -373,7 +373,7 @@ The trial, 2026-12-30: two throwaway stores with an older manual, a `PERSONAL.md
 - **Size**: M: one outcome, a store that does not fall behind unseen, told in four places that have such lines already; the order of two Pinaxes, with the refusal that rests on it, is the part that holds something new.
 - **Risk**: medium: it writes a new file in every store, and a wrong answer would have a machine put an old manual back.
 - **Agreed**: 2026-12-30, D-091
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/health.rs tests/tests/check.rs tests/tests/asks_day.rs tests/tests/skill.rs tests/tests/one_reading.rs` passes, then `scripts/dev check --nix`

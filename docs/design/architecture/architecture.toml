@@ -410,6 +410,7 @@ paths = ["crates/pinax-lifecycle/**", "skills/**"]
 surface = ["agents", "reminders", "setup", "uninstall", "version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "ports"]
 owns = [
   "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
+  "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
   "the shipped manual and templates (generated tables from ManualTable contributors)",
   "the agents Pinax is connected to; what each one's folder holds and where, and the mark of who wrote it (skills/, which Home Manager reads too); when `pinax setup` writes one, leaves it or takes it away (D-078)",
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
@@ -424,6 +425,7 @@ published = [
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
+  { part = "environment", paths = ["crates/pinax-lifecycle/src/version.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
@@ -932,7 +934,7 @@ paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scrip
          "rustfmt.toml", "clippy.toml", "dist-workspace.toml", ".gitignore", ".envrc", ".github/**", ".claude/**"]
 published = [
   { part = "hook-protocol", paths = ["nix/module.nix", "flake.nix"] },
-  { part = "environment", paths = ["nix/package.nix"] },
+  { part = "environment", paths = ["nix/package.nix", ".github/build-setup.yml", "scripts/dev"] },
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []

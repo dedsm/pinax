@@ -59,6 +59,11 @@
         pkgs:
         pkgs.callPackage ./nix/package.nix {
           craneLib = crane.mkLib pkgs;
+          sourceDate =
+            let
+              part = from: length: builtins.substring from length self.lastModifiedDate;
+            in
+            "${part 0 4}-${part 4 2}-${part 6 2}T${part 8 2}:${part 10 2}:${part 12 2}Z";
         };
     in
     {

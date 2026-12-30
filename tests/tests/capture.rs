@@ -312,6 +312,7 @@ fn its_about_names_one_page_and_it_has_text() {
 fn the_inbox_is_judged_in_path_order_after_the_store_s_other_warnings_and_only_for_the_whole_store() {
     let s = Sandbox::new().at(NOW);
     s.write(".pinax-version", "23\n");
+    s.manual();
     s.write("projects/project-x.md", &fm("Project X", "project", "active", &[], ""));
     s.write("raw/inbox/b.md", "---\ncaptured: 2026-12-10 08:00\n---\nx\n");
     s.write("raw/inbox/a.md", "---\ncaptured: 2026-12-10 08:00\n---\ny\n");

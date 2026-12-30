@@ -82,6 +82,8 @@ shellexpand = { version = "3", default-features = false, features = ["base-0", "
 proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
+# pinax-lifecycle: which of two Pinaxes is the newer, by the versions they are released under.
+semver = { version = "1", features = ["serde"] }
 serde_json = "1"
 # pinax-meetings (D-003): a neutral id is base32 (Crockford's alphabet, in lower case) of a sha256, through its own
 # alphabet's Specification.

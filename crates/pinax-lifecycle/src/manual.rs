@@ -1,6 +1,9 @@
+use std::collections::BTreeSet;
+
 use include_dir::{Dir, File, include_dir};
 use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::StoreFiles;
 use pinax_pages::fields::{FIELDS, Field, FieldType};
 use pinax_pages::schema::PERSONAL_FILE;
 
@@ -11,6 +14,23 @@ static TEMPLATES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/templates");
 const TABLE_MARK: (&str, &str) = ("<!-- pinax:table ", " -->");
 
 const VERSION_MARK: &str = "{{cli_version}}";
+
+const FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
+
+const DIR: &str = ".agents/rules/";
+
+pub fn is_manual(path: &RelPath) -> bool {
+    FILES.contains(&path.as_str()) || path.as_str().starts_with(DIR)
+}
+
+pub fn holds(files: &dyn StoreFiles, path: &RelPath, want: &[u8]) -> bool {
+    files.read_bytes(path).ok().as_deref() == Some(want)
+}
+
+pub fn retired<'a>(template: &[(RelPath, Vec<u8>)], present: &'a [RelPath]) -> Vec<&'a RelPath> {
+    let shipped: BTreeSet<&RelPath> = template.iter().map(|(path, _)| path).collect();
+    present.iter().filter(|path| path.as_str().starts_with(DIR) && !shipped.contains(path)).collect()
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissingTable {

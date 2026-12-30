@@ -66,7 +66,7 @@ test('ac151a: the question ends with no Mac when the cache holds the path, sayin
   await cache(200, async (url, requests) => {
     const done = await ask('ac151a-held', url)
     assert.equal(done.status, 0, done.said)
-    assert.match(done.asked, /^eval .*\.#packages\.aarch64-darwin\.default\.outPath$/m, 'Nix is asked for the Mac package of this tree')
+    assert.match(done.asked, /^eval .*\.#packages\.aarch64-darwin\.default\.undated\.outPath$/m, 'Nix is asked for the Mac package of this tree')
     assert.deepEqual(requests, [`/${HASH}.narinfo`], 'the cache is asked for that path')
     assert.equal(done.output, 'wanted=false\n')
     assert.ok(done.said.includes(STORE_PATH), done.said)

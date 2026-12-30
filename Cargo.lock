@@ -2022,10 +2022,12 @@ dependencies = [
  "pinax-pages",
  "plist",
  "regex",
+ "semver",
  "serde",
  "serde_json",
  "sha1_smol",
  "shlex 2.0.1",
+ "toml",
 ]
 
 [[package]]

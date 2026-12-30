@@ -17,7 +17,7 @@ copy() {
     done | tar --null --files-from=- --create --file=- | tar --extract --file=- --directory="$work/$1"
 }
 path_of() {
-    nix eval --raw --no-write-lock-file "path:$work/$1#packages.aarch64-darwin.default.outPath"
+    nix eval --raw --no-write-lock-file "path:$work/$1#packages.aarch64-darwin.default.undated.outPath"
 }
 
 copy base
