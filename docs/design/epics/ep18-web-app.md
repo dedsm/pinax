@@ -1035,3 +1035,28 @@ D-085 has the choices.
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_meeting.rs tests/tests/web_privacy.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Web; Web app (the browser's side); hc adapter; Command line (composition root); Site
 - **Commands**: `pinax web`
+
+### ST223: Pinax has colours and an icon of its own
+
+Every screen of the web app and every page of the site is in the colours of wood, wax and paper, light and dark, with the icon of two hinged tablets (D-090).
+
+- **AC223a** `test`: in both schemes the grounds are warm, links, bars, the main button, the mark of where one is and the ring of the focus are wood brown in light and terracotta in dark; red, amber, purple and the green of a status are as before. No screen shows Primer's blue, but in what a session's program coloured itself.
+- **AC223b** `test`: each screen that is looked at for contrast has no WCAG 2 A or AA violation, in the shapes it is looked at in today; so has a page of the site, in both schemes.
+- **AC223c** `test`: the tab of the web app and that of the site have the icon (drawn in docs/design/web-app/app-icon.svg); the small form, app-icon-small.svg, has two lines on each tablet where the large one has three, and is the one a tab shows.
+- **AC223d** `check`: the colours are made by the rule of D-090 from the version of Primer in use, and one out of step is refused; the app and the site each have a file of them, written by the one rule; a colour written by hand elsewhere is refused as today.
+- **AC223e** `test`: a session's screen has the scheme's warm ground, and the colours its program sends are the ones it had.
+- **AC223f** `doc`: the guide of the web app says what each colour means now, where it says blue; the README's pictures and the site's are drawn anew.
+- **AC223g** `person`: used for a day in each scheme; the icon is clear in a tab.
+
+The pictures hold but for two things: in a session, `>` and the chosen `1. Yes` keep the colour the program sends; and the line under the tab one is on is wood brown or terracotta, not coral.
+
+- **Design**: warm-day-light-wide.png, warm-day-dark-wide.png, warm-series-light-wide.png, warm-series-dark-wide.png, warm-dialog-light-wide.png, warm-dialog-dark-wide.png, warm-session-light-wide.png, warm-session-dark-wide.png, app-icon.png, approved 2026-12-30
+- **Size**: S: one rule over the names of the design system's colours, in one place, and an icon.
+- **Risk**: medium: every screen changes at once, and one colour that is missed or too faint is seen everywhere.
+- **Agreed**: 2026-12-30, D-090
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_design.rs tests/tests/web_session.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web app (the browser's side); Build and verification; Site
+- **Commands**: `pinax web`

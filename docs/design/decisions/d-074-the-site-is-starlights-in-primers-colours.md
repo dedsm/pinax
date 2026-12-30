@@ -1,5 +1,5 @@
 ---
-status: accepted, amended on 2026-12-27 (decision 4: what holds that `main` alone publishes)
+status: accepted, amended on 2026-12-27 (decision 4: what holds that `main` alone publishes), and by D-090 (its colours)
 date: 2026-12-26
 ---
 

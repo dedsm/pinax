@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067, D-071 and D-075
+status: accepted, amended by D-067, D-071 and D-075, and by D-090 (its colours)
 date: 2026-12-24
 ---
 

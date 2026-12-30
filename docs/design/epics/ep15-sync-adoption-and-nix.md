@@ -353,3 +353,51 @@ the others removed. The comments go whole, not brain's alone, since the same pas
 - **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/version.rs tests/tests/health.rs tests/tests/push_rules.rs tests/tests/activity.rs tests/tests/channel.rs tests/tests/skill.rs tests/tests/manual.rs tests/tests/where.rs tests/tests/check.rs tests/tests/archcheck.rs tests/tests/prose.rs .claude/skills/pinax/test && scripts/dev check --nix`
 - **Contexts**: Kernel; Pages; Links; Gate; Encryption; Commits; Activity; Attention (day, health, review); Configuration; Capture; Promises; Store lifecycle (manual and versions); Workspaces; Meetings and reviews; Views; File system adapter; git adapter; git-crypt adapter; gpg adapter; dstask adapter; clock adapter; process toolkit; Command line (composition root); Build and verification
 - **Commands**: `pinax sync`, `pinax version`, `pinax where`, `pinax check`, `pinax q`
+
+### ST227: Pinax says when the store's manual is behind, and a sync looks for guidance that disagrees with it
+
+After Pinax is brought up to date, a person or an agent is told to run `pinax sync` whenever the manual in the store is not that of the Pinax that runs; and after it, what the owner wrote for agents is read against the new manual (D-091).
+
+- **AC227a** `test`: when a file of the manual in the store differs from this Pinax's, is missing, or is one it no longer has, `pinax health` has one token of the store, `the store's manual is not this Pinax's — run pinax sync`, in text, `--json` and `--hook`; `pinax check` notes it as it notes the format number; the app has it under `About your store`. After `pinax sync` it is gone. A store behind in its format number has that one alone.
+- **AC227b** `test`: `pinax sync` writes `.pinax-synced`, the version and the source's date of the Pinax that ran, in the sync's commit; with nothing else to change and the same Pinax it writes nothing. A store with none is as one synced by an older Pinax.
+- **AC227c** `test`: when the store was synced by a newer Pinax than the one that runs, the token is `the store was synced by a newer Pinax — bring this machine up to date`, and `pinax sync`, `--dry-run` too, refuses with it, exit 1, nothing written.
+- **AC227d** `test`: a sync that replaced or removed a file of the manual ends with `check against the new manual:` and the store's own files for agents, by path, one a line: `PERSONAL.md`, when it holds more than Pinax put there, and what is under `.claude/`, `.agents/` but its `rules/`, `CLAUDE.local.md` and `GEMINI.md`. With none it says nothing of it. `--dry-run` says it too.
+- **AC227e** `doc`: the skill's sync has a step for it, after the sync and before the report, and `maintaining.md` says the same in short: each of those files is read against the manual as it is now; a line conflicts when following it has an agent skip, replace or go around what the manual says; a line that asks for more, or is about what the manual leaves open, is the owner's; each conflict is told with its file and line, what the manual says and the words proposed; nothing is changed before the owner agrees.
+- **AC227f** `check`: Home Manager's switch ends with the line of AC227a when it is so, and says nothing else of it; a locked store or none says nothing.
+- **AC227g** `test`: the files of the store are read once for it, and no program is started.
+- **AC227h** `doc`: the glossary has the token, the file and what sync prints; the site's page on bringing Pinax up to date has the step.
+
+The trial, 2026-12-30: two throwaway stores with an older manual, a `PERSONAL.md` with a line to search with `rg`, and a skill of the store's with `rg` and `git commit -am`; one agent with the skill's sync as it is, one with the step. Both named all three and changed nothing, and neither called a stricter line of the owner's a conflict. So the step is not what made them see it in a store this small, one run each; it is kept, and kept short, because it was asked for on 2026-12-30, after a larger store in use where agents went on searching with `rg`; sync naming the files is what every agent gets.
+
+- **Design**: none: a line more in a part of the day that has such lines
+- **Size**: M: one outcome, a store that does not fall behind unseen, told in four places that have such lines already; the order of two Pinaxes, with the refusal that rests on it, is the part that holds something new.
+- **Risk**: medium: it writes a new file in every store, and a wrong answer would have a machine put an old manual back.
+- **Agreed**: 2026-12-30, D-091
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/health.rs tests/tests/check.rs tests/tests/asks_day.rs tests/tests/skill.rs tests/tests/one_reading.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Store lifecycle (manual and versions); Attention (day, health, review); Web; Web app (the browser's side); Command line (composition root); Build and verification; Site
+- **Commands**: `pinax sync`, `pinax health`, `pinax check`, `pinax web`
+
+### ST228: A sync says what is new in Pinax, and how to get it
+
+After Pinax is brought up to date, `pinax sync` tells what this store was not told yet, each thing once, with what to do to have it.
+
+- **AC228a** `test`: `pinax sync` ends with `New in Pinax since the last sync:` and each note of the kinds `new` and `changed` that this store was not told, newest first: its line, and under it `Get it: …` or `Try it: …` when it has one. `fixed`, `removed` and `internal` are not told. Run again, it tells nothing; a note told before a release is not told again after it. With none there is no heading. `--dry-run` tells them and marks none as told.
+- **AC228b** `test`: a note may say how to get it in two ways, for who installed with Nix and for who did not, and only the one that fits the Pinax that runs is told.
+- **AC228c** `test`: when there is something not told yet, `pinax health` has a token of the store for it, `<n> new in Pinax — run pinax sync`, where AC227a's is not there already; the app has it under `About your store`.
+- **AC228d** `test`: a store that was never synced by a Pinax with this is told only what the running version brought, not the whole changelog.
+- **AC228e** `test`: a note of the kind `new` with no line on how to get or try it is refused, naming the file; a command, an option or a setting that such a line names and Pinax does not have is refused, as on a page of the site. The changelog and a release's text have the line too, and the pull request of a release keeps the notes under their names (D-091, point 5).
+- **AC228f** `doc`: the skill's sync has the agent tell the person what is new in its own report, and offer to set up what needs it; it does so only on their word, and where the setting is in the person's Nix configuration it shows the line and leaves it to them. `changelog.d/README.md` says how the line is written: what is typed, pressed or set, in one line, with the site's page when that is not enough.
+
+- **Design**: none: a line more in a part of the day that has such lines
+- **Size**: S: the notes are there; this carries them to the store and keeps which were told.
+- **Risk**: medium: it widens the check of notes, which every story passes, and what a release's text is made from.
+- **Agreed**: 2026-12-30, D-091 (point 5)
+- **Status**: open
+- **Depends on**: ST227
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/health.rs tests/tests/asks_day.rs tests/tests/notes.rs tests/tests/skill.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Store lifecycle (manual and versions); Attention (day, health, review); Command line (composition root); Build and verification; Site
+- **Commands**: `pinax sync`, `pinax health`, `pinax web`

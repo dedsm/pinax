@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-078
+status: accepted, amended by D-078, and by D-091 (point 2: a release keeps its notes)
 date: 2026-12-26
 ---
 
