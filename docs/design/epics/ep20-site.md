@@ -197,3 +197,22 @@ The three trials of ST222 (2026-12-30, clean Ubuntu 24.04 containers, Pinax 0.5.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Site
+
+### ST231: The copy of the key is whole, and who takes no remote knows what that leaves
+
+Who keeps the key on a stick has a whole copy on it, and who takes no remote knows that the pages are on one computer alone.
+
+The trials of ST229 (2026-12-30) went to the end with nothing done beyond the text, and found two things it does not say. The first is missing in the guide for people too. It mends what ST222 wrote.
+
+- **AC231a** `doc`: the text an agent installs from and the guide on keeping the store's key say that a stick or a disk is ejected before it is taken out, and that it may be at another path when it is back.
+- **AC231b** `doc`: the text an agent installs from has who takes no remote told that the pages are on this computer alone, and that a copy of the key does not bring them back; the last step says it again beside where the key is.
+
+- **Design**: none: words of a text and a guide
+- **Size**: XS: three sentences in two pages.
+- **Risk**: medium: it changes the step by which the only copy of a store's key is kept.
+- **Agreed**: follow-up: ST229's trials of 2026-12-30
+- **Status**: open
+- **Depends on**: ST229
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Site
