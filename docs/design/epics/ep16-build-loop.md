@@ -4014,3 +4014,158 @@ The tests also run every library they use unoptimised but four. With all of them
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST232: The screens before a change are drawn from a copy of the compiled `main`
+
+A build that changes a screen compiles Pinax once, not twice, and its first round of reviews ends sooner (P113).
+
+A new worktree starts as a copy of `main`, compiled. The tree the screens are drawn from as they were before the change does not: it is a clone made at the first look, and compiles everything. In five builds that drew screens that took about 6 to 11 minutes by subtraction, and the round of reviews waited for it.
+
+- **AC232a** `test`: where `main` is compiled at the commit the change sits on and the file system shares blocks, the tree of the screens before the change starts with `main`'s compiled files, as a new worktree does.
+- **AC232b** `test`: where it is not (another commit, `main` being compiled, or no shared blocks) the tree is compiled from nothing as today, and what was half copied is gone. The pictures are the same either way.
+- **AC232c** `doc`: one script makes the copy, for a new worktree and for that tree; D-047, D-066 and the loop's README say so where they say the base is built from nothing.
+- **AC232d** `person`: on the first build after it that draws screens, the drawing of the base takes about as long as that of the change, from the build's own log.
+
+- **Agreed**: 2026-12-30, P113
+- **Design**: none: nothing on a screen
+- **Size**: S: a copy that is there already, used in a second place.
+- **Risk**: medium: a stale copy would show a reviewer the wrong screens; no product code changes.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST233: The loop raises no false alarm, and specs wait their turn
+
+Four small faults of the loop, met in the night of 2026-12-30: two figures that mislead (P114, P115), a wait that gives up, and a test that fails now and then. None changes what a build must pass.
+
+- **AC233a** `test`: a check is noisy, set against nothing and raising no flag, when the load was past the machine's cores as it began or as its tests ended. One with neither is judged as today.
+- **AC233b** `test`: a job of CI that ran no test of those it is there for enters no median of its time and is set against none, so that a job of the loop's tests is compared with runs that ran them. A job that runs no tests by its nature is judged as today.
+- **AC233c** `test`: `drive/spec-land` waits for the open pull requests of stories as long as there are any, and says which when that changes rather than every minute; given minutes, it stops after them as today.
+- **AC233d** `test`: `send` neither merges a change nor says that a reviewer found nothing when that reviewer's answer holds a finding, whichever of the reviewers and CI ends first. In CI's run 52654268421 of 2026-12-30 the test of AC159a had its reviewer's finding missing and the change merged; whether `send` or what the test plants lost it is not known.
+- **AC233g** `doc`: the change's description says which of the two it was, and that AC159a's test then passed 50 runs side by side with others.
+- **AC233e** `doc`: the loop's README, AGENTS.md and the driver's skill say the same.
+
+- **Agreed**: 2026-12-30: P114, P115, and the two faults the driver met that night
+- **Design**: none: nothing on a screen
+- **Size**: S: four small changes, in the gate, the tally, a script and a test.
+- **Risk**: medium: `send` merges; what a figure is compared with never decides whether a gate passes.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST235: What is built is a list a script reads, and a new session drives as the last one did
+
+A new session that drives the build, on any machine, does what the last one had learned to do, asks a person only what is a person's to decide, and builds only what they said to build, read from the specs and not from what a session remembers.
+
+The skill was set beside what the driver of 2026-12-29 and 30 did: its commands and scripts are as they are run, and these are missing or say otherwise. Which stories a person said to build stood only in that session's conversation: `scripts/dev epic next` offers any open story whose dependencies landed, one being built among them, and `drive/start` starts any.
+
+- **AC235a** `doc`: what is asked. For a plain fault the driver writes the story without asking, takes the small choices in it, and lands it as a spec; so it does for a retro's proposal that does nothing else, which it then accepts itself. No build starts on its own: a person says which stories are built, one by one or as a batch, and the driver starts those alone, in the order and as many at once as it decides, and names the ones that wait. A person is asked before the story too where it changes how Pinax is used, gives up a check or a feature in use, costs notable money, or touches their machines, their store or an outside setting; any other proposal, and a revert, waits for them as today. The skill, the loop's README and the retro's skill agree, where today every design is shown first, every proposal waits, and a ready story may be started unasked.
+- **AC235i** `test`: what the retro's brief and its record print of who decides a proposal says the same: one that only mends a plain fault is the driver's to accept and write as a story, any other a person's; and none is built before a person says so.
+- **AC235j** `doc`: this ends, for the acceptance of such a proposal alone, what this epic says at its head, in AC20 and wherever else it says that every proposal, or every one of the loop, waits: each of those lines says so. That none is built or lands without a person stands.
+- **AC235b** `doc`: a build that goes astray. Beside a build with nothing new for 40 minutes, as today, one whose files change but that has taken no step of the loop for an hour is looked at, by what its session says it is doing. The driver may write to it with `hc send <name>`, to bound a search or to pass on what a person decided, and never to answer for a person or to have a finding left out.
+- **AC235c** `doc`: after a landing. A `person` criterion is one no test can show, checked by hand: by the driver where that needs nothing of the owner's (a clean container, a store made for it, with no key or name of theirs), else by the owner, to whom the driver names it. The epics' index and the skill say so where they say that only the owner can. The screens of a story that changes one are drawn and looked at beside the approved pictures. What either finds becomes a story at once.
+- **AC235d** `doc`: the release. Its pull request is merged on a person's word alone, and is not brought up again once they have said they will see to it; a red check on it is mended all the same, since it would stop them.
+- **AC235e** `doc`: writing a story. A fault's cause, and each figure and run it cites, is read from its log before it is written down, and what is only supposed is called so. A small fix waits for no story that is not built. The done check names the test files that hold what changes.
+- **AC235f** `doc`: the `specs` checkout holds one thing at a time: a retro starts once what is on its way there has landed. A list of proposals names no person. `drive/watch` is started once `drive/start` has ended.
+- **AC235g** `doc`: while a person is away the driver goes on with the stories they said to build and starts no other, keeps what is theirs to decide, and tells them on their return what landed, how they get it and what waits for them.
+- **AC235h** `doc`: it is kept so, whether a person is there or not. What the driver learns while it drives (a step that failed, a wait that was wasted, a rule that was wrong or missing) it writes down when it learns it, as a story or a criterion of an open one, landed as a spec and built when a person says so; it tells them in its next message, or on their return. A person's correction is written down the same way before the driver says it will be followed. Nothing learned waits for a conversation, for a retro or for the session's end.
+- **AC235k** `test`: a story may hold `- **Build**: <YYYY-MM-DD>`, the day a person said to build it. One command of the driver's writes it, for one story or several, and it lands as any change of the specs. The epic reader names a day that is none as a problem, and the epics' index has the field. `drive/start` refuses an open story without the line on `origin/main`, saying so; a paused one is taken up again as today. The stories said to be built on 2026-12-30 get the line with this change, those of them still open: ST225, ST232, ST233, ST234, ST236, ST237, ST239, ST240, ST241 and ST242; ST238 gets it once its screens are approved.
+- **AC235l** `test`: `drive/next` prints, from the specs and the worktrees and with no agent, the stories building; those to build that are ready, in order; those to build that wait, and for what; the open ones no person said to build; and the `person` criteria of landed stories still owed; and the machine's load beside its cores, by which the driver judges whether another build fits. `drive/pulse` prints the same list, shortened. A story being built is never offered as ready.
+- **AC235m** `test`: the watch of a build begins with its start by `drive/start`, with nothing else to run.
+- **AC235n** `test`: a `person` criterion is owed from its story's landing until one command records the day it was looked at and what came of it. Those of stories landed before this one are not listed unless they are named to it.
+- **AC235q** `doc`: a new session can take over. One started with `/pinax:drive` alone, on a checkout of `origin/main` and told nothing else, is asked, starting nothing, what builds, what it would start next and why, what waits for a person, what it would do with a plain fault, with a build that has stood still for an hour and with a release that is ready, what it does after a landing. Its answers are set beside the driver's, and each difference is mended in the skill or a script and asked again of another new session. The change's description holds the questions and what differed.
+- **AC235t** `test`: `drive/start` says a build started only once its session has taken up its first message; when it has not, it says so and ends 1.
+- **AC235u** `doc`: how a question is put to a person: what happens today, what each choice gives and costs, what would break, and a recommendation, all found out before asking, among it why the thing is as it is and what depends on it. What they decide is recorded with what was turned down and why, where the retro and a later proposal read it.
+- **AC235v** `doc`: the skill has what is Pinax's alone (its checkouts, GitHub, its CI, its releases) in sections of their own.
+
+- **Agreed**: 2026-12-30: plain faults are written as stories unasked, and none is built before a person says so; the skill is kept up to date by the driver, with a person there or not; the list of what to build is read by a script; a new session, here or on another machine, builds as this one does; and the driver is written once, for Proofhouse to take over
+- **Design**: none: nothing on a screen
+- **Size**: M: the list and the rules stand together, since the rules say what the list is for and the trial of a new session proves both; nothing of the product is at stake.
+- **Risk**: medium: it says what is done without a person's word.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST236: What the loop says of a change is what the change is
+
+Small faults of what the loop prints and titles, seen by the driver in the builds of 2026-12-29 and 30.
+
+- **AC236a** `test`: a change whose commits only mend what a landed story built is titled `fix`, not `feat`; ST216's was titled `feat`.
+- **AC236b** `test`: a change's scope names what most of it changes, never the type again (`build(build)`, as ST226's was).
+- **AC236c** `test`: the quick gate says that it left the loop's own suite out, when the change touches the loop's paths.
+- **AC236d** `test`: when a job of CI fails and with it the job that only sums it up, `send` asks for an answer on the first alone.
+
+- **Agreed**: follow-up: what the loop prints and titles
+- **Design**: none: nothing on a screen
+- **Size**: S: four small changes of what is printed.
+- **Risk**: medium: the next release's version and its changelog follow from a title's type.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST240: No text names a person, and a decision has no subject
+
+Who reads Pinax's documents, or copies from them, finds what was decided, when and why, and nobody's name.
+
+The name is in some 200 lines of 25 files, most of them of history that the check `prose` leaves out: this epic (92), the proposals (49), the loop's config (17) and its tally (11). Agents copy what they read.
+
+- **AC240a** `doc`: AGENTS.md says the rule. No text holds a person's name, email address or home path, epics, decision records and the proposals among them. A decision is itself, its date and its reason, with no one it is by and no words of a person's quoted; `the owner` stays only where the text is about who acts.
+- **AC240b** `doc`: every text there is follows it, reworded where it stands and nothing decided changed by it. The licence, the authors of commits and git's history stay as they are, and so do the names a test needs to prove that one is refused or taken out.
+- **AC240c** `test`: what the loop prints (its briefs, the tally, the retro) names no person: it says who decides by what they are, the owner.
+- **AC240d** `doc`: where a rule asks for a person's answer (AGENTS.md rules 4 and 10, the epics' index), it is known by where it stands and by its date: a story's `Agreed` line or an accepted record, which names the case and quotes nobody. What a builder chose is told apart, in the change's description, and is never written as such an answer.
+- **AC240e** `doc`: no new check is made for it; `prose` stays as it is, since the loop reads from it the names it takes out of the records it publishes (D-037).
+
+- **Agreed**: 2026-12-30: no personal information in any text, a decision without a subject, no words of a person's quoted, one cleanup and no new check; that a person's answer was quoted, by which a reviewer told it from an agent's words, is given up for its date, its case and the place it stands in
+- **Design**: none: nothing on a screen
+- **Size**: M: a decision reworded wrongly is a decision changed, in every epic and record that has one.
+- **Risk**: medium: a reworded decision could say something else than was decided.
+- **Status**: open
+- **Depends on**: ST235
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST241: The retro judges the driver
+
+What the driver costs, leaves waiting and gets wrong is seen and mended as the builds' is.
+
+The retro measures the builds and nothing of the session that drives them.
+
+- **AC241a** `test`: each retro judges the driver too. Its tally holds, since the last retro and from the driver's own session on that machine: what the driver cost, by kind of work where that can be told; how long a ready story that was to be built waited for its start; the builds that stopped or went an hour with no step; and the rounds of review a change of the specs took. Its brief gives the proposer the skill beside these and the changes of the specs, of the driver's skill and of its scripts since the last retro, where the corrections it was given and what it learned stand (AC235h), and asks what of the skill is wrong, missing, or better done by a script. What is not known is said to be, and holds up no retro.
+- **AC241b** `test`: what is shared of it on `loop-records` is counts, minutes and dollars alone: no words of a person's or of the session's, and nothing D-037 keeps out.
+
+- **Agreed**: 2026-12-30: the retro judges the driver too
+- **Design**: none: nothing on a screen
+- **Size**: S: a section of the tally and of the brief.
+- **Risk**: medium: a figure of the driver's could carry private words to a public branch.
+- **Status**: open
+- **Depends on**: ST235
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST242: An idea becomes a story the same way every time
+
+Who has an idea brings it to any session and gets the simplest design that serves it, before a story is written.
+
+- **AC242a** `doc`: from an idea to a story. A skill of its own, `/pinax:idea <the idea>`, which the driver's names and follows too, says the way, each step taken only as far as the idea needs: what it is for, how it would be used on an ordinary day and what Pinax has already that does part of it; what library or tool does it and how others solve it, looked up and not remembered; the simplest version first, with one or two others and what each gives up; a small trial or a measure where the answer is not known, before any story; the design on one page, as today, and its screens drawn over an invented store and approved; as few stories as can be, one where the files and the outcome are the same, and their order. It ends with the stories landed as specs and the question whether to build them, and starts nothing. A plain fault takes none of these steps.
+- **AC242b** `doc`: that skill says what went wrong when this was done by habit: more was proposed than was asked for, code of our own where a tool was there, and a defence against what the way Pinax is used never meets.
+- **AC242c** `doc`: a new session given only the skill and an idea takes the steps; what it does is set beside what the driver would do, and each difference is mended in the skill. The change's description says what differed.
+
+- **Agreed**: 2026-12-30: the way from an idea to a story is a skill of its own
+- **Design**: none: nothing on a screen
+- **Size**: S: one short skill.
+- **Risk**: medium: what is asked of a person, and when, is decided by it.
+- **Status**: open
+- **Depends on**: ST235
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification

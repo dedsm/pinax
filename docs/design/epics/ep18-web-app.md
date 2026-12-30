@@ -1060,3 +1060,22 @@ The pictures hold but for two things: in a session, `>` and the chosen `1. Yes` 
 - **Done when**: `scripts/dev test tests/tests/web_design.rs tests/tests/web_session.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side); Build and verification; Site
 - **Commands**: `pinax web`
+
+### ST237: A meeting's notes are saved the same way every time
+
+Who leaves the box of a meeting's notes finds them saved, whatever else the page was doing.
+
+The test of AC149a, notes kept as the box is left, has failed now and then and passed when run again. The cause is not known; that a change kept waiting is saved late is suspected, not shown.
+
+- **AC237a** `test`: notes typed and left are kept, once, when what the page follows changes or is drawn again while they are being saved, before and after.
+- **AC237b** `doc`: the cause is found first, by repeating the test of AC149a on a loaded machine, and the description says whether what was typed could have been lost or only the test was wrong. When 200 runs show nothing, the build stops and says so, and the story is taken out.
+
+- **Agreed**: follow-up: a test of ST149 that fails now and then
+- **Design**: none: nothing looks different
+- **Size**: S: one fault to find, in one place.
+- **Risk**: medium: it is what a person typed.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
+- **Contexts**: Web app (the browser's side)

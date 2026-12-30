@@ -152,3 +152,25 @@ On that day 0.2.0 was tried in clean systems: it installs, and `pinax setup --re
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax uninstall`
+
+### ST239: What no terminal starts finds the store and its tools
+
+The reminders and the rebuild work for a store and tools that are not where Pinax looks first, and no setting is left that only a terminal sees.
+
+ST224 found that what a person's shell files set is not seen by what no terminal starts, and put the store's place in `local.toml`. Two things were left. The timer `pinax setup` makes gives its command no `PATH`: on macOS it is then likely not to find a git-crypt that Homebrew installed, which was read in the code and never tried. And the Home Manager module's activation looks after `~/pinax` alone, whatever `local.toml` says.
+
+- **AC239a** `test`: the reminders run by the timer find git, git-crypt and gpg where a terminal of the person's finds them, or say in the notification which one they did not find.
+- **AC239b** `check`: a rebuild looks after the store that `local.toml` names, and `~/pinax` when it names none.
+- **AC239c** `doc`: AGENTS.md says that every setting of Pinax's has its place in a configuration file, a variable only overriding it, and that no path of a program is written there; the reviewers are asked for it.
+- **AC239d** `person`: on a Mac without Nix, with git-crypt from Homebrew, the day's reminder comes.
+- **AC239e** `doc`: whether the fault is there is seen before it is mended, in a clean Linux with no Nix, a store made for it and its tools where the system's timer does not look; the reminder's command run by the timer is tried there again after. The change's description says what was seen, and who has the timer already is told how it is put right.
+
+- **Agreed**: 2026-12-30: every setting is in a configuration file, a variable only overrides it, and no path of a program is written there; its two faults a follow-up of ST224
+- **Design**: none: nothing on a screen
+- **Size**: S: the timer's command, the module's activation, and a rule.
+- **Risk**: medium: a rebuild acts on another store than today where `local.toml` names one.
+- **Status**: open
+- **Depends on**: ST224
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Timer adapter; Command line (composition root); Build and verification
