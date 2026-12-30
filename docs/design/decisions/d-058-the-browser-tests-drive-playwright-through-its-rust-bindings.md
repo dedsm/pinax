@@ -72,6 +72,9 @@ What a browser's CPU is measured by: Chromium's zygote starts the processes that
 kernel's count. The browser waits for a
 page's process when its window closes, but not always for those left when it ends itself: tini waits for these since 2026-12-26 (below). Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
 The same file turns Chromium's smooth scrolling off: a key pressed on a machine busy past its cores began a scroll whose animation was lost, about once in a few hundred, and the page stood still. Without it a key scrolls at once.
+And it has Chromium paint whole each tile of the page that changed, not the changed part of it over what was there (`--disable-partial-raster`): painted in parts, the edge of a rounded corner or an icon came out up to 5 of 255 levels lighter or darker by what had been painted
+when, so two drawings of one screen differed (2026-12-30). It costs no CPU that shows: over three rounds of the 23 tests of `web_page`, `web_tasks` and `web_lists`, run in turn with it and without, the browser took 83, 67 and 59 CPU s with it and 81, 75 and 62 without, on a machine others used too.
+The tests have it as well as the drawings, so that one list says how every browser starts.
 And it has V8, which runs the pages' scripts, leave out its optimising compilers (`--no-maglev --no-turbofan`) and note where each piece of code stands as it compiles it, not by reading the whole script again when an error asks
 (`--no-enable-lazy-source-positions`). What they compile pays for itself in a page that stays open, and a test's lives a second or two: without them `web_page`'s tests took 6% less CPU over five rounds (2026-12-26). What a page does, shows and says is the same; how fast its scripts run once it has been open for long is not what these tests can tell.
 

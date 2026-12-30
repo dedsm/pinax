@@ -39,11 +39,12 @@ export const isFree = (env, n) => !fs.existsSync(turnFile(env, n)) || spawnSync(
 // A machine of one turn, however many cores this one has.
 export const ONE = { cores: 1e6, wait: 60 }
 export const SHORT = { cores: 1e6, wait: 1 }
+// One whose gate, finding no turn, says so without a wait.
+export const NONE = { cores: 1e6, wait: 0 }
 // One of two, or of as many as this machine's cores make of it.
 const HALF = Math.max(1, Math.floor(os.availableParallelism() / 2))
 export const TWO = { cores: HALF, wait: 60 }
 export const TURNS = Math.floor(os.availableParallelism() / HALF)
-export const secondsOf = (n) => new Promise((done) => setTimeout(done, n * 1000))
 export const set = (turns) => ({ config: (c) => Object.assign(c, { turns: { ...c.turns, ...turns } }) })
 export const CODE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }
 // A story whose code is committed and not gated yet.

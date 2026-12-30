@@ -154,12 +154,18 @@ const STEPS = {
   records: () => import('./records.mjs').then((m) => m.records),
 }
 
-// Exit once what was written to stdout has drained: a pipe takes 64 KiB at a time, and an exit before it drains cuts
-// the output there (tally --json piped stopped at 131,068 bytes).
-const exitAfter = (status) => {
-  process.exitCode = status
-  if (!process.stdout.writableLength) process.exit(status)
-  process.stdout.once('drain', () => process.exit(status))
+// Exit once all that was written has gone out: a pipe takes 64 KiB at a time, and an exit before it is read cuts the output
+// there (tally --json piped stopped at 131,068 bytes). An empty write is answered after every write before it, or once none
+// can go out any more; `drain` is not said of what is less than the stream's own buffer.
+const exitAfter = async (status) => {
+  await Promise.all([process.stdout, process.stderr].map((stream) => new Promise((gone) => stream.write('', gone))))
+  process.exit(status)
+}
+// A reader that stops early changes nothing of what a step does or how it ends.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (e) => {
+    if (e.code !== 'EPIPE') throw e
+  })
 }
 
 // The steps a build runs end with the step `next` names after them, in its words: the builder reads one answer where
@@ -185,7 +191,7 @@ const main = async () => {
   const [step, ...rest] = args
   if (!step || !STEPS[step]) {
     console.error(`usage: loop.mjs <${Object.keys(STEPS).join('|')}> [args] [--json]`)
-    process.exit(2)
+    return exitAfter(2)
   }
   // A run that says it is origin/main's copy is that copy, where reexec put it, or it is refused.
   if (process.env.LOOP_RUNNING && process.env.LOOP_SOURCE !== 'branch') {
@@ -204,7 +210,7 @@ const main = async () => {
       } catch (e) {
         if (e instanceof Stop) process.stderr.write(`loop ${step}: ${e.message}\n`)
         else process.stderr.write(`loop ${step}: the loop failed: ${e && e.stack ? e.stack : e}\n`)
-        process.exit(e instanceof Stop ? e.status : 3)
+        return exitAfter(e instanceof Stop ? e.status : 3)
       }
     }
   }
@@ -236,18 +242,18 @@ const main = async () => {
     const out = text ? `${text.replace(/\n?$/, '\n')}${await nextAfter(step, story)}` : ''
     if (out) (asJson ? process.stderr : process.stdout).write(out)
     if (asJson && data !== undefined) process.stdout.write(`${JSON.stringify(data, null, 2)}\n`)
-    exitAfter(status)
+    await exitAfter(status)
   } catch (e) {
     if (e instanceof Stop) {
       if (e.status === 3) record(3, null, { why: e.message })
       else if (step !== 'brief') record(e.status, null, { why: e.message })
       process.stderr.write(`loop ${step}: ${e.message}\n`)
       if (asJson && e.data) process.stdout.write(`${JSON.stringify(e.data, null, 2)}\n`)
-      exitAfter(e.status)
+      return exitAfter(e.status)
     }
     record(3, null, { why: String(e && e.message) })
     process.stderr.write(`loop ${step}: the loop failed: ${e && e.stack ? e.stack : e}\n`)
-    process.exit(3)
+    await exitAfter(3)
   }
 }
 

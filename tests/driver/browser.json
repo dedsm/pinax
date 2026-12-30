@@ -2,6 +2,7 @@
   "args": [
     "--no-zygote",
     "--disable-smooth-scrolling",
+    "--disable-partial-raster",
     "--js-flags=--no-maglev --no-turbofan --no-enable-lazy-source-positions"
   ],
   "cores": 24

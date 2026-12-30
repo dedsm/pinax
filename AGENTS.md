@@ -206,7 +206,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
   `--for-cache` has share 1 build first beside its own (CI's push to `main`, whose share 1 alone saves the compile cache).
   `--no-browser` runs everything but the tests that open a browser, those of the black-box files named `web*`,
-  `browser*` and `site*` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
+  `browser*` and `site*` (and, of the loop's, its map's freshness and the size of its test files alone), and a test among those it runs that asks for a browser fails:
   what a story's gate runs, whose whole suites are CI's (D-069).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
   `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package, before its date is written in, the same store path, one
@@ -357,7 +357,7 @@ there is one. The checks are the source of their own rules: read the script, not
 | `web-types` | `web/src/generated.ts` out of step with Pinax's own types | `scripts/dev conform web-types`, once `scripts/dev cargo build -p pinax-web` ran | `scripts/dev conform web-types --write` |
 | `site` | in `site/`: a page in none of the four parts, a link to a page or a part that is not there, a command shown with neither a run nor a reason, a command or a screen no page names and `site/unnamed.yaml` does not list, or one it lists that has a page, a choice of the install that the install guides or the agent's text does not name and that list does not, or one it lists that both name. It judges no workflow: that `main` alone publishes the site is held by the `github-pages` environment | `scripts/dev conform site`, once `scripts/dev draw --list` and `scripts/dev cargo build -p xtask` ran | the page or the list |
 | `site-reference` | a page of the site's reference out of step with the commands, fields and settings Pinax declares, or with the web app's shortcuts (`web/src/shared/shortcuts.ts`) | `scripts/dev conform site-reference`, once `scripts/dev cargo build -p pinax-cli` ran | `scripts/dev conform site-reference --write` |
-| `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths, more of them than its epic | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
+| `loop` | a stale loop map (`loop/map.md`); a file of the loop's tests past the config's `testSteps.file`; a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths, more of them than its epic | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
 ## On macOS
 

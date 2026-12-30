@@ -72,7 +72,7 @@
 #       --for-cache builds first, in share 1, what every other share builds, the black-box tests alone: CI's push to
 #       main, whose share 1 alone saves the compile cache.
 #       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser*.rs,
-#       site*.rs and web*.rs: the loop config's `browserFiles`), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
+#       site*.rs and web*.rs: the loop config's `browserFiles`), and the loop's own suite (its map and the size of its test files are checked): what a story's gate runs beside the story's own
 #       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
 #       --no-tests is its name to the gate of a build whose loop is from before D-069.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
@@ -386,7 +386,7 @@ inside_check() {
     local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
     ((for_cache)) && phases+=(--for-cache)
-    # The loop's own suite too: scripts/check.d/loop checks the map alone.
+    # The loop's own suite too: scripts/check.d/loop checks the map and the size of the test files.
     ((no_browser)) && phases+=(--no-browser) && export CHECK_LOOP_MAP_ALONE=1
     # The change's class, or why every check runs: node's answer, its first line documents:, loop: or all:, a failure
     # all.

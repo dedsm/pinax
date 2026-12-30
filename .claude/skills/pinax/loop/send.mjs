@@ -95,6 +95,15 @@ const findingText = (f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.
 // A step started beside the reviewers that is none of them.
 const isBeside = (name) => name.startsWith(MAC_PATHS) || name.startsWith(REPEAT)
 
+// Why a step it started gave no answer, in a line of the list: from the words the step ends with, since a reviewer who looks
+// at the screens says before them how the drawing goes. Of a long reason its first line and its last two, which a program
+// that failed says why in; the whole is said as it comes.
+const reasonOf = (log, story) => {
+  const lines = log.split(`\n${story}: `)[0].split('\n').filter((l) => l.trim() && !/^\s+at /.test(l))
+  const own = lines.slice(Math.max(0, lines.findIndex((l) => /^(?:loop \S+: |\S+ reviewer\b)/.test(l))))
+  return (own.length > 3 ? [own[0], ...own.slice(-2)] : own).map((l) => l.trim()).join(' ')
+}
+
 // The report of a change that landed, written by the loop as the base holds it now, in a process of its own: a story that
 // changes the loop is measured by what it landed. While it is written and shared the records say so (`reporting`): the
 // session waits idle meanwhile, and drive/watch closes none that does. One that could not be written undoes no landing: `next` names it.
@@ -285,7 +294,7 @@ export const send = async () => {
       const why = fs.readFileSync(it.log, 'utf8').trim()
       const one = beside ? name : `the ${name} reviewer`
       say(`no answer ${name}`, `${one} gave no answer:\n${why}`)
-      unanswered.push(`${one} gave no answer: ${why.split('\n').slice(0, 3).join(' ')}: send starts it again`)
+      unanswered.push(`${one} gave no answer: ${reasonOf(why, story)}: send starts it again`)
     }
 
     const waiting = [

@@ -10,7 +10,7 @@ import { LOOP, lineOf, reportOf, request, tallied, usage, world } from './harnes
 import { begun } from './harness-ci.mjs'
 import { spent } from './harness-minutes.mjs'
 import { reportsOn } from './harness-records.mjs'
-import { ONE, SHORT, TURNS, TWO, WAITS, built, checks, hold, passed, secondsOf } from './harness-turns.mjs'
+import { NONE, ONE, TURNS, TWO, WAITS, built, checks, hold, passed } from './harness-turns.mjs'
 import { machine } from './harness-worktrees.mjs'
 
 test("ac253c: the time a gate waited is in its record and in the build's report, apart from what its check took", async () => {
@@ -20,24 +20,33 @@ test("ac253c: the time a gate waited is in its record and in the build's report,
   const began = Date.now()
   const going = begun(w, 'gate')
   await going.until(() => WAITS.test(going.said()), 'it waits')
-  await secondsOf(4)
   await holder.end()
   await going.until(() => checks(w) === 1, 'its turn has come')
-  const most = (Date.now() - began) / 1000 + 1
-  await secondsOf(4)
+  const come = Date.now()
+  await new Promise((done) => setTimeout(done, 200))
+  const held = (Date.now() - come) / 1000
   fs.rmSync(path.join(w.fake, 'hold-check'))
   const out = await passed(going)
+  const over = Date.now()
   const { waited, suite } = JSON.parse(fs.readFileSync(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD^{tree}'])}.json`), 'utf8'))
-  assert.ok(waited?.seconds >= 4 && waited.seconds <= most, `${waited?.seconds} s of ${most}`)
+  const [from, to] = [waited?.at, waited?.end].map((at) => Date.parse(at))
+  assert.ok(from >= began && to > from && to <= come, `waited from ${waited?.at} to ${waited?.end}, its check seen to run at ${new Date(come).toISOString()}`)
+  assert.ok(Math.abs(waited.seconds - (to - from) / 1000) <= 0.6, `${waited.seconds} s`)
   lineOf(out, `waited ${waited.seconds} s for a turn`)
-  assert.ok(suite.wall_seconds >= 3.5 && suite.wall_seconds < 4 + most - waited.seconds + 3, `the check's own: ${suite.wall_seconds}`)
+  assert.ok(suite.wall_seconds >= held && suite.wall_seconds <= (over - to) / 1000, `the check's own, held for ${held} s: ${suite.wall_seconds} s of the ${(over - to) / 1000} after the wait`)
 
-  // The report of this very gate, its session's requests on both sides of it.
+  // The report of this very gate, had it waited five minutes more, its session's requests on both sides of it.
+  const MORE = 300000
   const at = (time) => new Date(time).toISOString()
-  w.transcript([request('m1', at(began - 1000), usage(1000, 10, 10)), request('m2', at(Date.now()), usage(1000, 10, 10))])
+  const later = (time) => at(Date.parse(time) + MORE)
+  const events = path.join(w.records, 'events.jsonl')
+  const told = fs.readFileSync(events, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const longer = told.map((e) => (e.waited ? { ...e, end: later(e.end), waited: { ...e.waited, end: later(e.waited.end) } } : e))
+  fs.writeFileSync(events, longer.map((e) => `${JSON.stringify(e)}\n`).join(''))
+  w.transcript([request('m1', at(began - 1000), usage(1000, 10, 10)), request('m2', later(at(Date.now())), usage(1000, 10, 10))])
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const steps = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).usage.step_minutes
-  assert.ok(steps.turns >= 0.1 && Math.abs(steps.turns - waited.seconds / 60) < 0.11, JSON.stringify(steps))
+  assert.ok(Math.abs(steps.turns - (to - from + MORE) / 60000) < 0.11, JSON.stringify(steps))
 })
 
 test("ac253c: a build's report and the shared records keep the minutes waited for a turn apart from the gates', and they add up", () => {
@@ -72,7 +81,7 @@ test('ac253c: the tally sums what the builds waited for a turn, those reported b
 })
 
 test('ac253d: where XDG_STATE_HOME is not set the turns are in the home, one place for every clone and project', async () => {
-  const w = built('ac253d-home', SHORT)
+  const w = built('ac253d-home', NONE)
   const home = path.join(w.env.HOME, '.local/state')
   delete w.env.XDG_STATE_HOME
   await hold({ XDG_STATE_HOME: home }, 1)
