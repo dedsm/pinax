@@ -230,7 +230,8 @@ way in the `specs` checkout has landed. Then, there (`drive/spec reset` first):
    proposal becomes a story, and none is built before a person says so.
 
 Every retro asks for the test suites' speed, what costs most for what it buys in dollars and in minutes, and what in the
-product costs more to keep than to replace or drop; `health` lists the open proposals by the saving each expects. Timings are compared only on the same machine in the same power state under the same load;
+product costs more to keep than to replace or drop, and judges the driver: what its session cost, what it left waiting, and what
+of this skill is wrong, missing or better done by a script; `health` lists the open proposals by the saving each expects. Timings are compared only on the same machine in the same power state under the same load;
 counts and shares compare across machines.
 
 Report plainly: a stopped build is stopped, a red run is red, a figure measured once under load is called that.

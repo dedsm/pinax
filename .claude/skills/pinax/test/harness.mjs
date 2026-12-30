@@ -386,6 +386,7 @@ export const ANSWERS = {
   dollars: { none: 'the security reviewer is the dearest, $1.10 a build, and raised 6 high findings in 12 builds' },
   minutes: { none: 'the full checks take 20 of 60 minutes a build and failed in 7 of 12' },
   product: { none: 'no outside program costs more than 120 lines, no decision was amended more than once' },
+  driver: { none: 'nothing of its skill was wrong or missing' },
   ...(LOOP_LONG.length ? { long_files: LOOP_LONG.map((f) => ({ path: f.path, whole: 'one step of the loop, read whole by whoever changes it' })) } : {}),
 }
 // A retro held by the one command that holds it (`retro run`): the loop starts the proposer, the stand-in for Claude Code

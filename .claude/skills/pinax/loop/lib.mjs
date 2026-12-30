@@ -203,24 +203,30 @@ export const writeJson = (file, data) => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`)
 }
-export const readLines = (file) => {
-  let text
+// A file's lines of JSON, one at a time: a session's transcript grows past what one string can hold.
+export function* linesOf(file) {
+  let bytes
   try {
-    text = fs.readFileSync(file, 'utf8')
+    bytes = fs.readFileSync(file)
   } catch {
-    return []
+    return
   }
-  const out = []
-  for (const line of text.split('\n')) {
+  for (let at = 0, end; at < bytes.length; at = end + 1) {
+    end = bytes.indexOf(10, at)
+    if (end < 0) end = bytes.length
+    const line = bytes.toString('utf8', at, end)
     if (!line.trim()) continue
+    let read
     try {
-      out.push(JSON.parse(line))
+      read = JSON.parse(line)
     } catch {
       // A line cut short (a session still writing) is no record.
+      continue
     }
+    yield read
   }
-  return out
 }
+export const readLines = (file) => [...linesOf(file)]
 // When a record is written, to the millisecond, and never the same or earlier than the last stamp this process gave:
 // the loop's records are read in the order they were written, two in the same second among them.
 let lastStamp = 0

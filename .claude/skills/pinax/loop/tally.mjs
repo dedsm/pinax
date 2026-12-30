@@ -13,10 +13,12 @@
 // judges what the loop changed of itself (EP16's AC21, AC22, D-087).
 import fs from 'node:fs'
 import path from 'node:path'
+import { driverBrief, driverOf, driverText, sharedDriver } from './driver.mjs'
 import { longFilesAnswered, longFilesBrief, longFilesOf, longFilesSchema, longFilesText, toBuild } from './long-files.mjs'
 import { notPutRight, nowAndThenOver } from './now-and-then.mjs'
 import { buildMinutesOf, cleanRecord, keepRetro, landedAt, noisyIn, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
-import { add, zero } from './span.mjs'
+import { shellKind, shellReads, sleepSeconds } from './shell.mjs'
+import { add, median, zero } from './span.mjs'
 import {
   CLASS_WORDS,
   KINDS,
@@ -52,27 +54,12 @@ import {
 } from './lib.mjs'
 
 const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places
-const median = (xs) => {
-  const s = xs.filter(Number.isFinite).sort((a, b) => a - b)
-  if (!s.length) return null
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 const money = (n) => (n === null || n === undefined ? 'no dollars' : `$${Number(n).toFixed(2)}`)
 const pct = (r) => `${r >= 1 ? '+' : ''}${Math.round((r - 1) * 100)}%`
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 // The tools whose calls read facts a script could give: reading, searching and listing the code.
 const FACT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS'])
-// The shell commands that read the same facts, by kind.
-const SHELL_READS = new Set([
-  'cat', 'head', 'tail', 'sed', 'awk', 'grep', 'rg', 'find', 'ls', 'wc', 'tree', 'jq', 'less', 'stat', 'file', 'diff',
-  'git show', 'git diff', 'git log', 'git status', 'git blame', 'git ls-files', 'git ls-tree', 'git grep',
-  'git rev-parse', 'git cat-file', 'rtk read',
-])
-// The words that only wrap a command, and the commands whose kind is their first argument too.
-const WRAPPERS = new Set(['rtk', 'bypass', 'env', 'command', 'exec', 'time', 'nice'])
-const WITH_SUB = new Set(['git', 'dev', 'cargo', 'nix', 'npm', 'npx', 'gh'])
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
@@ -120,54 +107,6 @@ const perPredicted = (fit, r) => {
   const p = fit.a + fit.b * l
   return p > 0 ? r.usage.dollars / p : null
 }
-
-// A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
-// launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
-// rtk's own file reader: its kind is `rtk read`, a read (EP16's AC10), never the shell's `read`.
-export const shellKind = (command) => {
-  const segments = String(command || '')
-    .replace(/\\\n/g, ' ')
-    .split(/&&|\|\||;|\||\n/)
-    .map((s) => s.trim())
-    .filter((s) => s && !s.startsWith('#'))
-  const bare = (s) => /^cd(\s|$)/.test(s) || s.split(/\s+/).every((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))
-  let words = (segments.find((s) => !bare(s)) || '').split(/\s+/).filter((w) => w && !/^[<>]|^\d?>/.test(w))
-  while (words.length) {
-    if (path.basename(words[0]) === 'rtk' && words[1] === 'read') return 'rtk read'
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]) || WRAPPERS.has(words[0])) words = words.slice(1)
-    else if (words[0] === 'timeout') {
-      words = words.slice(1)
-      while (words[0]?.startsWith('-')) words = words.slice(1)
-      words = words.slice(1)
-    } else break
-  }
-  const name = path.basename(words[0] || '')
-  const rest = words.slice(1).filter((w, i, all) => !w.startsWith('-') && !(name === 'git' && all[i - 1] === '-C'))
-  if (WITH_SUB.has(name)) return rest[0] ? `${name} ${rest[0]}` : name
-  if (name === 'node' || /^python3?$/.test(name)) {
-    const script = rest[0] ? path.basename(rest[0]) : ''
-    return [name, script, script === 'loop.mjs' ? rest[1] : null].filter(Boolean).join(' ')
-  }
-  return name
-}
-// The seconds a `sleep` command sleeps: the sum of its arguments, each a number with s, m, h or d (none: seconds), as
-// sleep(1) takes them; 0 for a command whose kind is not sleep.
-const SLEEP_UNITS = { '': 1, s: 1, m: 60, h: 3600, d: 86400 }
-export const sleepSeconds = (command) => {
-  if (shellKind(command) !== 'sleep') return 0
-  const segment = String(command || '')
-    .split(/&&|\|\||;|\||\n/)
-    .map((x) => x.trim())
-    .find((x) => /^sleep(\s|$)/.test(x))
-  return (segment || '')
-    .split(/\s+/)
-    .slice(1)
-    .reduce((sum, w) => {
-      const m = /^(\d+(?:\.\d+)?)([smhd]?)$/.exec(w)
-      return m ? sum + Number(m[1]) * SLEEP_UNITS[m[2]] : sum
-    }, 0)
-}
-export const shellReads = (kind, command) => SHELL_READS.has(kind) && !(kind === 'sed' && /\s-i/.test(String(command)))
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => (b && b.type === 'text' ? b.text : '')).join('') : '')
 
@@ -1152,6 +1091,7 @@ const LINES = {
       f.builds ? `checks: ${f.minutes} of ${f.of} build min over ${f.builds} build${f.builds === 1 ? '' : 's'}, ${Math.round(f.share * 100)}%` : 'checks: no build recorded their minutes yet',
     ]
   },
+  driver: (t) => driverText(t.driver),
   proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
 }
 // The keys the tally can print, which the loop's tests hold to the config, so a measure printed with no decision is
@@ -1181,7 +1121,7 @@ export const tally = async () => {
   const root = top()
   const cfg = config()
   const shared = readRecords(root, cfg)
-  const t = { ...tallyOf(root, cfg), records: shared.data }
+  const t = { ...tallyOf(root, cfg), driver: driverOf(root, cfg), records: shared.data }
   const lines = linesOf(t, cfg)
   // Each decision once, in the order the config first names it, its measures' lines under it; then what no entry
   // declares a decision for.
@@ -1243,7 +1183,10 @@ const QUESTIONS = {
   dollars: 'what costs most for what it buys, in dollars',
   minutes: 'what costs most for what it buys, in minutes',
   product: 'what in the product costs more to keep than to replace or drop',
+  driver: "what of the driver's skill is wrong, missing, or better done by a script",
 }
+// The questions whose reason needs no figures: the tally prints the suites' and the driver's.
+const NEED_NO_FIGURES = new Set(['test_speed', 'driver'])
 // What the retro's proposer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from
 // what the run checks (assessmentOf, and the answer to each question).
 export const proposalsSchema = (cfg, asked = []) => {
@@ -1316,7 +1259,7 @@ const proposerBrief = (root, cfg) => {
   fs.mkdirSync(dir, { recursive: true })
   const tallyFile = path.join(dir, 'tally.json')
   const shared = readRecords(root, cfg)
-  const t = tallyOf(root, cfg)
+  const t = { ...tallyOf(root, cfg), driver: driverOf(root, cfg) }
   writeJson(tallyFile, { ...t, records: shared.data })
   const facts = factsOf(cfg, (git(['ls-files'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)).filter((f) => f.loop)
   const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
@@ -1371,6 +1314,7 @@ const proposerBrief = (root, cfg) => {
     '',
     'Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it.',
     '',
+    ...driverBrief(root, cfg, t.driver),
     ...longFilesBrief(t.long_files.asked),
     '## What each proposal carries',
     '',
@@ -1386,7 +1330,7 @@ const proposerBrief = (root, cfg) => {
   ]
   const file = path.join(dir, 'brief.md')
   fs.writeFileSync(file, `${lines.join('\n')}\n`)
-  return { file, long: longOf(root, cfg, t) }
+  return { file, long: longOf(root, cfg, t), driver: t.driver }
 }
 
 const factsText = (facts) => facts.map((f) => `${f.path}: ${f.loop ? 'in the loop' : 'not in the loop'}; ${f.guarantees.length ? `enforces ${f.guarantees.join(', ')}` : 'enforces no guarantee'}`).join('\n')
@@ -1407,8 +1351,7 @@ const proposalsRefused = (cfg, data, long) => {
   const unanswered = Object.entries(QUESTIONS).flatMap(([key, asks]) => {
     const said = data[key]
     if (typeof said?.proposal === 'string' && titles.includes(said.proposal)) return []
-    // The test suites' speed takes the measure's reason, whose figures the tally prints; the others name theirs.
-    if (typeof said?.none === 'string' && (key === 'test_speed' ? said.none.trim() : /\d/.test(said.none))) return []
+    if (typeof said?.none === 'string' && (NEED_NO_FIGURES.has(key) ? said.none.trim() : /\d/.test(said.none))) return []
     return [`"${key}" (${asks}), {"proposal": "<a title of its proposals>"} or {"none": "<the figures that say why none>"}${said?.proposal ? `; no proposal of the block is titled ${JSON.stringify(said.proposal)}` : said?.none ? '; its reason names no figures' : ''}`]
   })
   const { missing } = longFilesAnswered(long.asked, data.long_files, { open: long.open, added: data.proposals })
@@ -1417,7 +1360,7 @@ const proposalsRefused = (cfg, data, long) => {
 }
 
 // A proposer's answer the run took, recorded into the project's list.
-const recordProposals = (root, cfg, agent, data, long) => {
+const recordProposals = (root, cfg, agent, data, { long, driver }) => {
   const shared = readRecords(root, cfg)
   const t = tallyOf(root, cfg)
   const at = now()
@@ -1438,9 +1381,10 @@ const recordProposals = (root, cfg, agent, data, long) => {
     state: 'open',
   }))
   const titles = data.proposals.map((p) => String(p?.title || ''))
-  const answers = Object.fromEntries(Object.keys(QUESTIONS).map((key) => [key, titles.includes(data[key].proposal) ? { proposal: added[titles.indexOf(data[key].proposal)].id } : { none: data[key].none.trim() }]))
+  // The answer for the driver is said here and is in no record: the entry is published, and holds the driver's figures alone.
+  const answers = Object.fromEntries(Object.keys(QUESTIONS).filter((key) => key !== 'driver').map((key) => [key, titles.includes(data[key].proposal) ? { proposal: added[titles.indexOf(data[key].proposal)].id } : { none: data[key].none.trim() }]))
   if (long.asked.length) answers.long_files = longFilesAnswered(long.asked, data.long_files, { open: long.open, added }).answers
-  const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), ...answers, agent: agent.id })
+  const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), ...answers, driver: sharedDriver(driver), agent: agent.id })
   // Written once nothing before it can fail: a step run again would add the proposals a second time.
   list.proposals.push(...added)
   writeJson(proposalsFile(root, cfg), list)
@@ -1450,6 +1394,7 @@ const recordProposals = (root, cfg, agent, data, long) => {
     data: entry,
     text:
       `${added.length} proposals (${added.map((p) => p.id).join(', ')}) are open in ${cfg.proposals}: ${WHO_DECIDES}\n` +
+      (data.driver.none ? `the driver, nothing proposed: ${data.driver.none.trim()}\n` : '') +
       ['commit the list and send it through the spec path', share.why && shared.text, shareText(cfg, share)].filter(Boolean).join('\n'),
   }
 }
@@ -1458,10 +1403,10 @@ const recordProposals = (root, cfg, agent, data, long) => {
 // Code's non-interactive mode (on opus, at its agent's effort, its answer held to the proposals schema), and its answer
 // recorded (D-035); a run that fails or ends without its answer is started again once, then reported.
 const runProposer = async (root, cfg) => {
-  const { file, long } = proposerBrief(root, cfg)
+  const { file, long, driver } = proposerBrief(root, cfg)
   const [r] = await readerRuns(root, [{ brief: file, model: 'opus', effort: readerEffort(root) || 'high', schema: proposalsSchema(cfg, long.asked), check: (data) => proposalsRefused(cfg, data, long) }])
   if (!r.ok) return { status: 1, text: `the proposer gave no answer, nothing recorded: its first run ${r.why[0]}; started again, ${r.why[1]}` }
-  const out = recordProposals(root, cfg, { id: r.session }, r.data, long)
+  const out = recordProposals(root, cfg, { id: r.session }, r.data, { long, driver })
   return { ...out, text: `${r.failed ? `the proposer was started again: its first run ${r.failed[0]}\n` : ''}${out.text}` }
 }
 

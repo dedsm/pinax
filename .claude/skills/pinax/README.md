@@ -567,7 +567,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   declaration's table, which archcheck writes): a change of one is no change of the loop, and none is asked about as a long file.
 - `retro`: its rhythm (`every`, ten landed builds); the guarantees and the files that enforce each (`guarantees`: red, the gate, review,
   ready and push, ci, land, the done check, the risk floor), which `retro run` and `retro facts` give the
-  proposer; and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
+  proposer; the driver's skill and the paths whose changes its part of the brief lists (`driver`); and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
   `send`, or `ci` alone, waits (`timeout`, 50 minutes: the builder's cache lives an hour); and how long `land` waits for the
   head GitHub's rebase of a pull request makes to show (`update`, 120 s). What has not answered then is
@@ -705,6 +705,8 @@ shared and is kept in the clone's `pinax-loop/builds/<story>--<when>/` once its 
   profile) or the clock: the fields are left out, and in a sentence a mark stands in their place (`<processor>`,
   `<power state>`, `<clock>`; `loop/hardware.mjs` says how each is told). The gate's own record, in `tmp/loop/`, keeps
   them as measured.
+- **Of the driver, figures alone.** A retro's entry holds the counts, minutes and dollars of its `driver` and nothing else of
+  it: no story, no model, no reason why a figure is not known, and no word of the session's or of the proposer's answer.
 - **Published without sessions or times.** The copy on the branch holds no session's or agent's id and no time a run, an
   agent, a CI job or a compaction began or ended: only when the record was made (`at`) and its merge landed (`landed_at`),
   which order the runs and say when a retro is due. How long each took stays. The clone's own copy keeps them, since the
@@ -828,6 +830,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | The heads of a change CI ran on, those after the second summed by what caused each (`rounds`) | what a build's rounds are spent on, and so what the gate runs before the change is sent | never |
 | The builder's shell commands by kind and what they carried into later turns, the seconds its `sleep` commands slept, the commands its shell moved to the background and those it asked to run there, by size (`shell`) | which shell reads a script takes over, how the builder waits, and how much of a command's output it carries | never |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
+| The session that drives the builds, since the last retro and on this machine: its dollars by kind of work, how long each ready story a person said to build waited for its start, the builds that stopped or went an hour with no step, and the rounds of review each change of the specs took; what is not known is said to be (`driver`, read by the tally and the retro alone: `health` leaves it out) | what of the driver's skill a retro changes, or gives to a script | never |
 | The proposals' states (`proposals`) | what the next retro proposes | never |
 
 ## Who decides a change of the loop
@@ -842,11 +845,14 @@ a block in which one lacks them is refused. `retro run` is the retro's one comma
 brief, starts the proposer itself through `claude -p` as the pinax-reader agent on Opus at its agent's effort, its
 answer held to the JSON Schema the tally generates from what a block is held to (`proposalsSchema`: the sizes, the
 measures and the routes, and the answer to each question), and records it; a run that
-fails, ends without valid output or gives a block the loop refuses is started again once, then reported, nothing of it recorded. Every retro answers four questions, each by a proposal of its block or by the figures that say why none, and a block
+fails, ends without valid output or gives a block the loop refuses is started again once, then reported, nothing of it recorded. Every retro answers five questions, each by a proposal of its block or by the figures that say why none, and a block
 that leaves one unanswered is not recorded: the test suites' speed (`test_speed`); what costs most for what it buys, in
 dollars (`dollars`) and in minutes (`minutes`), a rise past health's threshold accounted for; and what in the product
 costs more to keep than to replace or drop (`product`), from the code that works around an outside program and the
-decisions amended again and again (the config's `retro.product`), which the brief lists. A retro with a file past its limit to judge answers a fifth (`long_files`, D-086), for each such
+decisions amended again and again (the config's `retro.product`), which the brief lists; and what of the driver's skill
+is wrong, missing or better done by a script (`driver`), from the driver's figures and the changes of the specs, of that
+skill and of its scripts since the last retro (the config's `retro.driver`), where what it was corrected in and what it
+learned stand. The reason that nothing of the driver needs a change is printed and is in no record. A retro with a file past its limit to judge answers a sixth (`long_files`, D-086), for each such
 file the tally lists: a proposal that names it in its files and splits it by what it is about, its title or, for one of an
 earlier retro still open or accepted and not built yet, its id; or why it stands whole. A block that leaves a file out is not recorded. One said to stand whole is asked
 about again once it has grown by a quarter (the config's `long_files.again`), and one whose split is proposed at every

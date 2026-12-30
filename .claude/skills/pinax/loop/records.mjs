@@ -387,11 +387,15 @@ const onBranch = (root, cfg) => {
   return { tip, held: listed.map(([, oid, at], i) => ({ path: at, oid, file: `${name}:${at}`, record: quietly(() => JSON.parse(blobs[i].toString('utf8'))) })).filter((h) => h.record && typeof h.record === 'object') }
 }
 
-// This clone's checkouts, this one first.
-const checkoutsOf = (root) => {
-  const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length))
-  return [...new Set([root, ...trees])]
-}
+// This clone's checkouts, each with the branch it is on, null for none.
+export const treesOf = (root) =>
+  (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '')
+    .split('\n\n')
+    .map((t) => t.split('\n'))
+    .filter(([first]) => first.startsWith('worktree '))
+    .map(([first, ...rest]) => ({ path: first.slice('worktree '.length), branch: rest.find((l) => l.startsWith('branch '))?.slice('branch refs/heads/'.length) || null }))
+// Their paths, this one first.
+export const checkoutsOf = (root) => [...new Set([root, ...treesOf(root).map((t) => t.path)])]
 // This clone's own reports: each in a checkout of it (`where`, its records beside it), then each kept in its shared git
 // directory.
 const localReports = (root, cfg) => {

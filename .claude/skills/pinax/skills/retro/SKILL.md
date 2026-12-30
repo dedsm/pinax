@@ -50,10 +50,10 @@ $ARGUMENTS
    the proposals schema, D-035): the brief the loop wrote is the proposer's one source, never a prompt of your own.
    Run it in the background (the Bash tool's `run_in_background`) and end the turn until it finishes. Each proposal
    names its files, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
-   advice, obvious or design with a one-line reason; its answer also answers four questions, every retro, each by
+   advice, obvious or design with a one-line reason; its answer also answers five questions, every retro, each by
    the title of one of its proposals or by the figures that say why none: the test suites' speed (`test_speed`), what
    costs most for what it buys in `dollars` and in `minutes`, and what in the product costs more to keep than to replace
-   or drop (`product`). With files of code past their limit to judge, it answers for each of them too (`long_files`, D-086): a
+   or drop (`product`), and what of the driver's skill is wrong, missing or better done by a script (`driver`, whose reason needs no figures and is printed, never recorded). With files of code past their limit to judge, it answers for each of them too (`long_files`, D-086): a
    proposal to split it, the id of an earlier one still open or accepted and not built yet, or why it stands whole; one whose
    split is accepted then waits for its story, unasked. Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing
    is weighed before trimming it. The brief also names the tests that failed and then passed on the same code and were not
