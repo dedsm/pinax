@@ -241,7 +241,7 @@ Today the text the agent follows sends a person to a terminal for the app, which
 - **Design**: none: words and options
 - **Size**: S: two options and the text that uses them.
 - **Risk**: medium: an agent asks for the administrator's leave on a person's computer.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST247
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/asks_site.rs tests/tests/site.rs tests/tests/install.rs` passes, then `scripts/dev check`

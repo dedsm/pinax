@@ -604,7 +604,9 @@ Connect your agents to the store: the skill and the hook that tells a session of
 **Options:**
 
 * `--remove` — Take away what `pinax setup` wrote, and nothing else
-* `--yes` — Do it without asking. It does not add the Pinax app, which `pinax setup` asks for in a terminal, since that downloads Electron; it brings one that is there up to date
+* `--yes` — Do it without asking. It does not add the Pinax app unless `--app` says so, since that downloads Electron; it brings one that is there up to date
+* `--app` — Add the Pinax app to your menu, or bring it up to date, without asking about it. It downloads Electron from its makers. The rest is asked as ever, unless `--yes` is there too
+* `--no-reminders` — Leave the reminders as they are, without asking: they are neither started nor taken away
 
 
 

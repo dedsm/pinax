@@ -8,6 +8,8 @@ use crate::agents::{marks, shipped};
 use crate::ports::{PersonHome, Timer};
 use crate::setup::{Act, Part, Question, Said};
 
+pub const LEFT_AS_THEY_ARE: &str = "reminders: left as they are: `--no-reminders`";
+
 const SHOWS: [&str; 2] = ["notify", "--show"];
 
 #[derive(Deserialize)]

@@ -463,9 +463,18 @@ fn ac222e_the_readme_and_the_tutorial_begin_with_one_sentence_for_an_agent_then_
     let sentence = &ways[0][0];
     assert_eq!(sentence, &ways[1][0], "it is the same in both");
     assert!(sentence.contains(&format!("{SITE}{BASE}{FOR_AN_AGENT}")), "it names the text: {sentence}");
-    assert!(sentence.contains("ask me before you install anything"), "{sentence}");
-    assert!(sentence.contains("never show a key"), "{sentence}");
     assert_eq!((sentence.lines().count(), sentence.matches(". ").count()), (1, 0), "one sentence: {sentence}");
+}
+
+#[test]
+fn ac257f_the_sentence_is_short_and_the_text_says_to_ask_first_and_never_to_show_the_key() {
+    let sentence = "Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.";
+    for part in [under(&of_the_checkout("README.md"), "Install"), under(&page(FIRST_STORE), "Install Pinax")] {
+        assert_eq!(blocks(part)[0], sentence);
+    }
+    let text = text_for_an_agent();
+    assert!(in_a_line(under(&text, "3. Install Pinax")).contains(&format!("{AGREED}, and not before")), "{text}");
+    assert!(in_a_line(under(&text, "The key: what always holds")).contains("Never read the key and never show it"));
 }
 
 fn installs(text: &str) -> BTreeSet<String> {
@@ -576,7 +585,7 @@ fn gains_choices(root: &Path) {
     rewritten(root, &format!("site/src/content/docs/{COMMANDS}"), |reference| {
         let before = "* `--remove` — Take away what `pinax setup` wrote";
         assert!(reference.contains(before), "{reference}");
-        reference.replacen(before, &format!("* `--app` — Add the app\n* `Add the app?`\n{before}"), 1)
+        reference.replacen(before, &format!("* `--badge` — Add a badge\n* `Add a badge?`\n{before}"), 1)
     });
 }
 
@@ -589,8 +598,7 @@ fn refusals(said: &str, choice: &str) -> Vec<&'static str> {
 #[test]
 fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_name_is_refused_by_name() {
     let s = sandbox();
-    let near =
-        "\n`pinax uninstall --yes`, `pinax setup --application` and `programs.pinax.badge.enabled` are others.\n";
+    let near = "\n`pinax uninstall --yes`, `pinax setup --badges` and `programs.pinax.badge.enabled` are others.\n";
     let root = planted(&s, |root| {
         gains_choices(root);
         for guide in [FIRST_STORE, CONNECT] {
@@ -600,7 +608,7 @@ fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_na
             });
         }
         rewritten(root, &format!("site/public/{FOR_AN_AGENT}"), |text| {
-            text.replace("pinax setup --yes", "").replace("programs.pinax.claudeCode.enable", "") + near
+            text.replace("--yes", "").replace("programs.pinax.claudeCode.enable", "") + near
         });
     });
     assert!(page(LOOK_AFTER).contains("programs.pinax.notify.enable"), "a guide of another thing names it");
@@ -610,8 +618,8 @@ fn ac226a_a_choice_of_the_install_that_the_guides_or_the_agents_text_does_not_na
     for (choice, by) in [
         ("programs.pinax.badge.enable", both.clone()),
         ("programs.pinax.menu.icon", both.clone()),
-        ("pinax setup --app", both.clone()),
-        ("Add the app?", both),
+        ("pinax setup --badge", both.clone()),
+        ("Add a badge?", both),
         ("Start the reminders?", vec![IN_THE_GUIDES]),
         ("programs.pinax.antigravity.enable", vec![IN_THE_GUIDES]),
         ("programs.pinax.notify.enable", vec![IN_THE_GUIDES]),
@@ -633,9 +641,9 @@ fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_othe
         let edits = [
             "held.choices = held.choices || {}",
             "held.choices['programs.pinax.badge.enable'] = 'for who builds it'",
-            "held.choices['pinax setup --app'] = 'for who builds it'",
+            "held.choices['pinax setup --badge'] = 'for who builds it'",
             "held.choices['programs.pinax.antigravity.enable'] = 'named by the guides alone'",
-            "held.choices['Add the app?'] = ''",
+            "held.choices['Add a badge?'] = ''",
             "held.choices['programs.pinax.juggle.enable'] = 'gone'",
             "held.choices['programs.pinax.enable'] = 'named by both'",
         ];
@@ -646,12 +654,12 @@ fn ac226a_a_choice_the_list_gives_a_reason_for_passes_and_the_list_holds_no_othe
     });
     let (code, said) = site_check("site", &[], &root);
     assert_eq!(code, Some(1), "{said}");
-    for choice in ["programs.pinax.badge.enable", "pinax setup --app", "programs.pinax.antigravity.enable"] {
+    for choice in ["programs.pinax.badge.enable", "pinax setup --badge", "programs.pinax.antigravity.enable"] {
         assert!(!said.contains(choice), "{choice} has its reason: {said}");
     }
     assert_eq!(refusals(&said, "programs.pinax.menu.icon"), [IN_THE_GUIDES, IN_THE_TEXT], "{said}");
     for says in [
-        "the choice Add the app? has no story and no reason",
+        "the choice Add a badge? has no story and no reason",
         "no choice programs.pinax.juggle.enable",
         "the choice programs.pinax.enable is named by both",
     ] {
@@ -683,6 +691,17 @@ fn ac226a_the_reference_has_each_question_setup_asks() {
     let mut listed: Vec<_> = setup.lines().filter(|line| line.ends_with("?`")).collect();
     listed.sort_unstable();
     assert_eq!(listed, questions.iter().map(|question| format!("* `{question}`")).collect::<Vec<_>>(), "{setup}");
+}
+
+#[test]
+fn ac257d_an_option_of_setup_is_named_beside_the_others_a_command_has() {
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        gains_choices(root);
+        rewritten(root, &format!("site/public/{FOR_AN_AGENT}"), |text| text + "\n`pinax setup --yes --badge`\n");
+    });
+    let (_, said) = site_check("site", &[], &root);
+    assert_eq!(refusals(&said, "pinax setup --badge"), [IN_THE_GUIDES], "{said}");
 }
 
 fn in_a_line(text: &str) -> String {
@@ -729,15 +748,10 @@ fn ac229b_the_rule_to_stop_says_what_is_no_failure_and_sudo_is_looked_at_before_
     for one in ["finds nothing", "`pinax setup` with no terminal", "left out the reminders alone"] {
         assert!(none.contains(one), "{one:?}: {none}");
     }
-    let part = in_a_line(under(&text, "3. Install Pinax"));
+    let part = in_a_line(&text);
     is_said_in_order(
         &part,
-        &[
-            "`sudo -n true`",
-            "When it says nothing, you can run the lines that begin with `sudo`",
-            "When it says anything else, the person runs each of them in a terminal of their own",
-            "`sudo apt-get update`",
-        ],
+        &["`sudo -n true`", "When it says nothing, run the line as it is", "`sudo apt-get update`"],
     );
     let (before, _) = text.split_once("`sudo -n true`").expect("the look at sudo");
     assert!(!codes(before).iter().any(|code| code.contains("sudo ")), "nothing is run with sudo before it: {before}");
@@ -878,4 +892,99 @@ fn ac231b_who_takes_no_remote_is_told_the_pages_are_here_alone_and_the_last_step
     is_said_in_order(&offer, &[alone[0], "tell them", alone[1], alone[2]]);
     let end = in_a_line(under(&text, "10. End with the day"));
     is_said_in_order(&end, &["where its key is kept", alone[0], alone[1], alone[2], "a new session of their agent"]);
+}
+
+const PASSWORD: &str = "The administrator's password: what always holds";
+
+const IN_A_TERMINAL: &str = "in a terminal of their own";
+
+#[test]
+fn ac257d_each_choice_is_asked_in_the_chat_and_the_agent_runs_setup_with_the_options_that_say_it() {
+    let text = text_for_an_agent();
+    let part = under(&text, "9. Connect the agents");
+    let said = in_a_line(part);
+    let ask = ["Ask in the chat", "**The agents.**", "**The reminders.**", "**The app.**", "125 MB", "300 MB"];
+    let runs = ["Then run", "`pinax setup --yes`", "`pinax setup --yes --no-reminders`", "`pinax setup --yes --app`"];
+    let both = "pinax setup --yes --app --no-reminders";
+    is_said_in_order(&said, &[&ask[..], &runs, &[&format!("`{both}`")]].concat());
+    let sends = [IN_A_TERMINAL, "their own terminal", "have them", "they run", "`y`"];
+    assert_eq!(sends.iter().find(|words| said.contains(**words)), None, "nobody is sent to a terminal: {said}");
+    assert!(said.contains("nobody opens a terminal for a yes or a no"), "{said}");
+    assert!(!said.contains("one of these alone"), "the reminders come with the agents: {said}");
+    let (_, of_each) = part.split_once("\n- **The agents.**").expect("the first choice");
+    let (of_the_agents, rest) = of_each.split_once("\n- **The reminders.**").expect("the second");
+    let (of_the_reminders, rest) = rest.split_once("\n- **The app.**").expect("the third");
+    let of_the_app = rest.split_once("\n\n").expect("what comes after them").0;
+    for (choice, brings) in [
+        (of_the_agents, ["a skill", "a hook", "nothing is downloaded"]),
+        (of_the_reminders, ["Every 15 minutes", "on the desktop", "nothing is downloaded"]),
+        (of_the_app, ["a window with every screen", "125 MB to download", "300 MB on the disk"]),
+    ] {
+        is_said_in_order(&in_a_line(choice), &brings);
+    }
+
+    let s = sandbox().with_timers().with_curl();
+    s.pinax(&both.split(' ').skip(1).collect::<Vec<_>>()).ok();
+    assert!(s.home().join(APP).is_dir() && s.home().join(".claude/skills/pinax/SKILL.md").is_file());
+    assert_eq!(s.timers().running(), None);
+}
+
+#[test]
+fn ac257e_the_system_s_own_window_asks_for_the_password_and_a_terminal_is_for_where_there_is_none() {
+    let text = text_for_an_agent();
+    let part = in_a_line(under(&text, PASSWORD));
+    is_said_in_order(
+        &part,
+        &[
+            "say what it does",
+            "`sudo -n true`",
+            "`pkexec --disable-internal-agent` in place of each `sudo`",
+            "window",
+            "126",
+            "127",
+            "**On a Mac,**",
+            "osascript",
+            "with administrator privileges",
+            "Only then, where no window comes",
+            IN_A_TERMINAL,
+        ],
+    );
+    assert_eq!(part.matches(IN_A_TERMINAL).count(), 1, "on either system a terminal comes last: {part}");
+    assert!(part.contains("Never ask for this password") && part.contains("never pass one"), "{part}");
+
+    let installs = in_a_line(under(&text, "3. Install Pinax"));
+    let homebrew = "https://github.com/Homebrew/brew/releases/latest/download/Homebrew.pkg";
+    is_said_in_order(&installs, &["Mac with no Homebrew", AGREED, homebrew, "open ", "Installer", "password"]);
+    is_said_in_order(&installs, &["https://nixos.org/nix/install", "sudo sh ", "--daemon --yes"]);
+    let makers = ["https://github.com/dedsm/pinax/", "https://github.com/Homebrew/brew/", "https://nixos.org/nix/"];
+    let fetched: Vec<_> =
+        codes(under(&text, "3. Install Pinax")).into_iter().filter(|code| code.contains("curl ")).collect();
+    assert_eq!(fetched.len(), makers.len(), "{fetched:?}");
+    assert!(fetched.iter().all(|line| makers.iter().any(|maker| line.contains(maker))), "{fetched:?}");
+}
+
+#[test]
+fn ac257e_the_leave_the_app_needs_on_an_ubuntu_is_told_first_and_given_through_the_system_s_window() {
+    let text = text_for_an_agent();
+    let said = in_a_line(under(&text, "9. Connect the agents"));
+    let (_, said) = said.split_once("**When the app needs leave on an Ubuntu,**").expect("the leave");
+    let (with_setup, with_home_manager) = said.split_once("**With Home Manager,**").expect("and Home Manager's");
+    let runs = "run it as \"The administrator's password\" says";
+    is_said_in_order(with_setup, &["say what it does", "a harmful program", "Once they agree", runs]);
+    is_said_in_order(
+        with_home_manager,
+        &["Say what they do", "advise against it", "Once they agree, run them the same way"],
+    );
+}
+
+#[test]
+fn ac257e_but_for_no_window_a_terminal_is_for_gpg_and_a_password_manager_alone_and_the_text_says_why() {
+    let text = text_for_an_agent();
+    let sent: Vec<_> = text.split("\n\n").flat_map(|part| part.split("\n- ")).map(in_a_line).collect();
+    let sent: Vec<_> = sent.into_iter().filter(|part| part.contains(IN_A_TERMINAL)).collect();
+    let is_one =
+        |part: &String| ["gpg", "GPG", "password manager", "where no window comes"].iter().any(|by| part.contains(by));
+    assert!(sent.len() > 3 && sent.iter().all(is_one), "{sent:#?}");
+    let key = in_a_line(under(&text, "The key: what always holds"));
+    is_said_in_order(&key, &[IN_A_TERMINAL, "ask for their password in the terminal they run in", "pass through you"]);
 }

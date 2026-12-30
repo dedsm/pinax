@@ -18,7 +18,7 @@ pinax setup
 
 It asks about [your agents and the reminders](/pinax/guides/connect-an-agent/) first, unless you have them. Then it asks `Add the Pinax app to your menu?`. Answer `y`. It fetches Electron from the people who make it, checks that it is the very one this Pinax was made with, and puts the app in your home. It needs no password. Pick Pinax from the menu. On a Mac it is in the `Applications` folder of your home.
 
-`pinax setup --yes` does not add the app, since it asks nothing. After you install a newer Pinax, the same command brings the app up to date, and downloads only when there is a newer Electron.
+`pinax setup --yes` asks nothing, and does not add the app: `pinax setup --yes --app` does. After you install a newer Pinax, either brings the app up to date, and downloads only when there is a newer Electron.
 
 This takes the app away, after it asks about the rest:
 

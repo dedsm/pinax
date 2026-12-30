@@ -487,7 +487,13 @@ fn ac204h_ac225f_the_trial_installs_a_release_with_the_app_uses_it_and_takes_it_
     let s = Sandbox::new().with_timers().with_curl();
     let run = tried(&s).ok();
     assert!(!s.installed().exists() && s.store().join("pinax.toml").is_file(), "{}{}", run.stdout, run.stderr);
-    assert_eq!(s.curl().asked().len(), 1, "the app is added, by its question: {}{}", run.stdout, run.stderr);
+    assert_eq!(
+        s.curl().asked().len(),
+        2,
+        "the app is added, by its question and by --app: {}{}",
+        run.stdout,
+        run.stderr
+    );
     assert!(!s.home().join(APP).exists(), "and taken off");
 }
 
@@ -501,8 +507,26 @@ fn ac251a_the_trial_answers_each_question_of_setup_after_it_is_asked_and_the_app
     for question in ["Start the reminders? ", "Add the Pinax app to your menu? "] {
         assert_eq!(run.stdout.matches(question).count(), 1, "{question}: {said}");
     }
-    assert_eq!(s.curl().asked().len(), 1, "the app is added: {said}");
+    assert_eq!(s.curl().asked().len(), 2, "the app is added, and again with no question: {said}");
     run.ok();
+}
+
+#[test]
+fn ac257g_the_trial_adds_the_app_with_no_terminal_too_and_fails_when_that_does_not() {
+    let in_a_container = Sandbox::new().with_timers().with_curl();
+    in_a_container.timers().is_silent();
+    in_a_container.curl().hands_the_archive_once();
+    let run = tried(&in_a_container);
+    assert_ne!(run.code, 0, "{}", run.stdout);
+    let (by_a_yes, by_the_option) = run.stdout.split_once("release-trial: the app once more").expect("a second time");
+    for (part, asked) in [(by_a_yes, 1), (by_the_option, 0)] {
+        assert_eq!(part.matches("Add the Pinax app to your menu? ").count(), asked, "{}", run.stdout);
+        assert_eq!(part.matches("app: fetching Electron").count(), 1, "{}", run.stdout);
+    }
+    let says = |line: &str| {
+        line.starts_with("release-trial: pinax setup --yes --app") && line.contains("did not put the app in its place")
+    };
+    assert!(run.stderr.lines().any(says), "where no timer answers the app is looked for all the same: {}", run.stderr);
 }
 
 fn blames_the_yes(run: &Run) -> bool {
