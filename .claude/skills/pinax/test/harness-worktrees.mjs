@@ -91,12 +91,16 @@ case $1 in
 esac
 `
 // The real cp, but for sharing the blocks of a copy, which the file system of a test may not do: as one that can, or with
-// $D/no-reflink there as one that cannot. A copy that shares them is noted in $D/copies, and waits while $D/hold-cp is there.
-const CP = `#!/usr/bin/env bash
+// $D/no-reflink there as one that cannot, or cannot for a copy that holds the folder it names, which it leaves in part and fails. A copy that shares them is noted in $D/copies, and waits while $D/hold-cp is there.
+export const CP = `#!/usr/bin/env bash
 args=() shares=
 for a in "$@"; do if [[ $a == --reflink || $a == --reflink=always ]]; then shares=1; else args+=("$a"); fi; done
 if [[ -n $shares ]]; then
-  if [[ -e $D/no-reflink ]]; then echo "cp: failed to clone: Operation not supported" >&2; exit 1; fi
+  if [[ -e $D/no-reflink && $* == *"$(cat "$D/no-reflink")"* ]]; then
+    if [[ -s $D/no-reflink ]]; then echo part >> "$D/copies"; PATH=\${PATH#*:} cp "\${args[@]}"; fi
+    echo "cp: failed to clone: Operation not supported" >&2
+    exit 1
+  fi
   echo begin >> "$D/copies"
   while [[ -e $D/hold-cp ]]; do sleep 0.05; done
 fi
@@ -186,9 +190,8 @@ export const machine = (name, files = {}) => {
   }
   fs.cpSync(path.join(CHECKOUT, DRIVE), path.join(seed, DRIVE), { recursive: true })
   put(path.join(seed, 'scripts/dev'), FAKE_DEV, 0o755)
+  fs.cpSync(LOOP, path.join(seed, '.claude/skills/pinax/loop'), { recursive: true })
   put(path.join(seed, '.claude/skills/pinax/loop/loop.mjs'), FAKE_LOOP)
-  for (const rel of ['lib.mjs', 'vendor/sax.cjs']) put(path.join(seed, '.claude/skills/pinax/loop', rel), fs.readFileSync(path.join(LOOP, rel), 'utf8'))
-  put(path.join(seed, '.claude/skills/pinax/loop/config.json'), fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   put(path.join(seed, '.gitignore'), '/target\n/tmp/\n.claude/settings.local.json\n/web/dist/\n/web/node_modules/\n')
   put(path.join(seed, 'src/a.txt'), 'a\n')
   put(path.join(seed, 'web/index.html'), 'the page\n')

@@ -29,8 +29,13 @@ for it alone would first compile everything: 3 minutes 12 seconds on the build m
 - **Where no such copy can be had, the worktree compiles from nothing**, at once and beside the session: a file system that
   shares no blocks, a `main` behind `origin/main`, changed or being compiled.
 - **A check's phases are set against the last landed build of the same machine in the same power state** (D-037), not of the same checkout, which is gone.
-- **The base a design reviewer looks at starts with nothing built** in each worktree, and stays built for that build's later
-  looks alone.
+- **The base a design reviewer looks at starts as the same copy** (2026-12-30; until then with nothing built, which took 6 to
+  11 minutes of each build that drew screens). One script makes the copy, for a worktree and for that tree
+  (`loop/copy-main`), so what makes it safe is said once: `main` compiled at the very commit the tree is at, unchanged, and not
+  compiling. Else that tree compiles from nothing, at its first drawing. It stays built for that build's later looks alone.
+  `scripts/dev draw` builds by the choices of packages `main` is compiled with, since cargo compiles the dependencies again
+  for another: by its own, a copy compiled 71 crates again before its first screen; by those, 14, all the workspace's, in a
+  minute (that day, other builds beside it).
 
 ## Rejected
 
@@ -45,7 +50,7 @@ for it alone would first compile everything: 3 minutes 12 seconds on the build m
 
 After each landing the machine compiles `main` once more, and a story started before that ends compiles from nothing. The
 sources clippy read are linted again in each copy, since clippy names the workspace's manifest by its whole path. A
-screen's first look at its base costs that build's compile again.
+screen's first look at its base costs that compile again where `main` has moved on from the commit the change sits on.
 
 ## Reversal
 

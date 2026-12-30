@@ -69,29 +69,8 @@ settings=$({ cat "$HOME/.claude/settings.json" 2>/dev/null || echo '{}'; } | jq 
 space=${PINAX_HERDR_SPACE:-$(herdr-app ls | jq -r '.spaces[] | select(.name == "Pinax") | .id' | head -1)}
 [[ -n $space ]] || { echo "no herdr space named Pinax (or set PINAX_HERDR_SPACE)" >&2; exit 1; }
 
-# copied: main's compiled files and web packages, sharing their blocks on the disk, and each source with the time it has in
-# main, by which cargo knows what it compiled. 1 where the file system shares no blocks or main is not compiled at this
-# commit: another holds its lock, compiling it (drive/compile-main), or it left no word of this one.
-copied() {
-  local at
-  at=$(git -C "$dir" rev-parse HEAD)
-  flock -s -n 9 || return 1
-  [[ $(cat "$main/target/compiled-at" 2>/dev/null) == "$at" && $(git -C "$main" rev-parse HEAD) == "$at" ]] || return 1
-  [[ -z $(git -C "$main" status --porcelain) ]] || return 1
-  cp -a --reflink=always "$main/target" "$dir/" 2>/dev/null || return 1
-  cp -a --reflink=always "$main/web/node_modules" "$main/web/dist" "$dir/web/" 2>/dev/null || return 1
-  (cd "$main" && git ls-files -z | xargs -0 cp -d --attributes-only --preserve=timestamps --parents -t "$dir") || return 1
-  # A source that holds the folder it was compiled in would find main's files from here (its fixtures, the program it
-  # drives): newer than what was compiled of it, it compiles again.
-  (cd "$dir" && { git grep -lzF 'env!("CARGO_MANIFEST_DIR")' -- '*.rs' || true; } | xargs -0 -r touch)
-}
 copy=
-if [[ -z $paused ]]; then
-  lock=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
-  mkdir -p "$(dirname "$lock")"
-  copy=1
-  (copied) 9>"$lock" || { copy=; rm -rf "$dir/target" "$dir/web/node_modules" "$dir/web/dist"; }
-fi
+if [[ -z $paused ]] && "$here/../loop/copy-main" "$main" "$dir"; then copy=1; fi
 
 # The session starts in the flake's dev shell: the terminal's login shell holds none of its tools (node, cargo, git-crypt…),
 # which every command the skills write needs. Remote control is on from the start, by its flag, and the

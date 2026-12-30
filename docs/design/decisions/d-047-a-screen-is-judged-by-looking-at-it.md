@@ -24,8 +24,8 @@ approved design and its guide (`docs/design/web-app/`) now say what a screen sho
   pictures of the change and of its base, and judges them by the guide's checklist against the approved ones. Its
   findings are answered as any reviewer's. A drawing that fails fails the review.
 - The base is drawn in a clone kept inside the checkout, which borrows this repository's objects. It
-  goes with the build's worktree (D-066), so each build's first look at its base builds it from nothing, and its later
-  looks find it built.
+  goes with the build's worktree (D-066). At a build's first look it starts as a copy of the compiled `main`, as the worktree
+  does, or with nothing compiled where no such copy can be had; later looks find it built.
 - The pictures stay in the build's records on the machine. The published report keeps their names.
 
 ## Rejected
@@ -43,7 +43,8 @@ approved design and its guide (`docs/design/web-app/`) now say what a screen sho
 ## Costs
 
 One more reviewer, near the general one's cost, on a change that touches a screen, and none on any other. The first
-drawing of a base builds it from nothing, some minutes and a second build folder on disk. The states are kept by hand,
+drawing of a base that could not start as a copy of `main` (D-066) builds it from nothing, some minutes, and a second build
+folder is on disk either way, its blocks shared with `main`'s when it is a copy. The states are kept by hand,
 as the app's screens grow. An agent's eye is a judgment: two runs on one screen may differ in the small things.
 
 ## Reversal

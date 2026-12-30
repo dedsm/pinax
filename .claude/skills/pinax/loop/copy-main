@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# loop/copy-main <main> <dir>: starts <dir>, a tree just made and never compiled, as a copy of a compiled `main` (D-066):
+# main's compiled files and web packages, sharing their blocks on the disk, and each source with the time it has in main, by
+# which cargo knows what it compiled. Run for a build's worktree (drive/start) and for the tree the screens before a change
+# are drawn from (design.mjs). It ends 1, saying why, nothing of the copy left, where the file system shares no blocks or main is not
+# compiled at the commit <dir> is at: another holds its lock, compiling it (drive/compile-main), or it left no word of this one.
+set -euo pipefail
+(($# == 2)) || { echo "usage: loop/copy-main <main> <dir>" >&2; exit 2; }
+main=$1 dir=$2
+
+none() {
+  echo "$1" >&2
+  exit 1
+}
+copied() {
+  local at
+  at=$(git -C "$dir" rev-parse HEAD)
+  flock -s -n 9 || none "main is being compiled"
+  [[ $(cat "$main/target/compiled-at" 2>/dev/null) == "$at" && $(git -C "$main" rev-parse HEAD) == "$at" ]] || none "main is not compiled at ${at:0:12}"
+  [[ -z $(git -C "$main" status --porcelain) ]] || none "main holds changes"
+  cp -a --reflink=always "$main/target" "$dir/" 2>/dev/null &&
+    cp -a --reflink=always "$main/web/node_modules" "$main/web/dist" "$dir/web/" 2>/dev/null || none "main's compiled files cannot be copied by sharing their blocks"
+  (cd "$main" && git ls-files -z | xargs -0 cp -d --attributes-only --preserve=timestamps --parents -t "$dir") || none "the times of main's sources cannot be copied"
+  # A source that holds the folder it was compiled in would find main's files from here (its fixtures, the program it
+  # drives): newer than what was compiled of it, it compiles again.
+  (cd "$dir" && { git grep -lzF 'env!("CARGO_MANIFEST_DIR")' -- '*.rs' || true; } | xargs -0 -r touch) || none "the sources that hold main's folder cannot be made newer"
+  # What git knows of each source is its time too: a later checkout there would write again all it does not know.
+  git -C "$dir" update-index -q --refresh
+}
+[[ -f $main/target/compiled-at ]] || none "no compiled main at $main"
+lock=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
+mkdir -p "$(dirname "$lock")"
+(copied) 9>"$lock" || { rm -rf "$dir/target" "$dir/web/node_modules" "$dir/web/dist"; exit 1; }
