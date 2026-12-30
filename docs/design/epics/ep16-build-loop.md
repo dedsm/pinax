@@ -4173,7 +4173,7 @@ Who has an idea brings it to any session and gets the simplest design that serve
 - **Design**: none: nothing on a screen
 - **Size**: S: one short skill.
 - **Risk**: medium: what is asked of a person, and when, is decided by it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST235
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

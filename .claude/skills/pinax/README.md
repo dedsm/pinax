@@ -9,6 +9,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
 | `/pinax:site`   |                 | says how a page of Pinax's site and its video are written, and what to do when a check of the site fails |
+| `/pinax:idea`   |                 | takes an idea to the simplest design that serves it, agreed on one page, then to its stories, landed as specs; it starts no build |
 | `/pinax:drive`  | `drive/`        | drives the build from one session: starts each story's build in a worktree of its own, keeps `main` compiled, lands the specs, follows CI, runs the retros, asks the owner what is theirs |
 
 ## The shape
