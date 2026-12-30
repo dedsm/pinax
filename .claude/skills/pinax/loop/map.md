@@ -29,10 +29,10 @@ a screen looked at before it lands (D-047).
 ## driver.mjs
 the session that drives the builds, as the retro judges it: what it cost since the last retro by kind of work, how long each ready story a person said to build waited for its start, the builds that stopped or went an hour with no step, and the rounds of review each change of the specs took.
 
-- `driverOf` 227–242
-- `driverText` 271–281
-- `sharedDriver` 285–293
-- `driverBrief` 297–314
+- `driverOf` 239–254
+- `driverText` 283–293
+- `sharedDriver` 297–305
+- `driverBrief` 309–326
 
 ## epic-problems.mjs
 what the epic reader refuses of a change's epics, which the gate asks of HEAD and the landing of the head GitHub rebased.
@@ -349,12 +349,12 @@ the one command that takes a gated change to main (D-069).
 - `send` 112–343
 
 ## shell.mjs
-what a shell command an agent ran is: the programs it runs, each with its kind, whether it only reads, and how long it slept, as the tally and the driver's figures (driver.mjs) read a transcript.
+what a shell command an agent ran is: its kind, whether it only reads and how long it slept, as the tally reads a transcript, and every program it runs, each with its kind, as the driver's figures (driver.mjs) do.
 
-- `shellKind` 18–18
-- `shellCommands` 21–29
-- `sleepSeconds` 56–69
-- `shellReads` 70–70
+- `shellKind` 20–29
+- `shellCommands` 35–39
+- `sleepSeconds` 92–105
+- `shellReads` 106–106
 
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).

@@ -104,7 +104,7 @@
         # The sums of what CI downloads in place of Nix ride along as the shell's environment (nix/ci-downloads.nix),
         # for scripts/check.d/tools to write into .github/tools.env and check there.
         default = pkgs.mkShell (
-          import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs herdr-core; }
+          import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs herdr-core shfmt; }
           // {
             PINAX_BROWSERS = browsersFor pkgs;
             # An editor's cargo builds the tests' browser library too, outside scripts/dev, which sets the same: no
@@ -132,6 +132,8 @@
                 gnupg
                 nodejs
                 shellcheck
+                # The parser the loop reads the driver's shell commands with (.claude/skills/pinax/loop/shell.mjs).
+                shfmt
                 committed
                 pinact
                 python3Packages.towncrier

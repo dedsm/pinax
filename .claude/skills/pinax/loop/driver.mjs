@@ -9,7 +9,7 @@ import path from 'node:path'
 import { checkoutsOf, retrosOf, runsOf, treesOf } from './records.mjs'
 import { shellCommands } from './shell.mjs'
 import { dollarsOf, idleIn, measure, median, round } from './span.mjs'
-import { epicsAt, git, isSpec, linesOf, pausedNotes, priceOf, projectDir, readLines, requestOfLine, runKind, sharedDir } from './lib.mjs'
+import { epicsAt, git, isSpec, linesOf, pausedNotes, priceOf, projectDir, readJson, readLines, requestOfLine, runKind, sharedDir } from './lib.mjs'
 
 const minutesOf = (ms) => Math.round(ms / 60000)
 const money = (n) => `$${n.toFixed(2)}`
@@ -39,7 +39,8 @@ const WORK = {
 // Each driver's script a command runs (the config names the kind of work each does), and the kind of work the command is
 // of, by the last of its programs that tells one.
 const SCRIPT = /(?:^|\/)drive\/([\w-]+)$/
-const programsOf = (command) => shellCommands(command).map((c) => (/^(?:ba)?sh$/.test(c.program) && c.rest[0] ? { program: c.rest[0], rest: c.rest.slice(1), kind: null } : c))
+// A shell given a file or a command runs that.
+const programsOf = (command) => shellCommands(command).flatMap((c) => (/^(?:ba)?sh$/.test(c.program) && c.rest[0] ? shellCommands(c.rest[0]).map((x) => ({ ...x, rest: [...x.rest, ...c.rest.slice(1)] })) : [c]))
 const scriptOf = ({ program }) => SCRIPT.exec(program)?.[1]
 const runsScript = (programs) => programs.some(scriptOf)
 const OTHERS_WORK = { 'node loop.mjs tally': 'retros', 'node loop.mjs retro': 'retros', hc: 'builds', 'gh run': 'main', 'gh pr': 'main' }
@@ -122,29 +123,41 @@ const costOf = (root, cfg, since) => {
 
 // ---- What waited, stopped and stood still ----
 
-// Each story's events, wherever this clone keeps them: in a checkout, or in what it kept of one that went.
+// Each build's events, once, wherever this clone keeps them: in a checkout, or in what it kept of one that went. A build
+// kept while its worktree stayed is the worktree's; of its copies the longest is read. `paused` says one in a checkout is.
 const eventFiles = (root, cfg) => {
   const kept = path.join(sharedDir(root), 'builds')
-  return [
+  const builds = new Map()
+  for (const x of [
     ...checkoutsOf(root).flatMap((tree) => namesIn(path.join(tree, cfg.records)).map((n) => ({ story: n, dir: path.join(tree, cfg.records, n), here: tree }))),
     ...namesIn(kept).map((n) => ({ story: n.split('--')[0], dir: path.join(kept, n) })),
-  ]
-    .map((x) => ({ ...x, file: path.join(x.dir, 'events.jsonl') }))
-    .filter((x) => !isSpec(x.story) && fs.existsSync(x.file))
-    .map((x) => ({ ...x, events: readLines(x.file).filter((e) => Number.isFinite(Date.parse(e.at))) }))
+  ]) {
+    const file = path.join(x.dir, 'events.jsonl')
+    if (isSpec(x.story) || !fs.existsSync(file)) continue
+    const events = readLines(file).filter((e) => Number.isFinite(Date.parse(e.at)))
+    if (!events.length) continue
+    const key = [x.story, events[0].at, events[0].session].join(' ')
+    const was = builds.get(key)
+    if (!was || events.length > was.events.length) builds.set(key, { ...x, events, paused: Boolean(x.here && pausedNotes(x.here, cfg, x.story)) })
+  }
+  return [...builds.values()]
 }
+// Whether a build in a checkout stopped there: it is paused, or its last step is a report that says so, which a pause's, set
+// aside, no longer does once the build is taken up again.
+const stoppedHere = ({ dir, events, paused }) => paused || (events.at(-1).step === 'report' && readJson(path.join(dir, 'report.json'))?.status === 'stopped')
 
-// Each story's builds here, oldest first: when each began, its last step and whether it is
-// over. A build taken up again in its worktree is the same one; one its events do not hold is told by its report.
+// Each story's builds here, oldest first: when each began, its last step and whether it is over. A build taken up again in
+// its worktree is the same one; one no events here are of the time of is told by its report.
 const startsOf = (runs, files, landed) => {
   const starts = new Map()
   const add = (story, build) => starts.set(story, [...(starts.get(story) || []), build].sort((a, b) => a.from - b.from))
-  for (const { story, here, events } of files) {
-    if (events.length) add(story, { from: Math.min(...events.map((e) => Date.parse(e.at))), last: most(events.map((e) => Date.parse(e.end || e.at))), over: !here || landed.has(story) })
+  for (const file of files) {
+    const { story, here, events } = file
+    add(story, { from: Math.min(...events.map((e) => Date.parse(e.at))), last: most(events.map((e) => Date.parse(e.end || e.at))), over: !here || landed.has(story) || stoppedHere(file) })
   }
   for (const r of runs) {
     const [from, last] = [Date.parse(r.span?.start || ''), Date.parse(r.at)]
-    if (Number.isFinite(from) && !(starts.get(r.story) || []).some((b) => from >= b.from && from <= b.last)) add(r.story, { from, last, over: true })
+    if (Number.isFinite(from) && !(starts.get(r.story) || []).some((b) => from <= b.last && last >= b.from)) add(r.story, { from, last, over: true })
   }
   return starts
 }
@@ -172,7 +185,7 @@ const waitsOf = (root, cfg, since, starts, landed, now) => {
     for (const x of asked) if (!over.has(x)) x.from = at
     open = open.filter((x) => !over.has(x))
   }
-  const told = (started) => looked.filter((x) => x.started === started && x.from !== null).map((x) => ({ story: x.story, minutes: minutesOf(x.until - Math.max(x.from, x.after)) }))
+  const told = (started) => looked.filter((x) => x.started === started && x.from !== null).map((x) => ({ story: x.story, minutes: Math.max(0, minutesOf(x.until - Math.max(x.from, x.after))) }))
   return { started: told(true), waiting: told(false), not_known: [...new Set([...begun.filter((s) => !s.build).map((s) => s.id), ...looked.filter((x) => x.from === null).map((x) => x.story)])] }
 }
 
@@ -183,9 +196,8 @@ const buildsOf = (cfg, since, runs, files, landed, now) => {
   const mine = runs.filter((r) => runKind(r) === 'feat' && Date.parse(r.at) >= since)
   const longest = new Map()
   const told = new Set()
-  for (const { story, dir, here, events } of files) {
-    if (!events.length) continue
-    const goes = here && !landed.has(story) && events.at(-1).step !== 'report' && !fs.existsSync(path.join(dir, 'report.json')) && !pausedNotes(here, cfg, story)
+  for (const { story, dir, here, events, paused } of files) {
+    const goes = here && !landed.has(story) && events.at(-1).step !== 'report' && !fs.existsSync(path.join(dir, 'report.json')) && !paused
     if (!goes && !events.some((e) => Date.parse(e.end || e.at) >= since)) continue
     told.add(story)
     // Its runs, each up to its report: steps that ran at once are looked at together. A silence the last retro fell in is

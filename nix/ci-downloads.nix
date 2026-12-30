@@ -1,4 +1,5 @@
-# The SHA-256 of each file CI's jobs download in place of Nix (.github/actions/bash, .github/actions/node), given to the
+# The SHA-256 of each file CI's jobs download in place of Nix (.github/actions/bash, .github/actions/node,
+# .github/actions/shfmt), given to the
 # dev shell as environment variables of the same names as their lines in .github/tools.env, which
 # scripts/check.d/tools --write writes from them and scripts/check.d/tools checks. CI checks each download against the
 # sum tools.env pins, never against one fetched beside the file.
@@ -8,11 +9,13 @@
 # nodejs is: nixpkgs builds node from source and pins no prebuilt archive. After a flake.lock update that moves nodejs,
 # the dev shell's NODE_SHA256_* say so and tools' check fails until the sums below are those of the new release (from
 # its SHASUMS256.txt, whose signature the release keys verify: https://github.com/nodejs/node#verifying-binaries).
-# hc's is pinned the same way, from https://releases.herdr.dev/core/<version>/manifest.json (macos-aarch64).
+# hc's is pinned the same way, from https://releases.herdr.dev/core/<version>/manifest.json (macos-aarch64), and shfmt's,
+# from the digests GitHub gives of its release's files (https://github.com/mvdan/sh/releases).
 {
   bash,
   nodejs,
   herdr-core,
+  shfmt,
 }:
 let
   hex =
@@ -32,12 +35,23 @@ let
     version = "0.1.20";
     darwin-arm64 = "e58985d3fef6e909f33d3c5a4426e4898c81564a557d4636591cec9e3a06af26";
   };
+  shfmtRelease = {
+    version = "3.14.1";
+    darwin-arm64 = "b7c872db63553ccffc7253aba3ed7d4885a27d83f1ba567b1138c6315a5847e5";
+    linux-x64 = "76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf";
+  };
   hcSum =
     platform:
     if hc.version == herdr-core.version then
       hc.${platform}
     else
       "nix/ci-downloads.nix pins hc ${hc.version}'s archive, the flake's hc is ${herdr-core.version}: pin its sum";
+  shfmtSum =
+    platform:
+    if shfmtRelease.version == shfmt.version then
+      shfmtRelease.${platform}
+    else
+      "nix/ci-downloads.nix pins shfmt ${shfmtRelease.version}'s programs, the flake's shfmt is ${shfmt.version}: pin its sums";
   nodeSum =
     platform:
     if node.version == nodejs.version then
@@ -55,4 +69,6 @@ in
   NODE_SHA256_DARWIN_ARM64 = nodeSum "darwin-arm64";
   NODE_SHA256_LINUX_ARM64 = nodeSum "linux-arm64";
   NODE_SHA256_LINUX_X64 = nodeSum "linux-x64";
+  SHFMT_SHA256_DARWIN_ARM64 = shfmtSum "darwin-arm64";
+  SHFMT_SHA256_LINUX_X64 = shfmtSum "linux-x64";
 }

@@ -244,6 +244,129 @@ test('AC245c: a build taken up again since its pause is told as one that goes on
   assert.deepEqual(still.map((x) => x.story), ['ST01'])
 })
 
+// The figures count what they say (ST246).
+const keptIn = (w, name, from) => fs.cpSync(from, path.join(sharedOf(w), 'builds', name), { recursive: true })
+test('AC246a: a story whose build was stopped or paused, its worktree still there, waits from the end of that build', () => {
+  const w = since('ac246a')
+  epicAt(w, '2026-12-19T10:00:00Z', ...['ST01', 'ST02', 'ST03', 'ST04', 'ST05', 'ST06'].map((id) => story(id)))
+  const here = (id) => path.join(w.work, 'tmp/loop', id)
+  // ST01 stopped, and so did ST02, whose build then went on; ST03 is paused and reported, ST04 paused with no report;
+  // ST05, paused and reported as ST03 was, was taken up again and has run no step yet; ST06
+  // reported while its change waited to land.
+  const stopped = [['brief', '01:00', '01:01'], ['red', '01:20', '01:21'], ['report', '02:00', '02:01']]
+  for (const id of ['ST01', 'ST03', 'ST05', 'ST06']) eventsIn(here(id), 'a', stopped)
+  eventsIn(here('ST02'), 'a', [...stopped, ['gate', '02:30', '02:31']])
+  eventsIn(here('ST04'), 'a', stopped.slice(0, 2))
+  for (const id of ['ST01', 'ST02']) begun(w, id, at('01:00'), { status: 'stopped', at: at('02:01') })
+  begun(w, 'ST06', at('01:00'), { status: 'built', at: at('02:01') })
+  const opened = path.join(w.work, w.sh(['git', 'rev-parse', '--git-dir']).trim(), 'pinax-session')
+  fs.writeFileSync(opened, 'again\n')
+  transcriptAt(w, 'again.jsonl', [said('02:10', '/pinax:feat EP1 ST05'), ...spends('m1', '02:10')])
+  const again = Date.parse(at('02:10')) / 1000
+  fs.utimesSync(opened, again, again)
+  const noted = (id, time) => {
+    const notes = path.join(here(id), 'paused.md')
+    fs.writeFileSync(notes, 'what it knows\n')
+    fs.utimesSync(notes, Date.parse(at(time)) / 1000, Date.parse(at(time)) / 1000)
+  }
+  noted('ST03', '04:11')
+  noted('ST04', '04:11')
+  noted('ST05', '01:59')
+  const from = (time) => (Date.now() - Date.parse(at(time))) / 60000
+  const ends = { ST01: '02:01', ST03: '02:01', ST04: '01:21' }
+  const least = Object.fromEntries(Object.entries(ends).map(([id, end]) => [id, from(end)]))
+  const { out, text } = tallied(w)
+  const { waits } = judged(out)
+  assert.deepEqual(waits.waiting.map((x) => x.story), Object.keys(ends))
+  const minutes = Object.fromEntries(waits.waiting.map((x) => [x.story, x.minutes]))
+  // Told in whole minutes.
+  for (const [id, end] of Object.entries(ends)) assert.ok(minutes[id] >= least[id] - 0.5 && minutes[id] <= from(end) + 0.5, `${id} waits from its build's end, ${end}: ${minutes[id]} min`)
+  assert.match(lineOf(text, 'driver', 'still wait'), /ST01 \d+ min, ST03 \d+ min, ST04 \d+ min/)
+})
+
+// How a shell runs a script of the driver's, and the kind of work each is.
+const RUNS = [
+  [`"${DRIVE}/pulse"`, 'looks', 'quoted'],
+  [`'${DRIVE}/pulse' --all`, 'looks', 'quoted'],
+  [`"$(git rev-parse --show-toplevel)/${DRIVE}/pulse"`, 'looks', 'quoted, its folder asked for'],
+  [`D=${DRIVE}; $D/pulse`, 'looks', 'its folder in a variable'],
+  [`D="${DRIVE}" && "\${D}/pulse" | tail -3`, 'looks', 'its folder in a variable, quoted'],
+  [`S=${DRIVE}/spec\n$S reset && git -C ../specs status`, 'specs', 'named by a variable'],
+  [`export S=${DRIVE}/spec; $S retro run`, 'retros', 'named by an exported variable'],
+  [`(${DRIVE}/pulse)`, 'looks', 'in a subshell'],
+  [`(cd ../main && ${DRIVE}/pulse) 2>&1 | tail -3`, 'looks', 'in a subshell'],
+  [`out=$(${DRIVE}/pulse 2>&1); echo "$out"`, 'looks', 'in a substitution'],
+  [`echo "now: $(${DRIVE}/pulse | head -1)"`, 'looks', 'in a quoted substitution'],
+  [`echo \`${DRIVE}/pulse\``, 'looks', 'in backquotes'],
+  [`bash -c '${DRIVE}/pulse | tail -3'`, 'looks', 'in a shell of its own'],
+  [`for n in 1 2 3; do ${DRIVE}/pulse; done`, 'looks', 'in a loop'],
+  [`for s in pulse; do ${DRIVE}/$s; done`, 'looks', "named by a loop's variable"],
+  [`while ! ${DRIVE}/pulse; do sleep 5; done`, 'looks', "a loop's condition"],
+  [`until false\ndo\n  ${DRIVE}/pulse\ndone`, 'looks', 'in a loop of several lines'],
+  [`if ${DRIVE}/pulse; then echo yes; fi`, 'looks', 'a condition'],
+  [`if true; then echo no; else ${DRIVE}/pulse; fi`, 'looks', 'under a condition'],
+  [`[[ -d tmp ]] && { ${DRIVE}/pulse; }`, 'looks', 'under a condition, in a group'],
+  [`case $x in\n  a) ${DRIVE}/pulse ;;\nesac`, 'looks', 'under a case'],
+  [`S=${DRIVE}/spec; for n in 1 2; do out=$("$S" next | tail -1); if grep -q ready <<<"$out"; then break; fi; done`, 'specs', 'all of these'],
+]
+// What only names one, or writes it down, runs none.
+const RUNS_NONE = [
+  [`S=${DRIVE}/pulse; cat "$S"`, null, 'read, by a variable'],
+  [`for f in ${DRIVE}/pulse; do wc -l $f; done`, null, 'read in a loop'],
+  [`git commit -m "a look; ${DRIVE}/pulse says it"`, null, 'in a message'],
+  [`echo 'first | ${DRIVE}/pulse; $(${DRIVE}/pulse)'`, null, 'in quotes that run nothing'],
+  [`cat > notes.md <<'E'\n${DRIVE}/pulse\n\`${DRIVE}/pulse\`\nE`, null, 'in a here-document'],
+  [`true # ; ${DRIVE}/pulse`, null, 'in a comment'],
+]
+test("AC246b: a script of the driver's is counted as its kind of work however the shell runs it, and one only named is not", () => {
+  const w = since('ac246b')
+  // Each in a session of its own, which drove by that request alone or did not drive, at twice the price of the one
+  // before: what a kind of work cost says which of them it holds.
+  const cases = [...RUNS, ...RUNS_NONE]
+  cases.forEach(([command], i) => {
+    const [asked, result] = spends(`r${i}`, '01:00', command)
+    const priced = { ...asked, message: { ...asked.message, usage: Object.fromEntries(Object.entries(asked.message.usage).map(([k, n]) => [k, typeof n === 'number' ? n * 2 ** i : n])) } }
+    transcriptAt(w, `run-${i}.jsonl`, [said('01:00', 'on'), priced, result])
+  })
+  const { cost } = judged(tallied(w).out)
+  const named = ([command, , how]) => `${how}: ${command}`
+  const held = Object.fromEntries(Object.entries(kindsOf(cost)).map(([kind, dollars]) => [kind, cases.filter((_, i) => Math.floor(dollars / 2 ** i) % 2).map(named)]))
+  const wanted = Object.fromEntries(Object.entries(Object.groupBy(RUNS, ([, kind]) => kind)).map(([kind, runs]) => [kind, runs.map(named)]))
+  assert.deepEqual(held, wanted)
+  assert.equal(cost.sessions, RUNS.length)
+})
+
+test('AC246b: with no shfmt to read its commands with, the cost of the driver is said not to be known, and the rest is told', () => {
+  const w = since('ac246b-unread')
+  transcriptAt(w, 'driver.jsonl', morning)
+  w.env.PATH = w.env.PATH.split(':').filter((dir) => !fs.existsSync(path.join(dir, 'shfmt'))).join(':')
+  const { out, text } = tallied(w)
+  assert.match(judged(out).cost.not_known, /shfmt/)
+  assert.ok(Array.isArray(judged(out).waits.waiting))
+  assert.match(lineOf(text, 'driver', 'cost'), /not known.*shfmt/)
+})
+
+test('AC246c: a build whose record is in its worktree and in the folder of the builds is one, and no wait is negative', () => {
+  const w = since('ac246c')
+  epicAt(w, '2026-12-20T02:00:00Z', story('ST01'), story('ST02'), story('ST03'))
+  const here = (id) => path.join(w.work, 'tmp/loop', id)
+  // ST01's record was kept, twice, by a removal that then failed, and its build went on.
+  eventsIn(here('ST01'), 'a', [['brief', '03:00', '03:01']])
+  keptIn(w, 'ST01--20261220T031000', here('ST01'))
+  eventsIn(here('ST01'), 'a', [['brief', '03:00', '03:01'], ['red', '03:20', '03:21']])
+  keptIn(w, 'ST01--20261220T033000', here('ST01'))
+  eventsIn(here('ST01'), 'a', [['brief', '03:00', '03:01'], ['red', '03:20', '03:21'], ['gate', '03:40', '03:41']])
+  // ST02's report begins its build before its first event does.
+  eventsIn(path.join(sharedOf(w), 'builds', 'ST02--20261220T060000'), 'a', [['brief', '04:00', '04:01'], ['report', '05:00', '05:01']])
+  begun(w, 'ST02', at('03:59'), { at: at('05:01') })
+  // ST03's second build began, in another worktree, while its first still ran.
+  eventsIn(path.join(sharedOf(w), 'builds', 'ST03--20261220T070000'), 'a', [['brief', '04:00', '04:01'], ['gate', '06:00', '06:01']])
+  eventsIn(here('ST03'), 'b', [['brief', '05:00', '05:01']])
+  const { waits } = judged(tallied(w).out)
+  assert.deepEqual(waits.started, [{ story: 'ST01', minutes: 60 }, { story: 'ST02', minutes: 120 }, { story: 'ST03', minutes: 120 }, { story: 'ST03', minutes: 0 }])
+  assert.deepEqual(waits.waiting, [], 'a copy that was kept ends no build that goes on')
+})
+
 test("AC241a: the retro's brief gives the driver's skill, its figures and what changed since the last retro, and asks what of the skill is wrong, missing or a script's", () => {
   const w = since('ac241a-brief')
   w.env.GIT_COMMITTER_DATE = '2026-12-19T12:00:00Z'
