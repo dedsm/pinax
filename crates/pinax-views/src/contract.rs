@@ -16,6 +16,7 @@ use crate::found::FindDoc;
 use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
+use crate::milestones::MilestonesDoc;
 use crate::perf::{PerfDoc, ReviewsDoc};
 use crate::tasks::{TaskDoc, TasksDoc};
 
@@ -91,6 +92,7 @@ pub fn schemas() -> BTreeMap<String, Value> {
         (HealthDoc::id(), schema_of::<HealthDoc>()),
         (LinksDoc::id(), schema_of::<LinksDoc>()),
         (MeetingsDoc::id(), schema_of::<MeetingsDoc>()),
+        (MilestonesDoc::id(), schema_of::<MilestonesDoc>()),
         (PerfDoc::id(), schema_of::<PerfDoc>()),
         (PrepDoc::id(), schema_of::<PrepDoc>()),
         (ReviewsDoc::id(), schema_of::<ReviewsDoc>()),
@@ -212,6 +214,7 @@ mod tests {
                 "pinax.health/2",
                 "pinax.links/1",
                 "pinax.meetings/1",
+                "pinax.milestones/1",
                 "pinax.perf/2",
                 "pinax.prep/4",
                 "pinax.reviews/2",

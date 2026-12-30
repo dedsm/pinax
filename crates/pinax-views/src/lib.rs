@@ -13,6 +13,7 @@ pub mod health;
 pub mod inbox;
 pub mod links;
 pub mod meet;
+pub mod milestones;
 pub mod page;
 pub mod perf;
 pub mod privacy;

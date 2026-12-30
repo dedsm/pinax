@@ -1150,3 +1150,94 @@ fn ac220f_nothing_of_a_1_1_is_in_the_preparation_of_a_group_and_what_is_named_on
     let text = meet(&s, &[LEADS, "--prep"]).ok().stdout;
     assert!(under(&text, "Promises").contains("- Quiet promise"), "those present made it: {text}");
 }
+
+#[test]
+fn ac264f_ac264g_what_moved_tells_a_milestone_by_its_code_and_never_says_it() {
+    let s = met(PREPARED_AT);
+    let cases: [(&str, &str, &str, &[&str]); 13] = [
+        (
+            "its words and its date were changed",
+            "[x] 2026-11-01 — A crew ^maaaa",
+            "[x] 2026-12-01 — Everyone aboard ^maaaa",
+            &[],
+        ),
+        ("one with no date is reworded", "[x] A crew ^maaaa", "[x] Everyone aboard ^maaaa", &[]),
+        (
+            "it is reached and reworded",
+            "[ ] 2026-12-20 — The first week ^maaaa",
+            "[x] 2026-12-24 — Week one ^maaaa",
+            &["Week one"],
+        ),
+        (
+            "a new one has the words of another",
+            "[x] 2026-11-01 — Report sent ^maaaa",
+            "[x] 2026-11-01 — Report sent ^maaaa\n- [x] 2026-12-01 — Report sent ^mbbbb",
+            &["Report sent"],
+        ),
+        (
+            "a new one has the words of one tidied away",
+            "[x] 2026-11-01 — Report sent ^maaaa",
+            "[x] 2026-12-01 — Report sent ^mbbbb",
+            &["Report sent"],
+        ),
+        (
+            "a new one has the date of one tidied away",
+            "[x] 2026-11-01 — A crew ^maaaa",
+            "[x] 2026-11-01 — A keel ^mbbbb",
+            &["A keel"],
+        ),
+        (
+            "two took each other's words",
+            "[x] 2026-11-01 — A crew ^maaaa\n- [ ] 2026-12-01 — A keel ^mbbbb",
+            "[x] 2026-12-01 — A keel ^maaaa\n- [ ] 2026-11-01 — A crew ^mbbbb",
+            &[],
+        ),
+        (
+            "the other of two is reached",
+            "[x] 2026-11-01 — Report sent ^maaaa\n- [ ] 2026-12-01 — Report sent ^mbbbb",
+            "[x] 2026-11-01 — Report sent ^maaaa\n- [x] 2026-12-01 — Report sent ^mbbbb",
+            &["Report sent"],
+        ),
+        ("it had no code that day", "[x] 2026-11-01 — A crew", "[x] 2026-11-01 — A crew ^maaaa", &[]),
+        (
+            "it had no code that day and is reworded",
+            "[x] 2026-11-01 — A crew",
+            "[x] 2026-11-01 — Everyone aboard ^maaaa",
+            &[],
+        ),
+        (
+            "neither had a code that day and one is reached",
+            "[x] 2026-11-01 — Report sent\n- [ ] 2026-12-01 — Report sent",
+            "[x] 2026-11-01 — Report sent ^maaaa\n- [x] 2026-12-01 — Report sent ^mbbbb",
+            &["Report sent"],
+        ),
+        (
+            "one typed by hand has no code yet",
+            "[x] 2026-11-01 — Report sent ^maaaa",
+            "[x] 2026-12-01 — Report is sent ^maaaa\n- [x] 2026-11-01 — Report sent",
+            &["Report sent"],
+        ),
+        ("it was open that day and is still", "[ ] 2026-12-20 — A bell ^maaaa", "[ ] 2026-12-21 — A bell ^maaaa", &[]),
+    ];
+    let write = |n: usize, what: &str, milestones: &str| {
+        let body = format!("\nFor [[n-abc123]].\n\n## Milestones\n\n- {milestones}\n");
+        s.write(&format!("projects/m{n}.md"), &work(&format!("{n:02}: {what}"), "project", "active", "wait", &body));
+    };
+    for (n, (what, was, ..)) in cases.iter().enumerate() {
+        write(n, what, was);
+    }
+    s.commit_on("2026-11-26", "store: the work");
+    for (n, (what, _, now, _)) in cases.iter().enumerate() {
+        write(n, what, now);
+    }
+    let told = cases.iter().enumerate().filter(|(_, (.., told))| !told.is_empty());
+    let told: String = told
+        .map(|(n, (what, .., told))| {
+            let reached: String = told.iter().map(|of| format!("\n    reached: {of}")).collect();
+            format!("\n  [[m{n}]] {n:02}: {what} · active{reached}")
+        })
+        .collect();
+    assert_eq!(since(&s, "pat-doe"), format!("Since you last met (2026-12-02){told}"));
+    let doc = meet(&s, &["pat-doe", "--prep", "--json"]).ok().stdout;
+    assert!(doc.contains("Week one") && !doc.contains("^m"), "{doc}");
+}

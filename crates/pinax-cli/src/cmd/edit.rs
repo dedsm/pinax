@@ -86,7 +86,7 @@ pub fn tag(args: &TagArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     apply_plan(planned, cx, out)
 }
 
-fn edit(
+pub(super) fn edit(
     cx: &Context<'_>,
     named: &str,
     writer: impl FnOnce(&RelPath, &Store<'_>, &[RelPath]) -> Result<Plan, EditError>,
@@ -97,7 +97,7 @@ fn edit(
     writer(&path, &Store { files: cx.files, listed: &listed, extra: &extra }, &listed)
 }
 
-fn apply_plan(planned: Result<Plan, EditError>, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+pub(super) fn apply_plan(planned: Result<Plan, EditError>, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let plan = planned.map_err(|e| match e {
         EditError::Refused(refusal) => refusal,
         EditError::Unreadable(u) => unreadable(&u.path, u.error),

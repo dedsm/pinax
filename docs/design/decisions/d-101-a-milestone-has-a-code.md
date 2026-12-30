@@ -13,10 +13,15 @@ milestone for another when words repeat, as a monthly report's do. No command co
 ## Decision
 
 1. **A code at the end of the line**, `^m` and four letters or digits, the form that Obsidian and others use for a line that can be linked to. It is derived from the milestone's words and date when it is given, and again
-   while another on the page has it, and it stays when they change. Pages owns the form, how a code is made and what each command makes of the lines.
+   while another on the page has it, and it stays when they change. Pages owns the form, what a code is made from and what each command makes of the lines.
+   How an id is derived, of what letters, and made again while it is taken, is what neutral ids do already: the two share it, in Kernel's `derived`, which Pages and Meetings read.
 2. **A commit gives the codes that are missing**, and another to a copied line, in the one place where it already writes what a page's commit brings with it. A line may be typed by hand,
-   and then has a code from its first commit on. Commits reads Pages' `milestones` for it: `reads` gains that surface in the build's own change.
+   and then has a code from its first commit on. Commits reads Pages' `milestones` for it, and Links' `blanking`, which says what of a page is text: its `reads` have both. It gives them to pages alone, as Pages'
+   `discover` says what a page is: a capture is kept as it came.
+   What each command makes of the lines is Pages' `milestone_edits`, and what `pinax milestone list` says is Views' `milestones`.
+   A screen of the app shows a page's text as Views' `page` gives it, without the codes, so Web reads nothing of Pages for it.
 3. **`pinax sync` gives the milestones of before their codes, once**, as a mechanical change.
+   A code is no news and no change of what a page says: what was read of a page, where it was moved to and which lines a commit adds are told from its text without the codes.
 4. **A version of a page without codes is matched by words and dates**, for good: a history cannot be rewritten.
 
 ## Rejected

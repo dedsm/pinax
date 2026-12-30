@@ -43,7 +43,8 @@ kind = "supporting"
 pattern = "shared-kernel"
 crate = "crates/pinax-kernel"
 paths = ["crates/pinax-kernel/**"]
-surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "message", "manual_table", "py"]
+surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "message", "manual_table", "py",
+           "derived"]
 owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
@@ -55,12 +56,14 @@ owns = [
   "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003)",
   "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. the brain forms an adopted history holds",
   "ManualTable trait (contexts contribute generated tables to the manual)",
+  "an id that is derived: how it is made from what it is of, its letters, and the next one while it is taken (D-101)",
   "Python's str where store text rests on it: isspace and repr, written once (D-003, D-022)",
 ]
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-kernel/src/refusal.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-kernel/src/refusal.rs"] },
-  { part = "files", paths = ["crates/pinax-kernel/src/store.rs", "crates/pinax-kernel/src/manual_table.rs"] },
+  { part = "files", paths = ["crates/pinax-kernel/src/store.rs", "crates/pinax-kernel/src/manual_table.rs",
+                             "crates/pinax-kernel/src/derived.rs"] },
   { part = "messages", paths = ["crates/pinax-kernel/src/message.rs"] },
   { part = "output", paths = ["crates/pinax-kernel/src/date.rs"] },
 ]
@@ -76,7 +79,7 @@ pattern = "hexagon"
 crate = "crates/pinax-pages"
 paths = ["crates/pinax-pages/**"]
 surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resolve", "validate", "rules",
-           "statelint", "milestones", "horizon", "texts", "query", "plan", "new", "set", "done", "tag",
+           "statelint", "milestones", "milestone_edits", "horizon", "texts", "query", "plan", "new", "set", "done", "tag",
            "normalize", "event", "shapes", "change", "ports"]
 owns = [
   "a change of a page from the app, by the rules of set, unset and done: which fields and which lines that repeat the next step it replaced, and putting them back (D-055)",
@@ -88,6 +91,7 @@ owns = [
   "page discovery (among the store's files, which no ignore rule names; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
   "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
+  "a milestone's code: its form, how it is made, which line keeps it, and what each command makes of the lines (D-101)",
   "state lint, milestones, horizon rules and goal rollup; the value of a page's texts those lints take (PageTexts, D-009)",
   "body skeletons; writers new/set/unset/done/tag/normalize as typed WriteSets; GITKEEP text",
   "q filters and page JSON",
@@ -96,18 +100,21 @@ published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                              "crates/pinax-pages/src/shapes.rs", "crates/pinax-pages/src/fields.rs",
-                             "crates/pinax-pages/src/change.rs", "crates/pinax-pages/src/resolve.rs"] },
+                             "crates/pinax-pages/src/change.rs", "crates/pinax-pages/src/resolve.rs",
+                             "crates/pinax-pages/src/milestones.rs"] },
   { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
                               "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                               "crates/pinax-pages/src/shapes.rs",
                               "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs",
                               "crates/pinax-pages/src/statelint.rs", "crates/pinax-pages/src/milestones.rs",
+                              "crates/pinax-pages/src/milestone_edits.rs",
                               "crates/pinax-pages/src/horizon.rs", "crates/pinax-pages/src/set.rs",
                               "crates/pinax-pages/src/done.rs", "crates/pinax-pages/src/tag.rs",
                               "crates/pinax-pages/src/event.rs", "crates/pinax-pages/src/resolve.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "difflib", "py"] },
+  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "difflib", "py",
+                                    "derived"] },
   { context = "config", surface = ["registry"] },
 ]
 uses = []
@@ -220,6 +227,7 @@ owns = [
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
   "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
+  "which milestones a commit gives their codes, and which committed text settles one that is there twice: that of HEAD, or of the pages the commit takes away; written in the commit and in the page as it stands (D-101)",
   "generated files list; staged reindex",
   "what of a live page says where it stands, when a commit changes it, and the question a commit then asks (D-083)",
   "hook protocol: shim text, installed/missing problems, what each of the two says, what follows a commit",
@@ -233,10 +241,10 @@ published = [
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
-  { context = "links", surface = ["generated", "headings", "region", "wikilink"] },
+  { context = "links", surface = ["generated", "headings", "region", "wikilink", "blanking"] },
   { context = "capture", surface = ["log", "rotate"] },
   { context = "gate", surface = ["message_rules", "push", "ports"] },
-  { context = "pages", surface = ["frontmatter", "page", "schema", "discover", "new", "statelint"] },
+  { context = "pages", surface = ["frontmatter", "page", "schema", "discover", "new", "statelint", "milestones"] },
 ]
 uses = []
 ports = ["Index", "HoldIndex", "HeldIndex", "SeenNote", "HooksDir", "Remote"]
@@ -506,7 +514,7 @@ published = [
                               "crates/pinax-meetings/src/state.rs", "crates/pinax-meetings/src/cycles.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "py"] },
+  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "py", "derived"] },
   { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve", "frontmatter"] },
   { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region", "blanking", "inherit", "wikilink"] },
   { context = "config", surface = ["resolved", "switches"] },
@@ -547,10 +555,10 @@ kind = "interface"
 pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
-surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
+surface = ["contract", "head", "links", "milestones", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
            "work", "find", "found", "change", "changed", "inbox", "task_text", "privacy"]
 owns = [
-  "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/1",
+  "contract names/versions pinax.day/3 health/2 links/1 milestones/1 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
   "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it, and what moved since the last one, of a regular meeting (D-088); and which pages of reviews and evidence are left out, on which pages, whether words name one, and so are not sent, and the day such a page changed without them (D-054)",
@@ -565,7 +573,7 @@ owns = [
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067); and, since the day two people last met, what of a page of the work is news: where it stands, a milestone reached, a decision, the next step (D-088)",
   "what is private while a screen is shared, and what stands for it: the store's files read through a veil that has no private page or file, no capture and no line of the log, and reads a person's name as someone; the one meeting that can be shown alone; which kinds and shapes of page and which lists may be shown, and which steps, topics and notes stay as they are (D-076)",
-  "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find)",
+  "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find, a page's milestones); a page's text as a screen shows it, without its milestones' codes (D-101)",
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
@@ -579,6 +587,7 @@ published = [
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/task_text.rs",
                              "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
+                             "crates/pinax-views/src/milestones.rs",
                              "crates/pinax-views/src/found.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
                              "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/changed/moved.rs",

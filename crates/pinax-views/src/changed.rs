@@ -11,6 +11,7 @@ use pinax_links::resolved::{Files, Link, To};
 use pinax_meetings::evidence::{Subject, is_evidence, is_review_or_evidence, subject_key};
 use pinax_meetings::meet::title;
 use pinax_pages::frontmatter::parse;
+use pinax_pages::milestones::uncoded;
 use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
@@ -337,7 +338,11 @@ fn sections<'t>(body: &'t str, title: &str, reads: &Reads<'_>) -> (&'t str, &'t 
 }
 
 fn as_read(text: &str) -> String {
-    on_a_line(&region::blank(text))
+    on_a_line(&region::blank(&uncoded(text)))
+}
+
+fn paragraph_as_read(text: &str) -> String {
+    on_a_line(&uncoded(text))
 }
 
 fn paragraphs(text: &str) -> Vec<&str> {
@@ -349,8 +354,9 @@ fn as_it_reads_now(was: &str, now: &str) -> String {
         return now.to_owned();
     }
     let was = regions_of(was, now);
-    let known: BTreeMap<String, &str> = paragraphs(now).into_iter().rev().map(|text| (on_a_line(text), text)).collect();
-    paragraphs(&was).into_iter().map(|text| known.get(&on_a_line(text)).copied().unwrap_or(text)).collect()
+    let known: BTreeMap<String, &str> =
+        paragraphs(now).into_iter().rev().map(|text| (paragraph_as_read(text), text)).collect();
+    paragraphs(&was).into_iter().map(|text| known.get(&paragraph_as_read(text)).copied().unwrap_or(text)).collect()
 }
 
 fn regions_of(was: &str, now: &str) -> String {

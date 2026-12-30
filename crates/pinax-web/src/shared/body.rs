@@ -5,7 +5,7 @@ use pinax_links::headings::headings;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_links::wikilink::as_we_read;
 use pinax_views::changed::Parts;
-use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of};
+use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of, shown_of};
 use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -393,6 +393,7 @@ pub(crate) fn laid_out_without(
     files: &Files,
     templates: &Templates,
 ) -> Vec<Piece> {
+    let body = &*shown_of(body);
     let links = files.in_body(body);
     let marked = Marked::new(body, &links, private);
     let source = marked.text();

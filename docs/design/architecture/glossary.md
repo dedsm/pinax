@@ -19,7 +19,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 - **field registry** — the single declaration of every frontmatter field; validation, coercion, help and docs derive
   from it. [Pages]
 - **live work** — work kinds with status active or blocked. [Pages]
-- **milestone** — a `- [ ] YYYY-MM-DD — text` line in a page body. [Pages]
+- **milestone** — a `- [ ] YYYY-MM-DD — text ^mxxxx` line under a page's `## Milestones`, of a goal, an initiative, a project or an area. [Pages]
+- **milestone's code** — `^m` and four lowercase letters or digits at the end of its line, which tells it from another whatever becomes of its words and its date (Milestone). [Pages]
 - **horizon** — a goal's time frame; drives index grouping and horizon findings. [Pages]
 - **wikilink** — `[[target]]` / `[[target|label]]`; ignored inside a **verbatim span** (code fence, inline code, HTML
   comment). [Links]
@@ -133,7 +134,7 @@ links [--to P] [--strict] [--json] · find WORDS… [--changed P] [--limit N] [-
 --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log
 N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person
 --org --event --digest-of --series --with --cadence --grace-days --task-tag --perf-review --evidence --subject] · set
-P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
+P FIELD VALUE · unset P FIELD · done P · milestone add P DATE TEXT · milestone done|reopen P CODE · milestone list P [--json] · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
 --item] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-tasks] ·
 health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status|--show [-- COMMAND…] · activity [--warm] [--json] ·
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
@@ -347,6 +348,7 @@ release yet, then each release's, the greatest version first; within one, by the
 `changed`. The sync that tells them writes the names of every note this Pinax holds of the two kinds into `told`, in its
 commit; one that is refused, and `--dry-run`, write none. A new store has them all as told. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store never
 stamped), each step as `  <action padded to 8> <path or line>` or `  noop     template files all present and current`,
+then `  codes    <path> (<n> milestones)` for each page git tracks whose milestones have no code yet, or one that another on the page has too (Milestone), by bucket and path,
 then `  then: normalize, reindex, untrack newly-ignored, commit`, exit 0, and
 changes nothing. Without it, each refused with exit 1 and nothing written: no commit yet, `pinax: no commit yet: commit
 the store's files first (the manual's 'First commit')` (NothingToCommit); the gate not installed, as `pinax commit` says
@@ -356,7 +358,7 @@ commit:` then each as `  <XY> <path>`, the path unquoted and a rename as its two
 plan rewrites and a deleted pinax.toml or PERSONAL.md the plan puts back whose HEAD copy is the template's passing. Then
 the plan is applied, a file there replaced in one step with its mode kept and never written through a link (a link stops
 the sync, `<path>: cannot be written (…)`), a new one written (an excluded line appended to the repository's
-`info/exclude` unless a line of it is that already, `moved to <file>: <line>` on stdout); each tracked file the ignore
+`info/exclude` unless a line of it is that already, `moved to <file>: <line>` on stdout); each milestone the plan counts is given its code, the page's `updated` as it was; each tracked file the ignore
 rules now cover is untracked and left on disk as it is; the pages among what the index then holds and what sync created
 outside `.agents/` are normalized and their empty `.gitkeep`s filled (found as `pinax normalize` finds a whole store's:
 none under `tmp/` or a hidden folder); what changed is staged and the generated files rebuilt from the staged tree (as
@@ -364,7 +366,7 @@ none under `tmp/` or a hidden folder); what changed is staged and the generated 
 When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23`
 goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, checked
 before it is made and sent after (Hook protocol): `committed mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once
-each; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
+each, the pages given codes among them, which are no template action; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
 changed: the index as it was before it, and each file it wrote or removed as it was (a file it created removed, with the
 folders made for it; one there before, tracked or not, its bytes back), an edit to anything else left; the line appended
 to `info/exclude` stays. A commit git does not record is `pinax: mechanical commit failed (pre-commit gate?), and the
@@ -464,10 +466,10 @@ of its own, never a clean check: `pinax-gate: store is locked (git-crypt): the h
 `--key-file` without `--unlock` is refused before it. gpg is found as PINAX_GPG > the path the build baked in > PATH,
 never git's `gpg.program`, with the caller's environment (GNUPGHOME, GPG_TTY); it decrypts a recipient file and runs for
 nothing else (D-018). Command classes (each verb states its own): a writer refuses a locked or plain store (`normalize`,
-`reindex` but `reindex --check`, `new`, `set`, `unset`, `done`, `tag`, `version --stamp`, `capture`, `log` but `log
+`reindex` but `reindex --check`, `new`, `set`, `unset`, `done`, `milestone add`, `done` and `reopen`, `tag`, `version --stamp`, `capture`, `log` but `log
 --for P`, `rotate-log`, `mv`, `meet` but its reads), a page reader a locked one (`config` but `config --defaults`;
-`links`, but `links --to P --json`; `find`, but `find --json`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a
-contract read (`links --to P --json`; `find --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb
+`links`, but `links --to P --json`; `find`, but `find --json`; `milestone list`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a
+contract read (`links --to P --json`; `find --json`; `milestone list --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb
 (`today`, `version` without `--stamp`, `encrypt`, `config --defaults`, `day`) run whatever the state; the refusal comes
 from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs
 your GPG key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax
@@ -675,6 +677,23 @@ What it reads is kept in `.git/pinax/find-v1.db`, an SQLite database that its ow
 the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run opens it, then reads every page and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
 is missing, of another version or no database is made again, by one search at a time: another waits for it and uses it. One that cannot be taken away to be made again, cannot be written (a lock took it away meanwhile), or is damaged further in, stops the search: `pinax: the search's database, .git/pinax/find-v1.db: <why>`, and for a damaged one `; delete it, and the next search makes it again`, exit 1; so does a store with no repository to keep it in, `pinax: <store> is not a git repository` (NotARepository). `pinax encrypt --lock` takes away every `find-v*` there.
 
+### Milestone
+**A milestone's code** (D-101) ends its line, `- [ ] 2027-01-31 — Report sent ^m7k2f`: a space, then `^m` and four lowercase letters or digits, on the line of the box when the text goes on under it. A line that ends otherwise has none, and the code is no part of its
+text. It is given only on a page of a kind that has milestones (goal, initiative, project, area), to every box under `## Milestones` (outside verbatim spans and generated blocks), nested ones, those with no date and those `check` does not understand among them.
+It is made as a neutral id is, its four characters those of `pinax.milestone/1`, the date (empty when it has none) and the text, NUL between them, and made again while another on the page has it, and it stays when they change. When two on a page have one code, the one with the text and the date it was
+committed with keeps it (HEAD's text of the page; in the commit of a page that moved, that of the pages the commit takes away), or the first when neither or both do; each other is given another. A code is given by a commit (Reindex) to the pages it commits, never to a file of raw/ or another that is no page: the page in the store is given it too, on each line that still reads as what is committed, and what was written in it meanwhile stays as it is and out of the commit. It is given by a sync (Sync) and by the commands below, which write
+what a commit would. A page's text without its codes is what its news (What changed), the page that is looked for where one was moved, and the lines a commit is judged to add (Check) go by.
+
+`add`, `done` and `reopen` are writers, `list` a page reader and `list --json` a contract read. P is resolved as every command resolves a page. The three write the page alone, `updated` today, with every code it lacked,
+and refuse what `set` refuses of a page (NoFrontmatter, InvalidPage, one that cannot be read).
+`pinax milestone add P DATE TEXT` writes `- [ ] <date> — <text> <code>` before the first milestone of a later date that is not nested, else after the last one and what is of its item, as CommonMark has it, with the mark (`-` or `*`) of the first; under a heading that has none, after
+what is written there; with no such heading, `## Milestones` is made before `## Decisions`, else at the page's end. It prints `added <code> of [[<page>]]: <date> — <text>`. Refused (BadValue), nothing written: `pinax: <path>: a page of kind '<kind>' has no milestones (kinds that have: goal, initiative, project, area)`;
+`pinax: '<date>' is no date: a milestone's is an ISO YYYY-MM-DD date`; `pinax: a milestone's text is one line, and not empty`, the whitespace around it dropped; and `pinax: a line with this text is not read as a milestone with it: '<text>'`, as one that ends as a code does.
+`pinax milestone done P CODE` ticks the milestone and prints `reached <code> of [[<page>]]: <date> — <text>` (without its date when it has none); `pinax milestone reopen P CODE` unticks it, `reopened …`. One already so is `<code> is reached already` or `<code> is not reached`, nothing written, exit 0.
+CODE is taken with its `^` or without. One the page does not have is `pinax: no milestone ^<code> in [[<page>]]: it has <codes, `, `-joined, in the page's order>`, or `none` (NotFound).
+`pinax milestone list P` prints a line for each, in the page's order: `<code>  [ ] <date> — <text>`, `[x]` for one reached, `(no code yet: a commit gives it one)` in the code's place; `no milestones` when there is none, as on a page of a kind that has none. `--json` is pinax.milestones/1.
+Beside these commands the code is shown by `pinax find` alone, which quotes a line as it is written: not by the day, the review, a meeting, `check` or the app.
+
 ### Links
 `pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,
 `[[target#heading]]`, `[[target|label]]`) names a markdown file of the store (one of its files, as Pinax lists them; never under a
@@ -799,7 +818,7 @@ document's order, or `(no series)`. `--prep`, `--list` and `--series` are mutual
 news and the tasks done, or `  nothing new`. **The work of a meeting** is the goals, initiatives, projects and areas that the series' page, its
 last held meeting or its planned ones link to, and those that link to the series or to one of its meetings, planned or held; a page linked only to a person is not
 of it. Each with news is `  [[<page>]] <title> · <status>` and its news, a line each: `    new`, a page made since, or `    now <status>`, when it was another that day; `    reached: <milestone>`,
-one ticked since, and not one ticked already that was given another date; when one ticked that day is gone and had the same date, it is that one reworded and is not told (of two with one date, one tidied away hides one newly ticked; one with no date is always told); `    decided <date>: <decision>`, one of its `Decisions` dated after that day and not struck through whole; `    next: <next>`, when it was another. Those `blocked` come first, then those not finished, then the finished, each by title.
+one ticked since. A milestone is the one that had its code that day, whatever its words and its date were; two with codes that differ are never one. When either has no code, as in a page's text of before it had them, it is matched by its words and date: not told is one ticked already that was given another date; when one ticked that day is gone and had the same date, it is that one reworded and is not told (of two with one date, one tidied away hides one newly ticked; one with no date is always told); `    decided <date>: <decision>`, one of its `Decisions` dated after that day and not struck through whole; `    next: <next>`, when it was another. Those `blocked` come first, then those not finished, then the finished, each by title.
 What a page was that day is its last version committed by the end of it, wherever the page was then; when the history does not reach that day only decisions are told. Then `  Done between you`,
 the tasks owed or waited for, of the series' people, finished after that day, the latest first: `    I: <text> (<date>)`, or `    They: …` for one waited for.
 Of a series `with` more than one person, **the promises of a meeting** (and what was done between them) are the tasks one of its meetings names (`task:<id>`, outside what Pinax generates), or put under the series, one of its meetings or its work. One that is another series' in the same way
@@ -997,7 +1016,7 @@ without `-m`, the generated message: one `<bucket>: <n> file` / `<n> files` part
 `modules/` among them; a `modules` part in history is still generated), `; `-joined, then `, log` when the commit adds a
 log entry or log.md (`log` alone when that is all), the archives it writes counted in `log-archive`, the generated files counted only when nothing else is staged. The
 commit is judged once, by Pinax, as `pinax check --staged` judges it (its findings on stderr, its warnings too), with
-the generated files as `pinax reindex --staged` gives them, and its message by G6; refused, it adds `pinax: commit
+the generated files as `pinax reindex --staged` gives them and each milestone of its pages with its code, which the pages in the store are given too (Milestone), and its message by G6; refused, it adds `pinax: commit
 failed (pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, no file written, the index and HEAD as
 they were. No commit looks at whether what is stored is encrypted, nor at what sets the encryption up: the push does (P1,
 under Gate), and `pinax encrypt --status` and `--deep` tell of it. git's own output follows on stdout and stderr, exit 0,
@@ -1243,6 +1262,7 @@ sent with another page's sheet.
   A page with nothing under its band, the tinted part its sheet opens with, has the band alone.
   A comment that a template of this version put in a page, in the same words, white space aside, is not shown, nor the
   item, list, quote or section it leaves with nothing; any other is shown as text. A list shows twelve items, then `Show <n> more`.
+- A milestone's code is not shown, nor a mark of its form at the end of any other box.
 - Under `## Milestones`, `<n> of <n> reached` counts its milestones as `pinax q` and the list of goals do, and a bulleted
   list with a box in it is a line of steps: each milestone's text, then its date, the box ticked told as `Reached`, the
   one that is, or holds, the earliest unticked dated one marked as the next. With no milestone it is text as any other.
@@ -1394,9 +1414,9 @@ page when it was seen and the page as it is now, committed or not, whoever wrote
   date moved to 29 January`, `Due 29 January` when it had none, `The date was taken away`; `The next step changed`; `Put in focus`, `Taken out of focus`; `The introduction changed`, the text above
   the first section; then, in the page's order, `<section> was added`, `<section> changed`, `<section> was removed`; `History has a new line: <the
   line>`, or `History has <n> new lines`, of those `pinax log --for` gives; `<its name in Details> changed` for any other field.
-- Never news: `updated`, `created`, `started`, `finished`, `verified`, an `owner` that is `me` now, or was and is gone, whitespace, a generated region, a line of the log
+- Never news: a milestone's code, `updated`, `created`, `started`, `finished`, `verified`, an `owner` that is `me` now, or was and is gone, whitespace, a generated region, a line of the log
   moved to its archive, and a link whose old target is no page any more while the new one is. A page moved with no
-  other edit but its `updated` keeps what was seen of it, followed through each commit that moved it; one moved and edited in one commit is a new page, and one removed is not listed. A change made in the app, its entry in the log and its
+  other edit but its `updated` and its milestones' codes keeps what was seen of it, followed through each commit that moved it; one moved and otherwise edited in one commit is a new page, and one removed is not listed. A change made in the app, its entry in the log and its
   `Undo` are no news on a page that had none; on a page that had news they show beside the rest, until the page is left.
 - Of the lines of the log that name a page, those past as many as it was seen with are news, the newest first.
 - A review's or an evidence page's row, and that of a page that was one in either version, says `A review`, `Evidence` or `Your review`, and `A new page` or `It changed`, nothing more; a page whose text cannot be read is `A page that
@@ -1406,7 +1426,7 @@ page when it was seen and the page as it is now, committed or not, whoever wrote
 - `Mark all as seen` makes the versions the list was drawn from the ones seen: what lands between the two stays new. It is not there when nothing is new.
 - A version that can no longer be read makes its page's row say `It cannot be compared with what you saw`, and so does the line at the foot of the page, with
   no mark in it. When none can be read, or there is no record, it is the first run again.
-- They are noted in `.git/pinax/seen-v1.json`, one file of the repository's own folder that holds no word of a page: `{"pages": {<path>: {"digest", "lines", "version"}}}`, `digest` the SHA-256 (64 hex) of the page's text as Pinax writes one, without its `updated` (of the
+- They are noted in `.git/pinax/seen-v1.json`, one file of the repository's own folder that holds no word of a page: `{"pages": {<path>: {"digest", "lines", "version"}}}`, `digest` the SHA-256 (64 hex) of the page's text as Pinax writes one, without its `updated` and its milestones' codes (of the
   file's bytes when it is no page), `lines` how many lines of the log named it, `version` the id of the blob HEAD had of it, or null. It is replaced whole. One that is missing or cannot be understood is the first run again. `pinax web` alone writes it, and nothing sends it.
 - Where they cannot be kept (no repository, no space, a folder that cannot be written), `What changed` is not there, its address is `There is no page here`, and the rest works; and when they cannot be kept in a repository standard error
   says once `pinax: what changed since you last looked is not told: what you saw cannot be kept (<why>)`. While the store is locked the entry has no count.
@@ -1989,7 +2009,7 @@ capitalised tracker status, either order), `pr-ledger` (` #<n>` within 40 of a P
 `## Decisions`, `Drift`, `Tracker`, `Execution log` and `Wins` (a heading's name before ` — `, ` – `, ` - ` or `(`, any
 case), nor a line holding `~~` or `<!-- state-ok -->`. Then, on a goal, initiative, project or area page with
 frontmatter, a checkbox line under `## Milestones` (to the next `#` or `##` heading) that starts like a date but is not
-`- [ ] YYYY-MM-DD — <text>`: `<path>:<line>: milestone line not understood: <line, quoted> — a dated milestone reads `-
+`- [ ] YYYY-MM-DD — <text>`: `<path>:<line>: milestone line not understood: <line without its code, quoted> — a dated milestone reads `-
 [ ] YYYY-MM-DD — <text>`: a real date, an em dash, then the text (or drop the date)` (a warning). A page that cannot be
 read is an error: `<path>: still ciphertext — run `pinax encrypt --unlock`` or `<path>: cannot be read (<why>)`. With no
 path named, the store's pass follows: G7, `<path>: unresolved conflict markers` (an error) for each markdown file of the
@@ -2061,7 +2081,7 @@ read; then each page the commit adds, copies or modifies (a page it moves whole,
 `diff.renames` says, is none of these and is not judged; one it renames and edits is judged at its new path, every line
 added), read from the index and decrypted: its findings as above, but an unknown key and a frontmatter line nothing
 could read are errors on a line the commit adds (warnings elsewhere), its state readings are errors on the lines it adds
-(and not read elsewhere), and a near-miss milestone is an error on a line it adds and a warning elsewhere; then G7,
+(and not read elsewhere), and a near-miss milestone is an error on a line it adds and a warning elsewhere, a line that only got a milestone's code being none it adds; then G7,
 `<path>: unresolved conflict markers` for each markdown file the commit writes with a marker on a line it adds; then
 `<path>: raw/ is immutable — captured inputs are never edited. Restore it (git -C <store> restore --staged --worktree
 <path>) and record the correction on the page that compiles it` for each raw/ file it modifies, but a `.gitkeep` HEAD
@@ -2214,7 +2234,7 @@ when a file cannot be read, its detail `<file>: <why> — <the command that puts
 
 ### Contracts
 pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/4, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/1, pinax.milestones/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate
@@ -2242,6 +2262,8 @@ held|planned, path, stem}`, newest first; [] when the store cannot be read).
 pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive`
 (whether it is a sensitive page, the neutral id's entry above)) and `from` (the PageRefs of the pages linking to it,
 sorted by path); `to` null and `from` [] when the store cannot be read.
+pinax.milestones/1: the head, then `page` (a PageRef) and `milestones` (in the page's order, `{code, date, text, reached}`: `code` with its `^`, null when it has none, `date` null when it has none, `reached` whether it is ticked); `page` null and
+`milestones` [] when the store cannot be read.
 pinax.find/1: the head, then `words` (what was asked, its words joined by a space), `changed` (the PageRef of the page `--changed` names, else
 null), `current` and `records` (each a list, in the text's order, of `{page, status, updated, why: found|linked|parent, passages, next, check}`: `page` a PageRef,
 `status`, `updated` and `next` as the page writes them or null, `passages` of `{line, text}`, `check` a list of texts, `next` null and `check` [] unless the page is active

@@ -3,6 +3,7 @@ mod prepared;
 mod reviews;
 mod talks;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::date::Date;
@@ -109,6 +110,11 @@ pub struct Detail {
     pub key: String,
     pub name: String,
     pub values: Vec<String>,
+}
+
+// D-101
+pub fn shown_of(text: &str) -> Cow<'_, str> {
+    milestones::uncoded(text)
 }
 
 pub(crate) fn kind_of(page: &Page) -> Option<Kind> {

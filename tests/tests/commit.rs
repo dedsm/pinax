@@ -1,11 +1,14 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::coded::{code_of, codes_in, without_codes};
 use pinax_spec::long_log::{
     ARCHIVES, LIMIT, THEIRS, as_rotate_log_leaves, commits_a_log, committed_logs, git_that_fails_after, lines_of,
     log_of, logs,
 };
 use pinax_spec::work_changed::is_a_program;
+use pinax_spec::work_changed::is_undone;
 use pinax_spec::{GITKEEP, PAGE, Run, STAMP, Sandbox, fm};
 
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
@@ -1135,4 +1138,218 @@ fn ac255b_what_another_session_writes_to_the_log_or_an_archive_while_a_commit_ar
             assert!(committed_logs(&s).iter().flatten().all(|text| !text.contains(theirs)), "{at}, {when}");
         }
     }
+}
+
+const P: &str = "projects/p.md";
+
+fn with_milestones(lines: &str) -> String {
+    project("P") + &format!("\nWords.\n\n## Milestones\n\n{lines}\n## Open\n\nWhy?\n")
+}
+
+fn milestones_of(text: &str) -> Vec<&str> {
+    text.lines().filter(|line| line.contains("] ")).collect()
+}
+
+#[test]
+fn ac264d_a_commit_gives_a_code_to_each_milestone_of_the_pages_it_commits_and_to_no_other_line() {
+    let s = store();
+    let typed = with_milestones(
+        "- [ ] 2027-01-31 — Report sent\n* [x] 2026-12-20 — Report sent  \n- [ ] Somewhen\n  - [ ] 2027-02-28 — Of `code`\n- A note\n\n\
+         ```\n- [ ] 2027-01-31 — In a fence\n```\n",
+    ) + "\n- [ ] 2027-01-31 — Under another heading\n";
+    s.write(P, &typed);
+    s.write("goals/g.md", &typed.replace("kind: project", "kind: goal"));
+    s.write("resources/r.md", &typed.replace("kind: project", "kind: resource"));
+    s.write("projects/theirs.md", &typed);
+    commit(&s, &[P, "goals/g.md", "resources/r.md"]).ok();
+    for path in [P, "goals/g.md"] {
+        let now = s.read(path);
+        assert_eq!(show(&s, &format!("HEAD:{path}")), now, "the page in the store is the committed one: {path}");
+        let bare = typed.replace("Report sent  \n", "Report sent\n");
+        let bare = if path == P { bare } else { bare.replace("kind: project", "kind: goal") };
+        assert_eq!(without_codes(&now), bare, "{path}");
+        let coded: Vec<&str> =
+            now.lines().filter(|line| code_of(line).is_some()).map(|l| l[..l.len() - 7].trim_end()).collect();
+        assert_eq!(
+            coded,
+            [
+                "- [ ] 2027-01-31 — Report sent",
+                "* [x] 2026-12-20 — Report sent",
+                "- [ ] Somewhen",
+                "  - [ ] 2027-02-28 — Of `code`"
+            ],
+            "{path}"
+        );
+        let codes = codes_in(&now);
+        assert_eq!(codes.iter().collect::<BTreeSet<_>>().len(), 4, "each its own: {codes:?}");
+    }
+    assert_eq!(codes_in(&s.read(P)), codes_in(&s.read("goals/g.md")), "made from the words and the date alone");
+    assert_eq!(s.read("resources/r.md"), typed.replace("kind: project", "kind: resource"), "no page of work");
+    assert_eq!(s.read("projects/theirs.md"), typed, "a page the commit does not name");
+    let status = s.git(&["status", "--porcelain", "--untracked-files=all"]).ok().stdout;
+    assert_eq!(status, "?? projects/theirs.md\n");
+    let (head, now) = (s.git(&["rev-parse", "HEAD"]).ok().stdout, s.read(P));
+    commit(&s, &[P]).code(1);
+    assert_eq!((s.git(&["rev-parse", "HEAD"]).ok().stdout, s.read(P)), (head, now), "nothing is given twice");
+}
+
+#[test]
+fn ac264d_a_commit_of_a_folder_or_of_paths_on_stdin_gives_the_codes_too_on_the_first_line_of_each() {
+    let s = store();
+    let typed = with_milestones("- [ ] 2027-01-31 — Report sent,\n  signed by all\n");
+    s.write(P, &typed);
+    s.write("goals/g.md", &typed.replace("kind: project", "kind: goal"));
+    commit(&s, &["projects"]).ok();
+    s.pinax_with_input(&["commit", "--paths-from-stdin"], "goals/g.md\0").ok();
+    for path in [P, "goals/g.md"] {
+        let now = s.read(path);
+        let codes = codes_in(&now);
+        assert_eq!(codes.len(), 1, "{path}: {now}");
+        assert!(
+            now.contains(&format!("- [ ] 2027-01-31 — Report sent, {}\n  signed by all\n", codes[0])),
+            "{path}: {now}"
+        );
+        assert_eq!(show(&s, &format!("HEAD:{path}")), now, "{path}");
+    }
+}
+
+#[test]
+fn ac264d_a_commit_writes_in_no_file_that_is_no_page() {
+    let s = store();
+    let came = with_milestones("- [ ] 2027-01-31 — Report sent\n");
+    for path in ["raw/2026-12-09-plan.md", "notes.md"] {
+        s.write(path, &came);
+    }
+    commit(&s, &["raw/2026-12-09-plan.md", "notes.md"]).ok();
+    for path in ["raw/2026-12-09-plan.md", "notes.md"] {
+        assert_eq!(s.read(path), came, "{path}");
+        assert_eq!(show(&s, &format!("HEAD:{path}")), came, "{path}");
+    }
+}
+
+#[test]
+fn ac264d_of_a_page_that_moved_the_milestone_that_reads_as_it_was_committed_keeps_the_code() {
+    let s = store();
+    s.write(P, &with_milestones("- [ ] 2027-01-31 — Report sent\n"));
+    commit(&s, &[P]).ok();
+    let was = s.read(P);
+    let line = was.lines().find(|line| line.contains("Report sent")).expect("the milestone");
+    let code = code_of(line).expect("its code").to_owned();
+    let copied = was.replace(line, &format!("- [ ] 2027-01-30 — A copy {code}\n{line}"));
+    fs::remove_file(s.store().join(P)).expect("moved");
+    s.write("archive/p.md", &copied);
+    commit(&s, &[P, "archive/p.md"]).ok();
+    let now = s.read("archive/p.md");
+    assert!(now.contains(&format!("\n{line}\n")), "{now}");
+    let codes = codes_in(&now);
+    assert!(codes.len() == 2 && codes[0] != code, "{codes:?}");
+}
+
+#[test]
+fn ac264d_a_code_stays_when_the_words_the_date_and_the_tick_change_and_comes_back_for_the_same_ones_alone() {
+    let s = store();
+    let commits = |lines: &str| -> Vec<String> {
+        s.write(P, &with_milestones(lines));
+        commit(&s, &[P]).ok();
+        codes_in(&s.read(P))
+    };
+    let first = commits("- [ ] 2027-01-31 — Report sent\n");
+    let code = &first[0];
+    assert_eq!(&commits(&format!("- [x] 2027-02-28 — The report is out {code}\n")), &first);
+    let both = commits(&format!("- [x] 2027-02-28 — The report is out {code}\n- [ ] 2027-01-31 — Report sent\n"));
+    assert!(both[0] == *code && both[1] != *code, "made again while another on the page has it: {both:?}");
+    commits("");
+    assert_eq!(commits("- [ ] 2027-01-31 — Report sent\n"), first, "the same words and the same date");
+    commits("");
+    assert_ne!(commits("- [ ] 2027-01-30 — Report sent\n"), first, "another date");
+    assert_ne!(commits("- [ ] 2027-01-31 — Report signed\n"), first, "other words");
+}
+
+#[test]
+fn ac264d_of_a_milestone_and_its_copy_the_one_that_reads_as_it_was_committed_keeps_the_code() {
+    let s = store();
+    let was = "- [ ] 2027-01-31 — Report sent";
+    for (what, first, second, keeps) in [
+        ("the copy comes after", was, "- [ ] 2027-02-28 — Report sent", 0),
+        ("the copy comes before", "- [ ] 2027-02-28 — Report sent", was, 1),
+        ("the copy has other words", "- [ ] 2027-01-31 — Report signed", was, 1),
+        ("it is ticked", "- [ ] 2027-02-28 — Report sent", "- [x] 2027-01-31 — Report sent", 1),
+        ("neither reads so", "- [ ] 2027-02-28 — Report sent", "- [ ] 2027-03-31 — Report sent", 0),
+        ("both read so", was, was, 0),
+    ] {
+        s.write(P, &with_milestones(&format!("{was}\n")));
+        commit(&s, &[P]).ok();
+        let code = codes_in(&s.read(P)).remove(0);
+        s.write(P, &with_milestones(&format!("{first} {code}\n{second} {code}\n")));
+        commit(&s, &[P]).ok();
+        let now = s.read(P);
+        let codes = codes_in(&now);
+        assert_eq!(codes.len(), 2, "{what}: {now}");
+        assert_eq!(codes.iter().position(|of| *of == code), Some(keeps), "{what}: {now}");
+        assert_ne!(codes[0], codes[1], "{what}");
+        assert_eq!(show(&s, &format!("HEAD:{P}")), now, "{what}");
+        let lines: Vec<String> = milestones_of(&now).into_iter().map(without_codes).collect();
+        assert_eq!(lines, [first, second], "{what}: their words stay");
+        s.write(P, &with_milestones(""));
+        commit(&s, &[P]).ok();
+    }
+    s.write("projects/new.md", &with_milestones("- [ ] 2027-01-31 — Mine ^mabcd\n- [ ] 2027-02-28 — Copied ^mabcd\n"));
+    commit(&s, &["projects/new.md"]).ok();
+    let codes = codes_in(&s.read("projects/new.md"));
+    assert!(codes[0] == "^mabcd" && codes[1] != "^mabcd", "of a page never committed the first: {codes:?}");
+}
+
+#[test]
+fn ac264d_what_is_being_written_in_the_page_meanwhile_stays_out_of_the_commit_and_as_it_is() {
+    let s = store();
+    let (page, git) = (s.store().join(P), s.root().join("git-with-another-beside-it"));
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in *' add '*) printf '%s\\n' 'Half written.' '## Milestones' '- [ ] 2027-05-01 — Theirs' >>'{}' ;; esac\n\
+         exec git \"$@\"\n",
+        page.display()
+    );
+    fs::write(&git, script).expect("written");
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.write(P, &with_milestones("- [ ] 2027-01-31 — Report sent\n"));
+    s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &["commit", P]).ok();
+    let committed = show(&s, &format!("HEAD:{P}"));
+    assert_eq!(codes_in(&committed).len(), 1, "{committed}");
+    assert_eq!(s.read(P), committed + "Half written.\n## Milestones\n- [ ] 2027-05-01 — Theirs\n");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, format!(" M {P}\n"));
+}
+
+#[test]
+fn ac264d_a_commit_that_is_refused_leaves_the_page_as_it_was_typed() {
+    let s = store();
+    s.write(P, &with_milestones("- [ ] 2027-01-31 — Report sent\n"));
+    commit(&s, &[P]).ok();
+    let coded = s.read(P);
+    for bad in ["- [ ] 2027-2-1 — Afloat\n", "- [ ] 2027-02-01 — Afloat, by [[nobody]]\n"] {
+        let typed = coded.replace("\n## Open", &format!("{bad}\n## Open"));
+        s.write(P, &typed);
+        let run = refused(&s, &[P], "error: ");
+        assert_eq!(s.read(P), typed, "{bad}");
+        assert!(!run.stderr.contains(" ^m"), "nor is a code told that is nowhere: {}", run.stderr);
+    }
+}
+
+#[test]
+fn ac264d_the_app_s_change_of_a_page_gives_its_milestones_their_codes_too_and_can_be_undone() {
+    let s = store();
+    s.write(P, &with_milestones("- [ ] 2027-01-31 — Report sent\n"));
+    s.commit_all("projects: 1 file");
+    let theirs = s.read(P) + "\nHalf written.\n";
+    s.write(P, &theirs);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let change = serde_json::json!({"step": {"was": null, "to": "Ask the port"}});
+    let undo = app.makes("/api/change", &serde_json::json!({"path": P, "change": change}));
+    let committed = show(&s, &format!("HEAD:{P}"));
+    assert!(committed.contains("\nnext: Ask the port\n"), "{committed}");
+    assert_eq!(codes_in(&committed).len(), 1, "{committed}");
+    let now = s.read(P);
+    assert_eq!(now, committed + "\nHalf written.\n", "the page has the committed text and what was being written");
+    is_undone(&mut app, &undo, "a change of a page whose milestones had no code");
+    assert_eq!(codes_in(&s.read(P)), codes_in(&now), "the code stays");
+    assert!(!s.read(P).contains("next: Ask the port"));
 }

@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "The quarterly goals layer: goal pages, linkage through parent, the generated rollup, the quarterly pass, the weekly touch and mid-quarter refinement. Read before creating, reviewing or changing goals."
+description: "The quarterly goals layer: goal pages, linkage through parent, the generated rollup, the quarterly pass, the weekly touch and mid-quarter refinement. Read before creating, reviewing or changing goals, or the milestones of any page."
 ---
 
 # Goals
@@ -17,7 +17,7 @@ criteria / Milestones / Decisions / Open).
   `links: task:<id>` — never duplicated onto the goal page.
 - **Weekly focus is `attention`** — the same three states. No priority ladder here either.
 - **Success criteria are falsifiable** — checkable at quarter end, not aspirations. Milestones
-  are `- [ ]` lines under `## Milestones`, checked off in supervised body edits; `review` counts
+  are `- [ ]` lines under `## Milestones`, added and checked off with `pinax milestone`; `review` counts
   them at read time and **never writes them back** — no stored progress percentage exists.
 - **The rollup is generated.** `pinax review` opens with a Goals section computed per live goal:
   its live children (the pages whose `parent` resolves to it), the milestone count, and two
@@ -63,3 +63,13 @@ A goal under a goal must reach less far than its parent; the gate refuses a pair
 like a `due`: it is overdue the day after its date and pushes inside the lead. A ticked or
 undated box only counts in the `milestones 2/5` figure. `pinax q --due-within N` lists what
 falls in the next N days.
+
+**Milestones have commands and a code.** Use the commands instead of editing the lines:
+`pinax milestone add <page> 2027-01-31 "Report sent"` writes one in the order of the dates and
+prints its code, `pinax milestone done <page> <code>` ticks it, `pinax milestone reopen <page>
+<code>` unticks it, and `pinax milestone list <page>` gives them all with their codes. They work
+on a goal, an initiative, a project and an area.
+The code ends the line of the box, `- [ ] 2027-01-31 — Report sent ^m7k2f`, and is what tells one milestone
+from another: to change the words or the date, edit the line and leave its code where it is, on that line when the text goes on under it too. Never
+make one up or copy one. A line typed by hand is given its code by the next `pinax commit`, and
+those from before codes by `pinax sync`. The code is for commands: name a milestone to the user by its words.

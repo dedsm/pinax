@@ -7,6 +7,7 @@ pub mod event;
 pub mod fields;
 pub mod frontmatter;
 pub mod horizon;
+pub mod milestone_edits;
 pub mod milestones;
 pub mod new;
 pub mod normalize;

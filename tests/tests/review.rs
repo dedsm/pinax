@@ -536,3 +536,19 @@ fn ac211c_a_history_its_parent_does_not_link_to_is_listed_with_the_parent() {
         .collect();
     assert_eq!(lines, ["forgot-history-2025 ↑ forgot", "quoted-history ↑ quoted"]);
 }
+
+#[test]
+fn ac264g_a_milestone_s_code_is_not_in_the_review() {
+    let s = store();
+    let coded = "\n## Milestones\n\n- [ ] 2026-12-05 — ship beta ^maaaa\n- [ ] 2027-03-01 — first half ^mbbbb\n";
+    s.write("projects/p2.md", &(project("P2", &[]) + coded));
+    s.write("goals/y1.md", &(page("Y1", "goal", "active", "2026-12-01", &[("horizon", "year")]) + coded));
+    let shown = [text(&s, &[]), text(&s, &["--json"])];
+    for said in &shown {
+        assert!(said.contains("ship beta") && !said.contains("^m"), "{said}");
+    }
+    for path in ["projects/p2.md", "goals/y1.md"] {
+        s.write(path, &s.read(path).replace(" ^maaaa", "").replace(" ^mbbbb", ""));
+    }
+    assert_eq!([text(&s, &[]), text(&s, &["--json"])], shown);
+}

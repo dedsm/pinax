@@ -2,6 +2,7 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
+use pinax_spec::coded::codes_in;
 use pinax_spec::news::{
     AT_SEA, BARE, BEGUN, HARBOUR, JUDGED, LAST_NIGHT, LOG, LOG_HEAD, NONE, NOTED, NOW, OWN, PAT, ROUTE, SAVED, SEEN,
     THIS_MORNING, TORN, UNCOMMITTED, YARD, committed, committed_as, edit, harbour, logged, noted, person, review,
@@ -635,4 +636,51 @@ fn ac162a_each_other_page_with_news_adds_at_most_4_programs_once_and_none_of_pin
     assert_eq!(own, own_of_ten, "the programs Pinax starts itself");
     assert_eq!(again, again_of_ten, "once a run: the next answer costs as much with ten as with one");
     assert!(all_of_ten <= all + 9 * 4, "{all_of_ten} for ten pages, {all} for one");
+}
+
+const AFLOAT: &str = "\n## Milestones\n\n- [ ] 2027-01-31 — Report sent\n- [x] Begun\n";
+
+#[test]
+fn ac264e_a_code_that_is_given_is_never_news_and_what_changed_beside_it_is() {
+    let s = store();
+    s.pinax(&["sync"]).ok();
+    s.write(ROUTE, &(route() + AFLOAT));
+    s.write(HARBOUR, &(harbour() + AFLOAT));
+    committed(&s, "2026-12-07T10:00:00+00:00");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news_and_when(), NONE);
+    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+    edit(&s, YARD, "# The yard\n", &format!("# The yard\n{AFLOAT}"));
+    assert_eq!(app.news().len(), 2);
+    app.sees(YARD);
+    s.pinax(&["commit", HARBOUR, YARD]).ok();
+    assert_eq!((codes_in(&s.read(HARBOUR)).len(), codes_in(&s.read(YARD)).len()), (2, 2), "both were given codes");
+    let news = app.news();
+    assert_eq!(news, [["The harbour", "Depth changed"]], "what was seen before its commit gave it codes stays seen");
+    app.sees(HARBOUR);
+    assert_eq!(app.news_and_when(), NONE);
+
+    s.pinax(&["sync"]).ok();
+    assert_eq!(codes_in(&s.read(ROUTE)).len(), 2, "given by the sync");
+    assert_eq!(app.news_and_when(), NONE);
+    for path in [ROUTE, HARBOUR, YARD] {
+        is_not_marked(&mut app, path);
+    }
+    edit(&s, ROUTE, "Few of them.", "Many of them.");
+    assert_eq!(app.news(), [["Route planner", "Risks changed"]]);
+    let marked = app.get(&format!("/api/page?path={ROUTE}"))["marked"].to_string();
+    assert!(marked.contains("Many of them.") && !marked.contains("^m"), "{marked}");
+}
+
+#[test]
+fn ac264e_a_page_moved_by_the_commit_that_gives_its_codes_is_known() {
+    let s = store_of(&[(ROUTE, route() + AFLOAT), (HARBOUR, harbour())]);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news_and_when(), NONE);
+    s.pinax(&["mv", "route", "projects/way"]).ok();
+    s.pinax(&["commit", ROUTE, "projects/way.md"]).ok();
+    assert_eq!(codes_in(&s.read("projects/way.md")).len(), 2);
+    assert_eq!(app.news_and_when(), NONE, "the page that was read, elsewhere and with its codes");
 }

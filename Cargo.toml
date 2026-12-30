@@ -90,11 +90,11 @@ serde = { version = "1", features = ["derive"] }
 # pinax-lifecycle: which of two Pinaxes is the newer, by the versions they are released under.
 semver = { version = "1", features = ["serde"] }
 serde_json = "1"
-# pinax-meetings (D-003): a neutral id is base32 (Crockford's alphabet, in lower case) of a sha256, through its own
+# pinax-kernel (D-003, D-101): an id that is derived, a neutral id and a milestone's code, is base32 (Crockford's alphabet, in lower case) of a sha256, through its own
 # alphabet's Specification.
 data-encoding = "2.11"
 # pinax-pages (D-003): a digest's pin to its raw file, the sha256 of its bytes; pinax-attention:
-# a notify token's id; pinax-meetings: a neutral id's digest; pinax-search: a page as the search last read it.
+# a notify token's id; pinax-kernel: a derived id's digest; pinax-search: a page as the search last read it.
 sha2 = "0.10"
 # pinax-lifecycle: the released PERSONAL.md known by its bytes; pinax-capture: an entry's id; pinax-encryption's tests:
 # git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).

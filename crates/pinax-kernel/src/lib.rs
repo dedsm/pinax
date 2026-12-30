@@ -2,6 +2,7 @@
 
 pub mod clock;
 pub mod date;
+pub mod derived;
 pub mod difflib;
 pub mod finding;
 pub mod manual_table;

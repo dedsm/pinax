@@ -260,7 +260,7 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    missing bucket dirs / scaffold files (**never overwriting an existing one**: `pinax.toml`,
    `PERSONAL.md`, `mocs/meetings.md` among them; `.gitattributes` and `.gitignore` are fixed bytes
    the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
-   `reindex`, untrack newly-ignored files — as one mechanical commit. It never
+   give each milestone that has none its code (`^m…` at the end of its line), `reindex`, untrack newly-ignored files — as one mechanical commit. It never
    writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
    refuses a dirty tree (commit first), a plain store, a store below v23, and one that a newer
    Pinax synced: then this machine's Pinax is brought up to date first.

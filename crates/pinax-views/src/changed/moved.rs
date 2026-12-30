@@ -66,23 +66,38 @@ fn decided(body: &str, since: Date) -> Vec<Moved> {
     headings.filter_map(|heading| decision(&heading.name)).collect()
 }
 
-fn milestones(body: &str) -> (Vec<Milestone>, Vec<Milestone>) {
-    let all = scan(&texts(body)).into_iter().map(|of| Milestone { text: on_a_line(&of.text), ..of });
-    all.partition(|of| of.ticked)
+fn milestones(body: &str) -> Vec<Milestone> {
+    scan(&texts(body)).into_iter().map(|of| Milestone { text: on_a_line(&of.text), ..of }).collect()
 }
 
+// D-101
 fn reached(was: &str, now: &str) -> Vec<Moved> {
-    let ((mut gone, open), (ticked, _)) = (milestones(was), milestones(now));
+    let (mut was, now) = (milestones(was), milestones(now));
+    let coded = |new: &Milestone| was.iter().find(|of| of.code.is_some() && of.code == new.code).cloned();
+    let known: Vec<(Milestone, Option<Milestone>)> = now.into_iter().map(|new| (new.clone(), coded(&new))).collect();
+    was.retain(|of| !known.iter().any(|(_, known)| known.as_ref() == Some(of)));
+    let is_new =
+        |(new, known): &(Milestone, Option<Milestone>)| new.ticked && known.as_ref().is_none_or(|known| !known.ticked);
+    let (told, unknown): (Vec<_>, Vec<_>) = known.into_iter().filter(is_new).partition(|(_, known)| known.is_some());
+    let unknown = by_words(was, unknown.into_iter().map(|(new, _)| new).collect());
+    let mut told: Vec<Milestone> = told.into_iter().map(|(new, _)| new).chain(unknown).collect();
+    told.sort_by_key(|new| new.line);
+    told.into_iter().map(|new| Moved::Reached(new.text)).collect()
+}
+
+fn by_words(was: Vec<Milestone>, ticked: Vec<Milestone>) -> Vec<Milestone> {
+    let (mut gone, open): (Vec<_>, Vec<_>) = was.into_iter().partition(|of| of.ticked);
+    let may_be = |of: &Milestone, new: &Milestone| of.code.is_none() || new.code.is_none();
     let mut take = |is_it: &dyn Fn(&Milestone) -> bool| gone.iter().position(is_it).map(|at| gone.remove(at));
-    let is_same = |of: &Milestone, new: &Milestone| of.text == new.text && of.dated == new.dated;
+    let is_same = |of: &Milestone, new: &Milestone| may_be(of, new) && of.text == new.text && of.dated == new.dated;
     let mut was_ticked = |new: &Milestone| {
         let was_open = open.iter().any(|of| is_same(of, new));
-        take(&|of| is_same(of, new) || (!was_open && of.text == new.text)).is_some()
+        take(&|of| is_same(of, new) || (!was_open && may_be(of, new) && of.text == new.text)).is_some()
     };
     let new: Vec<Milestone> = ticked.into_iter().filter(|new| !was_ticked(new)).collect();
-    let mut is_reworded = |new: &Milestone| new.dated.is_some() && take(&|of| of.dated == new.dated).is_some();
-    let reached = new.into_iter().filter(|new| !is_reworded(new));
-    reached.map(|new| Moved::Reached(new.text)).collect()
+    let mut is_reworded =
+        |new: &Milestone| new.dated.is_some() && take(&|of| may_be(of, new) && of.dated == new.dated).is_some();
+    new.into_iter().filter(|new| !is_reworded(new)).collect()
 }
 
 fn said(page: &Page, field: &str) -> Option<String> {

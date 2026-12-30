@@ -97,9 +97,17 @@ pub struct Step {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Codes {
+    pub path: RelPath,
+    pub text: String,
+    pub given: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub gap: Gap,
     pub steps: Vec<Step>,
+    pub codes: Vec<Codes>,
     template: Vec<(RelPath, Vec<u8>)>,
 }
 
@@ -173,7 +181,11 @@ impl Plan {
             let names = cleared.names.join(", ");
             steps.push(step(Action::Clear, &format!("{STORE_FILE} ({names}, no setting)")));
         }
-        Plan { gap, steps, template }
+        Plan { gap, steps, codes: Vec::new(), template }
+    }
+
+    pub fn giving(self, codes: Vec<Codes>) -> Plan {
+        Plan { codes, ..self }
     }
 
     pub fn template(&self, path: &str) -> Option<&[u8]> {
@@ -190,6 +202,9 @@ impl Plan {
         }
         for Step { action, target } in &self.steps {
             text.push_str(&format!("  {:8} {target}\n", action.name()));
+        }
+        for Codes { path, given, .. } in &self.codes {
+            text.push_str(&format!("  {:8} {path} ({given} milestones)\n", "codes"));
         }
         text.push_str("  then: normalize, reindex, untrack newly-ignored, commit\n");
         text

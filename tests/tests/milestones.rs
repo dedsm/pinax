@@ -1,3 +1,4 @@
+use pinax_spec::coded::{codes_in, without_codes};
 use pinax_spec::{Sandbox, fm};
 
 const FORM: &str = "- [ ] YYYY-MM-DD — <text>";
@@ -149,4 +150,27 @@ fn a_generated_region_in_a_line_is_no_part_of_its_words() {
         [not_understood("projects/p.md", line_of(&text, "2026-12-03"), "'- [ ] 2026-12-03 —'")],
         "with the region blanked, the line has a date and a dash but no text"
     );
+}
+
+#[test]
+fn ac264d_a_line_the_gate_only_warned_of_is_given_a_code_and_is_warned_of_as_before() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    let text = page("project", "\n## Milestones\n\n- [ ] 2026-12-3 — early\n- [ ] STO-1 is Done\n\n## Open\n\nWhy?\n");
+    s.write("projects/p.md", &text);
+    s.commit_all("projects: 1 file");
+    let checked = |s: &Sandbox| s.pinax(&["check"]).ok().warnings().into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let before = checked(&s);
+    let near = not_understood("projects/p.md", line_of(&text, "12-3"), "'- [ ] 2026-12-3 — early'");
+    assert!(before.contains(&near) && before.len() == 2, "{before:?}");
+    s.write("projects/p.md", &text.replace("Why?", "Who?"));
+    s.pinax(&["commit", "projects/p.md"]).ok();
+    let now = s.read("projects/p.md");
+    assert_eq!(without_codes(&now), text.replace("Why?", "Who?"));
+    assert_eq!(codes_in(&now).len(), 2, "{now}");
+    assert_eq!(checked(&s), before);
+    s.write("projects/p.md", &now.replace("early ^", "earlier ^"));
+    let run = s.pinax(&["commit", "projects/p.md"]).code(1);
+    let changed = near.replace("early", "earlier");
+    assert_eq!(run.errors(), [changed], "a line whose words change is one the commit writes");
 }

@@ -72,6 +72,24 @@ fn ac220g_a_page_of_the_work_says_how_it_stands_and_its_news_and_what_was_done_s
 }
 
 #[test]
+fn ac264g_a_milestone_s_code_is_in_no_news_of_a_meeting_s_page() {
+    let s = met(NOW);
+    let body = "\nFor [[n-abc123]].\n\n## Milestones\n\n- [ ] 2026-12-20 — The first week ^maaaa\n";
+    s.write("goals/yard.md", &work("The yard", "goal", "active", "wait", body));
+    s.commit_on("2026-11-26", "store: the work");
+    s.write("goals/yard.md", &work("The yard", "goal", "active", "wait", &body.replace("[ ]", "[x]")));
+    let ahead = path_of_meeting(ONE, "2026-12-16");
+    s.write(&ahead, &of_series(ONE, "2026-12-16", "planned", &with(&["The rota"], &[])));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for path in [SERIES, &ahead] {
+        let sheet = app.sheet(path);
+        assert!(!sheet.to_string().contains("maaaa"), "{path}: {sheet}");
+        assert_eq!(since_of(&Sheet(sheet)), ["The yard | Active | Reached: The first week"], "{path}");
+    }
+}
+
+#[test]
 fn ac234c_a_page_planned_since_or_an_idea_again_says_so_as_the_preparation_does() {
     let s = met(NOW);
     let cases = [

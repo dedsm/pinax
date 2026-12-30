@@ -192,3 +192,28 @@ fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_
         assert!(!["First.", "Page 1", "Page 2"].iter().any(|word| answer.contains(word)), "{at}, locked: {answer}");
     }
 }
+
+#[test]
+fn ac264g_a_milestone_s_code_is_in_no_page_of_the_app_and_a_search_that_quotes_its_line_shows_it() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    s.person("pat");
+    let coded = "\nThe way there.\n\n## Milestones\n\n- [x] 2026-12-01 — Shipped to [[pat]] ^maaaa\n- [ ] 2026-12-20 — A letter, ^mbbbb\n  sent \
+                 to many\n- [ ] 2026-12-22 — A bell, ^mcccc\n  rung twice\n  - [ ] Nested ^mdddd\n\n1. [ ] Counted nowhere\n";
+    s.write("goals/g.md", &(page("Aim", "goal", "active", "2026-12-01", &[]) + coded));
+    s.commit_all("store: 2 files");
+    let found = s.pinax(&["find", "shipped"]).ok().stdout;
+    assert!(found.contains("2026-12-01 — Shipped to [[pat]] ^maaaa"), "a line as it is written: {found}");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let body = said_of(&app.sheet("goals/g.md")["body"]);
+    assert!(body.contains("A bell,") && body.contains("rung twice") && body.contains("Nested"), "{body}");
+    let at = ["/api/page?path=goals/g.md", "/api/page?path=resources/pat.md", "/api/day", "/api/list?of=goals"];
+    let shown = at.map(|at| app.get(at).to_string());
+    assert!(shown[1].contains("Shipped to "), "the line that names a person is told on their page: {}", shown[1]);
+    assert!(shown[2].contains("A letter,"), "the day tells the next one: {}", shown[2]);
+    assert!(shown[3].contains("\"goals/g.md\""), "the goal is listed: {}", shown[3]);
+    for (at, said) in at.iter().zip(&shown) {
+        assert!(!["^m", "maaaa", "mbbbb", "mcccc", "mdddd"].iter().any(|code| said.contains(code)), "{at}: {said}");
+    }
+}

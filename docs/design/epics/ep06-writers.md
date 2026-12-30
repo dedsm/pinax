@@ -72,7 +72,7 @@ Today a milestone is a line under `## Milestones` that is typed and ticked by ha
 - **Design**: none: the app shows what it shows today
 - **Size**: M: one capability, a milestone that can be named. The commands need the codes, and the codes need the commit that gives them.
 - **Risk**: high: a commit writes in the body of a page.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-30
 - **Depends on**: ST234
 - **Open decisions**: none
