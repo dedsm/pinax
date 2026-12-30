@@ -750,7 +750,7 @@ fn ac229b_the_rule_to_stop_says_what_is_no_failure_and_sudo_is_looked_at_before_
 }
 
 #[test]
-fn ac229c_what_three_readers_had_to_find_out_is_said_where_it_is_needed() {
+fn ac229c_ac247e_what_three_readers_had_to_find_out_is_said_where_it_is_needed() {
     let text = text_for_an_agent();
     for (heading, said) in [
         (
@@ -776,6 +776,11 @@ fn ac229c_what_three_readers_had_to_find_out_is_said_where_it_is_needed() {
                 "the only copy of the key is still on this computer",
                 "go on with step 7, or with step 8 when the store was there already",
                 "When they have the disk",
+                "in this session or a later one",
+                "from \"Put the file away\"",
+                "come back only for this",
+                "stops there",
+                "commits nothing",
             ],
         ),
         (
@@ -793,6 +798,7 @@ fn ac229c_what_three_readers_had_to_find_out_is_said_where_it_is_needed() {
                 "not put away yet",
                 "what to tell their agent once they have it",
                 "at step 6, from 'Put the file away'",
+                "Stop once it is put away, and commit nothing",
             ],
         ),
     ] {

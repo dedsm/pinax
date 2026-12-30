@@ -262,7 +262,7 @@ fn ac224d_a_shell_that_says_nothing_or_never_ends_does_not_keep_the_store_away()
 }
 
 #[test]
-fn ac224c_it_asks_before_it_drops_what_is_written_and_not_kept() {
+fn ac224c_ac247b_it_asks_before_it_drops_what_is_written_and_not_kept() {
     let path = path_of_meeting(ONE, TODAY);
     let s = saved_with(&[(&path, meeting(TODAY, "planned", EMPTY))]);
     let desk = s.desk();
@@ -276,6 +276,9 @@ fn ac224c_it_asks_before_it_drops_what_is_written_and_not_kept() {
     desk.asks();
     desk.presses("Return");
     app.has_value(&notes, "Ask the harbour");
+    step(&mut app, "the question took the focus from the notes, which keeps them", |app| app.shows("Saved"));
+    app.focuses(&notes);
+    app.type_on(&notes, " and the pilot");
     desk.presses("ctrl+w");
     desk.asks();
     desk.presses("Tab");

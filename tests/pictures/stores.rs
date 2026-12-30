@@ -1,5 +1,6 @@
 use std::fs;
 
+use pinax_spec::noted::news;
 use pinax_spec::waiting::{Part, field, the_page};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{
@@ -14,6 +15,8 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 const TODAY: &str = "Wednesday 9 December";
 
 const ROUTE: &str = "projects/route.md";
+
+const THE_ONE_NEW: &str = "ST221.new.md";
 
 const LONG: &str = "Agree with the harbour master on the winter berths, the fuel dock and the new timetable for 2027";
 
@@ -139,9 +142,10 @@ pub fn day_of_a_pinax_behind(draw: Draw<'_>) {
 
 pub fn day_of_what_is_new(draw: Draw<'_>) {
     let s = busy();
-    s.was_told(&[]);
+    let news = news();
+    s.was_told(news.iter().filter(|note| note.name != THE_ONE_NEW));
     let web = s.serve(&[]);
-    draw(&mut at(&s, web.address(), "About your store"));
+    draw(&mut at(&s, web.address(), "1 new in Pinax"));
 }
 
 pub fn stopped_day(draw: Draw<'_>) {

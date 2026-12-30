@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::iter;
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::LazyLock;
 
+use brush_parser::{Parser, ParserOptions, unquote_str, word};
 use clap::error::{ContextKind, ErrorKind};
 use clap::{Arg, Command, value_parser};
 use clap_markdown::{MarkdownOptions, help_markdown_command_custom};
@@ -14,6 +16,8 @@ use pinax_lifecycle::manual::{every_field, unsettable_fields};
 use pinax_lifecycle::notes::Note;
 use pinax_lifecycle::setup::Question;
 use pinax_pages::ports::PageUniverse;
+use regex::Regex;
+use serde_json::{Value, json};
 
 const MADE_BY: &str = "scripts/dev conform site-reference --write";
 
@@ -85,7 +89,8 @@ fn reference() {
 
 const OF_NIX: &str = "programs.pinax.";
 
-const BETWEEN_COMMANDS: [&str; 5] = ["|", "||", "&", "&&", ";"];
+static TO_FILL_IN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<\w(?:[\w -]*\w)?>").expect("what a reader fills in is a valid regex"));
 
 const FILES: [&str; 3] = [".md", ".toml", ".json"];
 
@@ -121,6 +126,35 @@ fn is_setting(word: &str) -> bool {
     word.contains('.') && word.split('.').all(is_name) && !FILES.iter().any(|end| word.ends_with(end))
 }
 
+fn is_run(read: &Value) -> Option<Vec<String>> {
+    let after = read["suffix"].as_array().into_iter().flatten();
+    let after = after.filter_map(|said| said.get("Word").or_else(|| said.get("AssignmentWord")?.get(1)));
+    let words = iter::once(read.get("word_or_name")?).chain(after);
+    Some(words.filter_map(|word| word["value"].as_str()).map(unquote_str).collect())
+}
+
+fn every_command(read: &Value) -> Vec<Vec<String>> {
+    let within: Vec<&Value> = match read {
+        Value::Array(parts) => parts.iter().collect(),
+        Value::Object(parts) => parts.values().collect(),
+        _ => return Vec::new(),
+    };
+    let said = |name: &str| read.get(name).and_then(Value::as_str);
+    let word = said("value").and_then(|word| word::parse(word, &ParserOptions::default()).ok());
+    let mut commands: Vec<_> = is_run(read).into_iter().collect();
+    commands.extend(within.into_iter().flat_map(every_command));
+    commands.extend(said("CommandSubstitution").into_iter().flat_map(typed));
+    commands.extend(word.into_iter().flat_map(|pieces| every_command(&json!(pieces))));
+    commands
+}
+
+fn typed(line: &str) -> Vec<Vec<String>> {
+    match Parser::new(line.as_bytes(), &ParserOptions::default()).parse_program() {
+        Ok(program) => every_command(&json!(program)),
+        Err(_) => vec![line.split_whitespace().map(str::to_owned).collect()],
+    }
+}
+
 fn unknown(pinax: &Command, code: &str) -> Option<String> {
     let first = code.split([' ', '=']).next().unwrap_or(code);
     if first.starts_with("--") {
@@ -129,10 +163,9 @@ fn unknown(pinax: &Command, code: &str) -> Option<String> {
     if is_setting(first) && !code.starts_with(OF_NIX) {
         return key(first).is_none().then(|| first.to_owned());
     }
-    let words = shlex::split(code).unwrap_or_else(|| code.split_whitespace().map(str::to_owned).collect());
-    words.split(|word| BETWEEN_COMMANDS.contains(&word.as_str())).find_map(|typed| {
-        let at = typed.iter().position(|word| word == "pinax" || word.ends_with("/bin/pinax"))?;
-        unknown_in_command(pinax, &typed[at + 1..])
+    typed(&TO_FILL_IN.replace_all(code, "…")).iter().find_map(|words| {
+        let at = words.iter().position(|word| word == "pinax" || word.ends_with("/bin/pinax"))?;
+        unknown_in_command(pinax, &words[at + 1..])
     })
 }
 
@@ -147,7 +180,8 @@ fn faults(pinax: &Command, path: &str, text: &str) -> Vec<String> {
 }
 
 fn notes(folder: &str) -> ExitCode {
-    let pinax = taking_any_value(pinax_cli::command_line());
+    let mut pinax = taking_any_value(pinax_cli::command_line());
+    pinax.build();
     let kept = DiskStore::new(Path::new(folder));
     let mut is_right = true;
     for path in kept.files() {
