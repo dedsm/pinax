@@ -181,10 +181,14 @@ export const isLoopRead = (cfg, file) => matches(cfg.loopPaths || [], file) && !
 // One of the loop's own files (the config's `loopOwn`): a file no Rust phase reads, so a change of these alone runs the
 // loop's tests and the checks that read documents. A file generated from elsewhere never is one, whatever the globs say.
 export const isLoopOwn = (cfg, file) => matches(cfg.loopOwn || [], file) && !matches(cfg.generated || [], file)
-// The class of a change, by the files it touches: `documents` alone, the loop's own files (`loop`) alone, or `all`,
-// every check; a change of no file is `all`, nothing skipped on a guess.
-export const classOf = (cfg, files) =>
-  !files.length ? 'all' : files.every((f) => isDocument(cfg, f)) ? 'documents' : files.every((f) => isLoopOwn(cfg, f)) ? 'loop' : 'all'
+// The class of a change, by the files it touches: `documents` alone, the loop's own files (`loop`) alone, the two
+// together and no other (`both`), or `all`, every check; a change of no file is `all`, nothing skipped on a guess.
+export const classOf = (cfg, files) => {
+  if (!files.length) return 'all'
+  if (files.every((f) => isDocument(cfg, f))) return 'documents'
+  if (files.every((f) => isLoopOwn(cfg, f))) return 'loop'
+  return files.every((f) => isDocument(cfg, f) || isLoopOwn(cfg, f)) ? 'both' : 'all'
+}
 // The class of the change a head holds: the net change of the story squashed onto its base as one commit, as CI's own step
 // reads the pull request's; a file edited and restored on the way is none of it. Without the head, the files `mine` touched.
 export const classAt = (root, cfg, sha, mine) => {
@@ -193,7 +197,7 @@ export const classAt = (root, cfg, sha, mine) => {
   return classOf(cfg, [...new Set(files)])
 }
 // What each class is, in words.
-export const CLASS_WORDS = { documents: 'documents alone', loop: "the loop's own files alone", all: 'every check' }
+export const CLASS_WORDS = { documents: 'documents alone', loop: "the loop's own files alone", both: "documents and the loop's own files alone", all: 'every check' }
 
 export const readJson = (file, fallback = null) => {
   try {

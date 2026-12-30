@@ -139,7 +139,7 @@ test("scripts/dev check --junit writes each phase's and each check's own CPU, an
 
 test("ac97a: scripts/dev check on a change of documents alone runs prose and archcheck and no Rust phase, saying what it left out and why", () => {
   const t = changeTree('documents-alone')
-  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n', 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n', 'README.md': '# Pinax, again\n' }, 'docs: three documents')
+  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n', 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n' }, 'docs: two documents')
   const documentsOnly = (done, why) => {
     assert.equal(done.status, 0, `${why}: ${done.all}`)
     // Nothing of cargo's but what yields archcheck, which its check runs: no formatting, clippy, workspace build or test.
@@ -205,7 +205,7 @@ test('ac97b: a change that touches any file outside the documents runs every che
   runs('a crate file committed beside a document')
   // The range is the one given, not origin/main's: a crate commit pushed to origin, then a document committed.
   t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
-  t.commit({ 'README.md': '# Pinax, again\n' }, 'docs: the readme')
+  t.commit({ 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n' }, 'docs: a decision')
   assert.match(t.touches(), /^documents: /, 'against origin/main, documents alone')
   everyCheck(t.check('--since', 'HEAD~2'), 'the range since HEAD~2, the pushed crate commit within it')
   // A crate file moved to a document's path is a change of the crate.

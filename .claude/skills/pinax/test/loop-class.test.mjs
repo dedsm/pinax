@@ -1,4 +1,4 @@
-// The build loop's offline tests of what `scripts/dev check` runs on a change of the loop's own files alone (the loop
+// The build loop's offline tests of what `scripts/dev check` runs on a change of the loop's own files, alone or with documents (the loop
 // config's loopOwn): the loop's tests and the checks that read documents, no Rust phase, driven with a stand-in cargo in
 // planted clones, as CI runs it. `scripts/dev test .claude/skills/pinax/test/loop-class.test.mjs`, and every file of
 // the folder in scripts/check.d/loop.
@@ -24,8 +24,8 @@ const classOf = (t, ...args) =>
   spawnSync('node', ['.claude/skills/pinax/loop/touches.mjs', '--class', ...args], { cwd: t.work, env: envOf(t.dir, GIT_ENV), encoding: 'utf8' }).stdout.split('\n')[0]
 
 // The loop's tests and the checks that read documents ran, and nothing of the Rust phases nor tools; what it left out
-// said, each on a line that says why.
-const loopOnly = (t, done, why) => {
+// said, each on a line that says why. `checks`: the conformance checks that note they ran.
+const loopOnly = (t, done, why, checks = ['archcheck']) => {
   assert.equal(done.status, 0, `${why}: ${done.all}`)
   // The loop's tests' report, which the gate reads for a change of the loop's paths, and none of the workspace's tests.
   assert.ok(has(t, 'junit/loop.xml'), `${why}: the loop's tests write loop.xml`)
@@ -36,7 +36,7 @@ const loopOnly = (t, done, why) => {
   }
   assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
   assert.ok(done.loop.includes('one'), `${why}: the loop's tests run: ${done.loop}\n${done.all}`)
-  assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
+  assert.deepEqual(done.checks, checks, `${why}: the checks that read it run, tools does not`)
   assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
   for (const p of ['formatting', 'clippy', 'tests', 'doctests']) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
   assert.ok(done.phases.includes('scripts/check.d/loop'), `${why}: the loop's tests timed: ${done.phases}`)
@@ -95,9 +95,8 @@ test("ac108b: the class is the loop config's, and a change of the loop's own fil
   beside({ '.claude/skills/pinax/loop/declaration.json': '{}\n' }, "the declaration's table, which archcheck generates")
   beside({ 'Cargo.lock': 'version = 4\n' }, "Cargo's lock")
   beside({ 'flake.nix': '{ }\n' }, 'the flake')
-  beside({ 'README.md': '# Pinax, again\n' }, 'a document')
   // The documents alone are their own class, the loop's own files alone theirs.
-  t.commit({ 'README.md': '# Pinax, once more\n' }, 'docs: the readme')
+  t.commit({ 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n' }, 'docs: a decision')
   assert.match(classOf(t, '--since', 'HEAD~1'), /^documents: /)
   t.commit({ '.claude/skills/pinax/README.md': '# The loop, again\n' }, 'docs(build): the loop')
   assert.match(classOf(t, '--since', 'HEAD~1'), /^loop: /)
@@ -125,14 +124,14 @@ test("ac108b: the class is the loop config's, and a change of the loop's own fil
 })
 
 // No Rust phase and none of the loop's tests, by the reason given, while prose and archcheck run.
-const noTests = (t, done, reason, why) => {
+const noTests = (t, done, reason, why, checks = ['archcheck']) => {
   assert.equal(done.status, 0, `${why}: ${done.all}`)
   for (const p of RUST_PHASES) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
   assert.ok(!has(t, 'junit/cargo.xml'), `${why}: no cargo.xml`)
   assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
   assert.deepEqual(done.loop, [], `${why}: none of the loop's tests: ${done.all}`)
   assert.ok(!has(t, 'junit/loop.xml'), `${why}: no loop.xml`)
-  assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
+  assert.deepEqual(done.checks, checks, `${why}: the checks that read it run, tools does not`)
   assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
   assert.match(done.all, reason, `${why}: says the loop's tests were skipped, and why`)
   const said = done.all.split('\n').filter((l) => /left out/.test(l) && /the loop's own files alone/.test(l)).join('\n')
@@ -182,4 +181,65 @@ test("ac113b: a change of the proposals list alone runs no Rust phase and none o
   t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   t.write(proposals, '{ "proposals": [], "edited": true }\n')
   alone(t.check(), 'the working tree')
+})
+
+// Documents and the loop's own files, one of each kind that a change of the specs of several epics touches.
+const BOTH = { ...OWN, 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n', 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n' }
+const SAYS_BOTH = /left out[^\n]*: the change touches documents and the loop's own files alone/
+
+test("AC258a: scripts/dev check on a change of documents and the loop's own files together runs the checks that read either and no Rust phase, saying what it left out and why", () => {
+  const t = changeTree('both-kinds')
+  // A check that reads documents and none of the loop's own files, on main before the change.
+  t.write('scripts/check.d/pictures', '#!/usr/bin/env bash\n# check.d: reads documents\necho pictures >> "$D/checks"\n', 0o755)
+  t.sh(['git', 'add', 'scripts/check.d/pictures'])
+  t.commit({}, 'build: a check of the pictures')
+  t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  const CHECKS = ['archcheck', 'pictures']
+  t.commit(BOTH, 'docs: two epics')
+  const committed = t.check()
+  loopOnly(t, committed, 'against where HEAD left origin/main', CHECKS)
+  assert.match(committed.all, SAYS_BOTH)
+  loopOnly(t, t.check('--since', 'HEAD~1'), 'the range since HEAD~1', CHECKS)
+  const share = t.check('--tests-share', '2/2')
+  assert.equal(share.status, 0, share.all)
+  assert.deepEqual([share.cargo, share.checks, share.loop], [[], [], []], share.all)
+  assert.match(share.all, SAYS_BOTH)
+  // The first share as CI runs it, the loop's tests left to the jobs of their own.
+  const first = t.check('--without', 'loop', '--tests-share', '1/2', '--since', 'HEAD~1')
+  assert.equal(first.status, 0, first.all)
+  assert.deepEqual([first.tests, first.checks, first.loop], [[], CHECKS, []], first.all)
+  assert.match(first.all, /== scripts\/check\.d\/prose$/m)
+  for (const p of RUST_PHASES) assert.ok(!first.phases.includes(p), `the first share: no ${p} phase: ${first.phases}`)
+  // One kind committed, the other in the working tree.
+  t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  t.commit({ 'AGENTS.md': '# Rules, again\n' }, 'docs(build): the rules')
+  t.write('docs/design/decisions/d-100-another-choice.md', '# D-100: Another choice\n')
+  loopOnly(t, t.check(), 'a document in the working tree', CHECKS)
+  // A loop test and the documents' check each decide its status.
+  t.write('.claude/skills/pinax/test/two.test.mjs', FAILING)
+  assert.notEqual(t.check().status, 0, 'a failing loop test fails the check')
+  fs.rmSync(path.join(t.work, '.claude/skills/pinax/test/two.test.mjs'))
+  t.write('docs/design/architecture/notes.md', 'Notes, after ST12.\n')
+  assert.notEqual(t.check().status, 0, 'a failing prose fails the check')
+  fs.rmSync(path.join(t.work, 'docs/design/architecture/notes.md'))
+  // Of the loop's paths its epic alone, which none of its tests reads, beside another epic.
+  t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nTwo.\n', 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nTwo.\n' }, 'docs: a story of each')
+  noTests(t, t.check(), /loop's tests skipped: [^\n]*none of the loop's tests reads/, "the loop's epic beside another", CHECKS)
+})
+
+test("AC258b: a change of documents, the loop's own files and any other file runs every check, where one of the two kinds and no other runs no Rust phase", () => {
+  const t = changeTree('both-kinds-beside')
+  t.commit(BOTH, 'docs: two epics')
+  loopOnly(t, t.check(), 'both kinds and no other file')
+  t.write('crates/pinax-kernel/src/new.rs', 'pub fn new() {}\n')
+  everyCheck(t.check(), 'an untracked crate file beside both')
+  assert.match(classOf(t, '--since', 'HEAD~1'), /^all: /, 'the working tree counts with --since')
+  fs.rmSync(path.join(t.work, 'crates/pinax-kernel/src/new.rs'))
+  // One of the loop's paths that is none of its own files, and one generated from elsewhere.
+  for (const rel of ['docs/design/epics/_template.md', '.claude/skills/pinax/loop/declaration.json', 'scripts/new', 'README.md']) {
+    t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+    t.commit({ 'AGENTS.md': `# Rules, beside ${rel}\n`, 'docs/design/decisions/d-099-a-product-choice.md': `# D-099: Beside ${rel}\n`, [rel]: '{}\n' }, 'chore: three kinds')
+    assert.match(classOf(t), /^all: /, rel)
+  }
 })

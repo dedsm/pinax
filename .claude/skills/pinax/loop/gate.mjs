@@ -465,10 +465,11 @@ export const phasesOf = (dir, since) => {
 // machine in the power state of this check, whichever worktree it ran in, and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
 // that compiled none (a loop-only or a spec build) set against one that did would read clippy, the build and the
 // doctests as grown on every product build after it.
-// A check that runs no Rust phase (scripts/dev check on the loop config's documents alone, or its loop's own files
-// alone) runs no tests: it is set only against one of the same class, and one that ran them never against it, whose
+// A check that runs no Rust phase (scripts/dev check on the loop config's documents, its loop's own files, or both and
+// no other) runs no tests: it is set only against one of the same class, and one that ran them never against it, whose
 // clippy and tests would have nothing to grow from. Its class is read from its phases: the tests ran (every check), or
-// the loop's tests' check ran (the loop's own files alone), or neither (documents alone).
+// the loop's tests' check ran (the loop's own files, with documents or none: the same phases, but for the checks that
+// read documents only, and a phase the other has not is set against nothing), or neither (documents alone).
 const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests' || p.name === QUICK) ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
 const comparable = (r, rust, kind, machine) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]

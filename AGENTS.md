@@ -194,15 +194,16 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   placed by count), the build in each,
   formatting, clippy, the conformance checks and the crates' unit tests in the first, every other building the black-box tests alone, the doctests, when a crate holds a doc example, in the last (CI's check, in six on Linux and two on
   macOS). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
-  records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
+  records the loop does not read, the architecture notes, the web app's pictures and guide, never the README, which black-box tests read; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose, archcheck, commits and icon, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
   and why; the gate takes that as the change's check. A change of the loop's own files alone (the loop config's
   `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic, the proposals list and the decision records the
   loop reads, none of which a Rust phase reads) runs no Rust phase either: only the checks whose header says
   `# check.d: reads the loop's own files` (prose, archcheck, commits, the loop's tests, which run only when a loop path but its epic changed),
-  saying what it left out and why, and the gate takes that as its check too. Any other change, or one of both
-  classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
+  saying what it left out and why, and the gate takes that as its check too. A change of both kinds and no other file runs the
+  checks of either header and no Rust phase, the loop's tests by the same rule, and the gate takes that as its check as well; a change of any of the
+  three takes no turn of the machine at the gate. Any other change runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
   `--for-cache` has share 1 build first beside its own (CI's push to `main`, whose share 1 alone saves the compile cache).
   `--no-browser` runs everything but the tests that open a browser, those of the black-box files named `web*`,
@@ -399,7 +400,7 @@ passes when all six Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in six jobs on Linux and two on macOS, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
-first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of every share but
+first and skipping the rest of each job, as one of documents and the loop's own files together does, a pull request of the loop's own files alone skipping every step of every share but
 prose on Linux, ending in seconds while the loop jobs run its tests (none for the loop's epic alone), and a merge whose tree is its pull request head's running no tests, compiling
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
 and the loop's tests in two jobs of their own on Linux alone (D-038), `loop tests (linux, 1/2)` and `(linux, 2/2)`, which run them only when the pull request or the push touches the loop's paths (`loopPaths`), more of them than the loop's epic (`loopText`), and is no merge whose tree is its pull request head's, and otherwise end in seconds, saying so, and the flake's checks in a package job per

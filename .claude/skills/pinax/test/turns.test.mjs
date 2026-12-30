@@ -120,6 +120,34 @@ test('ac253e: with every turn held, red, the repeated runs and a change with not
   assert.equal(w.loop('gate').status, 0)
 })
 
+test("AC258d: a change of documents and the loop's own files together waits for no turn and holds none, and its check is the change's own", async () => {
+  const both = (name) => {
+    const s = world(name, set(NONE))
+    const files = ['AGENTS.md', 'docs/design/epics/ep01-a.md']
+    for (const file of files) s.write(file, `${EPIC}\nA clearer line.\n`)
+    s.sh(['git', 'add', ...files])
+    s.sh(['git', 'commit', '-q', '-m', 'docs(build): a clearer line', '-m', 'Why.'])
+    return s
+  }
+  const s = both('ac258d')
+  const holder = await hold(s.env, 1)
+  const done = s.loop('gate')
+  assert.equal(done.status, 0, done.out + done.err)
+  assert.doesNotMatch(done.out + done.err, WAITS)
+  assert.equal(checks(s), 1)
+  const [record] = fs.readdirSync(specDir(s)).filter((n) => /^gate-/.test(n))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(specDir(s), record), 'utf8')).ok, true)
+  await holder.end()
+  // With the turn free, it leaves it free while its check runs.
+  const f = both('ac258d-free')
+  f.answers({ 'hold-check': '' })
+  const gate = begun(f, 'gate')
+  await gate.until(() => checks(f) === 1, 'its check runs')
+  assert.ok(isFree(f.env, 1), 'it holds no turn')
+  fs.rmSync(path.join(f.fake, 'hold-check'))
+  await passed(gate)
+})
+
 test('ac253e: red, the repeated runs and a check with nothing to build hold no turn while they run', async () => {
   const w = world('ac253e-holds', { ...set(ONE), at: 'tested' })
   const calls = (re) => linesOf(path.join(w.fake, 'calls')).filter((c) => re.test(c)).length

@@ -195,19 +195,49 @@ test('ac160a: a share of the Linux check leaves its tests out only for a reason 
   for (const said of first) assert.ok([`matrix.share == '1/${shares.length}'`, "startsWith(matrix.share, '1/')"].includes(said), said)
 })
 
-test("ac160a: each job of the Linux check runs its own share's tests, and none of them only on a merge", () => {
+// What a job of the Linux check asks of scripts/dev, given what its first step decided, a stand-in for nix saying it.
+const CHECK = 'develop -c scripts/dev check --without loop --junit tmp/check/junit'
+const asking = (name) => {
   const linux = jobsOf(workflow()).linux
   const step = stepsOf(linux).find((s) => /scripts\/dev check --without loop/.test(s))
-  const dir = path.join(changeTree('ci-share-runs').dir, 'bin')
+  const dir = path.join(changeTree(name).dir, 'bin')
   fs.mkdirSync(dir)
   fs.writeFileSync(path.join(dir, 'nix'), '#!/usr/bin/env bash\necho "$*"\n', { mode: 0o755 })
-  const asked = (share, what, event) => {
+  return (share, what, event) => {
     const env = { ...envFor(linux, step, event, share, what), PATH: `${dir}:${process.env.PATH}` }
     const done = spawnSync('bash', ['-e', '-c', scriptOf(step)], { env: envOf(dir, env), encoding: 'utf8' })
     assert.equal(done.status, 0, done.stderr)
     return done.stdout.trim()
   }
-  const CHECK = 'develop -c scripts/dev check --without loop --junit tmp/check/junit'
+}
+
+test("AC258c: a pull request of documents and the loop's own files together runs the documents' checks in the first share and ends the others at once, and the loop's jobs decide for themselves", () => {
+  const both = merged('ci-share-both', false, { ...LOOP_CHANGE, 'docs/design/epics/ep03-a.md': '# EP03: A, again\n' })
+  const asked = asking('ci-share-both-runs')
+  // The first share checks the pull request's range, and skips no step it needs but those of a merge.
+  const checksIt = (left, share) => {
+    assert.ok(left.output.includes('run=true'), `${share}: ${left.output} ${left.said}`)
+    const what = left.output.find((l) => l.startsWith('what=')).slice('what='.length)
+    assert.ok(!['merge', 'loop', 'all'].includes(what), `${share}: ${what}`)
+    assert.equal(asked(share, what, { name: 'pull_request', before: 'abc' }), `${CHECK} --tests-share ${share} --since abc`)
+  }
+  for (const share of sharesOf(jobsOf(workflow()).linux)) {
+    const left = decides(both, 'linux', 'what', 'pull_request', share)
+    if (share.startsWith('1/')) checksIt(left, share)
+    else assert.ok(left.output.includes('run=false'), `${share}: ${left.output} ${left.said}`)
+    assert.match(left.said, /^Documents and the loop's own files alone: .*(?:left out|skipped)/m, `${share} says why`)
+  }
+  assert.ok(decides(both, 'loop', 'touches', 'pull_request').output.includes('run=true'), "a loop path its tests read runs them")
+  const epics = merged('ci-epics-both', false, { 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story.\n', 'docs/design/epics/ep03-a.md': '# EP03: A, again\n' })
+  checksIt(decides(epics, 'linux', 'what', 'pull_request', '1/6'), '1/6')
+  assert.ok(decides(epics, 'loop', 'touches', 'pull_request').output.includes('run=false'), "the loop's epic alone of its paths runs none")
+  const beside = merged('ci-both-beside', false, { ...LOOP_CHANGE, 'README.md': '# Pinax, again\n', 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' })
+  assert.ok(decides(beside, 'linux', 'what', 'pull_request', '2/6').output.includes('what=all'))
+})
+
+test("ac160a: each job of the Linux check runs its own share's tests, and none of them only on a merge", () => {
+  const linux = jobsOf(workflow()).linux
+  const asked = asking('ci-share-runs')
   const [pull, push] = [{ name: 'pull_request', before: 'abc' }, { name: 'push', before: 'abc' }]
   for (const share of sharesOf(linux)) {
     assert.equal(asked(share, 'all', pull), `${CHECK} --tests-share ${share} --since abc`)
