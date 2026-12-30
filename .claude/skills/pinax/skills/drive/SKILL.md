@@ -215,7 +215,9 @@ thing at a time: what is on its way there lands before another change, or a retr
    after fixes of low findings alone.
 
 A change that adds a picture or changes the guide (`docs/design/web-app/`) is one of documents alone: the gate and CI run
-the checks that read documents and no test.
+the checks that read documents and no test. One of documents and the loop's own files together, as an epic with the loop's
+epic, a skill or the proposals list, runs the checks that read either and no Rust phase: of tests, the loop's alone, and
+those only when it touches a loop path but its epic.
 
 A story states what, never how; its criteria are checked at a seam (`test`, `check`, `doc`, `person`), its size and
 risk carry their reasons, and its done check is a command. A decision is cited by its date, its proposal or its

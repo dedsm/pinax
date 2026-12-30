@@ -427,7 +427,7 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
 // their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
 // each job's cache is cold when its run was. The latest run is set only against runs of its class (lib.mjs classOf:
-// documents alone, the loop's own files alone, or every check), its baseline and its jobs' medians among them; the
+// documents alone, the loop's own files alone, the two together, or every check), its baseline and its jobs' medians among them; the
 // config's baseline is a run of every check's, so a run of another class has none until `settle` of its class ran. And
 // only against runs of as many Linux shares: more shares make a run faster, so the slower runs of fewer would hide a
 // slowdown. The config's baseline names its own number (`shares`).

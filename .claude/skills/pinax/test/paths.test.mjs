@@ -278,6 +278,12 @@ test("ac97c: the documents are declared once beside loopPaths and hold no loop p
   const read = [`${cfg.epics}/index.md`, `${cfg.epics}/_template.md`, cfg.proposals, ...readByTests()]
   assert.ok(read.some((f) => /^docs\/design\/decisions\//.test(f)), `the decision records the loop's tests cite: ${read}`)
   for (const f of read) assert.equal(isDocument(cfg, f), false, `${f}, which the loop or its tests read, is no document`)
+  // No file of the checkout the black-box tests read, which no check of documents alone would run: the README, whose
+  // words they hold to the site's, the licence a release holds, and any other they name as the checkout's.
+  const spec = files.filter((f) => /^tests\/(tests|src)\/.*\.rs$/.test(f)).map((f) => fs.readFileSync(path.join(CHECKOUT, f), 'utf8'))
+  const theirs = spec.flatMap((text) => [...text.matchAll(/(?:of_the_checkout\(|checkout\(\)\.join\()"([^"]+)"/g)].map((m) => m[1]))
+  assert.ok(theirs.includes('README.md'), `the README is read as the checkout's: ${theirs}`)
+  for (const f of [...theirs, 'LICENSE']) assert.equal(isDocument(cfg, f), false, `${f}, which a black-box test reads, is no document`)
   // No path of a context the declaration names but the documentation's own, and neither the declaration, its glossary
   // nor a file a published part names.
   const table = JSON.parse(fs.readFileSync(path.join(LOOP, 'declaration.json'), 'utf8'))

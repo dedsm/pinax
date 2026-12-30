@@ -4307,7 +4307,7 @@ A change of documents alone runs no Rust phase, and one of the loop's own files 
 - **Design**: none: nothing on a screen
 - **Size**: S: one more class of a change, in one place.
 - **Risk**: medium: what a gate leaves out is what it cannot catch.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST250
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

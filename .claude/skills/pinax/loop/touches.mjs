@@ -1,8 +1,8 @@
 // touches.mjs: whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row
 // reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the
-// change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's
-// loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run
-// those alone, or all, every check. Run as the checkout has it, with node alone (CI's jobs run it before they install
+// change's class (lib.mjs classOf): documents alone (the config's documents), the loop's own files alone (the config's
+// loopOwn) or both kinds and no other, which run no Rust phase and only the checks that read them, so scripts/dev check
+// and CI's check jobs run those alone, or all, every check. Run as the checkout has it, with node alone (CI's jobs run it before they install
 // anything):
 //   node touches.mjs [--class]                 from where HEAD left the config's base (their merge-base: another lane's
 //                                              change landed since is not this one's), the working tree's changes with
@@ -13,9 +13,9 @@
 //                                              request head whose run passed on that same tree, which CI's jobs run no
 //                                              tests again for: `merge: <why>` or `other: <why>`, exit 0 (the checkout
 //                                              needs both parents)
-// Its first line is `run: <why>` or `skip: <why>`, with --class `documents: <why>`, `loop: <why>` or `all: <why>`, then
+// Its first line is `run: <why>` or `skip: <why>`, with --class `documents: <why>`, `loop: <why>`, `both: <why>` or `all: <why>`, then
 // the paths that decided it, one a line: the loop paths the change touches (run the loop's tests), or with --class the
-// files outside both classes (all, or every file when it holds both kinds) or the change's files (documents, loop); it
+// files outside both kinds (all) or the change's files (documents, loop, both); it
 // exits 0 when it answered and 2 on a wrong argument. Where it cannot tell (no git, a base or a commit it cannot read),
 // and with --class for a change of no file, it says run (all): nothing is skipped on a guess. Git reports what changed, the loop's own glob matcher (lib.mjs) what is the loop's, as for the risk
 // table; a file generated from elsewhere (the config's `generated`: the declaration's table, which archcheck's own check
@@ -72,10 +72,9 @@ const files = [...new Set(changed)].sort()
 if (classed) {
   if (!files.length) say('all', `the change touches no file ${against}, so every check runs`)
   const kind = classOf(cfg, files)
-  const outside = files.filter((p) => !isDocument(cfg, p) && !isLoopOwn(cfg, p))
-  if (outside.length) say('all', `the change touches files outside the documents and the loop's own files (the loop config's documents and loopOwn) ${against}:`, outside)
-  if (kind === 'all') say('all', `the change touches documents and the loop's own files, both, ${against}, so every check runs:`, files)
-  say(kind, `the change touches ${CLASS_WORDS[kind]} (the loop config's ${kind === 'loop' ? 'loopOwn' : 'documents'}) ${against}:`, files)
+  if (kind === 'all') say('all', `the change touches files outside the documents and the loop's own files (the loop config's documents and loopOwn) ${against}:`, files.filter((p) => !isDocument(cfg, p) && !isLoopOwn(cfg, p)))
+  const lists = { documents: 'documents', loop: 'loopOwn', both: 'documents and loopOwn' }
+  say(kind, `the change touches ${CLASS_WORDS[kind]} (the loop config's ${lists[kind]}) ${against}:`, files)
 }
 const hit = files.filter((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p))
 const read = hit.filter((p) => isLoopRead(cfg, p))

@@ -116,9 +116,7 @@
     "docs/design/epics/ep*.md",
     "docs/design/decisions/d-*.md",
     "docs/design/architecture/notes.md",
-    "docs/design/web-app/**",
-    "README.md",
-    "LICENSE"
+    "docs/design/web-app/**"
   ],
   "loopOwn": [
     ".claude/**",
