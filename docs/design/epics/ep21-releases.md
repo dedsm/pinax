@@ -291,7 +291,10 @@ Today each is updated when a person asks, by a build. Dependabot, GitHub's own, 
 - **AC278c** `test`: no workflow of this repository merges one.
 - **AC278g** `person`: GitHub's own setting for merging by itself is off, and the pull requests of the first week came as AC278a says.
 - **AC278d** `doc`: a decision record says why Dependabot, why seven days, and why a person merges them: one that passes every check may still be bad, and computers install from `main`; AGENTS.md says that they wait for a person's word, and what to do with a red one, the file of the tools' versions that a newer flake changes among it.
+- **AC278h** `test`: the tests of AC274b pass each time they are repeated, however soon what git left behind is told to stop.
 - **AC278e** `test`: the story brings the flake's inputs up to date once, without the seven days, as asked for on 2026-12-31, and with them all that follows the flake: the tools' versions and the sums of what CI downloads, the browser's driver and its crate, and the Electron that `pinax setup` fetches, with its sums, which its note tells who uses Pinax.
+
+One test's fault rides along, met three times on 2026-12-31 in CI (AC278h).
 
 - **Agreed**: 2026-12-31: each week, in groups, after seven days, and merged by a person; the flake brought up to date at once, this one time
 - **Design**: none: nothing of Pinax's screens
@@ -301,5 +304,5 @@ Today each is updated when a person asks, by a build. Dependabot, GitHub's own, 
 - **Build**: 2026-12-31
 - **Depends on**: ST203, ST259
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/action_pins.rs tests/tests/notes.rs tests/tests/setup.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/action_pins.rs tests/tests/notes.rs tests/tests/setup.rs tests/tests/asks_first_start.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Store lifecycle (manual and versions); Build and verification
