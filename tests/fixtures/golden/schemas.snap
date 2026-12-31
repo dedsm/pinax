@@ -1930,7 +1930,7 @@ expression: actual
     "title": "pinax.meetings/1",
     "type": "object"
   },
-  "pinax.milestones/1": {
+  "pinax.milestones/2": {
     "$defs": {
       "HeadState": {
         "description": "The store's state, as the contracts publish it.",
@@ -1943,7 +1943,7 @@ expression: actual
         "type": "string"
       },
       "MilestoneEntry": {
-        "description": "A milestone of a page, in the page's order. `code` is null until a commit gives it one, `date` when it has none.",
+        "description": "A milestone and the page it is on. `code` is null until a commit gives it one, `date` when it has none.",
         "properties": {
           "code": {
             "type": [
@@ -1957,6 +1957,9 @@ expression: actual
               "null"
             ]
           },
+          "page": {
+            "$ref": "#/$defs/PageRef"
+          },
           "reached": {
             "type": "boolean"
           },
@@ -1965,6 +1968,7 @@ expression: actual
           }
         },
         "required": [
+          "page",
           "text",
           "reached",
           "code",
@@ -2041,7 +2045,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.milestones/1: the milestones of a page. Every key is always present; consumers ignore unknown keys.",
+    "description": "pinax.milestones/2: the milestones of a page, or with no page asked for, where `page` is null, each that is not reached of every page\nthat is not over, by date and then by page, those with no date last. Every key is always present; consumers ignore unknown keys.",
     "properties": {
       "date": {
         "type": "string"
@@ -2067,7 +2071,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.milestones/1"
+          "pinax.milestones/2"
         ],
         "type": "string"
       },
@@ -2083,7 +2087,7 @@ expression: actual
       "milestones",
       "page"
     ],
-    "title": "pinax.milestones/1",
+    "title": "pinax.milestones/2",
     "type": "object"
   },
   "pinax.perf/2": {

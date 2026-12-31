@@ -119,6 +119,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      and never rename one (`pinax mv <stem> --neutral` only for a readable stem).
      Asked to prepare a meeting, with someone or of a group, follow "Prepare a meeting" of
      `.agents/rules/meetings-and-reviews.md`: it reads and proposes before it writes anything.
+   - **Milestones** → asked which are reached, late or next, start with `pinax milestone list`, with no page: each
+     one not ticked, of every page that is not over, by date (`.agents/rules/goals.md`). Never look for their lines with `grep`.
    - **Query** → `pinax review` answers "what's going on" as a whole;
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`

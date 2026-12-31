@@ -136,7 +136,7 @@ links [--to P] [--strict] [--json] · find WORDS… [--changed P] [--limit N] [-
 --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log
 N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person
 --org --event --digest-of --series --with --cadence --grace-days --task-tag --perf-review --evidence --subject] · set
-P FIELD VALUE · unset P FIELD · done P · milestone add P DATE TEXT · milestone done|reopen P CODE · milestone list P [--json] · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
+P FIELD VALUE · unset P FIELD · done P · milestone add P DATE TEXT · milestone done|reopen P CODE · milestone list [P] [--json] · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
 --item] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-tasks] ·
 health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status|--show [-- COMMAND…] · activity [--warm] [--json] ·
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
@@ -720,7 +720,9 @@ what is written there; with no such heading, `## Milestones` is made before `## 
 `pinax: '<date>' is no date: a milestone's is an ISO YYYY-MM-DD date`; `pinax: a milestone's text is one line, and not empty`, the whitespace around it dropped; and `pinax: a line with this text is not read as a milestone with it: '<text>'`, as one that ends as a code does.
 `pinax milestone done P CODE` ticks the milestone and prints `reached <code> of [[<page>]]: <date> — <text>` (without its date when it has none); `pinax milestone reopen P CODE` unticks it, `reopened …`. One already so is `<code> is reached already` or `<code> is not reached`, nothing written, exit 0.
 CODE is taken with its `^` or without. One the page does not have is `pinax: no milestone ^<code> in [[<page>]]: it has <codes, `, `-joined, in the page's order>`, or `none` (NotFound).
-`pinax milestone list P` prints a line for each, in the page's order: `<code>  [ ] <date> — <text>`, `[x]` for one reached, `(no code yet: a commit gives it one)` in the code's place; `no milestones` when there is none, as on a page of a kind that has none. `--json` is pinax.milestones/1.
+`pinax milestone list P` prints a line for each, in the page's order: `<code>  [ ] <date> — <text>`, `[x]` for one reached, `(no code yet: a commit gives it one)` in the code's place; `no milestones` when there is none, as on a page of a kind that has none.
+`pinax milestone list` with no P prints each milestone that is not reached of every page of a kind that has them and that is not over (its status `done` or `archived`, or the page under `archive/`): `<date>  <code>  [[<page>]] — <text>`, `no date` in the date's place when it has none, `(no code yet: a commit gives it one)` in the code's, by date, then by page as it is
+written there, then in the page's order, those with no date last; `no open milestones` when there is none. A page is named by its path when another has its slug, as `find` names it. A page that cannot be read is refused, as `q` refuses it. `--json` of either is pinax.milestones/2.
 Beside these commands the code is shown by `pinax find` alone, which quotes a line as it is written: not by the day, the review, a meeting, `check` or the app.
 
 ### Links
@@ -2353,7 +2355,7 @@ when a file cannot be read, its detail `<file>: <why> — <the command that puts
 
 ### Contracts
 pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/4, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/2, pinax.milestones/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/2, pinax.milestones/2. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate
@@ -2381,7 +2383,7 @@ held|planned, path, stem}`, newest first; [] when the store cannot be read).
 pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive`
 (whether it is a sensitive page, the neutral id's entry above)) and `from` (the PageRefs of the pages linking to it,
 sorted by path); `to` null and `from` [] when the store cannot be read.
-pinax.milestones/1: the head, then `page` (a PageRef) and `milestones` (in the page's order, `{code, date, text, reached}`: `code` with its `^`, null when it has none, `date` null when it has none, `reached` whether it is ticked); `page` null and
+pinax.milestones/2: the head, then `page` (the PageRef of the page asked for, null when none was) and `milestones` (in the text's order, `{page, code, date, text, reached}`: `page` the PageRef of its own page, `code` with its `^`, null when it has none, `date` null when it has none, `reached` whether it is ticked); `page` null and
 `milestones` [] when the store cannot be read.
 pinax.find/2: the head, then `words` (what was asked, its words joined by a space), `changed` (the PageRef of the page `--changed` names, else
 null), `current` and `records` (each a list, in the text's order, of `{page, status, updated, why: found|linked|parent, passages, next, check}`: `page` a PageRef,

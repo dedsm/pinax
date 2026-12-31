@@ -250,18 +250,19 @@ fn ac264c_the_milestones_are_listed_in_the_page_s_order_and_as_a_document() {
         )
     );
     let doc = milestone(&s, &["list", "p", "--json"]).ok().json();
-    let one = |words: &str, date: Option<&str>, reached: bool| json!({"code": of(words).pop(), "date": date, "text": words, "reached": reached});
+    let page = json!({"path": P, "stem": "p", "title": "P", "sensitive": false});
+    let one = |words: &str, date: Option<&str>, reached: bool| json!({"page": page, "code": of(words).pop(), "date": date, "text": words, "reached": reached});
     assert_eq!(
         doc["milestones"],
         json!([
             one("Report sent", Some("2027-01-31"), false),
             one("Afloat", Some("2027-03-01"), false),
             one("Somewhen", None, true),
-            {"code": null, "date": "2027-04-01", "text": "Typed by hand", "reached": false},
+            {"page": page, "code": null, "date": "2027-04-01", "text": "Typed by hand", "reached": false},
         ])
     );
-    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.milestones/1"), &json!("2026-12-09")));
-    assert_eq!((&doc["page"]["path"], &doc["page"]["stem"]), (&json!(P), &json!("p")));
+    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.milestones/2"), &json!("2026-12-09")));
+    assert_eq!(&doc["page"], &page);
     let keys: Vec<&String> = doc.as_object().expect("a document").keys().collect();
     assert_eq!(keys.len(), 6, "the head, the page and its milestones: {keys:?}");
     assert!(doc["store"].is_object() && doc["generated_at"].is_string(), "{doc}");
@@ -393,4 +394,167 @@ fn ac264h_the_manual_and_a_page_of_the_site_tell_of_the_commands_and_of_the_code
         assert!(text.contains(" ^m"), "{at} shows a code");
     }
     assert!(manual.contains("typed by hand"), "and that such a line is given one");
+}
+
+fn held(title: &str, status: &str, kind: &str, lines: &str) -> String {
+    under_milestones(&fm(title, kind, status, &[], ""), lines)
+}
+
+fn under_milestones(page: &str, lines: &str) -> String {
+    format!("{page}\n## Milestones\n\n{lines}")
+}
+
+fn of_several_pages() -> Sandbox {
+    store(&[
+        (
+            "projects/zeta.md",
+            held(
+                "Zeta",
+                "active",
+                "project",
+                "- [ ] Somewhen ^mzzz1\n- [ ] 2027-03-01 — Sailing ^mzzz2\n- [x] 2026-12-10 — Begun ^mzzz3\n\
+                 - [ ] 2026-12-01 — Late already ^mzzz4\n- [ ] 2027-03-01 — Afloat ^maaa0\n",
+            ),
+        ),
+        ("goals/alpha.md", held("Alpha", "idea", "goal", "- [ ] 2027-03-01 — Typed by hand\n- [ ] Whenever\n")),
+        ("projects/sub/aaa.md", held("Triple", "planned", "initiative", "- [ ] 2027-03-01 — Midway ^mmmm1\n")),
+        ("areas/port.md", held("Port", "blocked", "area", "- [ ] 2027-01-31 — Report sent ^mpppp\n")),
+        (
+            "areas/zebra.md",
+            under_milestones(
+                &fm("Pat's year", "area", "active", &["perf-review"], "subject: \"[[pat]]\"\n"),
+                "- [ ] 2027-03-01 — Read by both ^mrrrr\n",
+            ),
+        ),
+        ("projects/over.md", held("Over", "done", "project", "- [ ] 2027-01-01 — Of one done ^mover\n")),
+        ("goals/dropped.md", held("Dropped", "archived", "goal", "- [ ] 2027-01-01 — Of one dropped ^mdrop\n")),
+        ("archive/kept.md", held("Kept", "active", "project", "- [ ] 2027-01-01 — Of one in the archive ^mkept\n")),
+        ("resources/note.md", held("Note", "active", "resource", "- [ ] 2027-01-01 — Of no work ^mnote\n")),
+        ("projects/reached.md", held("Reached", "active", "project", "- [x] 2027-01-01 — All reached ^mdone\n")),
+    ])
+}
+
+#[test]
+fn ac273a_with_no_page_each_milestone_not_reached_is_listed_by_date_and_then_by_page() {
+    let s = of_several_pages();
+    let before = s.tree();
+    assert_eq!(
+        milestone(&s, &["list"]).ok().stdout,
+        "2026-12-01  ^mzzz4  [[zeta]] — Late already\n\
+         2027-01-31  ^mpppp  [[port]] — Report sent\n\
+         2027-03-01  (no code yet: a commit gives it one)  [[alpha]] — Typed by hand\n\
+         2027-03-01  ^mmmm1  [[projects/sub/aaa]] — Midway\n\
+         2027-03-01  ^mrrrr  [[zebra]] — Read by both\n\
+         2027-03-01  ^mzzz2  [[zeta]] — Sailing\n\
+         2027-03-01  ^maaa0  [[zeta]] — Afloat\n\
+         no date  (no code yet: a commit gives it one)  [[alpha]] — Whenever\n\
+         no date  ^mzzz1  [[zeta]] — Somewhen\n"
+    );
+    assert_eq!(s.tree(), before, "a list writes nothing");
+}
+
+#[test]
+fn ac273a_a_page_whose_name_another_has_is_named_so_that_a_command_takes_it() {
+    let line = |code: &str| held("Same", "active", "project", &format!("- [ ] 2027-01-31 — Report sent {code}\n"));
+    let s =
+        store(&[("projects/same.md", line("^maaaa")), ("areas/same.md", line("^mbbbb").replace("project", "area"))]);
+    let listed = milestone(&s, &["list"]).ok().stdout;
+    assert_eq!(
+        listed,
+        "2027-01-31  ^mbbbb  [[areas/same]] — Report sent\n2027-01-31  ^maaaa  [[projects/same]] — Report sent\n"
+    );
+    milestone(&s, &["list", "areas/same"]).ok();
+}
+
+#[test]
+fn ac273a_a_page_that_is_over_is_still_listed_when_it_is_named() {
+    let s = of_several_pages();
+    for (page, line) in [
+        ("over", "^mover  [ ] 2027-01-01 — Of one done\n"),
+        ("kept", "^mkept  [ ] 2027-01-01 — Of one in the archive\n"),
+    ] {
+        assert_eq!(milestone(&s, &["list", page]).ok().stdout, line);
+    }
+}
+
+#[test]
+fn ac273a_a_page_that_cannot_be_read_stops_the_list_as_it_stops_q() {
+    let s = of_several_pages();
+    std::fs::write(s.store().join("projects/reached.md"), b"---\ntitle: \xff\n---\n").expect("written");
+    let q = s.pinax(&["q"]).code(1);
+    for args in [&["list"][..], &["list", "--json"]] {
+        let run = milestone(&s, args).code(1);
+        assert_eq!((run.stdout.as_str(), run.said()), ("", q.said()), "{args:?}");
+    }
+}
+
+#[test]
+fn ac273a_a_store_with_no_open_milestone_says_so() {
+    let s = store(&[(P, held("P", "active", "project", "- [x] 2027-01-31 — Report sent ^maaaa\n"))]);
+    assert_eq!(milestone(&s, &["list"]).ok().stdout, "no open milestones\n");
+    let doc = milestone(&s, &["list", "--json"]).ok().json();
+    assert_eq!((&doc["page"], &doc["milestones"]), (&Value::Null, &json!([])));
+}
+
+#[test]
+fn ac273b_the_document_of_every_open_milestone_names_no_page_and_each_has_its_own() {
+    let s = of_several_pages();
+    let doc = milestone(&s, &["list", "--json"]).ok().json();
+    assert_eq!((&doc["schema"], &doc["page"]), (&json!("pinax.milestones/2"), &Value::Null));
+    let on =
+        |path: &str, stem: &str, title: &str| json!({"path": path, "stem": stem, "title": title, "sensitive": false});
+    let (zeta, alpha) = (on("projects/zeta.md", "zeta", "Zeta"), on("goals/alpha.md", "alpha", "Alpha"));
+    let of_a_review = json!({"path": "areas/zebra.md", "stem": "zebra", "title": "Pat's year", "sensitive": true});
+    let one = |page: &Value, code: Option<&str>, date: Option<&str>, text: &str| json!({"page": page, "code": code, "date": date, "text": text, "reached": false});
+    assert_eq!(
+        doc["milestones"],
+        json!([
+            one(&zeta, Some("^mzzz4"), Some("2026-12-01"), "Late already"),
+            one(&on("areas/port.md", "port", "Port"), Some("^mpppp"), Some("2027-01-31"), "Report sent"),
+            one(&alpha, None, Some("2027-03-01"), "Typed by hand"),
+            one(&on("projects/sub/aaa.md", "aaa", "Triple"), Some("^mmmm1"), Some("2027-03-01"), "Midway"),
+            one(&of_a_review, Some("^mrrrr"), Some("2027-03-01"), "Read by both"),
+            one(&zeta, Some("^mzzz2"), Some("2027-03-01"), "Sailing"),
+            one(&zeta, Some("^maaa0"), Some("2027-03-01"), "Afloat"),
+            one(&alpha, None, None, "Whenever"),
+            one(&zeta, Some("^mzzz1"), None, "Somewhen"),
+        ])
+    );
+}
+
+#[test]
+fn ac273b_a_locked_store_refuses_the_list_of_all_and_gives_a_document_with_nothing_in_it() {
+    let s = Sandbox::new();
+    s.locked_store();
+    let doc = milestone(&s, &["list", "--json"]).ok().json();
+    assert_eq!((&doc["page"], &doc["milestones"]), (&Value::Null, &json!([])));
+    assert_eq!(doc["store"]["state"], "locked");
+    assert_eq!(
+        refused(&s, &["list"]),
+        "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"
+    );
+}
+
+#[test]
+fn ac273c_the_manual_the_skill_and_the_site_start_from_the_list_of_all() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let of_the_checkout = |at: &str| std::fs::read_to_string(checkout().join(at)).expect("it reads");
+    for (at, text) in [
+        ("the manual's core", s.read("AGENTS.md")),
+        ("the manual's goals", s.read(".agents/rules/goals.md")),
+        ("the skill", of_the_checkout("skills/pinax/SKILL.md")),
+    ] {
+        let text = joined(&text).to_lowercase();
+        let around = text.match_indices("pinax milestone list").map(|(from, _)| {
+            let before: String = text[..from].chars().rev().take(120).collect();
+            let after: String = text[from..].chars().take(120).collect();
+            before.chars().rev().collect::<String>() + &after
+        });
+        let mut around =
+            around.filter(|near| ["start", "reached", "late", "next"].iter().all(|said| near.contains(said)));
+        assert!(around.next().is_some(), "{at} says to start there when asked what is reached, late or next");
+    }
+    let page = of_the_checkout("site/src/content/docs/guides/plan-the-quarter.mdx");
+    assert!(page.lines().any(|line| line == "$ pinax milestone list"), "the page on milestones shows it");
 }

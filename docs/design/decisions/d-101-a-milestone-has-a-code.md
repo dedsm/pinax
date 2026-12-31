@@ -1,5 +1,5 @@
 ---
-status: accepted, amended on 2026-12-31 (decision 5, added: how the app changes a milestone)
+status: accepted, amended on 2026-12-31 (decision 5, added: how the app changes a milestone; decision 6, added: every open milestone in one list)
 date: 2026-12-30
 ---
 
@@ -27,6 +27,8 @@ milestone for another when words repeat, as a monthly report's do. No command co
    browser may be older than the file, and its milestone may have no code yet. So the app names it by what was shown, its words, its day and whether it is reached, and by its place only among those that read the same. Pages' `milestone_edits`
    says which line that is in the file and in the last commit, which code both get, what the line becomes, another day among it, which no command writes, and what an undo puts back or takes out, and when it no longer can.
    Its `milestones` says where the section of a page's first milestone goes, for the line that is written and, through Views' `change`, for the page that shows it before there is one. Views says which pages offer it and in which words. The code is not sent to the browser.
+6. **Every milestone that is not reached is one list** (2026-12-31), `pinax milestone list` with no page. Which milestone is open, and which page is over, is Pages' `query`, where the day and a search ask it already; the list and its order are Views' `milestones`.
+   Each milestone then names its page, with a page asked for and without, so the contract becomes `pinax.milestones/2`, and what the declaration says Views owns names that version and that list. No context reads another it did not.
 
 ## Rejected
 

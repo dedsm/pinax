@@ -153,11 +153,9 @@ pinax set <page> <field> <value>   # set one field, validated; stamps updated (+
                                    # date fields accept `today`
 pinax unset <page> <field>         # remove one optional field (never a required one); stamps updated
 pinax done <page>                  # status=done + finished=today + updated=today
-pinax reindex                      # regenerate index.md's generated region from frontmatter,
-                                   # + people.md's generated "Where they appear" column
+pinax reindex                      # regenerate index.md's generated region from frontmatter, + people.md's generated "Where they appear" column
 pinax links [--strict] [--json]    # lint internal links (the gate does); --to <page>: backlinks
-pinax mv <page> <bucket>/<slug>    # move/rename a page, rewriting [[references]] store-wide
-                                   # (the archive lifecycle: pinax mv <page> archive/<slug>)
+pinax mv <page> <bucket>/<slug>    # move/rename a page, rewriting [[references]] store-wide (to archive it: archive/<slug>)
 pinax mv raw/<file> resources/<slug> --event [--parent P]   # adopt a mis-filed raw/ note
 pinax mv <page> --neutral          # give a sensitive page a neutral n- ID (a series: its meetings)
 pinax tag <page> +tag -tag         # add or remove tags (the shape tags pick the page's shape)
@@ -167,6 +165,7 @@ pinax perf <review> [--write] | --new [<person>]      # assemble a review's evid
 pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
 pinax milestone add|done|reopen|list <page>
+pinax milestone list   # start here: every page's, reached, late or next
 pinax task add|list|set|done       # your tasks (start, stop, reopen too)
 pinax web [--port N]               # the day and every page in the user's browser, a session beside each, until interrupted; Ctrl+Shift+H hides what is private
                                    # the user changes dates, status, focus, next steps, raw/inbox/ and meetings there,
