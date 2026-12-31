@@ -1216,3 +1216,74 @@ fn ac257c_with_remove_either_is_a_usage_error() {
         assert_eq!((s.files_of_home(), s.timers().running()), before, "{option}");
     }
 }
+
+const UPDATED: [&str; 3] = ["setup", "--updated-from", "0.6.0"];
+
+fn is_of_an_older_pinax(s: &Sandbox) {
+    let older = text(&manifest(s, CLAUDE)).replace(pinax_spec::store::VERSION, "0.6.0");
+    fs::write(manifest(s, CLAUDE), older).expect("an older manifest");
+    for file in reminders_files(s) {
+        fs::write(&file, text(&file) + "\n").expect("what an older Pinax wrote");
+    }
+}
+
+#[test]
+fn ac270b_after_an_update_setup_writes_again_what_it_had_written_asks_nothing_and_adds_nothing() {
+    let s = sandbox().with_curl();
+    let before = s.files_of_home();
+    let run = s.pinax(&UPDATED).ok();
+    assert_eq!(run.stdout, "nothing of pinax setup's is there\n", "and no question");
+    let others = |s: &Sandbox| files_but(s, &[".local/state/pinax"]);
+    let was: Vec<_> = before.keys().filter(|path| !path.starts_with(".local")).cloned().collect();
+    let is: Vec<_> = s.files_of_home().into_keys().filter(|path| !path.starts_with(".local")).collect();
+    assert_eq!(is, was, "nothing is added");
+
+    s.pinax(&["setup", "--yes", "--app"]).ok();
+    fs::remove_dir_all(at(&s, ANTIGRAVITY)).expect("one that is not there");
+    let reminders = || reminders_files(&s).iter().map(|file| text(file)).collect::<Vec<_>>();
+    let (written, reminded) = (others(&s), reminders());
+    is_of_an_older_pinax(&s);
+    assert_ne!(reminders(), reminded);
+    fs::write(at(&s, APP).join(RESOURCES).join("app/main.js"), "older").expect("an older app");
+    let asked = s.curl().asked().len();
+    let run = s.typing(&UPDATED, &[]).ok().run;
+    assert!(!run.stdout.contains(QUESTION), "{}", run.stdout);
+    assert_eq!(run.stdout.matches("brought up to date").count(), 3, "{}", run.stdout);
+    assert_eq!(others(&s), written, "as `pinax setup` writes it, and Antigravity's is not added");
+    assert_eq!(reminders(), reminded, "the reminders' files too");
+    assert_eq!(s.curl().asked().len(), asked, "Electron is the one that is there");
+}
+
+#[test]
+fn ac270b_after_an_update_what_home_manager_and_another_wrote_and_a_timer_stopped_by_hand_are_left() {
+    let s = sandbox();
+    s.pinax(&["setup", "--yes"]).ok();
+    by_home_manager(&s, CLAUDE);
+    by_hand(&s, ANTIGRAVITY);
+    s.timers().is_stopped_by_hand();
+    let before = files_but(&s, &[".local/state/pinax"]);
+    let run = s.pinax(&UPDATED).ok();
+    assert_eq!((files_but(&s, &[".local/state/pinax"]), s.timers().running()), (before, None), "{}", run.stdout);
+}
+
+#[test]
+fn ac270e_after_an_update_a_part_that_cannot_be_brought_along_is_said_with_why_and_the_rest_is_done() {
+    let s = sandbox();
+    s.pinax(&["setup", "--yes"]).ok();
+    is_of_an_older_pinax(&s);
+    s.timers().is_silent();
+    let run = s.pinax(&UPDATED).code(1);
+    assert!(named(&run.stderr, &s) && run.stderr.contains("left out"), "{}", run.stderr);
+    assert_eq!(parsed(&manifest(&s, CLAUDE))["version"], pinax_spec::store::VERSION);
+}
+
+#[test]
+fn ac270b_updated_from_is_given_a_version_and_goes_with_no_other_option() {
+    let s = sandbox();
+    for more in ["--yes", "--app", "--no-reminders", "--remove"] {
+        let run = s.pinax(&[&UPDATED[..], &[more]].concat()).code(2);
+        assert!(run.stderr.contains("cannot be used with"), "{more}: {}", run.stderr);
+    }
+    let run = s.pinax(&["setup", "--updated-from", "soon"]).code(2);
+    assert!(run.stderr.contains("invalid value 'soon'"), "{}", run.stderr);
+}

@@ -19,6 +19,8 @@ export const keepStand = (stand: Stand, address?: string) => history.replaceStat
 
 export const enter = (address: string, stand: Stand) => history.pushState(stand, '', address)
 
+export const loadAt = (address: string) => location.replace(address)
+
 export const toTheDay = () => location.assign('/')
 
 export function onMoving(leaves: () => void, moved: (to: Stand | null) => void) {

@@ -3,3 +3,4 @@
 mod curl;
 pub mod newest;
 pub mod release;
+pub mod updates;

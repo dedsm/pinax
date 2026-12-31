@@ -9,6 +9,10 @@ const { name, pinax } = require('./package.json')
 
 const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/#/
 const AGAIN = 'pinax-app:'
+// What the app starts itself again with after an update, to open the page that asked for it (D-108).
+const UPDATED = '--updated'
+// What is private stays hidden over an update: `pinax web` is started with it, once.
+const HIDDEN = '--hidden'
 const ASKED_FOR_BY_A_SESSION = ['clipboard-read', 'clipboard-sanitized-write']
 const OPENED_ELSEWHERE = ['http:', 'https:', 'mailto:']
 const KEPT = 'window.json'
@@ -33,6 +37,9 @@ app.commandLine.appendSwitch('no-proxy-server')
 let window = null
 let server = null
 let asked = null
+let isUpdated = process.argv.includes(UPDATED)
+let isHidden = process.argv.includes(HIDDEN)
+let leaving = null
 let last = []
 
 function keepsItsWindowAlone() {
@@ -111,14 +118,19 @@ function findsWhatIsBrought(env) {
 
 function serves(env) {
   let said = ''
-  const run = spawn(pinax, ['web'], { env: findsWhatIsBrought(env), stdio: ['ignore', 'pipe', 'pipe'] })
+  const run = spawn(pinax, isHidden ? ['web', HIDDEN] : ['web'], {
+    env: findsWhatIsBrought(env),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   server = { run, address: null, isInterrupted: false }
   const hears = (words) => (said = (said + words).slice(-MOST_SAID))
   run.stderr.on('data', hears)
   createInterface({ input: run.stdout }).on('line', (line) => {
     if (!ADDRESS.test(line) || server.address) return
     server.address = line
-    goesTo(window?.loadURL(line))
+    goesTo(window?.loadURL(isUpdated ? line.replace('/#', '/computer#') : line))
+    isUpdated = false
+    isHidden = false
   })
   run.on('error', (why) => hears(why.message))
   run.on('close', () => {
@@ -196,6 +208,13 @@ async function asksWhereToSave(over, name) {
   return canceled ? null : filePath || null
 }
 
+// It is answered only when the app stays, because the person keeps a page open for its words.
+const asksToStartAgain = (_, isHidden) =>
+  new Promise((then) => {
+    leaving = { stays: () => then(false), with: isHidden === true ? [UPDATED, HIDDEN] : [UPDATED] }
+    app.quit()
+  })
+
 function placed() {
   try {
     const { isMaximized, ...bounds } = JSON.parse(readFileSync(join(home, KEPT), 'utf8'))
@@ -258,6 +277,10 @@ function opens() {
       cancelId: 0,
     }
     if (dialog.showMessageBoxSync(window, asked) === 1) event.preventDefault()
+    else {
+      leaving?.stays()
+      leaving = null
+    }
   })
   // Loaded again once Pinax has stopped, a page kept open for its words is nowhere: what was said then is said again.
   page.on('did-fail-load', (_, code, why, url, isMainFrame) => {
@@ -287,6 +310,8 @@ if (app.requestSingleInstanceLock()) {
   keepsItsWindowAlone()
   app.on('quit', () => {
     app.releaseSingleInstanceLock()
+    const as = process.argv.slice(1).filter((one) => one !== UPDATED && one !== HIDDEN)
+    if (leaving) app.relaunch({ args: [...as, ...leaving.with] })
     for (const { pid } of app.getAppMetrics()) if (pid !== process.pid) ends(pid)
     keepsItsWindowAlone()
     process.reallyExit(0)
@@ -304,6 +329,7 @@ if (app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(keys())
     answersOurPage('folder', asksForAFolder)
     answersOurPage('file', asksWhereToSave)
+    answersOurPage('starts again', asksToStartAgain)
     opens()
     start()
   })

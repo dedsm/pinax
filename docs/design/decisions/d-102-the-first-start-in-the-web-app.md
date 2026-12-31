@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-103 (the first start brings a store too, and a page is given the bytes of a file) D-104 (it connects the agents and the reminders once there is a store) and D-107 (one screen asks it all, and nobody is asked for a name)
+status: accepted, amended by D-103 (the first start brings a store too, and a page is given the bytes of a file), D-104 (it connects the agents and the reminders once there is a store), D-107 (one screen asks it all, and nobody is asked for a name) and D-108 (its page may ask the app to start again after an update)
 date: 2026-12-31
 ---
 

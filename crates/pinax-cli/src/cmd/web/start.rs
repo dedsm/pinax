@@ -112,7 +112,7 @@ fn connected(cx: &Context<'_>, asked: &ConnectAsked) -> Connections {
     let home = DiskHome::new(root);
     let agents = agents::Plan::new(Act::Write, &home, pinax);
     let agents = if asked.agents { agents.connects() } else { agents.connections() };
-    let (service, timer) = (cx.timers.0, timer(cx, &home, pinax));
+    let (service, timer) = (cx.timers.0, timer(cx.timers, &home, pinax));
     let reminders = reminders::Plan::new(Act::Write, service, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed);
     let reminders = if asked.reminders { reminders.connects() } else { reminders.connection() };
     let agents = agents

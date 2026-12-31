@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067, D-071 and D-075, and by D-090 (its colours)
+status: accepted, amended by D-067, D-071 and D-075, by D-090 (its colours), and by D-108 (the page that asked for an update goes on in the next run)
 date: 2026-12-24
 ---
 

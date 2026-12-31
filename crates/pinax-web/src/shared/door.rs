@@ -24,6 +24,13 @@ pub const STREAM: &str = "pinax";
 
 const HTTP_PORT: u16 = 80;
 
+const KEY: usize = 43;
+
+pub(crate) struct Next {
+    pub(crate) address: String,
+    pub(crate) key: String,
+}
+
 pub struct Door {
     port: u16,
     host: String,
@@ -36,6 +43,19 @@ impl Door {
         let (key, token) = (Secret::drawn(secrets)?, Secret::drawn(secrets)?);
         let host = if port == HTTP_PORT { "127.0.0.1".to_owned() } else { format!("127.0.0.1:{port}") };
         Ok(Door { port, host, key: Some(key), token })
+    }
+
+    // D-108
+    pub fn that_goes_on(port: u16, key: &str, secrets: &dyn Secrets) -> Result<Door, String> {
+        if key.len() != KEY {
+            return Err("no key was told on the standard input".to_owned());
+        }
+        Ok(Door { key: Some(Secret(key.to_owned())), ..Door::at(port, secrets)? })
+    }
+
+    pub(crate) fn of_the_next(&self, secrets: &dyn Secrets) -> Result<Next, String> {
+        let Secret(key) = Secret::drawn(secrets)?;
+        Ok(Next { address: format!("http://127.0.0.1:{}/computer#{key}", self.port), key })
     }
 
     pub fn address(&self) -> String {

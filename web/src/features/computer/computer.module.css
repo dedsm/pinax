@@ -93,6 +93,10 @@
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
+.Failed {
+  margin-top: var(--base-size-12);
+}
+
 .Wrong {
   color: var(--fgColor-danger);
 }

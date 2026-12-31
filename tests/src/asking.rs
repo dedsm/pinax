@@ -17,12 +17,20 @@ fn bearing(secret: &str) -> Vec<(String, String)> {
 impl Serving<'_> {
     #[track_caller]
     pub fn asked_by(&self, s: &Sandbox) -> Asking {
-        let (_, key) = self.address().split_once('#').set_up("the key in the address");
+        self.asked_at(s, self.address())
+    }
+
+    #[track_caller]
+    pub fn asked_at(&self, s: &Sandbox, address: &str) -> Asking {
+        Asking::at(s, address)
+    }
+
+    #[track_caller]
+    pub fn opens_with(&self, s: &Sandbox, address: &str) -> bool {
+        let (_, key) = address.split_once('#').set_up("the key in the address");
         let (client, origin) = (s.client(), self.origin().to_owned());
         let mut asking = Asking { client, origin, let_in: bearing(key), heard: 0 };
-        let token = asking.post("/api/token", &Value::Null);
-        asking.is_let_in(token["token"].as_str().set_up("a token"));
-        asking
+        asking.answer("POST", "/api/token", "").status != 403
     }
 
     #[track_caller]
@@ -35,6 +43,26 @@ impl Serving<'_> {
 }
 
 impl Asking {
+    #[track_caller]
+    pub fn at(s: &Sandbox, address: &str) -> Asking {
+        let (place, key) = address.split_once('#').set_up("the key in the address");
+        let origin = place.split('/').take(3).collect::<Vec<_>>().join("/");
+        let mut asking = Asking { client: s.client(), origin, let_in: bearing(key), heard: 0 };
+        let token = asking.post("/api/token", &Value::Null);
+        asking.is_let_in(token["token"].as_str().set_up("a token"));
+        asking
+    }
+
+    #[track_caller]
+    pub fn beside(&self, s: &Sandbox) -> Asking {
+        Asking { client: s.client(), origin: self.origin.clone(), let_in: self.let_in.clone(), heard: self.heard }
+    }
+
+    #[track_caller]
+    pub fn is_let_in_still(&mut self) -> bool {
+        self.answer("GET", "/api/side", "").status != 403
+    }
+
     #[track_caller]
     fn is_let_in(&mut self, token: &str) {
         self.let_in = bearing(token);

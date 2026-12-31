@@ -8,7 +8,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::changed::{self, SeenAsked, SeenKept};
-use crate::computer::{self, ComputerWords, DailyAsked, DailyTold, LookTold, PlanTold, SyncTold, ToldAsked};
+use crate::computer::{
+    self, ComputerWords, DailyAsked, DailyTold, LookTold, NextTold, PlanTold, PutTold, RetryTold, SyncTold, ToldAsked,
+};
 use crate::day::{self, DayMark};
 use crate::find::{self, Sought};
 use crate::inbox::{self, CaptureAsked, NoteAsked};
@@ -216,7 +218,8 @@ pub enum Marked {
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
 /// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
-/// make a store, to bring one here, to open it, to sync it and to look for a newer Pinax.
+/// make a store, to bring one here, to open it, to sync it, and to look for a newer Pinax and
+/// have it.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -268,6 +271,9 @@ pub struct Answers<'a> {
     pub daily: DailyAsked,
     pub turned: DailyTold,
     pub closed: ToldAsked,
+    pub put: PutTold,
+    pub next: NextTold,
+    pub retried: RetryTold,
 }
 
 impl From<Shut> for Screen {
@@ -523,6 +529,11 @@ mod tests {
                     looks: Box::new(|| Box::new(|| false)),
                     looks_daily: Box::new(|_| Ok(())),
                     closes: Box::new(|_| {}),
+                    updates: Box::new(|| None),
+                    is_put: Box::new(|| None),
+                    is_in_place: Box::new(|| false),
+                    gives_way: Box::new(|_| {}),
+                    retries: Box::new(|| None),
                 },
                 day: day::Asks { day: Box::new(|_| absent()) },
                 find: find::Asks {

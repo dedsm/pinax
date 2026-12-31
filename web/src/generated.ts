@@ -369,6 +369,21 @@ export type Manual =
       newer: string;
     };
 /**
+ * The update to the newer Pinax is `ready` to be asked for, `busy`, `placed`, with the start of the newer one left to do,
+ * or it `failed`, and why.
+ */
+export type UpdateWords =
+  | "busy"
+  | {
+      ready: string;
+    }
+  | {
+      placed: string;
+    }
+  | {
+      failed: string;
+    };
+/**
  * What a sentence takes for granted: that the run goes on, or that it follows the store too.
  */
 export type Needs = "run" | "following";
@@ -680,7 +695,8 @@ export type TaskAsked =
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
  * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
- * make a store, to bring one here, to open it, to sync it and to look for a newer Pinax.
+ * make a store, to bring one here, to open it, to sync it, and to look for a newer Pinax and
+ * have it.
  */
 export interface Answers {
   alone: AloneShown;
@@ -708,6 +724,7 @@ export interface Answers {
   make: MakeAsked;
   meeting: MeetingAsked;
   milestone: MilestoneAsked;
+  next: NextTold;
   note: NoteAsked;
   open: OpenAsked;
   opened: Opened;
@@ -716,6 +733,8 @@ export interface Answers {
   placed: Settled2;
   planned: PlanTold;
   privacy: Privacy;
+  put: PutTold;
+  retried: RetryTold;
   screen: Screen;
   seen: SeenAsked;
   settled: Settled;
@@ -1538,13 +1557,14 @@ export interface WithWhom {
   says: string;
 }
 /**
- * What Pinax is on this computer: its version, what is known of the newest one, how the manual of the store stands beside
- * it, and what is connected.
+ * What Pinax is on this computer: its version, what the update that brought it did, what is known of the newest one, how
+ * the manual of the store stands beside it, and what is connected.
  */
 export interface ComputerWords {
   connections: Connections;
   manual: Manual;
   newest: NewestWords;
+  updated: UpdatedWords | null;
   version: string;
 }
 /**
@@ -1575,15 +1595,16 @@ export interface NewestWords {
   newer: NewerWords | null;
 }
 /**
- * A newer Pinax: what is `new` in it, how much besides, the page of its `notes`, whom this one was installed `by`, the
- * `ways` to have it, and where the `guide` is of what is left to do.
+ * A newer Pinax: what is `new` in it, how much besides, the page of its `notes`, whom this one was installed `by`, and how
+ * it is had: the `update` this page does, or the `ways` to have it and where the `guide` is of what is left to do.
  */
 export interface NewerWords {
   by: string | null;
-  guide: GuideWords;
+  guide: GuideWords | null;
   new: string[];
   notes: string;
   rest: string | null;
+  update: UpdateWords | null;
   version: string;
   ways: WayWords[];
 }
@@ -1600,6 +1621,14 @@ export interface GuideWords {
 export interface WayWords {
   run: string | null;
   said: string;
+}
+/**
+ * What the update that brought this Pinax did, and whether what it left can be tried `again`.
+ */
+export interface UpdatedWords {
+  again: boolean;
+  text: string | null;
+  title: string;
 }
 /**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
@@ -1895,6 +1924,12 @@ export interface Adding {
   text: string;
 }
 /**
+ * The `address` the newer Pinax opens for the page that asked, once.
+ */
+export interface NextTold {
+  address: string;
+}
+/**
  * What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.
  */
 export interface NoteAsked {
@@ -1941,6 +1976,18 @@ export interface WhyNot {
 export interface Privacy {
   hidden: boolean;
   meeting: boolean;
+}
+/**
+ * Whether the newer Pinax is `in_place` of this one.
+ */
+export interface PutTold {
+  in_place: boolean;
+}
+/**
+ * Whether something is still left to try `again`.
+ */
+export interface RetryTold {
+  again: boolean;
 }
 /**
  * The pages whose version shown is the one seen from now on, and whether they are all a list had.
@@ -1990,11 +2037,13 @@ export interface Entry {
   name: string;
 }
 /**
- * A newer Pinax than this one: what is `new` in it, and whether its message was closed, `told`.
+ * A newer Pinax than this one: what is `new` in it, whether its message was closed, `told`, and whether the page
+ * `updates` this one to it.
  */
 export interface NewerTold {
   new: string | null;
   told: boolean;
+  updates: boolean;
   version: string;
 }
 /**

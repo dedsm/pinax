@@ -71,7 +71,7 @@ use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteEr
 use pinax_lifecycle::app::System;
 use pinax_lifecycle::init::files;
 use pinax_lifecycle::notes::Installed;
-use pinax_lifecycle::ports::{Electron, Looks, Newest, PersonHome, TasksBranch};
+use pinax_lifecycle::ports::{Electron, Looks, Newest, PersonHome, TasksBranch, Updater};
 use pinax_lifecycle::reminders::Service;
 use pinax_lifecycle::tasks_move;
 use pinax_lifecycle::uninstall::{PROGRAM, installed as how_installed};
@@ -157,9 +157,10 @@ pub struct Context<'a> {
     pub zsh_home: Option<&'a Path>,
     pub timers: (Service, &'a Tool),
     pub tools_in: &'a dyn Fn() -> Vec<PathBuf>,
-    pub electron: &'a dyn Electron,
+    pub electron: &'a Arc<dyn Electron + Send + Sync>,
     pub system: Option<System>,
     pub newest: &'a Arc<dyn Newest>,
+    pub updater: &'a Arc<dyn Updater + Send + Sync>,
     pub looks: &'a Arc<dyn Looks>,
     pub installed: &'a dyn Fn() -> Installed,
     pub stdin_tty: bool,

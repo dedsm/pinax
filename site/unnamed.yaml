@@ -22,3 +22,4 @@ choices:
   Take the reminders away?: asked by pinax setup --remove alone
   Take the app away?: asked by pinax setup --remove alone
   Bring the Pinax app up to date?: asked after an update, by who has the app already
+  pinax setup --updated-from: the page of pinax web runs it when it updates Pinax

@@ -101,6 +101,21 @@ impl Serving<'_> {
         self.address.split("/#").next().expect("a first part")
     }
 
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    #[track_caller]
+    pub(crate) fn says_a_line(&mut self) -> String {
+        match self.lines.recv_timeout(LINE_WAIT) {
+            Ok(line) => line,
+            Err(_) => panic!(
+                "expected `pinax web` to say a line; it said:\n{}",
+                self.notes.try_iter().collect::<Vec<_>>().join("\n")
+            ),
+        }
+    }
+
     #[track_caller]
     pub fn port(&self) -> u16 {
         let port = self.origin().strip_prefix("http://127.0.0.1:").and_then(|port| port.parse().ok());

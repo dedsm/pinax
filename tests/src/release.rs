@@ -4,9 +4,11 @@ use std::os::unix::ffi::OsStringExt as _;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
+use bstr::ByteSlice as _;
 use serde_json::{Value, json};
 
 use crate::hc::script;
+use crate::store::VERSION;
 use crate::{Run, Runner, Sandbox, SetUp, bin, checkout, fixture};
 
 const SETTINGS: &str = "dist-workspace.toml";
@@ -38,9 +40,25 @@ fn this_machine() -> String {
     format!("{}-{system}", std::env::consts::ARCH)
 }
 
+#[track_caller]
+fn says_it_is(pinax: &Path, version: &str) {
+    assert_eq!(version.len(), VERSION.len(), "{version} takes the place of {VERSION} in a program");
+    let held = fs::read(pinax).set_up("the program");
+    fs::write(pinax, held.replace(VERSION, version)).set_up("the program of another version");
+    if cfg!(target_os = "macos") {
+        let signed = std::process::Command::new("codesign").args(["--force", "--sign", "-"]).arg(pinax).output();
+        Run::from(signed.set_up("codesign")).set_up();
+    }
+}
+
 impl<'s> Release<'s> {
     #[track_caller]
     pub fn planned(sandbox: &'s Sandbox) -> Release<'s> {
+        Release::planned_as(sandbox, VERSION)
+    }
+
+    #[track_caller]
+    fn planned_as(sandbox: &'s Sandbox, version: &str) -> Release<'s> {
         assert!(checkout().join(SETTINGS).is_file(), "expected what a release holds in {SETTINGS}");
         let tree = sandbox.real().join("release");
         fs::create_dir_all(tree.join("target/distrib")).set_up("the release's folder");
@@ -50,13 +68,22 @@ impl<'s> Release<'s> {
         for folder in LINKED {
             symlink(checkout().join(folder), tree.join(folder)).set_up(folder);
         }
+        let manifest = tree.join("Cargo.toml");
+        let written = fs::read_to_string(&manifest).set_up("the workspace's manifest");
+        let named = written.replacen(&format!("version = \"{VERSION}\""), &format!("version = \"{version}\""), 1);
+        fs::write(manifest, named).set_up("the workspace's manifest");
         Release { sandbox, tree }
     }
 
     #[track_caller]
     pub fn built(sandbox: &'s Sandbox) -> Release<'s> {
-        let release = Release::planned(sandbox);
-        release.stand_in_for_the_compiler();
+        Release::built_as(sandbox, VERSION)
+    }
+
+    #[track_caller]
+    pub(crate) fn built_as(sandbox: &'s Sandbox, version: &str) -> Release<'s> {
+        let release = Release::planned_as(sandbox, version);
+        release.stand_in_for_the_compiler(version);
         let target = format!("--target={}", this_machine());
         let built = release.dist(&["build", "--artifacts=local", &target, "--output-format=json"]);
         for machine in MACHINES {
@@ -77,12 +104,15 @@ impl<'s> Release<'s> {
     }
 
     #[track_caller]
-    fn stand_in_for_the_compiler(&self) {
+    fn stand_in_for_the_compiler(&self, version: &str) {
         let programs = self.programs();
         fs::create_dir_all(programs.join("built")).set_up("a folder");
         let pinax = programs.join("built/pinax");
         let binary = bin();
         self.sandbox.tool_in(Path::new("strip"), &self.tree, &["-o", text(&pinax), text(&binary)]).set_up();
+        if version != VERSION {
+            says_it_is(&pinax, version);
+        }
         let asked = ["metadata", "--no-deps", "--format-version=1"];
         let metadata = self.sandbox.tool_in(Path::new("cargo"), &self.tree, &asked).set_up();
         let metadata: Value = serde_json::from_str(&metadata.stdout).set_up("cargo's metadata");

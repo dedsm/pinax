@@ -103,6 +103,7 @@ function Shown({ visit, opened, lost, isHidden, isAlone }: ShownProps) {
 export function App() {
   const { visits, at, lost, opened, shuts, isHidden, alone, turns } = useSyncExternalStore(onVisits, visitsSeen)
   const { shown, held, isInFront } = useSyncExternalStore(sessions.onSessions, sessions.sessionsSeen)
+  const isUpdating = useSyncExternalStore(computer.onUpdate, computer.isUpdating)
   const isAlone = useSyncExternalStore(onSize, isNarrow) && shown !== null
   const visit = visits.get(at)
   const isStopped = lost === 'ended'
@@ -132,6 +133,7 @@ export function App() {
         hasSessions={shown !== null || (held ?? []).length > 0}
         finds={find.FindScreen}
         captures={inbox.askToCapture}
+        updates={isUpdating ? null : () => void computer.update()}
       >
         {isAlone && <sessions.Switch isInFront={isInFront} />}
         <div className={`${styles.Page} ${isAlone ? styles.Under : ''}`}>

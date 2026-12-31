@@ -6,6 +6,9 @@ use pinax_exec::tool::Tool;
 const BY_HTTPS_ALONE: [&str; 7] =
     ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2"];
 
+pub(crate) const UNLESS_IT_STALLS: [&str; 6] =
+    ["--connect-timeout", "30", "--speed-limit", "1000", "--speed-time", "60"];
+
 #[derive(Clone)]
 pub(crate) struct Curl {
     tool: Tool,

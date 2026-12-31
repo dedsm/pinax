@@ -35,16 +35,23 @@ fn read(raw: &Value) -> Looked {
         asked: time("asked"),
         answer: time("answered").zip(newest).map(|(at, newest)| Answer { at, newest }),
         told: raw["told"].as_str().and_then(|version| version.parse().ok()),
+        updated: serde_json::from_value(raw["updated"].clone()).ok(),
     }
 }
 
 fn written(looked: &Looked) -> String {
     let time = |at: Option<LocalDateTime>| at.map(|at| at.to_string());
-    let Looked { asked, answer, told } = looked;
+    let Looked { asked, answer, told, updated } = looked;
     let (answered, newest) = answer.as_ref().map(|Answer { at, newest }| (*at, newest)).unzip();
     let told = told.as_ref().map(ToString::to_string);
-    let raw =
-        json!({"schema": SCHEMA, "asked": time(*asked), "answered": time(answered), "newest": newest, "told": told});
+    let raw = json!({
+        "schema": SCHEMA,
+        "asked": time(*asked),
+        "answered": time(answered),
+        "newest": newest,
+        "told": told,
+        "updated": updated,
+    });
     format!("{raw:#}")
 }
 
@@ -94,7 +101,14 @@ mod tests {
                 .zip(Release::parse("v0.8.0", "### New\n\n- A.\n\n### Fixed\n\n- B.\n"))
                 .map(|(at, newest)| Answer { at, newest }),
             told: "0.7.0".parse().ok(),
+            updated: serde_json::from_value(json!({
+                "from": "0.6.0",
+                "to": "0.7.0",
+                "parts": [{"part": "claude-code", "why_not": null}, {"part": "reminders", "why_not": "no answer"}],
+            }))
+            .ok(),
         };
+        assert!(looked.updated.is_some());
         looks
             .update(&mut |held| {
                 *held = looked.clone();

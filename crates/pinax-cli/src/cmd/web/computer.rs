@@ -18,6 +18,7 @@ use super::newest;
 use super::shared::writing::{in_the_order_of_the_pushes, no_change_half_written, sends_a_sync};
 use super::shared::{Served, is_shut, read_unless_unlocking, shut_store};
 use super::start::stands_now;
+use super::updating::{self, updating};
 use crate::cmd::Context;
 use crate::cmd::hook::sends;
 use crate::cmd::state::of_a_sync;
@@ -26,6 +27,7 @@ use crate::cmd::sync::{Prepared, by_hand};
 pub fn asks<'a>(served: Served<'a>, tells: &Arc<Tell>) -> Asks<'a, Screen> {
     let cx = served.cx;
     let (after_a_look, once_turned, once_closed) = (tells.clone(), tells.clone(), tells.clone());
+    let (once_put, once_retried) = (tells.clone(), tells.clone());
     Asks {
         computer: Box::new(|| {
             read_unless_unlocking(cx, Screen::from, |cx| {
@@ -49,6 +51,11 @@ pub fn asks<'a>(served: Served<'a>, tells: &Arc<Tell>) -> Asks<'a, Screen> {
             newest::closed(cx, version);
             once_closed();
         }),
+        updates: Box::new(move || updating::puts(cx, tells_by(&once_put))),
+        is_put: Box::new(|| updating::is_put(cx)),
+        is_in_place: Box::new(|| updating().is_in_place()),
+        gives_way: Box::new(|key| updating().gives_way(key)),
+        retries: Box::new(move || updating::retries(cx, tells_by(&once_retried))),
     }
 }
 
@@ -113,11 +120,17 @@ fn synced(cx: &Context<'_>) -> Result<Synced, Stopped> {
 }
 
 fn computer(cx: &Context<'_>) -> ComputerWords {
+    let updated = updating::updated();
+    let connections = stands_now(cx);
     ComputerWords {
         version: Build::running().version.to_string(),
+        connections: match &updated {
+            Some(updated) => updated.still_connects(connections),
+            None => connections,
+        },
+        updated: updated.map(Into::into),
         newest: newest::newest(cx).into(),
         manual: stand(cx).into(),
-        connections: stands_now(cx),
     }
 }
 

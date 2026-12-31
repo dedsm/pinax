@@ -37,11 +37,15 @@ pub(crate) struct Before {
 }
 
 impl Curtain {
+    pub fn that_is(is_drawn: bool) -> Curtain {
+        Curtain(Arc::new(AtomicU64::new(u64::from(is_drawn))))
+    }
+
     fn turned(&self) -> u64 {
         self.0.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn is_drawn(&self) -> bool {
+    pub fn is_drawn(&self) -> bool {
         self.turned() % 2 == 1
     }
 

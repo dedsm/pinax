@@ -72,16 +72,20 @@ impl Listening {
     pub fn starts(self, interrupted: fn() -> !) -> Serving {
         let Listening { runtime, listener, ends: [mut interrupt, mut terminate], tells, heard, is_told, .. } = self;
         let app = Router::new().fallback(ask).with_state(tells.clone());
+        let (ends, ended) = oneshot::channel::<()>();
+        let (says, over) = channel();
         let server = std::thread::spawn(move || {
-            runtime.block_on(async {
+            let served = runtime.block_on(async {
                 tokio::select! {
-                    served = axum::serve(listener, app) => served,
+                    served = axum::serve(listener, app).with_graceful_shutdown(async { drop(ended.await) }) => served,
                     _ = interrupt.recv() => interrupted(),
                     _ = terminate.recv() => interrupted(),
                 }
-            })
+            });
+            let _ = says.send(());
+            served
         });
-        Serving { server, tells, heard, is_told, held: Vec::new() }
+        Serving { server, tells, heard, is_told, held: Vec::new(), ends, over }
     }
 }
 
@@ -91,6 +95,8 @@ pub struct Serving {
     heard: Receiver<Heard>,
     is_told: Arc<AtomicBool>,
     held: Vec<(Request, oneshot::Sender<Reply>)>,
+    ends: oneshot::Sender<()>,
+    over: Receiver<()>,
 }
 
 impl Serving {
@@ -145,6 +151,14 @@ impl Serving {
                 now => drop(later.send(now)),
             }
         }
+    }
+
+    // D-108
+    pub fn finishes_within(self, limit: Duration) {
+        let Serving { heard, held, ends, over, .. } = self;
+        drop((heard, held));
+        let _ = ends.send(());
+        let _ = over.recv_timeout(limit);
     }
 
     pub fn ended(self) -> io::Error {

@@ -1,18 +1,21 @@
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComputerWords } from '../../generated'
 import { NO_ANSWER } from '../../shared/answer'
 import { COMPUTER } from '../../shared/address'
 import { readAgainAt } from '../../shared/opening/opening'
 import { Outside } from '../../shared/text/outside'
 import { Words } from '../../shared/text/said'
-import { Button, Heading, Label, Text, ToggleSwitch } from '../../ui'
+import { Banner, Button, Heading, Label, Spinner, Text, ToggleSwitch } from '../../ui'
 import { looks, looksDaily } from './asks'
 import styles from './computer.module.css'
 import { Asks, Good, Muted, Part } from './part'
+import { isUpdating, onUpdate, update } from './update'
 
 type Newest = ComputerWords['newest']
 
 type Newer = NonNullable<Newest['newer']>
+
+type Update = NonNullable<Newer['update']>
 
 const SILENT = 'GitHub gave no answer. Try again later.'
 
@@ -43,28 +46,34 @@ const HowItIsHad = ({ newer: { ways, guide } }: { newer: Newer }) => (
         {run !== null && <pre className={styles.Told}>{run}</pre>}
       </div>
     ))}
-    <Muted>
-      <Words text={guide.said} /> <Outside to={guide.to}>the guide</Outside>.
-    </Muted>
+    {guide !== null && (
+      <Muted>
+        <Words text={guide.said} /> <Outside to={guide.to}>the guide</Outside>.
+      </Muted>
+    )}
   </>
 )
 
-const WhatIsNew = ({ newer: { new: lines, rest, notes } }: { newer: Newer }) => (
+const Lines = ({ newer: { new: lines, rest, notes } }: { newer: Newer }) => (
+  <ul className={styles.List} aria-label="What is new">
+    {lines.map((line) => (
+      <Text as="li" size="medium" key={line}>
+        <Words text={line} />
+      </Text>
+    ))}
+    <Text as="li" size="medium">
+      {rest !== null && `${rest} `}
+      <Outside to={notes}>All that changed</Outside>
+    </Text>
+  </ul>
+)
+
+const WhatIsNew = ({ newer }: { newer: Newer }) => (
   <div className={styles.Way}>
     <Heading as="h3" variant="small">
       What is new
     </Heading>
-    <ul className={styles.List}>
-      {lines.map((line) => (
-        <Text as="li" size="medium" key={line}>
-          <Words text={line} />
-        </Text>
-      ))}
-      <Text as="li" size="medium">
-        {rest !== null && `${rest} `}
-        <Outside to={notes}>All that changed</Outside>
-      </Text>
-    </ul>
+    <Lines newer={newer} />
   </div>
 )
 
@@ -115,7 +124,76 @@ function Daily({ daily, kept }: { daily: boolean; kept: string | null }) {
   )
 }
 
+function StandsAt({ update }: { update: Update }) {
+  if (update === 'busy') return <Muted>Leave Pinax open. It starts again by itself, and shows you this page.</Muted>
+  if ('failed' in update)
+    return (
+      <div className={styles.Failed}>
+        <Banner variant="critical">
+          <Banner.Title as="h3">Pinax was not updated</Banner.Title>
+          <Banner.Description>
+            <Words text={update.failed} />
+          </Banner.Description>
+        </Banner>
+      </div>
+    )
+  return <Muted>{'ready' in update ? update.ready : update.placed}</Muted>
+}
+
+const hasFailed = (update: Exclude<Update, 'busy'>) => 'failed' in update
+
+const pressOf = (update: Exclude<Update, 'busy'>) => {
+  if (hasFailed(update)) return 'Try again'
+  return 'ready' in update ? 'Update' : 'Start again'
+}
+
+interface TheUpdateProps {
+  newer: Newer
+  stands: Update
+  daily: ReactNode
+}
+
+function TheUpdate({ newer, stands, daily }: TheUpdateProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const now = useSyncExternalStore(onUpdate, isUpdating) ? 'busy' : stands
+  const isBusy = now === 'busy'
+  const press = () => {
+    heading.current?.focus()
+    void update()
+  }
+  return (
+    <Part
+      name={`Pinax ${newer.version} is ${isBusy ? 'on its way' : 'out'}`}
+      heading={heading}
+      beside={
+        isBusy ? (
+          <Spinner size="small" srText={null} />
+        ) : (
+          <Button variant="primary" onClick={press}>
+            {pressOf(now)}
+          </Button>
+        )
+      }
+    >
+      <div className={styles.Says}>
+        <div aria-live="polite">
+          <StandsAt update={now} />
+        </div>
+        {!isBusy && (hasFailed(now) ? <WhatIsNew newer={newer} /> : <Lines newer={newer} />)}
+        {!isBusy && daily}
+      </div>
+    </Part>
+  )
+}
+
 export function ThePinax({ version, newest }: { version: string; newest: Newest }) {
+  const { newer, daily, kept } = newest
+  const turns = <Daily daily={daily} kept={kept} />
+  if (newer !== null && newer.update !== null) return <TheUpdate newer={newer} stands={newer.update} daily={turns} />
+  return <TheNewest version={version} newest={newest} />
+}
+
+function TheNewest({ version, newest }: { version: string; newest: Newest }) {
   const { newer, looked, daily, kept } = newest
   const { isBusy, wrong, look } = useLook()
   const again = (

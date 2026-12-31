@@ -19,4 +19,5 @@ pub mod sync_apply;
 pub mod sync_plan;
 pub mod tasks_move;
 pub mod uninstall;
+pub mod updates;
 pub mod version;

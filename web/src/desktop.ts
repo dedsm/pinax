@@ -1,6 +1,7 @@
 interface Desktop {
   folder: () => Promise<string | null>
   file: (name: string) => Promise<string | null>
+  startsAgain?: (isHidden: boolean) => Promise<boolean>
 }
 
 declare global {
