@@ -1151,3 +1151,25 @@ It also mends one sentence ST257 left in the skill and the manual, which is no p
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_milestones.rs tests/tests/asks_milestones.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root); Site
+
+### ST276: The reports about Pinax are read, copied and cleared in the app
+
+Who asked for reports sees on the day that there are new ones, and reads them on a page.
+
+- **AC276a** `test`: while there are reports not yet put away, the day begins with how many there are and what the newest says, with `Read them`. Closed, it stays away on this computer, whatever the browser and after a new start, until there is a newer report: which one was the newest is kept where the closed message of a newer Pinax is.
+- **AC276b** `test`: `Reports about Pinax`, a page with an address of its own that the page behind the gear leads to, lists the newest first: what kind it is, when, the title of the page the work was about, where it has one, the text, what was used and what was done instead. `Copy` puts it on the clipboard as text, without that page; `Done` takes it away as `pinax report done` does.
+- **AC276c** `test`: a switch there turns the setting on and off, as `pinax report --on` and `--off` do.
+- **AC276d** `test`: after a sync made in the app, where nobody has answered yet, the box asks whether agents should write down what goes wrong, with `No` and `Yes, write them down`; either is kept, and it is not asked again.
+- **AC276e** `test`: while what is private is hidden, the day shows no report and the page none of their text.
+- **AC276f** `doc`: the site says where the reports are read.
+
+- **Agreed**: 2026-12-31: a message on the day, a page of reports, a switch that starts off, and the question after the first sync
+- **Design**: reports-told-light-wide.png, reports-list-light-wide.png, reports-list-dark-wide.png, reports-off-light-wide.png, reports-asked-light-wide.png, approved 2026-12-31
+- **Size**: M: one page over the commands of ST275, and the two places that lead to it.
+- **Risk**: medium: text an agent wrote is shown, and kept away while what is private is hidden.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST275
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_reports.rs tests/tests/web_reports.rs tests/tests/asks_day.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs` passes, then `scripts/dev check`
+- **Contexts**: Capture; Views; Web; Web app (the browser's side); Command line (composition root); Site

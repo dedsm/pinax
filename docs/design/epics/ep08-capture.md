@@ -102,3 +102,32 @@ Today `log.md` past 400 lines is told by `pinax health`, and somebody runs `pina
 - **Contexts**: Commits; Capture; Store lifecycle (manual and versions); Web; Command line (composition root); Site
 - **Commands**: `pinax commit`, `pinax log`
 - **Build**: 2026-12-30
+
+### ST275: Agents write down what went wrong with Pinax, where a person asked for it
+
+Who wants to know when Pinax gets in an agent's way finds it written down by the agent, and does not have to read its session.
+
+Today it is found out by looking at what a session does. On 2026-12-31 two of twenty-four agents said by themselves that something was missing. What goes wrong cannot be listed beforehand, so agents are told how each feature is meant to be used and judge for themselves.
+
+- **AC275a** `test`: the setting `reports.wanted`, in `pinax.toml`, is off when nobody set it. `pinax report --on` and `--off` set it, every other byte of the file kept, in a commit of that file alone, and print `reports are on` or `reports are off`; one that is so already is said to be and nothing is committed.
+- **AC275b** `test`: `pinax report fault|wish|around "<text>" [--used "<feature>"] [--instead "<what was done>"] [--page PAGE]` keeps one report in a file of its own, `reports/<id>.toml`, with the moment and what it was given, `--page` being the page the work was about. It prints `reported <id>: <text>`. The id is four letters or digits, derived from the moment and the ids there are, never from the text; the file is encrypted as a page is, and is committed alone with the message `reports: 1 file`: neither its name nor the message says a word of it. Refused with nothing written, exit 1: `reports are off: a person turns them on with pinax report --on` (ContextOff) while the setting is off, and an empty text or one of several lines (BadValue). A locked store is refused as every writer refuses it.
+- **AC275c** `test`: `pinax report` lists those that are there, the newest first, a line each, `<id>  <date> <HH:MM>  <kind>  <text>`, and under it `used: …`, `instead: …` and `page: [[<page>]]` for what it has; `no reports` when there is none. It lists them while the setting is off too. `--json` is `pinax.reports/1`: the head, `wanted` (true, false, or null when nobody set it) and `reports`, each with `id`, `at`, `kind`, `text`, `used`, `instead` and `page`, null for what it has not. `pinax report done ID` takes one away in a commit of the same message and prints `done <id>`; an id that is not there is `no report <id>`, exit 1 (NotFound). A report is no page: it is in no list of pages, no search, no check and no news.
+- **AC275d** `test`: a session that begins in a store where it is on is told, in the text it is given at its start, to write a report when a feature of Pinax fails, is missing something or is gone around, once for each cause, and where to read how each is meant to be used. Where it is off, nothing is said.
+- **AC275e** `test`: a sync of a store where nobody has set it asks: at a terminal, `Should agents write down what goes wrong with Pinax? They stay in this store, and nothing is sent. [y/N]`, once the sync is done, and the answer is kept as AC275a does. Where nobody can be asked, its last lines say to ask the person, with the two commands. Once it was answered, on or off, no sync asks. `--dry-run` asks nothing.
+- **AC275f** `doc`: a file of the manual says in two or three lines for each feature an agent uses what it is for and how it is meant to be used, and what makes a good report: what was wanted, what happened, what was done instead, and nothing of what the store holds. The skill's part on a sync passes the question on. The site says what the setting does.
+
+- **AC275g** `doc`: a decision record says that a report is Capture's, kept as what came in, where it lives and why it is no page; the declaration has the fact.
+
+A report is written down and sent nowhere: whether it becomes an issue is a person's to do.
+
+- **Agreed**: 2026-12-31: off until a person turns it on, the first sync asks, the reports stay in the store
+- **Design**: none: the app's part is ST276
+- **Size**: M: one capability. A report without the setting would be asked of everyone, and the setting without the instruction gives none.
+- **Risk**: high: a new kind of file in the store, which must be encrypted as the rest and is committed by its own command, and a question at the end of a sync.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST272, ST273
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/report.rs tests/tests/sync.rs tests/tests/config.rs tests/tests/session_hooks.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/one_reading.rs` passes, then `scripts/dev check`
+- **Contexts**: Commits; Attention (day, health, review); Configuration; Capture; Store lifecycle (manual and versions); Views; Command line (composition root); Site
+- **Commands**: `pinax report`, `pinax sync`
