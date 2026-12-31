@@ -143,21 +143,24 @@ The six words are of the English long list of the Electronic Frontier Foundation
 - **Contexts**: Gate; Encryption; Attention (day, health, review); Store lifecycle (manual and versions); Views; File system adapter; Command line (composition root); Site
 - **Commands**: `pinax init`, `pinax clone`, `pinax encrypt`
 
-### ST266: Two pages say of a store's key what can be done, and leave none behind
+### ST266: Opening a store without Pinax leaves its key in no file
 
-Who opens a store with a password without Pinax leaves its key in no file. Who has a store with no copy of its key is offered only the ways that store can take.
+Who opens a store with a password without Pinax leaves its key in no file.
+
+It also mends two small faults ST238 left: a sentence of the text an agent follows, and what a test of the first start stopped looking at.
 
 - **AC266a** `doc`: the page "Why plain files" opens a store with a password without Pinax and leaves its key in no file that others can read or that stays after. Today it writes the key to `~/pinax.key` and says nothing more of it. The simplest way is taken that was tried with the real programs: git-crypt is said to take a key from its standard input, and then no file is written.
-- **AC266b** `doc`: the text an agent follows offers, for a store that is made already and has no copy of its key, a password or a file with the key. A GPG key is chosen when a store is made, and it says so. Today it offers that way too, with no command for it.
+- **AC266b** `doc`: in the text an agent follows, the note for who comes from an older one stands in a paragraph of its own. It stands today between two sentences about the remote, so `It holds only encrypted text` reads as said of the guide.
+- **AC266c** `check`: on the four screens of the first start where a password is chosen or typed, the look for faults of accessibility fails again when it leaves something undecided, but for the contrast of the one control it cannot judge. Since ST238 nothing undecided fails there, so a contrast nobody could judge on the six words or on the warning would pass. It is shown on a tree made for it and thrown away, where a contrast that cannot be judged is put on the six words and the test fails, and on the control alone it does not; the change's description says so.
 
 A lock whose old folder of tasks cannot be removed, which ST261's last reviewer named, is left as it is (2026-12-31): it needs a store never moved, locked by another program, and a folder somebody locked by hand.
 
-- **Agreed**: follow-up: ST262, what its last reviewer left
-- **Design**: none: two passages
-- **Size**: XS: two passages of two pages.
-- **Risk**: low: text alone.
+- **Agreed**: follow-up: ST262 and ST238, what their last reviewers left
+- **Design**: none: two passages and a test
+- **Size**: XS: two passages of two pages, and one look of a test.
+- **Risk**: low: text, and a test that asks for more.
 - **Status**: open
-- **Depends on**: ST262
+- **Depends on**: ST238, ST262
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`
 - **Contexts**: Site
