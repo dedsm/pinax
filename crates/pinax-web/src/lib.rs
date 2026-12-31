@@ -10,6 +10,7 @@ pub mod lists;
 pub mod meetings;
 pub mod page;
 pub mod privacy;
+pub mod reports;
 pub mod reviews;
 pub mod sessions;
 pub mod shared;

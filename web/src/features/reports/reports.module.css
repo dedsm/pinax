@@ -1,0 +1,51 @@
+.Message {
+  margin-bottom: var(--base-size-24);
+}
+
+.Parts,
+.Reports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-16);
+}
+
+.Reports {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.Report,
+.Question {
+  display: flex;
+  flex-direction: column;
+}
+
+.Report {
+  gap: var(--base-size-12);
+}
+
+.Question {
+  gap: var(--base-size-8);
+}
+
+.Says {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-4);
+}
+
+.Parts > .Setting > * {
+  align-items: center;
+}
+
+.Beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+
+.Line {
+  margin: 0;
+}

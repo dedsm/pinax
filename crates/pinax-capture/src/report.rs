@@ -1,7 +1,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use pinax_kernel::date::{LocalDateTime, UtcOffset};
+use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
 use pinax_kernel::derived::{first_free, is_an_id};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -47,6 +47,32 @@ impl From<OneLine> for String {
 impl fmt::Display for OneLine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Moment(Timestamp);
+
+const NO_MOMENT: &str = "is no moment: a day, a time and an offset";
+
+impl TryFrom<String> for Moment {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Moment, &'static str> {
+        text.parse().map(Moment).map_err(|_| NO_MOMENT)
+    }
+}
+
+fn where_it_was(at: &Datetime) -> Option<LocalDateTime> {
+    let (day, time) = (at.date?, at.time?);
+    let day = Date::new(day.year.into(), day.month, day.day).ok()?;
+    LocalDateTime::new(day, time.hour, time.minute, 0).ok()
+}
+
+impl From<Moment> for String {
+    fn from(Moment(at): Moment) -> String {
+        at.to_string()
     }
 }
 
@@ -99,10 +125,11 @@ impl Report {
         Ok(Report { page, ..self })
     }
 
-    fn parse(text: &str) -> Result<(Timestamp, Report), String> {
+    fn parse(text: &str) -> Result<(Moment, LocalDateTime, Report), String> {
         let report: Report = toml::from_str(text).map_err(|why| why.message().replace('\n', ", "))?;
-        let at = report.at.to_string().parse().map_err(|_| "`at` is no moment: a day, a time and an offset")?;
-        Ok((at, report))
+        let at = Moment::try_from(report.at.to_string()).map_err(|why| format!("`at` {why}"))?;
+        let written = where_it_was(&report.at).ok_or_else(|| format!("`at` {NO_MOMENT}"))?;
+        Ok((at, written, report))
     }
 
     pub fn written(&self) -> String {
@@ -111,11 +138,6 @@ impl Report {
 
     pub fn next_id(&self, listed: &[RelPath]) -> String {
         first_free(&format!("pinax.report/1\0{}", self.at), ID_LENGTH, |id| ids(listed).any(|taken| taken == id))
-    }
-
-    pub fn day_and_time(&self) -> String {
-        let at = self.at.to_string();
-        at.get(..16).unwrap_or(&at).replace(['T', 't'], " ")
     }
 }
 
@@ -140,20 +162,33 @@ pub fn found(id: &str, listed: &[RelPath]) -> Result<RelPath, Refusal> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kept {
     pub id: String,
+    pub moment: Moment,
+    pub written: LocalDateTime,
     pub report: Report,
 }
 
 pub fn newest_first(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Vec<Kept>, Refusal> {
+    let (kept, unread) = those_that_read(listed, files);
+    unread.into_iter().next().map_or(Ok(kept), Err)
+}
+
+pub fn those_that_read(listed: &[RelPath], files: &dyn StoreFiles) -> (Vec<Kept>, Vec<Refusal>) {
     let read = |id: &str| {
         let at = path(id);
         let refused = |why: String| Refusal::new(RefusalCode::BadValue, format!("{at}: {why}"));
         let text = files.read_text(&at).map_err(|why| refused(format!("cannot be read ({why})")))?;
-        let (moment, report) = Report::parse(&text).map_err(refused)?;
-        Ok((moment, Kept { id: id.to_owned(), report }))
+        let (moment, written, report) = Report::parse(&text).map_err(refused)?;
+        Ok(Kept { id: id.to_owned(), moment, written, report })
     };
-    let mut kept = ids(listed).map(read).collect::<Result<Vec<_>, Refusal>>()?;
-    kept.sort_by(|(a, one), (b, other)| b.cmp(a).then_with(|| one.id.cmp(&other.id)));
-    Ok(kept.into_iter().map(|(_, kept)| kept).collect())
+    let (mut kept, mut unread) = (Vec::new(), Vec::new());
+    for id in ids(listed) {
+        match read(id) {
+            Ok(report) => kept.push(report),
+            Err(why) => unread.push(why),
+        }
+    }
+    kept.sort_by(|one, other| other.moment.cmp(&one.moment).then_with(|| one.id.cmp(&other.id)));
+    (kept, unread)
 }
 
 #[cfg(test)]
@@ -185,7 +220,7 @@ mod tests {
             let one = |text: String| OneLine::try_from(text).expect("one line");
             let (text, used, instead, page) = (one(text), used.map(one), instead.map(one), page.map(one));
             let report = Report { at: at("2026-12-09T09:30:00+01:00"), kind, text, used, instead, page };
-            prop_assert_eq!(Report::parse(&report.written()).map(|(_, read)| read), Ok(report));
+            prop_assert_eq!(Report::parse(&report.written()).map(|(.., read)| read), Ok(report));
         }
     }
 
@@ -207,6 +242,15 @@ mod tests {
     }
 
     #[test]
+    fn one_that_does_not_read_takes_no_other_with_it() {
+        let text = "at = 2026-12-09T09:30:00+01:00\nkind = \"wish\"\ntext = \"x\"\n";
+        let files = MemoryStore::new().with(path("0000"), "text = 3").with(path("aaaa"), text);
+        let (kept, unread) = those_that_read(&[path("0000"), path("aaaa")], &files);
+        let hours = kept.iter().map(|kept| (kept.id.as_str(), kept.written.to_string())).collect::<Vec<_>>();
+        assert_eq!((hours, unread.len()), (vec![("aaaa", "2026-12-09T09:30:00".to_owned())], 1));
+    }
+
+    #[test]
     fn none_is_asked_for_until_a_person_says_so() {
         assert_eq!(asked_for(Some(true)), Ok(()));
         for wanted in [None, Some(false)] {
@@ -219,6 +263,7 @@ mod tests {
         for (text, why) in [
             ("at = 2026-12-09\nkind = \"wish\"\ntext = \"x\"\n", "`at` is no moment"),
             ("at = 2026-12-09T09:00:00\nkind = \"wish\"\ntext = \"x\"\n", "`at` is no moment"),
+            ("at = 0000-01-01T00:00:00Z\nkind = \"wish\"\ntext = \"x\"\n", "`at` is no moment"),
             ("at = 2026-12-09T09:00:00Z\nkind = \"wish\"\ntext = \"\"\n", "is one line, and not empty"),
             ("at = 2026-12-09T09:00:00Z\nkind = \"wish\"\ntext = \"a\\nb\"\n", "is one line, and not empty"),
             ("at = 2026-12-09T09:00:00Z\nkind = \"bug\"\ntext = \"x\"\n", "unknown variant `bug`"),

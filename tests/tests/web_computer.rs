@@ -6,7 +6,7 @@ use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
 use pinax_spec::newest::{NEW, NEWER, REST, page_of};
 use pinax_spec::noted::{Note, news};
 use pinax_spec::page_read::said;
-use pinax_spec::reading::{SHAPES, headings, never_says, reads_well};
+use pinax_spec::reading::{SHAPES, headings, in_order, never_says, reads_well};
 use pinax_spec::store::VERSION;
 use pinax_spec::updating::NEXT;
 use pinax_spec::waiting::{Reading, named, script, the_box};
@@ -585,5 +585,70 @@ fn ac270a_ac270c_ac270e_the_button_of_the_bar_updates_and_what_was_left_behind_i
         client.shows(&format!("Claude Code's part and the reminders are of {} too.", *NEXT));
         client.has_so_many(&named("button", "Try again"), 0);
         client.gone("still of");
+    });
+}
+
+const WHETHER: &str = "Should your agents write down what goes wrong with Pinax?";
+
+#[test]
+fn ac276d_after_a_sync_the_box_asks_of_reports_once_and_keeps_the_answer() {
+    let s = behind();
+    s.wants_reports(None);
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+    let wanted = || s.pinax(&["report", "--json"]).ok().json()["wanted"].clone();
+    let syncs_again = |client: &mut Client| {
+        s.write("AGENTS.md", "# An older manual\n");
+        s.is_saved_as_it_is();
+        client.choose("button", "Sync…");
+        client.shows("1 file of your agent's manual");
+        client.choose("button", "Sync");
+    };
+
+    step(client, "over what the sync did is one question, and closed with no answer it is kept as none", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.choose("link", COMPUTER);
+        client.choose("button", "Sync…");
+        client.choose("button", "Sync");
+        client.offers("dialog", "Your brain is synced");
+        in_order(client, &["Your brain is synced", "One question", WHETHER, "New in Pinax since the last sync"]);
+        client.shows(WHETHER);
+        client.shows("The reports stay in this brain, and nothing is sent. You can change it later behind the gear.");
+        client.has_so_many(&named("button", "Done"), 0);
+        reads_well(client, "a sync that asks", shape);
+        client.choose("button", "Close");
+        client.has_so_many(&the_box(), 0);
+        client.has(UP_TO_DATE, 1);
+        assert_eq!(wanted(), Value::Null);
+    });
+    step(client, "an answer that cannot be kept stays in the box, with why", |client| {
+        syncs_again(client);
+        client.shows(WHETHER);
+        let settings = s.read("pinax.toml");
+        s.write("pinax.toml", "[quiet]\nfocus = -1\n");
+        client.choose("button", "Yes, write them down");
+        client.shows("quiet.focus");
+        client.shows(WHETHER);
+        reads_well(client, "an answer that is not kept", shape);
+        s.write("pinax.toml", &settings);
+        client.choose("button", "Yes, write them down");
+        client.has_so_many(&the_box(), 0);
+        assert_eq!(wanted(), true);
+    });
+    step(client, "once answered it is not asked again", |client| {
+        syncs_again(client);
+        client.offers("dialog", &format!("Your brain is synced with Pinax {VERSION}"));
+        client.offers("button", "Done");
+        never_says(client, "One more thing for your agent", &[WHETHER]);
+        client.choose("button", "Done");
+        client.has_so_many(&the_box(), 0);
+    });
+    step(client, "and No is kept as well", |client| {
+        s.wants_reports(None);
+        syncs_again(client);
+        client.choose("button", "No");
+        client.has_so_many(&the_box(), 0);
+        assert_eq!(wanted(), false);
     });
 }

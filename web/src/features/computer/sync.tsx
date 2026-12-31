@@ -3,6 +3,7 @@ import { NO_ANSWER } from '../../shared/answer'
 import { Outside } from '../../shared/text/outside'
 import { Why, Words } from '../../shared/text/said'
 import { Banner, Dialog, Heading, SkeletonBox, Text } from '../../ui'
+import { Question, answers } from '../reports'
 import { type Planned, type Synced, plans, syncs } from './asks'
 import styles from './computer.module.css'
 
@@ -83,7 +84,7 @@ const PlanTold = ({ plan }: { plan: Ready | null }) => (
   </>
 )
 
-const DoneTold = ({ done: { news, to_check, besides } }: { done: Done }) => (
+const DoneTold = ({ done: { news, to_check, besides, asks } }: { done: Done }) => (
   <>
     {news.length > 0 && (
       <>
@@ -121,13 +122,16 @@ const DoneTold = ({ done: { news, to_check, besides } }: { done: Done }) => (
         ))}
       </>
     )}
-    {news.length === 0 && to_check === null && besides.length === 0 && <Line>There is nothing else to do.</Line>}
+    {news.length === 0 && to_check === null && besides.length === 0 && !asks && (
+      <Line>There is nothing else to do.</Line>
+    )}
   </>
 )
 
 export function SyncDialog({ version, close }: { version: string; close: () => void }) {
   const [stage, setStage] = useState(ASKING)
   const [isBusy, setBusy] = useState(false)
+  const [wrong, setWrong] = useState<string | null>(null)
   useEffect(() => void planned().then(setStage), [])
   const plan = () => {
     setStage(ASKING)
@@ -140,6 +144,36 @@ export function SyncDialog({ version, close }: { version: string; close: () => v
       setBusy(false)
     })
   }
+  const answer = (on: boolean) => {
+    setBusy(true)
+    void answers(on)
+      .catch(() => NO_ANSWER)
+      .then((said) => {
+        setBusy(false)
+        setWrong(said)
+        if (said === null) close()
+      })
+  }
+  if (stage.is === 'synced' && stage.done.asks)
+    return (
+      <Dialog
+        key="asks"
+        title="Your brain is synced"
+        width="large"
+        onClose={() => {
+          if (!isBusy) close()
+        }}
+        footerButtons={[
+          { content: 'No', disabled: isBusy, onClick: () => answer(false) },
+          { content: 'Yes, write them down', buttonType: 'primary', disabled: isBusy, onClick: () => answer(true) },
+        ]}
+      >
+        <div className={styles.Says}>
+          <Question wrong={wrong} />
+          <DoneTold done={stage.done} />
+        </div>
+      </Dialog>
+    )
   if (stage.is === 'synced')
     return (
       <Dialog

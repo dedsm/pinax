@@ -158,9 +158,13 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     Ok(synced.exit_status())
 }
 
+pub fn nobody_answered(cx: &Context<'_>) -> bool {
+    cx.config().is_ok_and(|config| config.errors().is_empty() && wanted(&config).is_none())
+}
+
 // D-110
 fn asks_of_reports(cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
-    if !cx.config().is_ok_and(|config| config.errors().is_empty() && wanted(&config).is_none()) {
+    if !nobody_answered(cx) {
         return Ok(0);
     }
     if !cx.stdin_tty {

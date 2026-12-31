@@ -9,35 +9,6 @@
   gap: var(--base-size-16);
 }
 
-.Part {
-  padding: var(--base-size-20) var(--base-size-24);
-  background: var(--card-bgColor);
-  border: var(--borderWidth-thin) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-large);
-  box-shadow: var(--shadow-resting-small);
-  overflow-wrap: anywhere;
-}
-
-.Name:focus {
-  outline: none;
-}
-
-.Head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--base-size-8) var(--base-size-16);
-  min-height: var(--control-medium-size);
-}
-
-.Good {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--base-size-6);
-  color: var(--fgColor-success);
-}
-
 .Says {
   display: flex;
   flex-direction: column;
@@ -85,18 +56,10 @@
 }
 
 .Daily {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: var(--base-size-16);
   padding-top: var(--base-size-16);
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
 .Failed {
   margin-top: var(--base-size-12);
-}
-
-.Wrong {
-  color: var(--fgColor-danger);
 }

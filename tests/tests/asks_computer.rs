@@ -302,7 +302,11 @@ fn ac268d_a_sync_makes_the_commit_the_command_makes_sends_it_and_tells_what_is_n
     assert_eq!(manual(&mut app), json!({"current": format!("Synced with Pinax {VERSION}.")}));
 
     let again = app.post(SYNC, &Value::Null);
-    assert_eq!(again, json!({"synced": {"news": [], "to_check": null, "besides": []}}), "nothing is left to do");
+    assert_eq!(
+        again,
+        json!({"synced": {"news": [], "to_check": null, "besides": [], "asks": false}}),
+        "nothing is left to do"
+    );
 }
 
 #[test]
@@ -528,4 +532,42 @@ fn ac268f_a_locked_store_has_no_page_of_this_computer_and_connects_nothing_until
     assert_eq!(app.get(COMPUTER)["computer"]["connections"]["reminders"], "offered");
     assert_eq!(app.answer("POST", CONNECT, &all).status, 200);
     assert!(s.timers().running().is_some());
+}
+
+#[test]
+fn ac276d_a_sync_says_to_ask_of_reports_until_somebody_answered_either_way() {
+    for on in [true, false] {
+        let s = behind();
+        s.wants_reports(None);
+        let web = s.serve(&[]);
+        let mut app = web.asked_by(&s);
+        for what in ["a sync that changes something", "one with nothing to do", "asked again: nobody answered"] {
+            let said = app.post(SYNC, &Value::Null);
+            assert_eq!(said["synced"]["asks"], true, "{what}: {said}");
+            assert_eq!(said["synced"]["besides"], json!([]), "{what}: the page asks, in its own words");
+        }
+        let answer = app.post("/api/reports/wanted", &json!({ "on": on }));
+        assert!(answer["made"].is_object(), "{answer}");
+        assert_eq!(s.pinax(&["report", "--json"]).ok().json()["wanted"], on, "either is kept");
+        let said = app.post(SYNC, &Value::Null);
+        assert_eq!(said["synced"]["asks"], false, "{on}: {said}");
+    }
+}
+
+#[test]
+fn ac276d_nothing_is_asked_after_a_sync_that_was_refused_or_while_the_settings_have_a_mistake() {
+    let s = behind();
+    s.wants_reports(None);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let hall = s.read(HALL);
+    s.write(HALL, "# Not saved\n");
+    let said = app.post(SYNC, &Value::Null);
+    assert!(said["refused"].is_object() && said["synced"].is_null(), "{said}");
+    s.write(HALL, &hall);
+    assert_eq!(app.post(SYNC, &Value::Null)["synced"]["asks"], true);
+    s.write("pinax.toml", "[quiet]\nfocus = -1\n");
+    s.is_saved_as_it_is();
+    let said = app.post(SYNC, &Value::Null);
+    assert_eq!(said["synced"]["asks"], false, "an answer could not be kept: {said}");
 }

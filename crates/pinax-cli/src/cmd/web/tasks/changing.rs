@@ -12,7 +12,6 @@ use pinax_views::change::{
 use pinax_views::find::Among;
 use pinax_views::page::named;
 use pinax_views::task_text::{is_unfiled, task_path};
-use pinax_web::shared::closed::Shut;
 use pinax_web::shared::saving::{Outcome, Undo, Undone};
 use pinax_web::tasks::OfATask;
 
@@ -20,8 +19,7 @@ use crate::cmd::Context;
 use crate::cmd::perf::config;
 use crate::cmd::task::refusal;
 use crate::cmd::tasks_kept::{TasksKept, keep};
-use crate::cmd::web::shared::writing::{and_what_is_left, no_change_half_written, send_tasks};
-use crate::cmd::web::shared::{read_unless_unlocking, shut_store};
+use crate::cmd::web::shared::writing::{self, and_what_is_left, sends_when_looked_at};
 
 type Node = (pinax_kernel::relpath::RelPath, pinax_pages::page::Page);
 
@@ -30,12 +28,7 @@ fn asked<T>(
     stopped: impl Fn(String) -> T,
     ask: impl FnOnce(&Context<'_>, &Resolved, Keeper<'_>) -> T,
 ) -> T {
-    let shut = |shut: Shut| stopped(shut.in_a_line());
-    read_unless_unlocking(cx, shut, |now| {
-        if let Some(screen) = shut_store(now) {
-            return shut(screen);
-        }
-        let _whole = no_change_half_written();
+    writing::asked(cx, stopped, |now| {
         let config = config(now);
         ask(now, &config, now.keeper(&config))
     })
@@ -152,7 +145,7 @@ fn add(keeper: Keeper<'_>, text: &str, under: Option<&str>, due: Option<Date>, p
 fn kept<T>(planned: Planned<T>, cx: &Context<'_>) -> Result<(T, Option<String>), TaskError> {
     let (then, kept) = keep(planned, cx)?;
     let left = kept.and_then(|TasksKept { left, push }| {
-        send_tasks(push, cx);
+        sends_when_looked_at(push, cx);
         left
     });
     Ok((then, left))

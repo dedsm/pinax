@@ -21,7 +21,7 @@ import {
   SidebarExpandIcon,
   Text,
 } from '../../ui'
-import { COMPUTER, DAY, INBOX, WHAT_CHANGED, listAt, pathAt } from '../address'
+import { COMPUTER, DAY, INBOX, REPORTS, WHAT_CHANGED, listAt, pathAt } from '../address'
 import { Finding } from '../opening/finding'
 import { ofKind } from '../opening/offers'
 import { follow, followTo } from '../opening/to'
@@ -227,7 +227,7 @@ export function Frame({
                 as="a"
                 href={COMPUTER}
                 aria-label="Pinax on this computer"
-                aria-current={address === COMPUTER ? 'page' : undefined}
+                aria-current={address === COMPUTER ? 'page' : address === REPORTS ? true : undefined}
                 icon={GearIcon}
                 variant="invisible"
                 className={styles.Gear}

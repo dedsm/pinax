@@ -296,7 +296,7 @@ addresses it answers for (`place`), its boxes (`boxes`), what it does when the s
 feature holds or draws, putting aside what was typed and is kept nowhere else, and whose `shows` brings that back: D-076), and the
 pieces a feature in a row above draws. A piece that is one feature's stays there and is offered so, as the picker of a page is by
 `find`; what is no one feature's, or is needed by two the rows keep apart, goes to `web/src/shared/`, which imports no feature: `shortcuts.ts` (every key the app takes, with what it does and where, which the site's page of them is made from: a new key is a row there, asked for with `isPressed`), `opening/`
-(following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `sheet/` and `text/`. Moving a feature
+(following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `part/` (a titled box of a screen, and a setting's switch), `sheet/` and `text/`. Moving a feature
 to another row is a decision record (D-075).
 
 What the server does for that thing is in folders of the same name (D-079). `crates/pinax-web/src/<name>/` has its requests and

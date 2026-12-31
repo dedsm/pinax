@@ -30,7 +30,7 @@
   gap: var(--base-size-8);
 }
 
-.Gear[aria-current='page'] {
+.Gear[aria-current] {
   background: var(--control-transparent-bgColor-selected);
 }
 

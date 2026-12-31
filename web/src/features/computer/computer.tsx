@@ -1,12 +1,15 @@
 import type { ComputerWords, Manual } from '../../generated'
-import { Button, Heading, Label, PageLayout, SyncIcon, Text } from '../../ui'
+import { Button, Heading, Label, Link, PageLayout, SyncIcon, Text } from '../../ui'
+import { TITLE as REPORTS_TITLE } from '../reports'
 import { isOffered } from '../start'
 import { askToConnect, askToSync, places } from './boxes'
 import styles from './computer.module.css'
 import { type Connections, connectedIn, isOfHomeManager, saysOf } from './connected'
+import { REPORTS } from '../../shared/address'
+import { follow } from '../../shared/opening/to'
 import { Words } from '../../shared/text/said'
 import { ThePinax } from './newest'
-import { Asks, Good, Muted, Part } from './part'
+import { Asks, Good, Muted, Part } from '../../shared/part/part'
 import { Updated } from './updated'
 
 export const TITLE = 'Pinax on this computer'
@@ -69,6 +72,13 @@ export const ComputerScreen = ({ version, updated, newest, manual, connections }
             <Words text={saysOf(connections)} />
           </Muted>
         </Part>
+        <Muted>
+          What your agents write down when Pinax goes wrong, and the switch that turns it on or off, are in{' '}
+          <Link href={REPORTS} inline onClick={follow}>
+            {REPORTS_TITLE}
+          </Link>
+          .
+        </Muted>
       </div>
     </PageLayout.Content>
   </PageLayout>

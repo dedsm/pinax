@@ -31,6 +31,7 @@ import {
   Text,
 } from '../../ui'
 import { NewerMessage } from '../computer'
+import { ReportsMessage } from '../reports'
 import { NotStarted, PageSessions, SessionsOff, useWhyOff } from '../sessions'
 import { Settle } from '../tasks'
 import { RowMenu } from '../work'
@@ -246,6 +247,7 @@ export function DayScreen({ words, marked }: { words: PageWords; marked: DayMark
     <PageLayout containerWidth="xlarge">
       <PageLayout.Header>
         <NewerMessage />
+        <ReportsMessage told={words.reports} />
         <div className={styles.Named}>
           <Heading as="h1">{date}</Heading>
           <div className={styles.Session}>

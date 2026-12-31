@@ -1,14 +1,14 @@
-import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComputerWords } from '../../generated'
 import { NO_ANSWER } from '../../shared/answer'
 import { COMPUTER } from '../../shared/address'
 import { readAgainAt } from '../../shared/opening/opening'
 import { Outside } from '../../shared/text/outside'
 import { Words } from '../../shared/text/said'
-import { Banner, Button, Heading, Label, Spinner, Text, ToggleSwitch } from '../../ui'
+import { Banner, Button, Heading, Label, Spinner, Text } from '../../ui'
 import { looks, looksDaily } from './asks'
 import styles from './computer.module.css'
-import { Asks, Good, Muted, Part } from './part'
+import { Asks, Good, Muted, Part, Turns } from '../../shared/part/part'
 import { isUpdating, onUpdate, update } from './update'
 
 type Newest = ComputerWords['newest']
@@ -77,52 +77,25 @@ const WhatIsNew = ({ newer }: { newer: Newer }) => (
   </div>
 )
 
-function Daily({ daily, kept }: { daily: boolean; kept: string | null }) {
-  const [name, says] = [useId(), useId()]
-  const [isBusy, setBusy] = useState(false)
-  const [wrong, setWrong] = useState<string | null>(null)
-  const turn = async () => {
-    setBusy(true)
-    const said = await looksDaily(!daily).then(
-      ({ refused }) => refused,
-      () => NO_ANSWER,
-    )
-    await readAgainAt(COMPUTER)
-    setWrong(said)
-    setBusy(false)
-  }
-  return (
-    <div className={styles.Daily}>
-      <div>
-        <Text as="div" size="medium" id={name}>
-          Look for a newer Pinax once a day, while Pinax is open
-        </Text>
-        <Text as="div" size="medium" className={styles.Muted} id={says}>
-          It asks GitHub for the number of the latest one, and sends nothing about your brain.
-          {kept !== null && (
-            <>
-              {' '}
-              It cannot be changed here: the setting is <code>look_for_updates</code> in <code>{kept}</code>.
-            </>
-          )}
-        </Text>
-        {wrong !== null && (
-          <Text as="div" size="small" className={styles.Wrong} role="alert">
-            {wrong}
-          </Text>
-        )}
-      </div>
-      <ToggleSwitch
-        aria-labelledby={name}
-        aria-describedby={says}
-        size="small"
-        checked={daily}
-        disabled={kept !== null || isBusy}
-        onClick={() => void turn()}
-      />
-    </div>
-  )
-}
+const Daily = ({ daily, kept }: { daily: boolean; kept: string | null }) => (
+  <div className={styles.Daily}>
+    <Turns
+      name="Look for a newer Pinax once a day, while Pinax is open"
+      isOn={daily}
+      isKept={kept !== null}
+      at={COMPUTER}
+      turn={(on) => looksDaily(on).then(({ refused }) => refused)}
+    >
+      It asks GitHub for the number of the latest one, and sends nothing about your brain.
+      {kept !== null && (
+        <>
+          {' '}
+          It cannot be changed here: the setting is <code>look_for_updates</code> in <code>{kept}</code>.
+        </>
+      )}
+    </Turns>
+  </div>
+)
 
 function StandsAt({ update }: { update: Update }) {
   if (update === 'busy') return <Muted>Leave Pinax open. It starts again by itself, and shows you this page.</Muted>

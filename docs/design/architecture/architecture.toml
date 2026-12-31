@@ -436,7 +436,7 @@ owns = [
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
   "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
   "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080); how the Pinax that runs was installed (D-106)",
-  "which release of Pinax is the newest that was seen, what its notes say is new, when it is asked for again, and whose message was closed (D-106)",
+  "which release of Pinax is the newest that was seen, what its notes say is new, when it is asked for again, and whose message was closed (D-106); how new the newest report about Pinax was when the day's message of them was closed (D-111)",
   "how a newer Pinax takes the place of one the install script put there: where its script is asked for, when it counts as in place, why it was not, what is as it was then, and which part of what `pinax setup` wrote was brought up to date with it (D-108)",
   "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
   "the first start's making of a store: which place is fit, the order of its steps and what a failure takes away (D-102); the same of a store brought there from where it is kept online: that one is on its way at a time, what became of it, and what a stop or a failure takes away (D-103)",
@@ -459,7 +459,7 @@ reads = [
   { context = "config", surface = ["scaffold"] },
   { context = "pages", surface = ["schema", "fields"] },
   { context = "encryption", surface = ["state", "fixed"] },
-  { context = "capture", surface = ["log"] },
+  { context = "capture", surface = ["log", "report"] },
   { context = "docs", surface = ["notes"] },
   { context = "app", surface = ["files"] },
   { context = "tasks", surface = ["ports"] },
@@ -588,6 +588,7 @@ owns = [
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067); and, since the day two people last met, what of a page of the work is news: where it stands, a milestone reached, a decision, the next step (D-088)",
+  "what the day tells of the reports about Pinax, and what their page says of each: its kind, when it was written, the page it was about, and the text a copy of it is, which never names that page (D-111)",
   "what is private while a screen is shared, and what stands for it: the store's files read through a veil that has no private page or file, no capture and no line of the log, and reads a person's name as someone; the one meeting that can be shown alone; which kinds and shapes of page and which lists may be shown, and which steps, topics and notes stay as they are (D-076)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find, reports, a page's milestones and every open one); a page's text as a screen shows it, without its milestones' codes (D-101)",
 ]
@@ -634,7 +635,7 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["app", "changed", "computer", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
+surface = ["app", "changed", "computer", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reports", "reviews", "sessions", "shared",
            "start", "tasks", "work"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, known to be ready, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
@@ -673,6 +674,7 @@ published = [
                               "crates/pinax-web/src/page/screen.rs",
                               "crates/pinax-web/src/page/sheet.rs",
                               "crates/pinax-web/src/privacy/mod.rs",
+                              "crates/pinax-web/src/reports/mod.rs",
                               "crates/pinax-web/src/reviews/review.rs",
                               "crates/pinax-web/src/sessions/mod.rs",
                               "crates/pinax-web/src/sessions/store.rs",
@@ -697,7 +699,7 @@ reads = [
   { context = "links", surface = ["resolved", "wikilink", "headings"] },
   { context = "tasks", surface = ["task"] },
   { context = "views", surface = ["contract", "day_text", "page", "work", "find", "change", "changed", "inbox",
-                                   "task_text", "words"] },
+                                   "reports", "task_text", "words"] },
 ]
 uses = []
 
@@ -745,6 +747,9 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/sessions/terminal.tsx",
                                                     "web/src/features/privacy/eye.tsx",
                                                     "web/src/features/find/find.tsx", "web/src/features/find/pick.tsx",
+                                                    "web/src/features/reports/message.tsx",
+                                                    "web/src/features/reports/question.tsx",
+                                                    "web/src/features/reports/reports.tsx",
                                                     "web/src/features/computer/boxes.ts",
                                                     "web/src/features/computer/computer.tsx",
                                                     "web/src/features/computer/connected.ts",

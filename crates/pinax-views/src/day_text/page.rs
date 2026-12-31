@@ -23,6 +23,7 @@ use strum::VariantArray;
 use crate::change::{Changeable, Is, Settles, settled_as};
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
+use crate::reports::ReportsTold;
 use crate::task_text::{came_from, task_path};
 use crate::words::capital;
 use crate::words::{counted, dated, days_to, listed_in_words, month};
@@ -48,6 +49,7 @@ pub struct Around<'a, 'c> {
     pub people: &'a BTreeMap<String, String>,
     pub unpicked: &'a [(Reason, ItemJson)],
     pub held_to_a_step: &'a BTreeSet<RelPath>,
+    pub reports: Option<&'a ReportsTold>,
 }
 
 /// What a row is of, which its icon says.
@@ -184,6 +186,7 @@ pub struct NothingWords {
 /// The day as its page says it, part by part: the sheet's `groups`, the `lists` under it and what stands beside them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageWords {
+    pub reports: Option<ReportsTold>,
     pub date: String,
     pub said: String,
     pub nothing: Option<NothingWords>,
@@ -259,6 +262,7 @@ impl PageWords {
         let line = |token: &Token| AboutLine { text: source(token), syncs: token.sync.is_some() };
         let sources: Vec<AboutLine> = tokens.iter().filter(|t| is_about_the_store(t.key)).map(line).collect();
         PageWords {
+            reports: around.reports.cloned(),
             date: format!("{} {}", today.weekday_name(), teller.date(today)),
             said: teller.said(&sheet),
             nothing,

@@ -22,7 +22,7 @@ use super::updating::{self, updating};
 use crate::cmd::Context;
 use crate::cmd::hook::sends;
 use crate::cmd::state::of_a_sync;
-use crate::cmd::sync::{Prepared, by_hand};
+use crate::cmd::sync::{Prepared, by_hand, nobody_answered};
 
 pub fn asks<'a>(served: Served<'a>, tells: &Arc<Tell>) -> Asks<'a, Screen> {
     let cx = served.cx;
@@ -116,6 +116,7 @@ fn synced(cx: &Context<'_>) -> Result<Synced, Stopped> {
             .collect(),
         to_check: prepared.to_check,
         besides: Some(said).filter(|said| !said.is_empty()).into_iter().chain(by_hand(cx)).collect(),
+        asks: nobody_answered(cx),
     })
 }
 

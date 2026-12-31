@@ -120,10 +120,13 @@ fn reported(kind: Kind, told: &ToldArgs, cx: &Context<'_>, out: &mut dyn Write, 
 }
 
 fn kept(file: Becoming, said: &str, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    says(said, Some(keep(file, cx)?), cx, out, err)
+}
+
+pub fn keep(file: Becoming, cx: &Context<'_>) -> Result<Kept, Refusal> {
     cx.repository()?;
     is_no_newer_store(cx)?;
-    let kept = committed(vec![file], &message::of_a_report(), cx).map_err(Refusal::from)?;
-    says(said, Some(kept), cx, out, err)
+    committed(vec![file], &message::of_a_report(), cx).map_err(Refusal::from)
 }
 
 fn says(said: &str, kept: Option<Kept>, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
@@ -136,12 +139,16 @@ fn says(said: &str, kept: Option<Kept>, cx: &Context<'_>, out: &mut dyn Write, e
 
 // D-110
 pub fn turned(is_on: bool, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let kept = turn(is_on, cx)?;
+    let already = if kept.is_none() { " already" } else { "" };
+    says(&format!("reports are {}{already}", if is_on { "on" } else { "off" }), kept, cx, out, err)
+}
+
+pub fn turn(is_on: bool, cx: &Context<'_>) -> Result<Option<Kept>, Refusal> {
     cx.repository()?;
     is_no_newer_store(cx)?;
     config(cx)?;
-    let kept = written(is_on, cx)?;
-    let already = if kept.is_none() { " already" } else { "" };
-    says(&format!("reports are {}{already}", if is_on { "on" } else { "off" }), kept, cx, out, err)
+    written(is_on, cx)
 }
 
 fn written(is_on: bool, cx: &Context<'_>) -> Result<Option<Kept>, Refusal> {

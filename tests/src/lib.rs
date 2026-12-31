@@ -44,6 +44,7 @@ pub mod prepared;
 mod programs;
 pub mod reading;
 pub mod release;
+pub mod reports;
 mod request;
 pub mod reviews_shown;
 mod series;

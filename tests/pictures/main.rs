@@ -2,6 +2,7 @@
 
 mod computer;
 mod films;
+mod reports;
 mod start;
 mod stores;
 
@@ -15,7 +16,7 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 14] = [
+const SCREENS: [(&str, &[State]); 15] = [
     ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
@@ -46,6 +47,7 @@ const SCREENS: [(&str, &[State]); 14] = [
             ("failed", computer::an_update_that_failed),
             ("after", computer::after_an_update),
             ("part", computer::after_an_update_that_left_a_part),
+            ("reports", reports::asked_after_a_sync),
         ],
     ),
     (
@@ -53,6 +55,7 @@ const SCREENS: [(&str, &[State]); 14] = [
         &[
             ("newer", computer::a_newer_one_is_told_on_the_day),
             ("update", computer::an_update_is_offered_on_the_day),
+            ("reports", reports::told_on_the_day),
             ("busy", stores::busy_day),
             ("quiet", stores::quiet_day),
             ("changed", stores::changed_day),
@@ -148,6 +151,16 @@ const SCREENS: [(&str, &[State]); 14] = [
             ("review-finished", stores::review_finished),
             ("review-yours", stores::review_yours),
             ("evidence", stores::evidence_saved),
+        ],
+    ),
+    (
+        "reports",
+        &[
+            ("list", reports::listed),
+            ("off", reports::none_and_off),
+            ("done", reports::one_put_away),
+            ("unread", reports::one_not_read),
+            ("long", reports::a_long_one),
         ],
     ),
     ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),

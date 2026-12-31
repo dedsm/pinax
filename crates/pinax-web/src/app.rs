@@ -2,6 +2,7 @@ use pinax_views::changed::ChangedWords;
 use pinax_views::day_text::PageWords;
 use pinax_views::find::FoundWords;
 use pinax_views::inbox::InboxWords;
+use pinax_views::reports::ReportsWords;
 use pinax_views::task_text::TasksWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
@@ -18,6 +19,7 @@ use crate::lists;
 use crate::meetings::{self, MeetingAsked, Shows};
 use crate::page::{self, AloneShown, PageScreen};
 use crate::privacy::{self, Privacy, PrivacyAsked};
+use crate::reports::{self, ReportDone, ReportsAsked, ReportsClosed};
 use crate::reviews::{self, Lines};
 use crate::sessions::{self, Listed, Settled, Started, Titles, TitlesAsked};
 use crate::shared::answer::{Answer, App, File, Reply, Request, Status};
@@ -48,6 +50,7 @@ pub struct Features<'a> {
     pub meetings: meetings::Asks<'a>,
     pub page: page::Asks<'a, Screen>,
     pub privacy: privacy::Asks,
+    pub reports: reports::Asks<'a, Screen>,
     pub reviews: reviews::Asks<'a>,
     pub sessions: sessions::Asks<'a>,
     pub start: start::Asks<'a>,
@@ -67,6 +70,7 @@ impl<'a> Features<'a> {
             meetings,
             page,
             privacy,
+            reports,
             reviews,
             sessions,
             start,
@@ -82,6 +86,7 @@ impl<'a> Features<'a> {
             .or_else(|| meetings.offers(request))
             .or_else(|| page.offers(request))
             .or_else(|| privacy.offers(request))
+            .or_else(|| reports.offers(request))
             .or_else(|| reviews.offers(request))
             .or_else(|| sessions.offers(request))
             .or_else(|| start.offers(request))
@@ -99,6 +104,7 @@ fn is_a_place(path: &str) -> bool {
         || computer::is_a_place(path)
         || page::is_a_place(path)
         || lists::is_a_place(path)
+        || reports::is_a_place(path)
         || tasks::is_a_place(path)
 }
 
@@ -187,8 +193,8 @@ impl App for Site<'_> {
     }
 }
 
-/// What `/api/day`, `/api/list`, `/api/task` and `/api/computer` answer when first asked: the day, a list, the tasks, what
-/// changed, the Inbox, one task or what Pinax is on this computer, or why it cannot be shown,
+/// What `/api/day`, `/api/list`, `/api/task`, `/api/computer` and `/api/reports` answer when first asked: the day, a list, the
+/// tasks, what changed, the Inbox, one task, what Pinax is on this computer or the reports about it, or why it cannot be shown,
 /// and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -202,6 +208,7 @@ pub enum Screen {
     Tasks(Box<TasksWords>),
     Task(Box<TaskScreen>),
     Computer(Box<ComputerWords>),
+    Reports(Box<ReportsWords>),
     Locked(Closed),
     Unlocking(Closed),
     Absent(Closed),
@@ -218,8 +225,8 @@ pub enum Marked {
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
 /// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
-/// make a store, to bring one here, to open it, to sync it, and to look for a newer Pinax and
-/// have it.
+/// make a store, to bring one here, to open it, to sync it, to look for a newer Pinax and
+/// have it, and to be done with reports about it, ask for them and close their message.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -274,6 +281,9 @@ pub struct Answers<'a> {
     pub put: PutTold,
     pub next: NextTold,
     pub retried: RetryTold,
+    pub done: ReportDone,
+    pub asks: ReportsAsked,
+    pub read: ReportsClosed,
 }
 
 impl From<Shut> for Screen {
@@ -298,6 +308,7 @@ impl Shareable for Screen {
             Screen::Tasks(words) => words.may_be_shown(),
             Screen::Task(task) => task.may_be_shown(),
             Screen::Computer(words) => words.may_be_shown(),
+            Screen::Reports(words) => words.may_be_shown(),
             Screen::Locked(_) | Screen::Unlocking(_) | Screen::Absent(_) | Screen::Unreadable(_) => true,
         }
     }
@@ -362,6 +373,10 @@ impl Screen {
         Screen::Computer(Box::new(words))
     }
 
+    pub fn reports(words: ReportsWords) -> Screen {
+        Screen::Reports(Box::new(words))
+    }
+
     pub fn alone(self, asked: Shows) -> Option<AloneShown<Screen>> {
         let screen = match self {
             Screen::Page(page) => Screen::page(page.alone(asked)?),
@@ -373,6 +388,7 @@ impl Screen {
             | Screen::Tasks(_)
             | Screen::Task(_)
             | Screen::Computer(_)
+            | Screen::Reports(_)
             | Screen::Unreadable(_) => return None,
         };
         Some(AloneShown(screen))
@@ -548,6 +564,12 @@ mod tests {
                 meetings: meetings::Asks { meeting: Box::new(|_, _, _| Outcome::Already) },
                 page: page::Asks { page: Box::new(|_, _| None), alone: Box::new(|_, _| None) },
                 privacy: privacy::Asks { turned: Box::new(|| ()) },
+                reports: reports::Asks {
+                    reports: Box::new(|_| absent()),
+                    puts_away: Box::new(|_| Outcome::Already),
+                    turns: Box::new(|_| Outcome::Already),
+                    closes: Box::new(|_| {}),
+                },
                 reviews: reviews::Asks { evidence: Box::new(|_| None) },
                 sessions: sessions::Asks {
                     sessions: of(held()),
@@ -1092,6 +1114,7 @@ mod tests {
                 vec![GroupWords { name: String::new(), shown: rows.len(), rows }]
             };
             Screen::day(PageWords {
+                reports: None,
                 date: String::new(),
                 said: String::new(),
                 nothing: None,
