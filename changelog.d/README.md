@@ -2,6 +2,7 @@
 
 A story that changes what a release holds (`crates/`, `web/`, `app/`, `skills/`, `nix/`) writes one here: a file named by the story
 and the kind of change, `ST123.fixed.md`, that holds one line in the words of who uses Pinax and, under it, how to get or try it.
+A change of nothing but which versions of its crates and packages Pinax is built with needs none (D-109).
 `pinax sync` tells each `new` and `changed` note once, with that second line (D-091).
 
 | Kind | For |
@@ -29,7 +30,9 @@ Try it: `pinax review`.
 
 ## Files
 
-One story may write several: a file for each kind, or `ST123.fixed.1.md` and `ST123.fixed.2.md` for two of one kind. The
+One story may write several: a file for each kind, or `ST123.fixed.1.md` and `ST123.fixed.2.md` for two of one kind. What
+mends a pull request of Dependabot's has no story: its note is named by the one D-109 gives for it and the pull request's number,
+`<that story>.<kind>.<number>.md`. The
 pull request of the next release gathers them into [`CHANGELOG.md`](../CHANGELOG.md) and moves the files, under their names, into a folder
 of the release here (`<version>/`), from which a sync still tells them. The `internal` ones are deleted. The notes of a version that was
 tagged and never published are moved back here, for the next release (D-077). Never rename a note: by its name a store knows

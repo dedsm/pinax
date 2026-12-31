@@ -2,6 +2,7 @@
 # scripts/check.d/notes [<root>]
 #     A change of what a release holds (the loop config's release.holds, D-077) has a note for the changelog, committed since
 #     origin/main: towncrier looks for it, by .github/towncrier.toml, and refuses a note of no kind or not named by a story.
+#     A change of nothing but which versions are used, as Dependabot proposes each week, asks for none (D-109).
 #     Then each note, those of the releases gathered among them, is read as `pinax sync` reads it (D-091): a new thing says how to
 #     get or try it, and no such line names a command, an option or a setting Pinax does not have. The options of the Home
 #     Manager module are asked of the module itself (nix/checks.nix). A change of the notes alone is read for all of it too.
@@ -17,7 +18,16 @@ release=$(node -p 'const r = JSON.parse(require("fs").readFileSync(".claude/skil
 mapfile -t holds <<<"$release"
 notes=${holds[0]}
 holds=("${holds[@]:1}")
-changed=$(git diff --name-only "$since...HEAD" -- "${holds[@]}")
+from=$(git merge-base "$since" HEAD)
+but_its_versions() { git show "$1" 2>/dev/null | sed -E 's/"[~^=<>]*[0-9][0-9A-Za-z.+-]*"/"a version"/g'; }
+its_places() { git show "$1" 2>/dev/null | sed -nE 's|^.*"resolved": *"([^"/]*//[^"/]*/).*|\1|p' | sort -u; }
+changed=$(git diff --name-only "$from" HEAD -- "${holds[@]}" | while IFS= read -r file; do
+    case $file in
+        */package-lock.json) [[ $(its_places "$from:$file") != "$(its_places "HEAD:$file")" ]] || continue ;;
+        */package.json | */Cargo.toml) [[ $(but_its_versions "$from:$file") != "$(but_its_versions "HEAD:$file")" ]] || continue ;;
+    esac
+    echo "$file"
+done)
 written=$(git diff --name-only --diff-filter=d "$since...HEAD" -- "$notes" ":!$notes/README.md")
 [[ -n $changed$written ]] || exit 0
 said=$(towncrier check --config .github/towncrier.toml --dir . --compare-with "$since" 2>&1) || {

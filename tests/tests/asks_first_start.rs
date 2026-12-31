@@ -629,7 +629,7 @@ fn ac274b_a_fetch_whose_git_left_a_program_that_goes_on_writing_ends_by_itself_i
 const IS_TOLD: &str = "told to stop\n";
 
 #[test]
-fn ac274b_stop_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
+fn ac274b_ac278h_stop_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
     let (s, git) = a_fetch_whose_git_leaves_one_talking();
     let web = s.serve_with(&[("PINAX_GIT", &git.program)]);
     let mut asking = is_begun(&s, &web, "origin");
@@ -641,7 +641,7 @@ fn ac274b_stop_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_th
 }
 
 #[test]
-fn ac274b_the_end_of_pinax_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
+fn ac274b_ac278h_the_end_of_pinax_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
     let (s, git) = a_fetch_whose_git_leaves_one_talking();
     let web = s.serve_with(&[("PINAX_GIT", &git.program)]);
     is_begun(&s, &web, "origin");
