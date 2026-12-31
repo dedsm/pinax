@@ -240,19 +240,36 @@ The install script goes on unchecked where nothing can take a sum (D-077). The u
 - **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/app.rs tests/tests/setup.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); App; Command line (composition root); Site
 
-### ST271: The first start's screens say why a store was not opened
+### ST271: The first start is three screens
 
-A person whose store is not opened is told the real reason, and is not sent to look at a key that is fine.
+Who makes a store in the app is through in three screens, and who opens one they have is no longer at it than its address, what opens it and the last screen.
 
-- **AC271a** `test`: opening with a GPG key that fails for another reason than the key, as git-crypt missing or a hook that cannot be installed, says that reason. `Your GPG key did not open it` is said only when it was the key.
-- **AC271b** `test`: an unlock that stops halfway while what is private is hidden says why there and then, without naming a page.
+Today it is six screens, and one more each where git-crypt or a name for git is missing (ST238, ST267). What each of them asks, but the name, is still there to be chosen: less of it is asked.
 
-- **Agreed**: follow-up: what the closing read of ST263 left
-- **Design**: none: two sentences of approved screens change, and their look stays
-- **Size**: S: two failures told rightly.
-- **Risk**: high: the code that unlocks a store says which of its failures it was; what it does stays.
+And whoever's store does not open is told why. The closing read of ST263 left two messages that say something else than what happened (AC271g, AC271h). They are mended here since the first is on the screens this story writes anew, and both come from the one answer an unlock gives.
+
+- **AC271a** `test`: `Make a new brain` leads to one screen, and `Make my brain` there makes the store and leads to the last one. Between them comes only what cannot be left out: a program that is missing, before; and with a key file, the copy of the key, after.
+- **AC271b** `test`: where GnuPG has a key here that the screen could offer today, that screen starts with the GPG key chosen and `A password` beside it, says whose key it is, and that a copy has to be kept off this computer, or a password taken. With several, the first is chosen and another can be, in the same place. Where there is none it is the password alone, with nothing said of GPG.
+- **AC271c** `test`: with a password, the six words are there to copy, and `Use one of my own` changes to a typed one, with what is told of it today, two that differ and one easy to guess.
+- **AC271d** `test`: `Advanced`, shut at first, says in a line what it holds: a key file, and another folder than the one the run names. Open, it has the folder, and one box, `Open it with a key file instead`, which is not ticked. While it is ticked, the words, the typed password or the GPG key above, and the switch between them, give way to what a key file is; unticked, they are back as they were. It is the same with a GPG key here and without. A folder that is refused, the filled-in one too, opens `Advanced`, with today's words beside the field, and nothing was made.
+- **AC271e** `test`: nobody is asked for a name. When git has no name or no address for the commits of a store made or brought here, the store's own git settings get what is missing: the name of the person's account on this computer, or its login where it has none, and the login at `localhost`, as `Robin Vale` and `robin@localhost`. The last screen then says once which name and address the history of the brain carries, and that whoever can reach a copy online can read them. What git has is never changed, and nothing is said of it.
+- **AC271f** `test`: the last screen, `Your brain is ready` or `Your brain is open`, has the boxes of ST267's step, by the same rule for which are there, ticked. `Go to your day` does what is ticked and opens the day. When a part fails, the screen stays and says it as that step does, with `Try again` and to go on without it. With nothing to offer there are no boxes, and no words on them. Beside the boxes the screen says where the store is. For a store made here it says too that its pages are on this computer alone, and where the guide is for a second copy; and for a key file no copy was saved of, that its key is on this computer alone and what that means, as today. What opens the store, and what is connected, are no longer listed there. The step of its own is gone from the first start; the page behind the gear keeps it.
+- **AC271g** `test`: opening with a GPG key that fails for another reason than the key, as git-crypt missing or a hook that cannot be installed, says that reason. `Your GPG key did not open it` is said only when it was the key.
+- **AC271h** `test`: an unlock that stops halfway while what is private is hidden says why there and then, without naming a page.
+- **AC271i** `doc`: the tutorial of the first store, its video, the guides that name these screens and the text an agent follows go by the three. The guide on keeping the key has that only an encrypted disk protects a computer taken while the store is open, and how to see whether it is, which the last screen no longer says; and the guide on the second machine how the name on the commits is changed, and that commits already made keep theirs. The web app's guide (`docs/design/web-app/guide.md`) has the first start as it is here: what most people take on one screen, the rest under `Advanced`, no grey line of what comes next, and boxes on the last screen, whose way to say no is to untick them.
+- **AC271j** `doc`: a decision record has why no one is asked, that the name of the account is the one git itself takes when it has none set, and where the login is read, which git does not fall back to: it refuses a commit where the account has no name. The declaration has the login with it.
+
+What it changes of what landed: the screens of ST238 for the place, for what opens the store and for the name, which go as screens; ST267's step at the first start; and what the last screens list (AC238g, AC267e, AC268g). `pinax init` and `pinax setup` stay as they are.
+
+After the approval five pictures were drawn again and two added. The password screens no longer name GPG under `Advanced`, which has one box in place of a second choice (`start-short-file-light-wide.png` has it ticked); the screen of a failed part has the place and the warning too; and `start-short-named-light-wide.png` has the line on the name, which comes only when Pinax gave one.
+
+- **Agreed**: 2026-12-31: three screens, the GPG key first where there is one, `Advanced` for the rest, no name asked, and the boxes on the last screen; and follow-up: what the closing read of ST263 left
+- **Design**: start-short-light-wide.png, start-short-dark-wide.png, start-short-own-light-wide.png, start-short-change-light-wide.png, start-short-file-light-wide.png, start-found-light-wide.png, start-found-pass-light-wide.png, start-short-ready-light-wide.png, start-short-named-light-wide.png, start-short-failed-light-wide.png, start-short-opened-light-wide.png, approved 2026-12-31
+- **Size**: M: one capability, the first start, whose screens are of use only together; the two messages are small, and one of them is on those screens.
+- **Risk**: high: the screens where a store's key is chosen, and the code that unlocks one says which of its failures it was.
 - **Status**: open
+- **Build**: 2026-12-31
 - **Depends on**: ST268
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/asks_web.rs` passes, then `scripts/dev check`
-- **Contexts**: Encryption; Web; Web app (the browser's side); Command line (composition root)
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/web_live.rs tests/tests/asks_web.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/site_videos.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Store lifecycle (manual and versions); Web; Web app (the browser's side); git adapter; Command line (composition root); Site
