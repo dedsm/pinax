@@ -8944,7 +8944,9 @@
         "route": "design",
         "why": "It is the owner's: it ends the way an older store is brought up to date. When it may go, and what a store of format 23 is told, is settled first. It touches no guarantee of the loop."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST279",
+      "decided": "2026-12-31T15:17:07.923Z"
     },
     {
       "id": "P136",
