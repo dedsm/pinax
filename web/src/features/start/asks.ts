@@ -1,14 +1,7 @@
 import type { Answers } from '../../generated'
-import { ask } from '../../network'
-import { keptToken } from '../../storage'
+import { asked } from '../../shared/answer'
 
-export const NO_ANSWER = 'Pinax does not answer. Close it, and start it again.'
-
-async function asked<T>(method: string, path: string, given?: unknown): Promise<T> {
-  const said = await ask<{ [Of in keyof T]: T[Of] }>(method, path, keptToken() ?? '', given)
-  if (said === 'refused' || said === 'missing') throw new Error(said)
-  return said as T
-}
+export { NO_ANSWER } from '../../shared/answer'
 
 export const begins = () => asked<Answers['begins']>('GET', '/api/start')
 

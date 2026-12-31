@@ -31,7 +31,7 @@ use pinax_web::start::{
 
 use super::shared::bringing::bringing;
 use super::shared::writing::no_change_half_written;
-use super::shared::{is_there, whose};
+use super::shared::{is_shut, is_there, whose};
 use crate::cmd::commit::first_commit;
 use crate::cmd::hook::after_a_commit;
 use crate::cmd::hooks::program;
@@ -49,16 +49,6 @@ pub enum Came {
     BeforeTheRun,
     Made { copies: bool },
     Brought,
-}
-
-impl Came {
-    fn may_be_connected(self) -> bool {
-        match self {
-            Came::BeforeTheRun => false,
-            Came::Made { .. } => true,
-            Came::Brought => !bringing().is_still_shut(),
-        }
-    }
 }
 
 pub struct NewStore {
@@ -101,11 +91,13 @@ pub fn asks<'a>(cx: &'a Context<'a>, came: Came, made: &'a RefCell<Option<NewSto
             tells();
         }),
         opens: Box::new(|asked| opens(cx, asked)),
-        connections: Box::new(move || {
-            came.may_be_connected().then(|| connected(cx, &ConnectAsked { agents: false, reminders: false }))
-        }),
-        connects: Box::new(move |asked| came.may_be_connected().then(|| connected(cx, &asked))),
+        connections: Box::new(|| (!is_shut(cx)).then(|| stands_now(cx))),
+        connects: Box::new(|asked| (!is_shut(cx)).then(|| connected(cx, &asked))),
     }
+}
+
+pub fn stands_now(cx: &Context<'_>) -> Connections {
+    connected(cx, &ConnectAsked { agents: false, reminders: false })
 }
 
 fn connected(cx: &Context<'_>, asked: &ConnectAsked) -> Connections {
@@ -132,6 +124,7 @@ fn stands(connection: Connection) -> Stands {
     match connection {
         Connection::Offered => Stands::Offered,
         Connection::Connected => Stands::Connected,
+        Connection::ByHomeManager => Stands::Configured,
         Connection::Failed(why) => Stands::Failed(why),
         Connection::Left => Stands::Left,
     }

@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod changed;
+pub mod computer;
 pub mod day;
 pub mod find;
 pub mod inbox;

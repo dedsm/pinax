@@ -889,6 +889,7 @@
           "paths": [
             "crates/pinax-web/src/app.rs",
             "crates/pinax-web/src/changed/mod.rs",
+            "crates/pinax-web/src/computer/mod.rs",
             "crates/pinax-web/src/day/mod.rs",
             "crates/pinax-web/src/find/mod.rs",
             "crates/pinax-web/src/inbox/asked.rs",
@@ -973,6 +974,11 @@
             "web/src/features/privacy/eye.tsx",
             "web/src/features/find/find.tsx",
             "web/src/features/find/pick.tsx",
+            "web/src/features/computer/boxes.ts",
+            "web/src/features/computer/computer.tsx",
+            "web/src/features/computer/connected.ts",
+            "web/src/features/computer/offers.tsx",
+            "web/src/features/computer/sync.tsx",
             "web/src/features/start/welcome.tsx",
             "web/src/features/start/programs.tsx",
             "web/src/features/start/who.tsx",
@@ -987,10 +993,13 @@
             "web/src/features/start/copy.tsx",
             "web/src/features/start/connect.tsx",
             "web/src/features/start/facts.tsx",
+            "web/src/features/start/steps.ts",
             "web/src/features/start/ready.tsx",
             "web/src/features/start/start.tsx",
             "web/src/shared/address.ts",
             "web/src/shared/shortcuts.ts",
+            "web/src/shared/answer.ts",
+            "web/src/shared/text/words.ts",
             "web/src/shared/opening/closed.tsx",
             "web/src/shared/opening/shut.tsx",
             "web/src/shared/opening/stopped.tsx",
@@ -1392,7 +1401,8 @@
             "crates/pinax-cli/src/cmd/uninstall.rs",
             "crates/pinax-cli/src/cmd/find.rs",
             "crates/pinax-cli/src/cmd/web/shared/writing.rs",
-            "crates/pinax-cli/src/cmd/web/start.rs"
+            "crates/pinax-cli/src/cmd/web/start.rs",
+            "crates/pinax-cli/src/cmd/web/computer.rs"
           ]
         }
       ]

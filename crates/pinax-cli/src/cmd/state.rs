@@ -277,14 +277,24 @@ struct UpkeepOf<'a> {
     ask: Ask,
 }
 
-fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
-    let (files, whole) = (cx.files, cx.whole());
+pub fn of_a_sync(cx: &Context<'_>, crypt: &CryptState) -> Upkeep {
+    let whole = cx.whole();
     let version = match store_version(whole.files) {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
-    let behind = cx.behind();
-    let untold = untold(whole.files).len();
+    Upkeep {
+        version,
+        behind: cx.behind(),
+        untold: untold(whole.files).len(),
+        fixed_moved: if *crypt == CryptState::Unlocked { moved(whole.files) } else { Vec::new() },
+        ..Upkeep::default()
+    }
+}
+
+fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
+    let (files, whole) = (cx.files, cx.whole());
+    let of_a_sync = of_a_sync(cx, of.crypt);
     let unlocked = *of.crypt == CryptState::Unlocked;
     let attribute_sources = if unlocked {
         attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)
@@ -294,7 +304,6 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     } else {
         Vec::new()
     };
-    let fixed_moved = if unlocked { moved(whole.files) } else { Vec::new() };
     let ciphertext = if unlocked { still_ciphertext(&of.listed, files) } else { Vec::new() };
     let repository = *of.git == Git::Repository;
     let log = files.read_text(&log_path()).ok();
@@ -324,11 +333,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let resolved = store_key(cx.store);
     let resolved = resolved.to_string_lossy();
     Upkeep {
-        version,
-        behind,
-        untold,
         attribute_sources,
-        fixed_moved,
         ciphertext,
         hooks_missing: repository && !problems(cx.git).is_empty(),
         config: of.config,
@@ -342,5 +347,6 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         remote,
         store_arg: shlex::try_quote(&resolved).map_or_else(|_| resolved.to_string(), |q| q.into_owned()),
         files: of.listed,
+        ..of_a_sync
     }
 }

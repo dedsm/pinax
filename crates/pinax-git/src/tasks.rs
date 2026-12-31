@@ -5,7 +5,7 @@ use pinax_encryption::ports::RepoProbe;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 use pinax_tasks::ports::{Folder, LastChange, Place, TASKS, Tasks};
-use pinax_tasks::task::Unread;
+use pinax_tasks::task::{Remedy, Unread};
 
 use crate::repo::Repo;
 
@@ -45,7 +45,7 @@ impl Tasks for StoreTasks<'_> {
     fn text(&self, place: &Place) -> Result<String, Unread> {
         self.files
             .read_text(&place.path())
-            .map_err(|why| Unread { why: format!("{place}: {why}"), remedy: Some(self.put_back(place)) })
+            .map_err(|why| Unread { why: format!("{place}: {why}"), remedy: Some(Remedy::Says(self.put_back(place))) })
     }
 
     fn put_back(&self, place: &Place) -> String {

@@ -26,6 +26,9 @@ export type AloneShown =
       task: TaskScreen;
     }
   | {
+      computer: ComputerWords;
+    }
+  | {
       locked: Closed;
     }
   | {
@@ -343,6 +346,29 @@ export type GroupOf = "saved" | "talks" | "work" | "history" | "kept" | "late" |
  */
 export type ListName = "goals" | "projects" | "tasks" | "areas" | "people" | "meetings" | "reviews" | "other";
 /**
+ * It is `offered`, it is `connected`, it is `configured`, connected by Home Manager, it was asked for and `failed`, why, or it
+ * is `left` as it is: another wrote it, or this computer runs no timer.
+ */
+export type Stands2 =
+  | ("offered" | "connected" | "configured" | "left")
+  | {
+      failed: string;
+    };
+/**
+ * The manual is `current`, and which Pinax synced it, it is `behind`, and why a sync is asked for, or it is of a `newer`
+ * Pinax, which this one cannot sync.
+ */
+export type Manual =
+  | {
+      current: string;
+    }
+  | {
+      behind: string;
+    }
+  | {
+      newer: string;
+    };
+/**
  * What a sentence takes for granted: that the run goes on, or that it follows the store too.
  */
 export type Needs = "run" | "following";
@@ -387,15 +413,6 @@ export type Brought =
       refused: string;
     };
 /**
- * It is `offered`, it is `connected`, it was asked for and `failed`, why, or it is `left` as it is: another wrote it, or this
- * computer runs no timer.
- */
-export type Stands2 =
-  | ("offered" | "connected" | "left")
-  | {
-      failed: string;
-    };
-/**
  * What became of a copy of the key: it is `whole`, it was `unwritten`, or it reads back `different`, and why.
  */
 export type Copied =
@@ -419,8 +436,8 @@ export type Marked =
       page: PageScreen;
     };
 /**
- * What `/api/day`, `/api/list` and `/api/task` answer when first asked: the day, a list, the tasks, what changed, the
- * Inbox or one task, or why it cannot be shown,
+ * What `/api/day`, `/api/list`, `/api/task` and `/api/computer` answer when first asked: the day, a list, the tasks, what
+ * changed, the Inbox, one task or what Pinax is on this computer, or why it cannot be shown,
  * and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
@@ -445,6 +462,9 @@ export type Screen =
     }
   | {
       task: TaskScreen;
+    }
+  | {
+      computer: ComputerWords;
     }
   | {
       locked: Closed;
@@ -582,6 +602,16 @@ export type Settled2 =
       refused: string;
     };
 /**
+ * What a sync would change is `ready` to be told, or a sync would be `refused`, and why.
+ */
+export type PlanTold =
+  | {
+      ready: PlanWords;
+    }
+  | {
+      refused: WhyNot;
+    };
+/**
  * What is answered to ending a session, to moving it to another page or task, or to having it prepare a
  * meeting: that it is done, or why it is not.
  */
@@ -609,6 +639,20 @@ export type Started =
       failed: string;
     };
 /**
+ * The store was `synced`, and what there is to say of it, the sync was `refused`, why, and
+ * nothing was changed, or it stopped `halfway`, and what it had begun could not be put back.
+ */
+export type SyncTold =
+  | {
+      synced: SyncedWords;
+    }
+  | {
+      refused: WhyNot;
+    }
+  | {
+      halfway: WhyNot;
+    };
+/**
  * A change the browser asks of a task, by its permanent id: finished, opened again, given another date or put under a
  * page; or a new one, added.
  */
@@ -631,8 +675,8 @@ export type TaskAsked =
 
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
- * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
- * make a store, to bring one here and to open it.
+ * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
+ * make a store, to bring one here, to open it and to sync it.
  */
 export interface Answers {
   alone: AloneShown;
@@ -663,6 +707,7 @@ export interface Answers {
   pages: TitlesAsked;
   place: PlaceAsked;
   placed: Settled2;
+  planned: PlanTold;
   privacy: Privacy;
   screen: Screen;
   seen: SeenAsked;
@@ -671,6 +716,7 @@ export interface Answers {
   since: Since;
   sought: Sought;
   started: Started;
+  synced: SyncTold;
   task: TaskAsked;
   titles: Titles;
   token: Token;
@@ -694,7 +740,14 @@ export interface PageWords {
 }
 export interface AboutWords {
   name: string;
-  said: string[];
+  said: AboutLine[];
+}
+/**
+ * A line about the store, and whether what it asks for is a sync.
+ */
+export interface AboutLine {
+  syncs: boolean;
+  text: string;
 }
 export interface CarryWords {
   limits: LimitWords[];
@@ -1477,6 +1530,31 @@ export interface WithWhom {
   says: string;
 }
 /**
+ * What Pinax is on this computer: its version, how the manual of the store stands beside it, and what is connected.
+ */
+export interface ComputerWords {
+  connections: Connections;
+  manual: Manual;
+  version: string;
+}
+/**
+ * How each agent and the reminders stand on this computer, how often the reminders look, in minutes, and the place
+ * of the store they are of when it is not this one, as when a variable names this one.
+ */
+export interface Connections {
+  agents: AgentStands[];
+  every_minutes: number;
+  reminders: Stands2;
+  reminds_of: string | null;
+}
+/**
+ * An agent, by its name, and how it stands.
+ */
+export interface AgentStands {
+  name: string;
+  stands: Stands2;
+}
+/**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
  * holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
  */
@@ -1597,23 +1675,6 @@ export interface PageChanged {
 export interface ConnectAsked {
   agents: boolean;
   reminders: boolean;
-}
-/**
- * How each agent and the reminders stand on this computer, how often the reminders look, in minutes, and the place
- * of the store they are of when it is not this one, as when a variable names this one.
- */
-export interface Connections {
-  agents: AgentStands[];
-  every_minutes: number;
-  reminders: Stands2;
-  reminds_of: string | null;
-}
-/**
- * An agent, by its name, and how it stands.
- */
-export interface AgentStands {
-  name: string;
-  stands: Stands2;
 }
 /**
  * A copy of the key: its file, its folder, and the stick it is on, none when it is on this computer.
@@ -1793,6 +1854,19 @@ export interface PlaceAsked {
   place: string;
 }
 /**
+ * Each kind of change a sync would make, with its count.
+ */
+export interface PlanWords {
+  changes: string[];
+}
+/**
+ * Why a sync is refused, and what git or the gate said of it.
+ */
+export interface WhyNot {
+  detail: string | null;
+  said: string;
+}
+/**
  * Whether what is private is hidden, and whether the page asked of is a `meeting`, which can be shown alone.
  */
 export interface Privacy {
@@ -1884,6 +1958,22 @@ export interface OwnChange {
 export interface Sought {
   among: Among;
   words: string;
+}
+/**
+ * What is new in Pinax since the last sync, what the agent is to check against the new manual, and what the command
+ * says besides.
+ */
+export interface SyncedWords {
+  besides: string[];
+  news: Noted[];
+  to_check: string | null;
+}
+/**
+ * A new thing in Pinax, and how to get or try it.
+ */
+export interface Noted {
+  line: string;
+  way: string | null;
 }
 /**
  * The date a task was shown with, and the one it is to have.

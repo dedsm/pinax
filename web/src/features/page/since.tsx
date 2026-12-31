@@ -7,6 +7,7 @@ import { EDGE } from '../../shared/sheet/edge'
 import { BesideASession } from '../../shared/sheet/sheet'
 import { isMarkedItself } from '../../shared/text/cut'
 import { isMarked, textOf } from '../../shared/text/pieces'
+import { inWords } from '../../shared/text/words'
 import { Button, IconButton, InfoIcon, PageLayout, Stack, Text, XIcon } from '../../ui'
 import { ALSO, BETWEEN, SINCE, areMet, notesSeen, onNotes } from '../meetings'
 import { OTHERS } from '../reviews'
@@ -84,9 +85,6 @@ function partsMarked({ retitled, laid }: PageShown): string[] {
   const all: Part[] = [[DETAILS, retitled !== null], ...parts]
   return [...new Set(all.filter(([, isMarked]) => isMarked).map(([name]) => name))]
 }
-
-const inWords = (names: string[]) =>
-  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
 
 const NOTES = 'Notes'
 

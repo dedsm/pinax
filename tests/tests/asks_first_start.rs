@@ -1,6 +1,6 @@
 use pinax_spec::closed::{an_origin_with_a_password, locked_with_a_password};
 use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
-use pinax_spec::typed::{OFFERED, PASSWORD};
+use pinax_spec::typed::PASSWORD;
 use pinax_spec::{Asking, Sandbox, Serving, reminders_files};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -157,7 +157,7 @@ fn ac267c_ac267e_what_this_pinax_or_home_manager_wrote_is_connected_and_what_ano
                 let files = [manifest(s, CLAUDE), manifest(s, ANTIGRAVITY)].into_iter().chain(reminders_files(s));
                 files.for_each(|file| is_marked_by(&file, "Home Manager"));
             },
-            ["connected", "connected", "connected"],
+            ["configured", "configured", "configured"],
         ),
         (
             "somebody else",
@@ -187,7 +187,7 @@ fn ac267c_ac267e_what_this_pinax_or_home_manager_wrote_is_connected_and_what_ano
                 s.timers().is_stopped_by_hand();
                 reminders_files(s).iter().for_each(|file| fs::remove_file(file).expect("a file of the timer's"));
             },
-            ["connected", "connected", "offered"],
+            ["configured", "connected", "offered"],
         ),
         (
             "another Pinax, one of the agents",
@@ -296,19 +296,14 @@ fn is_refused(asking: &mut Asking) {
 }
 
 #[test]
-fn ac267f_only_the_run_that_made_the_store_connects_and_any_other_is_refused_and_writes_nothing() {
+fn ac267f_ac268f_it_is_answered_in_any_run_with_a_store_that_is_there_and_open_and_in_no_other() {
     let s = with_both_agents();
     let web = s.serve(&[]);
     let mut asking = web.asked_by(&s);
     let before = s.files_of_home();
     is_refused(&mut asking);
-    assert_eq!(s.files_of_home(), before, "with no store yet");
-    s.typing(&["init", "--password"], &[(OFFERED, "")]).ok();
-    let before = s.files_of_home();
-    is_refused(&mut asking);
-    assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "one that another program made meanwhile");
+    assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "with no store yet");
     drop(web);
-    let s = with_both_agents();
 
     let web = s.serve(&[]);
     let mut asking = makes_it(&s, &web);
@@ -318,16 +313,18 @@ fn ac267f_only_the_run_that_made_the_store_connects_and_any_other_is_refused_and
 
     let web = s.serve(&[]);
     let mut asking = web.asked_by(&s);
-    let before = s.files_of_home();
-    is_refused(&mut asking);
-    assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "a run that began with the store");
+    stands(&asking.get(STANDS), &[("Claude Code", "offered"), ("Antigravity", "offered")], "offered");
+    let said = asking.post(CONNECT, &ticks(true, true));
+    stands(&said, &[("Claude Code", "connected"), ("Antigravity", "connected")], "connected");
+    setup_has_nothing_to_change(&s);
 
     let s = locked_with_a_password().with_timers();
     let web = s.serve(&[]);
     let mut asking = web.asked_by(&s);
-    let opened = asking.post("/api/start/open", &json!({"password": PASSWORD}));
-    assert!(opened["opened"]["place"].is_string(), "{opened}");
     let before = s.files_of_home();
     is_refused(&mut asking);
-    assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "a store that was here, and locked");
+    assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "a store that is locked");
+    let opened = asking.post("/api/start/open", &json!({"password": PASSWORD}));
+    assert!(opened["opened"]["place"].is_string(), "{opened}");
+    stands(&asking.post(CONNECT, &ticks(true, true)), &[("Claude Code", "connected")], "connected");
 }

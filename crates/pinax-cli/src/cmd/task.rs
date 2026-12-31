@@ -15,7 +15,7 @@ use pinax_tasks::change::{Change, Keeper, Outcome, TaskError};
 use pinax_tasks::edit::{Edit, Mark, Wanted, modification, new_task, person_tag, project_name};
 use pinax_tasks::list::{Filter, Store};
 use pinax_tasks::people::{People, Tags};
-use pinax_tasks::task::Task;
+use pinax_tasks::task::{Remedy, Task};
 use pinax_views::tasks::{TaskList, TaskShown};
 
 use super::hook::after_a_change_of_tasks;
@@ -202,7 +202,7 @@ pub(super) fn refusal(error: TaskError) -> Refusal {
         TaskError::Ambiguous { .. } => (RefusalCode::Ambiguous, None),
         TaskError::NeedsWith(_) => (RefusalCode::MissingArgument, None),
         TaskError::Off => (RefusalCode::ContextOff, Some("set tasks.enabled = true in local.toml")),
-        TaskError::Unread(unread) => (RefusalCode::BadValue, unread.remedy.as_deref()),
+        TaskError::Unread(unread) => (RefusalCode::BadValue, unread.remedy.as_ref().map(Remedy::as_str)),
         _ => (RefusalCode::BadValue, None),
     };
     match remedy {

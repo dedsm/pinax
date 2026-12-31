@@ -33,9 +33,12 @@ impl Note {
         self.release.as_deref().is_none_or(|release| release == VERSION)
     }
 
+    pub fn way(&self) -> Option<String> {
+        self.ways.iter().find(|way| way.with_nix != Some(true)).map(|way| format!("{}: {}", way.does, way.says))
+    }
+
     fn told(&self) -> String {
-        let fits = self.ways.iter().find(|way| way.with_nix != Some(true));
-        let way = fits.map(|way| format!("  {}: {}\n", way.does, way.says)).unwrap_or_default();
+        let way = self.way().map(|way| format!("  {way}\n")).unwrap_or_default();
         format!("- {}\n{way}", self.line)
     }
 

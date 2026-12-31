@@ -13,7 +13,7 @@ use pinax_tasks::ports::TASKS;
 use crate::init::cannot_be;
 use crate::ports::{Commit, SyncRepo, TasksBranch};
 use crate::stamp;
-use crate::sync_plan::{Action, Codes, Plan};
+use crate::sync_plan::{Action, Codes, Dirty, Plan};
 use crate::tasks_move::{Moving, settles};
 use crate::version::{CLI_VERSION, STAMP};
 
@@ -45,12 +45,20 @@ impl Synced {
 #[derive(Debug)]
 pub enum Stopped {
     Refused(Refusal),
+    HalfWay(Refusal),
+    Uncommitted(Dirty),
     Output(io::Error),
 }
 
 impl From<Refusal> for Stopped {
     fn from(refusal: Refusal) -> Stopped {
         Stopped::Refused(refusal)
+    }
+}
+
+impl From<Dirty> for Stopped {
+    fn from(dirty: Dirty) -> Stopped {
+        Stopped::Uncommitted(dirty)
     }
 }
 
@@ -68,15 +76,16 @@ pub struct Store<'a> {
     pub under: &'a dyn Fn(&str) -> Vec<RelPath>,
 }
 
-pub fn may_begin(plan: &Plan, repo: &dyn SyncRepo, hooks: &dyn Fn() -> Result<(), Refusal>) -> Result<(), Refusal> {
+pub fn may_begin(plan: &Plan, repo: &dyn SyncRepo, hooks: &dyn Fn() -> Result<(), Refusal>) -> Result<(), Stopped> {
     if !repo.has_head() {
         return Err(Refusal::new(
             RefusalCode::NothingToCommit,
             "no commit yet: commit the store's files first (the manual's 'First commit')",
-        ));
+        )
+        .into());
     }
     hooks()?;
-    plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))
+    Ok(plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))?)
 }
 
 pub fn sync(
@@ -219,22 +228,22 @@ fn guarded(
         Ok(has_committed) => return Ok(has_committed),
         Err(failed) => failed,
     };
-    let put_back = match journal.put_back().and_then(|()| repo.reset_index(&tree).map_err(git)) {
-        Ok(()) => "the store is as it was".to_owned(),
-        Err(why) => format!("putting the store back failed too ({})", why.message()),
-    };
+    let (stopped, put_back): (fn(Refusal) -> Stopped, String) =
+        match journal.put_back().and_then(|()| repo.reset_index(&tree).map_err(git)) {
+            Ok(()) => (Stopped::Refused, "the store is as it was".to_owned()),
+            Err(why) => (Stopped::HalfWay, format!("putting the store back failed too ({})", why.message())),
+        };
     Err(match failed {
-        Failed::Commit(said) => Refusal::new(
+        Failed::Commit(said) => stopped(Refusal::new(
             RefusalCode::GateFailed,
             format!(
                 "mechanical commit failed (pre-commit gate?), and {put_back}; fix what it names, then run `pinax sync` \
                  again:\n{}",
                 said.trim()
             ),
-        )
-        .into(),
+        )),
         Failed::Stopped(Stopped::Refused(refusal)) => {
-            Refusal::new(refusal.code(), format!("sync stopped, and {put_back}: {}", refusal.message())).into()
+            stopped(Refusal::new(refusal.code(), format!("sync stopped, and {put_back}: {}", refusal.message())))
         }
         Failed::Stopped(output) => output,
     })
@@ -503,7 +512,8 @@ mod tests {
         let (mut out, mut notes) = (Vec::new(), Vec::new());
         let synced =
             sync(plan, &store, repo, &repo.branch, &owners, &mut out, &mut notes).map_err(|stopped| match stopped {
-                Stopped::Refused(refusal) => refusal.to_string(),
+                Stopped::Refused(refusal) | Stopped::HalfWay(refusal) => refusal.to_string(),
+                Stopped::Uncommitted(dirty) => Refusal::from(dirty).to_string(),
                 Stopped::Output(error) => error.to_string(),
             });
         (synced, String::from_utf8(out).expect("UTF-8"), String::from_utf8(notes).expect("UTF-8"))

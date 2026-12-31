@@ -535,6 +535,38 @@ fn ac137g_the_page_is_told_neither_the_balance_a_limit_on_a_row_nor_a_next_miles
     assert!(listed.contains("Cross the Alps") && !listed.contains("port sign-off"), "{listed}");
 }
 
+fn asks_for_a_sync(text: &str) -> Value {
+    json!({"text": text, "syncs": true})
+}
+
+#[test]
+fn ac268g_a_line_about_the_store_says_whether_it_asks_for_a_sync() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("AGENTS.md", "# An older manual\n");
+    s.write(".gitignore", "mine\n");
+    std::fs::remove_file(s.store().join(".git/hooks/pre-commit")).expect("the gate");
+    let web = s.serve(&[]);
+    let said = web.asked_by(&s).get("/api/day")["day"]["about"]["said"].clone();
+    let syncs = |of: &str| {
+        let line = list(&said).iter().find(|line| line["text"].as_str().is_some_and(|text| text.contains(of)));
+        line.unwrap_or_else(|| panic!("no line of {of}: {said}"))["syncs"].clone()
+    };
+    let asked = ["the store's manual", ".gitignore", "commit gate not installed"].map(syncs);
+    assert_eq!(asked, [true, true, false].map(Value::Bool), "{said}");
+}
+
+#[test]
+fn ac268g_tasks_that_wait_for_a_sync_ask_for_one() {
+    let s = clean_store(NOW);
+    s.is_of_23();
+    s.keeps_on_the_branch(&[]);
+    let said = asked(&s)["about"]["said"].clone();
+    let waits = "tasks unavailable: a Pinax of before kept them on a branch of their own, and they wait to be moved \
+                 into the store — `pinax sync`";
+    assert!(list(&said).contains(&asks_for_a_sync(waits)), "{said}");
+}
+
 #[test]
 fn ac227a_a_manual_behind_or_a_pinax_behind_is_told_under_about_your_store() {
     let s = clean_store(NOW);
@@ -542,21 +574,27 @@ fn ac227a_a_manual_behind_or_a_pinax_behind_is_told_under_about_your_store() {
     s.write("AGENTS.md", "# An older manual\n");
     assert_eq!(
         asked(&s)["about"],
-        json!({"name": "About your store", "said": [MANUAL_BEHIND.replace("pinax sync", "`pinax sync`")]})
+        json!({"name": "About your store", "said": [asks_for_a_sync(&MANUAL_BEHIND.replace("pinax sync", "`pinax sync`"))]})
     );
     s.synced_by("99.0.0", "2026-01-01T00:00:00Z");
-    assert_eq!(asked(&s)["about"], json!({"name": "About your store", "said": [PINAX_BEHIND]}));
+    assert_eq!(
+        asked(&s)["about"],
+        json!({"name": "About your store", "said": [{"text": PINAX_BEHIND, "syncs": false}]})
+    );
 }
 
 #[test]
 fn ac228c_what_is_new_and_not_told_yet_is_said_under_about_your_store() {
     let s = clean_store(NOW);
     s.was_told(&news()[2..]);
-    assert_eq!(asked(&s)["about"], json!({"name": "About your store", "said": ["2 new in Pinax — run `pinax sync`"]}));
+    assert_eq!(
+        asked(&s)["about"],
+        json!({"name": "About your store", "said": [asks_for_a_sync("2 new in Pinax — run `pinax sync`")]})
+    );
     s.write("AGENTS.md", "# An older manual\n");
     assert_eq!(
         asked(&s)["about"]["said"],
-        json!([MANUAL_BEHIND.replace("pinax sync", "`pinax sync`")]),
+        json!([asks_for_a_sync(&MANUAL_BEHIND.replace("pinax sync", "`pinax sync`"))]),
         "the sync is asked for once"
     );
 }

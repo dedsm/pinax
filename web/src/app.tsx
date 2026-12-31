@@ -1,6 +1,7 @@
 import { Activity, useLayoutEffect, useSyncExternalStore } from 'react'
 import styles from './app.module.css'
 import * as changed from './features/changed'
+import * as computer from './features/computer'
 import * as day from './features/day'
 import * as find from './features/find'
 import * as inbox from './features/inbox'
@@ -38,15 +39,16 @@ const KINDS: Kinds = {
   ...lists.kinds,
   ...inbox.kinds,
   ...tasks.kinds,
+  ...computer.kinds,
   ...firstStart.kinds,
 }
 
-const BOXES: Drawn = { ...meetings.boxes, ...inbox.boxes, ...tasks.boxes, ...work.boxes }
+const BOXES: Drawn = { ...meetings.boxes, ...inbox.boxes, ...tasks.boxes, ...work.boxes, ...computer.boxes }
 
 export const start = () =>
   open({
     kinds: KINDS,
-    places: [day.place, lists.place, tasks.place, pages.place],
+    places: [day.place, lists.place, tasks.place, computer.place, pages.place],
     followers: [sessions.follower, meetings.follower, changed.follower, saving, inbox.follower],
   })
 

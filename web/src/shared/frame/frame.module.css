@@ -30,6 +30,10 @@
   gap: var(--base-size-8);
 }
 
+.Gear[aria-current='page'] {
+  background: var(--control-transparent-bgColor-selected);
+}
+
 .Find {
   width: 100%;
   background: var(--control-bgColor-rest);

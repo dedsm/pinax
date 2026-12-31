@@ -3,6 +3,8 @@ title: Look after the store
 description: See what your store needs, change its settings, choose when it reminds you, and lock it.
 ---
 
+import Screen from '../../../components/Screen.astro'
+
 A store asks for little. Once in a while, look at what it needs, and set it to how you work. You need
 [a store](/pinax/tutorials/your-first-store/).
 
@@ -45,14 +47,26 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 hooks: installed
 ```
 
-If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
+If you connected your agents with `pinax setup`, or in the app or your browser, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
 
 ```sh unrun="it asks before it writes"
 pinax setup
 ```
 
 Whichever way, a newer Pinax may bring a newer manual for your agent. `pinax health` says so, and the app does under `About your store`:
-`the store's manual is not this Pinax's — run pinax sync`. This writes it into the store and commits it. Commit your own changes first:
+`the store's manual is not this Pinax's — run pinax sync`. A sync writes it into the store and commits it. On each of your computers, install the newer Pinax before you sync.
+
+In the app, or in your browser:
+
+1. Press that line, or the gear at the top right of any page. **Pinax on this computer** opens.
+2. Press **Sync…**. The box says what a sync would change, and nothing is changed yet.
+3. Press **Sync**. The box then says what is new in Pinax, and what your agent should read again.
+
+<Screen of="computer-sync" shows="The box of a sync: what it changes, each kind with its count, and that Pinax is to be brought up to date on other computers first" />
+
+When files hold changes that are not committed, it says which, and changes nothing. Commit them, or let your agent end, and press **Try again**.
+
+In a terminal it is the same. Commit your own changes first:
 
 ```console
 $ pinax sync --dry-run
@@ -68,9 +82,8 @@ In the pages you wrote it puts the fields in order, and gives [each milestone](/
 A store made before Pinax kept tasks among its files has them on a branch of its own, `pinax-tasks`. Until you sync, the day says that they
 `wait to be moved into the store`, and nothing changes them. The sync moves them all to the folder `tasks`, in one commit, and then takes the branch away.
 When the branch holds a change that the move did not have, from another computer for instance, the sync says so with the command that shows it, and leaves the branch.
-On each of your computers, install the newer Pinax before you sync there.
 
-When the manual changed, the last lines are `check against the new manual:` and the files where you wrote something for your agent, such as `PERSONAL.md`.
+When the manual changed, the last lines are `check against the new manual:` and the files where you wrote something for your agent, such as `PERSONAL.md`. In the app they stand under **One more thing for your agent**.
 What you wrote there may now go against the manual. Read them, or have your agent do it:
 
 > /pinax --sync I ran the sync already: read what I wrote for you against the new manual
@@ -174,7 +187,7 @@ One page can have its own: `pinax set`, the page, `quiet_days` and a number. Whe
 
 ## When it reminds you
 
-Pinax can show a notification on your desktop when something is late, owed or quiet, or your store needs you: the one in `~/pinax`, or the one that `local.toml` names (below). When you make your store in the app or your browser, or bring one there, it offers to start the reminders before its last screen. At any other time, this starts them:
+Pinax can show a notification on your desktop when something is late, owed or quiet, or your store needs you: the one in `~/pinax`, or the one that `local.toml` names (below). When you make your store in the app or your browser, or bring one there, it offers to start the reminders before its last screen. At any other time, press the gear at the top right of any page there, then **Connect…**: it is there while something is left to connect. In a terminal, this starts them:
 
 ```sh unrun="it asks before it writes"
 pinax setup

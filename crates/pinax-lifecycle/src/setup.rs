@@ -56,6 +56,7 @@ pub enum Said {
 pub enum Connection {
     Offered,
     Connected,
+    ByHomeManager,
     Failed(String),
     Left,
 }

@@ -289,7 +289,9 @@ impl<'h> Plan<'h> {
         match &self.stand {
             _ if self.change().is_some() => Connection::Offered,
             Stand::Current => Connection::Connected,
-            Stand::Another(files) if files.iter().all(|(_, left)| *left == Left::HomeManager) => Connection::Connected,
+            Stand::Another(files) if files.iter().all(|(_, left)| *left == Left::HomeManager) => {
+                Connection::ByHomeManager
+            }
             _ => Connection::Left,
         }
     }

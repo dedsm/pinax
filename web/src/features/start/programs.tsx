@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { AlertIcon, CopyIcon, IconButton, Text } from '../../ui'
-import { Card, Guide, Muted, Outside, Says, Wrong } from './card'
+import { Outside } from '../../shared/text/outside'
+import { Card, Guide, Muted, Says, Wrong } from './card'
 import styles from './start.module.css'
 import type { Begins, Doing } from './steps'
 

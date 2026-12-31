@@ -328,7 +328,7 @@ pub const CONNECT: &str = "guides/connect-an-agent.md";
 
 pub const BY_HAND: &str = "guides/find-and-change-pages-from-the-command-line.md";
 
-pub const LOOK_AFTER: &str = "guides/look-after-the-store.md";
+pub const LOOK_AFTER: &str = "guides/look-after-the-store.mdx";
 
 #[track_caller]
 pub fn followed(name: &str) -> Sandbox {

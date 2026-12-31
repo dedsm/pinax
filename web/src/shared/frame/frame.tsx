@@ -11,6 +11,7 @@ import type { PageNamed, SideWords } from '../../generated'
 import {
   Button,
   Dialog,
+  GearIcon,
   IconButton,
   Link,
   PlusIcon,
@@ -19,10 +20,10 @@ import {
   SidebarExpandIcon,
   Text,
 } from '../../ui'
-import { DAY, INBOX, WHAT_CHANGED, listAt, pathAt } from '../address'
+import { COMPUTER, DAY, INBOX, WHAT_CHANGED, listAt, pathAt } from '../address'
 import { Finding } from '../opening/finding'
 import { ofKind } from '../opening/offers'
-import { follow } from '../opening/to'
+import { follow, followTo } from '../opening/to'
 import type { Visit } from '../opening/visit'
 import { BesideASession } from '../sheet/sheet'
 import { isPressed, signFor, toldOf } from '../shortcuts'
@@ -208,6 +209,18 @@ export function Frame({
               </Button>
             )}
             {privacy}
+            {words && (
+              <IconButton
+                as="a"
+                href={COMPUTER}
+                aria-label="Pinax on this computer"
+                aria-current={address === COMPUTER ? 'page' : undefined}
+                icon={GearIcon}
+                variant="invisible"
+                className={styles.Gear}
+                onClick={followTo(COMPUTER)}
+              />
+            )}
           </div>
         </header>
       )}

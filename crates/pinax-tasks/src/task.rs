@@ -139,15 +139,30 @@ impl Task {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Remedy {
+    Sync,
+    Says(String),
+}
+
+impl Remedy {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Remedy::Sync => "`pinax sync`",
+            Remedy::Says(says) => says,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread {
     pub why: String,
-    pub remedy: Option<String>,
+    pub remedy: Option<Remedy>,
 }
 
 impl fmt::Display for Unread {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.why)?;
-        self.remedy.iter().try_for_each(|remedy| write!(f, " — {remedy}"))
+        self.remedy.iter().try_for_each(|remedy| write!(f, " — {}", remedy.as_str()))
     }
 }
 

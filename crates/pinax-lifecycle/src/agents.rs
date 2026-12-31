@@ -193,7 +193,8 @@ impl Stand {
     fn connection(&self) -> Connection {
         match self {
             Stand::Free | Stand::Older => Connection::Offered,
-            Stand::Current | Stand::HomeManager => Connection::Connected,
+            Stand::Current => Connection::Connected,
+            Stand::HomeManager => Connection::ByHomeManager,
             Stand::Another(_) => Connection::Left,
         }
     }

@@ -4,9 +4,9 @@ use pinax_commits::remote::RemoteState;
 use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_lifecycle::version::{Behind, CLI_VERSION, Untold};
+use pinax_lifecycle::version::{Behind, CLI_VERSION, SYNC, Untold};
 
-use crate::token::{Key, Token};
+use crate::token::{Key, Token, WhySync};
 
 const INBOX_AGE_DAYS: i64 = 3;
 
@@ -148,7 +148,7 @@ fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
         .map(|message| (message.clone(), "remove the source (pinax check names it)".to_owned()))
         .collect();
     for path in &upkeep.fixed_moved {
-        found.push((format!("{path} is not the fixed bytes pinax writes"), "run `pinax sync`".to_owned()));
+        found.push((format!("{path} is not the fixed bytes pinax writes"), SYNC.to_owned()));
     }
     if !upkeep.ciphertext.is_empty() {
         let named: Vec<&str> = upkeep.ciphertext.iter().take(3).map(RelPath::as_str).collect();
@@ -176,22 +176,25 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
         }
         let mut token = Token::new(Key::Encryption, encryption.len(), detail.join("; "));
         token.remedy = remedies.join("; ");
+        token.sync = (*crypt != CryptState::Plain && !upkeep.fixed_moved.is_empty()).then_some(WhySync::GitFiles);
         tokens.push(token);
     }
     if upkeep.version != Some(CLI_VERSION) && *crypt != CryptState::Plain {
         let seen = upkeep.version.map_or_else(|| "unstamped".to_owned(), |v| format!("v{v}"));
-        tokens.push(Token::new(Key::VersionDrift, 1, format!("store {seen} < cli v{CLI_VERSION} — run pinax sync")));
+        let drift = Token::new(Key::VersionDrift, 1, format!("store {seen} < cli v{CLI_VERSION} — run pinax sync"));
+        tokens.push(drift.asks_for_a_sync(WhySync::Form));
     }
     if let Some(behind) = upkeep.behind.filter(|_| *crypt != CryptState::Plain) {
-        let key = match behind {
-            Behind::Manual => Key::ManualBehind,
-            Behind::Pinax => Key::PinaxBehind,
-        };
-        tokens.push(Token::new(key, 1, behind.to_string()));
+        let said = behind.to_string();
+        tokens.push(match behind {
+            Behind::Manual => Token::new(Key::ManualBehind, 1, said).asks_for_a_sync(WhySync::Manual),
+            Behind::Pinax => Token::new(Key::PinaxBehind, 1, said),
+        });
     }
     let is_current = upkeep.version == Some(CLI_VERSION) && upkeep.behind.is_none();
     if upkeep.untold > 0 && is_current && *crypt != CryptState::Plain {
-        tokens.push(Token::new(Key::News, upkeep.untold, Untold(upkeep.untold).to_string()));
+        let news = Token::new(Key::News, upkeep.untold, Untold(upkeep.untold).to_string());
+        tokens.push(news.asks_for_a_sync(WhySync::News));
     }
     if upkeep.hooks_missing {
         tokens.push(hooks_token());

@@ -249,11 +249,13 @@ pub fn ends_with(client: &mut Client, screen: &str, connected: &str, says: &str)
     }
 }
 
+pub const LATER: &str = "To do it later, press the gear at the top right of any page";
+
 #[track_caller]
 pub fn connects_nothing(client: &mut Client, then: &str) {
     client.offers("heading", CONNECTS);
     client.choose("button", "Not now");
-    ends_with(client, then, "Nothing yet", "To do it later, run pinax setup in the program Terminal");
+    ends_with(client, then, "Nothing yet", LATER);
 }
 
 #[track_caller]

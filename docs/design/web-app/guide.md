@@ -16,7 +16,7 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 
 ## The frame
 
-- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`, the eye (A shared screen, below). With no session their menu is absent; a waiting one is amber.
+- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`, the eye (A shared screen, below), and a gear, last, which opens Pinax on this computer (below). With no session their menu is absent; a waiting one is amber.
 - **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds and, after Projects, Tasks, with a count (beside Reviews, those to come; beside Tasks, the open ones); then **Your work**.
 - Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews; a task, Tasks. A title cut short in the tree is shown whole in a `Tooltip` while the pointer or the focus is on its row.
 - From 1280 px the side bar stands beside the page. Under that, and beside an open session at any width, it is tucked away and opens over the page (`Dialog`, left).
@@ -123,7 +123,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 ## A shared screen (`share-menu`, `share-on`, `share-day`, `share-hidden`, `share-meeting`)
 
-- The eye is the last thing in the top bar, an `IconButton` with no tooltip, open while nothing is hidden and crossed out while what is private is. Its menu says what it hides, with the keys at the right. Ctrl+Shift+H does it from anywhere.
+- The eye stands before the gear in the top bar, an `IconButton` with no tooltip, open while nothing is hidden and crossed out while what is private is. Its menu says what it hides, with the keys at the right. Ctrl+Shift+H does it from anywhere.
 - It hides the pages of people, their regular meetings, reviews and evidence and every page kept under one of these, `log.md` and each `History`, everything in `raw/` and any file that is no page, every task, the Inbox and the sessions.
 - Nothing else says that it is on: no colour, no bar, no words. What is private is not greyed or struck: it is not there, and neither is a group, a section or an entry of the side bar with nothing left. A name reads `someone`, a link to a private page is plain text.
 - What cannot be changed because a name in it is hidden has no control at all, rather than one that is faded.
@@ -135,6 +135,15 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **What changed**: `Not seen yet`, then `Already seen`, folded, two weeks. Opening a page counts as seeing it: it stays marked while open and is seen once left. What you change in the app is never new. No row says who made a change, since nothing records it: where a picture says `By an agent session`, it is left out. A section is `changed`, not rewritten or added to by a count. `Already seen` says when and not what.
 - On the page the block gets a bar in the accent at its left, `Changed` or `Just added`, the new sentences on its pale tint, and `What it said before`, which opens in place. A day's row gets the same bar, and `New` or `Changed just now` beside its title.
 - A `Banner` floats at the bottom and names the places, with `Show me` and a cross that hides the line and marks nothing as read. Nothing scrolls by itself.
+
+## Pinax on this computer (`computer-…`)
+
+The gear opens it. It says what is installed here and what that is connected to, and is where what a newer Pinax asks for is done.
+
+- A title, a grey line, and three boxes, one under the other, 16 px apart: Pinax and its version, `Your agent's manual`, `Connected`.
+- A box has its name at the left, how it stands or its one button at the right, and a grey line that says what that means. That line is grey while all is well, and in ink when it asks for something. What is well has a green tick and its word. When Home Manager looks after all that is connected, and nothing is left to connect, there is a `Label` in its place.
+- `Sync…` and `Connect…` open a `Dialog`: what is changed first, then the main button. A sync that was refused stays in it, with why in a yellow `Banner` and `Try again`. One that was done says what is new, then what is left for the agent, with the sentence to give it.
+- What a picture shows of a newer Pinax (`The newest`, `Looked today`, `Update`) is not built yet.
 
 ## The first start (`start-…`)
 
@@ -179,7 +188,7 @@ The icon is two hinged tablets (`app-icon.svg`); a tab shows its small form (`ap
 5. Is there a box inside a box, or more than one label on a row?
 6. Is any word a field's or a program's, or a command nobody has to type?
 7. Do dates line up at the right edge?
-8. Is the place I am in marked, and are the side bar or its button, `Find a page`, `Capture` and the eye there? (Of a meeting shown alone, the eye.)
+8. Is the place I am in marked, and are the side bar or its button, `Find a page`, `Capture`, the eye and the gear there? (Of a meeting shown alone, the eye.)
 9. Is anything cut off or overlapping at this width, or any grey text hard to read in this mode?
 10. If the screen has no items, very many, a title of 90 characters or only plain text: does it still look meant?
 11. Beside its picture here: is anything missing, added, or less cared for?

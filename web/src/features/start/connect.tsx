@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Checkbox, FormControl, PlugIcon } from '../../ui'
+import { Checkbox, Dialog, FormControl, PlugIcon } from '../../ui'
 import { NO_ANSWER, connects } from './asks'
 import { Card, Says, Wrong } from './card'
 import styles from './start.module.css'
@@ -14,7 +14,8 @@ const saysOf = (agents: string[]) =>
 
 const sentence = (why: string) => `${why.charAt(0).toUpperCase()}${why.slice(1)}`.replace(/\.?(\)?)\.?$/, '$1.')
 
-const IN_THE_WAY = 'Put right what is in the way there and try again, or go on, and run pinax setup later.'
+const IN_THE_WAY =
+  'Put right what is in the way there and try again, or go on, and do it later from the gear at the top right of any page.'
 
 function done(now: Connections) {
   const agents = namesOf(now, 'connected')
@@ -58,7 +59,11 @@ const Box = ({ name, says, isTicked, tick, isBusy }: BoxProps) => (
   </FormControl>
 )
 
-export function Connect({ first, then }: { first: Connections; then: (now: Connections) => void }) {
+const TITLE = 'Connect it to this computer'
+
+type Then = (now: Connections) => void
+
+function useConnecting(first: Connections, then: Then) {
   const [now, setNow] = useState(first)
   const [wantsAgents, setWantsAgents] = useState(true)
   const [wantsReminders, setWantsReminders] = useState(true)
@@ -85,18 +90,8 @@ export function Connect({ first, then }: { first: Connections; then: (now: Conne
     }
     setBusy(false)
   }
-  return (
-    <Card
-      icon={<PlugIcon size={24} />}
-      title="Connect it to this computer"
-      aside="Next: your brain is ready."
-      beside={{
-        name: hasFailed ? `Go on without ${agents.length === 1 && !hasReminders ? 'it' : 'them'}` : 'Not now',
-        go: () => then(now),
-      }}
-      then={{ name: hasFailed ? 'Try again' : 'Connect', go: () => void connect() }}
-      isBusy={isBusy}
-    >
+  const says = (
+    <>
       <div aria-live="polite" className={styles.Told}>
         {isUnanswered && <Wrong title="Pinax could not connect it" says={NO_ANSWER} />}
         {!isUnanswered &&
@@ -131,6 +126,43 @@ export function Connect({ first, then }: { first: Connections; then: (now: Conne
           />
         )}
       </div>
+    </>
+  )
+  return {
+    isBusy,
+    says,
+    beside: {
+      name: hasFailed ? `Go on without ${agents.length === 1 && !hasReminders ? 'it' : 'them'}` : 'Not now',
+      go: () => then(now),
+    },
+    then: { name: hasFailed ? 'Try again' : 'Connect', go: () => void connect() },
+  }
+}
+
+export function Connect({ first, then }: { first: Connections; then: Then }) {
+  const { says, ...goes } = useConnecting(first, then)
+  return (
+    <Card {...goes} icon={<PlugIcon size={24} />} title={TITLE} aside="Next: your brain is ready.">
+      {says}
     </Card>
+  )
+}
+
+export function ConnectDialog({ first, close }: { first: Connections; close: () => void }) {
+  const { says, isBusy, beside, then } = useConnecting(first, close)
+  return (
+    <Dialog
+      title={TITLE}
+      width="large"
+      onClose={() => {
+        if (!isBusy) close()
+      }}
+      footerButtons={[
+        { content: beside.name, disabled: isBusy, onClick: beside.go },
+        { content: then.name, buttonType: 'primary', loading: isBusy, onClick: then.go },
+      ]}
+    >
+      <div className={styles.Parts}>{says}</div>
+    </Dialog>
   )
 }

@@ -191,7 +191,10 @@ fn ac184b_finished_tasks_are_by_month_the_latest_first_and_an_empty_or_shut_list
 
     s.unreadable_task();
     let day = app.get("/api/day");
-    let says = list(&day["day"]["about"]["said"]).iter().filter_map(Value::as_str).find(|said| said.contains("tasks"));
+    let says = list(&day["day"]["about"]["said"])
+        .iter()
+        .filter_map(|line| line["text"].as_str())
+        .find(|said| said.contains("tasks"));
     let says = says.expect("why the day has no tasks").to_owned();
     assert_eq!(listed(&mut app)["unread"], json!(says), "in the words the day has");
     assert_eq!(counted(&mut app), Value::Null);

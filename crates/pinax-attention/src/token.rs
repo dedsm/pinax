@@ -129,6 +129,14 @@ impl Key {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhySync {
+    Form,
+    Manual,
+    News,
+    GitFiles,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token {
     pub key: Key,
@@ -136,11 +144,12 @@ pub struct Token {
     pub detail: String,
     pub line: String,
     pub remedy: String,
+    pub sync: Option<WhySync>,
 }
 
 impl Token {
     pub fn new(key: Key, count: usize, detail: String) -> Token {
-        Token { key, count, line: detail.clone(), detail, remedy: key.row().1.to_owned() }
+        Token { key, count, line: detail.clone(), detail, remedy: key.row().1.to_owned(), sync: None }
     }
 
     pub fn with_line(self, line: String) -> Token {
@@ -149,6 +158,10 @@ impl Token {
 
     pub fn class(&self) -> Class {
         self.key.row().0
+    }
+
+    pub fn asks_for_a_sync(self, why: WhySync) -> Token {
+        Token { sync: Some(why), ..self }
     }
 }
 

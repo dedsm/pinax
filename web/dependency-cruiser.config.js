@@ -5,7 +5,7 @@ const ROWS = [
   ['page'],
   ['meetings', 'reviews', 'lists', 'inbox'],
   ['tasks'],
-  ['work'],
+  ['work', 'computer'],
   ['sessions', 'find', 'privacy', 'start'],
 ]
 
