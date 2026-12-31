@@ -9091,7 +9091,9 @@
         "route": "obvious",
         "why": "It only mends plain faults: no check is given up and nothing of how Pinax is used changes, but that a key that could not open the store again is no longer offered, which is what the screen already means to do."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST274",
+      "decided": "2026-12-31T11:35:07.491Z"
     },
     {
       "id": "P139",
