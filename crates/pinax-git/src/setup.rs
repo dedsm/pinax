@@ -4,13 +4,16 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
+use nix::unistd::{Uid, User};
 use pinax_exec::run::{RunOutcome, Stopper};
 use pinax_exec::tool::Missing;
-use pinax_lifecycle::ports::{Before, Fetch, Place, RepoSetup};
+use pinax_lifecycle::ports::{Account, Before, Fetch, Known, Place, RepoSetup};
 
 use crate::repo::Repo;
 
-const WHO_COMMITS: [&str; 2] = ["user.name", "user.email"];
+const NAME: &str = "user.name";
+
+const ADDRESS: &str = "user.email";
 
 const APPLES_STAND_IN: &str = "/usr/bin/git";
 
@@ -80,12 +83,21 @@ impl RepoSetup for Repo {
         self.setting("user.signingkey").filter(|_| signs_with_gpg)
     }
 
-    fn knows_who_commits(&self) -> bool {
-        WHO_COMMITS.iter().all(|key| self.setting(key).is_some())
+    fn who_commits(&self) -> Known {
+        Known { name: self.setting(NAME), address: self.setting(ADDRESS) }
     }
 
-    fn keep_who_commits(&self, name: &str, address: &str) -> Result<(), String> {
-        WHO_COMMITS.iter().zip([name, address]).try_for_each(|(key, value)| {
+    // D-107
+    fn account(&self) -> Result<Account, String> {
+        let login = User::from_uid(Uid::current()).ok().flatten().map(|user| user.name).ok_or(NO_LOGIN)?;
+        let asked = self.git.command(ASKS_FOR_THE_ACCOUNT).ok();
+        let said = asked.and_then(|command| command.env_remove("GIT_AUTHOR_NAME").run().ok());
+        Ok(Account { login, name: said.and_then(|said| name_in(&String::from_utf8_lossy(&said))) })
+    }
+
+    fn keep_who_commits(&self, given: &Known) -> Result<(), String> {
+        [(NAME, &given.name), (ADDRESS, &given.address)].into_iter().try_for_each(|(key, value)| {
+            let Some(value) = value else { return Ok(()) };
             let kept = self.git.run(["config", "--local", key, value]);
             kept.ok().map(drop).ok_or_else(|| format!("git config {key} failed"))
         })
@@ -112,6 +124,25 @@ impl RepoSetup for Repo {
             };
         }
     }
+}
+
+const ASKS_FOR_THE_ACCOUNT: [&str; 8] = [
+    "-c",
+    "user.useConfigOnly=false",
+    "-c",
+    "author.name=",
+    "-c",
+    "user.email=any@localhost",
+    "var",
+    "GIT_AUTHOR_IDENT",
+];
+
+const NO_LOGIN: &str = "this computer has no name for your account, to write on each change: give git one with \
+                        `git config --global user.name` and `git config --global user.email`, and try again";
+
+fn name_in(ident: &str) -> Option<String> {
+    let (name, _) = ident.split_once(" <")?;
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 const TO_END: Duration = Duration::from_secs(5);
@@ -234,6 +265,20 @@ mod tests {
         }
         assert!(!stands_in("/opt/homebrew/bin/git", true, &[]));
         assert!(!stands_in("/usr/bin/git", false, &[]));
+    }
+
+    #[test]
+    fn the_name_is_what_git_puts_before_the_address() {
+        assert_eq!(name_in("Robin Vale <robin@localhost> 1798707600 +0000\n"), Some("Robin Vale".to_owned()));
+        assert_eq!(name_in(" <robin@localhost> 1798707600 +0000"), None);
+        assert_eq!(name_in(""), None);
+    }
+
+    #[test]
+    fn a_name_set_for_an_author_is_not_the_account_s() {
+        let (dir, repo) = crate::repo::tests::repo(&[("a.md", "a")]);
+        crate::repo::tests::git(dir.path(), &["config", "--local", "author.name", "Of The Settings"]);
+        assert_ne!(repo.account().expect("a login").name.as_deref(), Some("Of The Settings"));
     }
 
     #[test]

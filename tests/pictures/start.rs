@@ -6,8 +6,9 @@ use pinax_spec::closed::{
     BRAIN_LOCKED, NOT_ITS_PASSWORD, OPEN_IT, an_origin_with_a_key_file, an_origin_with_a_password,
 };
 use pinax_spec::first_start::{
-    BRING_IT, CHOOSE, CONNECTS, IS_OPEN, MAKE_ONE, Online, READY, SAVE_A_COPY, Stick, THERE_ALREADY, WELCOME,
-    WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address, connects_nothing, goes_on_to, six_words,
+    BRING_IT, BY_A_KEY_FILE, CHOOSE, IS_OPEN, MAKE_IT, MAKE_ONE, Online, READY, Stick, THERE_ALREADY, TO_THE_DAY,
+    WELCOME, WHAT_OPENS, WHAT_PASSWORD, asks_for_an_address, asks_to_make, makes_it_with_a_key_file,
+    opens_what_is_advanced, six_words,
 };
 use pinax_spec::typed::{OWN, PASSWORD};
 use pinax_spec::{Client, Sandbox, Serving, on_path};
@@ -20,12 +21,6 @@ fn a_computer() -> Sandbox {
     Sandbox::new().without("PINAX_DIR").without("PINAX_NOW").with_timers()
 }
 
-fn connects(client: &mut Client, then: &str) {
-    client.offers("heading", CONNECTS);
-    client.choose("button", "Connect");
-    client.offers("heading", then);
-}
-
 fn welcomed(s: &Sandbox, web: &Serving<'_>) -> Client {
     let mut client = s.client();
     client.open(web.address());
@@ -33,17 +28,19 @@ fn welcomed(s: &Sandbox, web: &Serving<'_>) -> Client {
     client
 }
 
-fn asked_where(s: &Sandbox, web: &Serving<'_>) -> Client {
+fn asked_to_make(s: &Sandbox, web: &Serving<'_>, title: &str) -> Client {
     let mut client = welcomed(s, web);
-    client.choose("button", MAKE_ONE);
-    client.offers("heading", WHERE);
+    asks_to_make(&mut client, title);
     client
 }
 
-fn asked_what_opens_it(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = asked_where(s, web);
-    goes_on_to(&mut client, WHAT_OPENS);
-    client
+fn beside_a_key(names: &[&str], draws: impl FnOnce(&mut Client)) {
+    let s = a_computer();
+    for name in names {
+        s.gpg_key(name);
+    }
+    let web = s.serve(&[]);
+    draws(&mut asked_to_make(&s, &web, WHAT_OPENS));
 }
 
 fn is_offered_the_words_drawn(client: &mut Client) {
@@ -58,14 +55,12 @@ fn is_offered_the_words_drawn(client: &mut Client) {
 fn with_a_password(draws: impl FnOnce(&mut Client)) {
     let s = a_computer();
     let web = s.serve(&[]);
-    let mut client = asked_what_opens_it(&s, &web);
-    goes_on_to(&mut client, CHOOSE);
-    draws(&mut client);
+    draws(&mut asked_to_make(&s, &web, CHOOSE));
 }
 
 fn with_one_of_their_own(first: &str, again: &str, draws: impl FnOnce(&mut Client)) {
     with_a_password(|client| {
-        client.choose("button", "One of my own");
+        client.choose("button", "Use one of my own");
         client.fill("Password", first);
         client.fill("The same again", again);
         draws(client);
@@ -75,10 +70,9 @@ fn with_one_of_their_own(first: &str, again: &str, draws: impl FnOnce(&mut Clien
 fn with_a_key_file(draws: impl FnOnce(&Sandbox, &mut Client)) {
     let s = a_computer();
     let web = s.serve(&[]);
-    let mut client = asked_what_opens_it(&s, &web);
-    client.choose("radio", "A key file");
-    client.choose("button", "Make my brain");
-    client.offers("heading", SAVE_A_COPY);
+    let mut client = asked_to_make(&s, &web, CHOOSE);
+    opens_what_is_advanced(&mut client, "~/pinax");
+    makes_it_with_a_key_file(&mut client);
     draws(&s, &mut client);
 }
 
@@ -87,14 +81,18 @@ fn saves(client: &mut Client, at: &Path) {
     client.choose("button", "Save the copy");
 }
 
-fn is_seen_at_a_usual_place(client: &mut Client, stick: &Stick) {
-    let folder = stick.at().parent().expect("where sticks are").display().to_string();
+fn reads(client: &mut Client, held: &str, as_if: &str) {
     client.does(&format!(
         "(() => {{
             const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            while (texts.nextNode()) texts.currentNode.data = texts.currentNode.data.replaceAll('{folder}', '/media/pat');
+            while (texts.nextNode()) texts.currentNode.data = texts.currentNode.data.replaceAll({held:?}, {as_if:?});
         }})()"
     ));
+}
+
+fn is_seen_at_a_usual_place(client: &mut Client, stick: &Stick) {
+    let folder = stick.at().parent().expect("where sticks are").display().to_string();
+    reads(client, &folder, "/media/pat");
     client.gone(&folder);
 }
 
@@ -143,42 +141,52 @@ pub fn one_missing(draw: Draw<'_>) {
     missing(true, "One program is missing on this computer", draw);
 }
 
-pub fn name(draw: Draw<'_>) {
-    let s = a_computer();
-    for held in ["user.name", "user.email"] {
-        s.git_in(s.root(), &["config", "--global", "--unset", held]).ok();
-    }
-    let web = s.serve(&[]);
-    let mut client = welcomed(&s, &web);
-    client.choose("button", MAKE_ONE);
-    client.offers("heading", WHAT_NAME);
-    draw(&mut client);
-}
-
-pub fn place(draw: Draw<'_>) {
-    let s = a_computer();
-    let web = s.serve(&[]);
-    draw(&mut asked_where(&s, &web));
-}
-
 pub fn folder_there(draw: Draw<'_>) {
     let s = a_computer();
     let there = s.home().join("notes");
     fs::create_dir(&there).expect("a folder");
     fs::write(there.join("notes.txt"), "Ferry times\n").expect("a file in it");
     let web = s.serve(&[]);
-    let mut client = asked_where(&s, &web);
+    let mut client = asked_to_make(&s, &web, CHOOSE);
+    is_offered_the_words_drawn(&mut client);
+    opens_what_is_advanced(&mut client, "~/pinax");
     client.fill("Folder", "~/notes");
-    client.choose("button", "Go on");
+    client.choose("button", MAKE_IT);
     client.shows(THERE_ALREADY);
     draw(&mut client);
 }
 
-pub fn opens(draw: Draw<'_>) {
-    let s = a_computer();
-    s.gpg_key("main");
-    let web = s.serve(&[]);
-    draw(&mut asked_what_opens_it(&s, &web));
+pub fn advanced(draw: Draw<'_>) {
+    with_a_password(|client| {
+        is_offered_the_words_drawn(client);
+        opens_what_is_advanced(client, "~/pinax");
+        draw(client);
+    });
+}
+
+pub fn by_a_key_file(draw: Draw<'_>) {
+    with_a_password(|client| {
+        opens_what_is_advanced(client, "~/pinax");
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.shows("A key file opens it.");
+        draw(client);
+    });
+}
+
+pub fn gpg(draw: Draw<'_>) {
+    beside_a_key(&["main"], |client| draw(client));
+}
+
+pub fn several_gpg_keys(draw: Draw<'_>) {
+    beside_a_key(&["main", "work"], |client| draw(client));
+}
+
+pub fn beside_gpg(draw: Draw<'_>) {
+    beside_a_key(&["main"], |client| {
+        client.choose("button", "A password");
+        is_offered_the_words_drawn(client);
+        draw(client);
+    });
 }
 
 pub fn six(draw: Draw<'_>) {
@@ -234,37 +242,56 @@ pub fn not_whole(draw: Draw<'_>) {
     saved_on_a_stick(Some("/dev/null"), "The copy is not good", draw);
 }
 
-fn asked_what_to_connect(s: &Sandbox, draws: impl FnOnce(&mut Client)) {
+fn made(s: &Sandbox, draws: impl FnOnce(&mut Client)) {
     let web = s.serve(&[]);
-    let mut client = asked_what_opens_it(s, &web);
-    goes_on_to(&mut client, CHOOSE);
+    let mut client = asked_to_make(s, &web, CHOOSE);
     six_words(&mut client);
-    client.choose("button", "Make my brain");
-    client.offers("heading", CONNECTS);
+    client.choose("button", MAKE_IT);
+    client.offers("heading", READY);
     draws(&mut client);
 }
 
-pub fn connect(draw: Draw<'_>) {
-    asked_what_to_connect(&a_computer(), |client| draw(client));
+pub fn ready(draw: Draw<'_>) {
+    made(&a_computer(), |client| draw(client));
 }
 
-pub fn connect_both(draw: Draw<'_>) {
+pub fn ready_for_both(draw: Draw<'_>) {
     let s = a_computer();
     s.home_dir(".gemini");
-    asked_what_to_connect(&s, |client| draw(client));
+    made(&s, |client| draw(client));
 }
 
-pub fn connect_one(draw: Draw<'_>) {
+pub fn ready_for_one(draw: Draw<'_>) {
     let s = a_computer();
     s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
-    asked_what_to_connect(&s, |client| draw(client));
+    made(&s, |client| draw(client));
+}
+
+pub fn ready_with_nothing_to_offer(draw: Draw<'_>) {
+    let s = a_computer();
+    s.pinax(&["setup", "--yes"]).ok();
+    made(&s, |client| draw(client));
+}
+
+pub fn ready_named(draw: Draw<'_>) {
+    let s = a_computer();
+    s.forgets_who_commits(&["user.name", "user.email"]);
+    let path = s.path_with_an_account(true);
+    let s = s.with_env("PATH", &path);
+    made(&s, |client| {
+        let address = format!("{}@localhost", s.login());
+        client.shows(&address);
+        reads(client, &address, "robin@localhost");
+        client.shows("carries the name Robin Vale and the address robin@localhost.");
+        draw(client);
+    });
 }
 
 pub fn not_started(draw: Draw<'_>) {
     let s = a_computer();
     s.timers().refuses();
-    asked_what_to_connect(&s, |client| {
-        client.choose("button", "Connect");
+    made(&s, |client| {
+        client.choose("button", TO_THE_DAY);
         client.shows("The reminders could not be started");
         draw(client);
     });
@@ -278,45 +305,9 @@ pub fn none_connected(draw: Draw<'_>) {
     s.home_dir(".gemini/config");
     fs::write(s.home().join(".gemini/config/plugins"), "not a folder").expect("a file in the way");
     s.timers().refuses();
-    asked_what_to_connect(&s, |client| {
-        client.choose("button", "Connect");
+    made(&s, |client| {
+        client.choose("button", TO_THE_DAY);
         client.shows("Claude Code and Antigravity could not be connected");
-        draw(client);
-    });
-}
-
-pub fn ready(draw: Draw<'_>) {
-    asked_what_to_connect(&a_computer(), |client| {
-        connects(client, READY);
-        draw(client);
-    });
-}
-
-pub fn ready_with_nothing_connected(draw: Draw<'_>) {
-    asked_what_to_connect(&a_computer(), |client| {
-        connects_nothing(client, READY);
-        draw(client);
-    });
-}
-
-pub fn ready_by_gpg(draw: Draw<'_>) {
-    let s = a_computer();
-    s.gpg_key("main");
-    let web = s.serve(&[]);
-    let mut client = asked_what_opens_it(&s, &web);
-    client.choose("radio", "The GPG key you have here: main, main@example.invalid");
-    client.choose("button", "Make my brain");
-    connects(&mut client, READY);
-    draw(&mut client);
-}
-
-pub fn ready_by_a_file(draw: Draw<'_>) {
-    with_a_key_file(|_, client| {
-        let stick = Stick::put_in();
-        saves(client, &stick.at().join("pinax.key"));
-        client.offers("heading", "The copy is good");
-        client.choose("button", "Go on");
-        connects(client, READY);
         draw(client);
     });
 }
@@ -324,7 +315,7 @@ pub fn ready_by_a_file(draw: Draw<'_>) {
 pub fn ready_with_no_copy(draw: Draw<'_>) {
     with_a_key_file(|_, client| {
         client.choose("button", "Go on without a copy");
-        connects(client, READY);
+        client.offers("heading", READY);
         draw(client);
     });
 }
@@ -396,7 +387,7 @@ pub fn open_done(draw: Draw<'_>) {
     brought_with_a_password(|client| {
         client.fill("Password", PASSWORD);
         client.choose("button", OPEN_IT);
-        connects(client, IS_OPEN);
+        client.offers("heading", IS_OPEN);
         draw(client);
     });
 }

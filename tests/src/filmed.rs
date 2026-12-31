@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::first_start::WELCOME;
 use crate::hc::script;
 use crate::site::steps_of;
 use crate::waiting::the_session;
@@ -92,7 +93,9 @@ pub struct Walk {
     does: &'static [Does],
 }
 
-pub const WALKS: [Walk; 8] = [
+pub const MAKES_A_STORE: &str = "your-first-store";
+
+pub const WALKS: [Walk; 9] = [
     Walk {
         name: "add-date-and-finish-tasks",
         does: &[
@@ -245,6 +248,19 @@ pub const WALKS: [Walk; 8] = [
         ],
     },
     Walk {
+        name: MAKES_A_STORE,
+        does: &[
+            Presses("button"),
+            Sees,
+            Presses("button"),
+            IsShown("It is in the folder pinax, in your home folder."),
+            Sees,
+            Sees,
+            Presses("button"),
+            IsShown("Nothing needs you today"),
+        ],
+    },
+    Walk {
         name: "your-first-week",
         does: &[
             Opens,
@@ -282,6 +298,19 @@ pub fn walk(name: &str) -> &'static Walk {
 }
 
 impl Walk {
+    pub fn makes_a_store(&self) -> bool {
+        self.name == MAKES_A_STORE
+    }
+
+    #[track_caller]
+    pub fn store(&self) -> Sandbox {
+        if self.makes_a_store() { a_computer_with_no_store() } else { store() }
+    }
+
+    pub fn opens_on(&self) -> &'static str {
+        if self.makes_a_store() { WELCOME } else { DAY }
+    }
+
     #[track_caller]
     pub fn begins(&self, s: &Sandbox, address: &str, day: &str) -> Client {
         let mut client = s.client();
@@ -311,7 +340,7 @@ impl Walk {
             assert!(!names.is_empty(), "{}: step {step} names nothing, so the video cannot show it", page);
         }
         let mut names = steps.iter().flat_map(|(step, names)| names.iter().map(move |name| (step, name)));
-        for does in self.does {
+        for (at, does) in self.does.iter().enumerate() {
             match does {
                 IsShown(what) => client.shows(what),
                 IsGone(what) => client.gone(what),
@@ -336,6 +365,9 @@ impl Walk {
                 Writes(what) => client.writes(name, what, pause.map(|_| A_LETTER_IS_TYPED)),
                 Sees | IsShown(_) | IsGone(_) => client.sees(name),
             }
+            if let Some(IsShown(what)) = self.does.get(at + 1) {
+                client.shows(what);
+            }
             client.stands_still();
             if let (Some(pause), false) = (pause, matches!(does, Sees)) {
                 client.lingers(pause);
@@ -345,6 +377,10 @@ impl Walk {
         assert!(left.is_empty(), "{}: named and never come to: {left:?}", page);
         assert_eq!(client.complaints(), Vec::<String>::new(), "{}", page);
     }
+}
+
+pub fn a_computer_with_no_store() -> Sandbox {
+    Sandbox::with_nothing_yet().without("PINAX_DIR").without("PINAX_NOW").with_timers().with_hc()
 }
 
 pub fn store() -> Sandbox {

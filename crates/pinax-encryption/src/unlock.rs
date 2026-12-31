@@ -10,9 +10,9 @@ use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_c
 
 use crate::filters::{quoted, set_filter};
 use crate::fixed::{PASSWORD_FILE, is_plaintext_path};
-use crate::keys::{is_key, key_path, key_that_opens, recipient_key, sample};
+use crate::keys::{NotByGpg, is_key, key_path, key_that_opens, recipient_key, sample};
 use crate::password::StorePassword;
-use crate::ports::{Entry, GitCrypt, Held, KeyHere, Keyring, LetGo, NotOpened, RepoProbe};
+use crate::ports::{Entry, GitCrypt, Held, KeyHere, Keyring, LetGo, NotCheckedOut, NotOpened, RepoProbe};
 use crate::state::{CryptState, UNLOCK_COMMAND, Ways, crypt_state};
 
 pub const UNLOCK_WAIT: Duration = Duration::from_secs(120);
@@ -80,20 +80,27 @@ pub enum Opener<'k> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotOpenedHere {
     Wrong,
+    NotByItsGpgKey(Refusal),
     Refused(Refusal),
-    Halted(Refusal),
+    Halted(Stopped),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stopped {
+    pub why: Refusal,
+    pub naming_no_page: String,
 }
 
 enum Broke {
     NotItsKey(Refusal),
     Before(Refusal),
-    Midway(Refusal),
+    Midway(Stopped),
 }
 
 impl Broke {
     fn why(self) -> Refusal {
         match self {
-            Broke::NotItsKey(why) | Broke::Before(why) | Broke::Midway(why) => why,
+            Broke::NotItsKey(why) | Broke::Before(why) | Broke::Midway(Stopped { why, .. }) => why,
         }
     }
 }
@@ -124,6 +131,21 @@ fn locked(message: String) -> Refusal {
 
 fn key_unavailable(message: String) -> Refusal {
     Refusal::new(RefusalCode::KeyUnavailable, message)
+}
+
+const NOT_TOLD: &str =
+    "what git says of it can name a page. Run pinax encrypt --unlock in a terminal. It goes on from here, and says it.";
+
+impl Stopped {
+    fn naming_none(why: Refusal) -> Stopped {
+        Stopped { naming_no_page: why.message().to_owned(), why }
+    }
+
+    // D-076
+    fn by_git(what: &str, NotCheckedOut { says, reason }: NotCheckedOut) -> Stopped {
+        let reason = reason.unwrap_or_else(|| NOT_TOLD.to_owned());
+        Stopped { why: locked(format!("{what}: {says}")), naming_no_page: format!("{what}: {reason}") }
+    }
 }
 
 fn note(notes: &mut dyn Write, text: &str) {
@@ -182,10 +204,14 @@ impl Unlock<'_> {
         let _held = self
             .turn_within(Duration::ZERO, &mut || {})
             .ok_or_else(|| NotOpenedHere::Refused(Refusal::new(RefusalCode::UnlockInProgress, TAKEN_ELSEWHERE)))?;
-        let is_a_file = matches!(with, Opener::KeyFile(_));
+        let (is_a_file, is_gpg) = (matches!(with, Opener::KeyFile(_)), matches!(with, Opener::Gpg));
         let key = match with {
             Opener::KeyFile(key) => key,
-            Opener::Gpg => recipient_key(self.repo, self.files, self.keyring).map_err(NotOpenedHere::Refused)?,
+            Opener::Gpg => {
+                recipient_key(self.repo, self.files, self.keyring).map_err(|NotByGpg { why, is_the_key }| {
+                    if is_the_key { NotOpenedHere::NotByItsGpgKey(why) } else { NotOpenedHere::Refused(why) }
+                })?
+            }
             Opener::Password(typed) => self.password.opened_with(typed).map_err(|why| match why {
                 NotOpened::WrongPassword => NotOpenedHere::Wrong,
                 NotOpened::Failed(why) => {
@@ -195,8 +221,9 @@ impl Unlock<'_> {
         };
         self.unlocks(KeyFrom::Given(key), install_hooks, &mut |_| {}).map_err(|broke| match broke {
             Broke::NotItsKey(_) if is_a_file => NotOpenedHere::Wrong,
+            Broke::NotItsKey(why) if is_gpg => NotOpenedHere::NotByItsGpgKey(why),
             Broke::NotItsKey(why) | Broke::Before(why) => NotOpenedHere::Refused(why),
-            Broke::Midway(why) => NotOpenedHere::Halted(why),
+            Broke::Midway(stopped) => NotOpenedHere::Halted(stopped),
         })
     }
 
@@ -252,15 +279,15 @@ impl Unlock<'_> {
         Ok((program, key, data))
     }
 
-    fn decrypts(&self, program: &Path, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
-        set_filter(self.repo, program)?;
+    fn decrypts(&self, program: &Path, said: &mut dyn FnMut(Said)) -> Result<(), Stopped> {
+        set_filter(self.repo, program).map_err(Stopped::naming_none)?;
         if self.repo.has_head() && self.repo.tracked_files().is_empty() {
-            self.repo.check_out_head().map_err(|why| locked(format!("checkout failed: {why}")))?;
+            self.repo.check_out_head().map_err(|not| Stopped::by_git("checkout failed", not))?;
         }
         self.resmudge(said)?;
         match self.state() {
             CryptState::Unlocked => Ok(()),
-            state => Err(locked(format!("still {}: {}", state.name(), state.detail()))),
+            state => Err(Stopped::naming_none(locked(format!("still {}: {}", state.name(), state.detail())))),
         }
     }
 
@@ -281,8 +308,8 @@ impl Unlock<'_> {
             return self.password.key(None, said);
         }
         match recipient_key(self.repo, self.files, self.keyring) {
-            Err(why) if ways.password => self.password.key(Some(&why), said),
-            key => key,
+            Err(not) if ways.password => self.password.key(Some(&not.why), said),
+            key => key.map_err(|not| not.why),
         }
     }
 
@@ -344,7 +371,7 @@ impl Unlock<'_> {
     }
 
     // D-042
-    fn resmudge(&self, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
+    fn resmudge(&self, said: &mut dyn FnMut(Said)) -> Result<(), Stopped> {
         let index: BTreeMap<RelPath, Entry> =
             self.repo.blobs_in_index().into_iter().map(|e| (e.path.clone(), e)).collect();
         let mut same = self.stale_plaintext(&index);
@@ -381,11 +408,12 @@ impl Unlock<'_> {
         }
         match (stopped, self.refresh(&same)) {
             (Ok(()), Ok(())) => Ok(()),
-            (Ok(()), Err(problem)) => Err(locked(problem)),
-            (Err(refused), Ok(())) => Err(refused),
-            (Err(refused), Err(problem)) => {
-                Err(Refusal::new(refused.code(), format!("{}\npinax: also: {problem}", refused.message())))
-            }
+            (Ok(()), Err(also)) => Err(also),
+            (Err(stopped), Ok(())) => Err(stopped),
+            (Err(Stopped { why, naming_no_page }), Err(also)) => Err(Stopped {
+                why: Refusal::new(why.code(), format!("{}\npinax: also: {}", why.message(), also.why.message())),
+                naming_no_page: format!("{naming_no_page}; also: {}", also.naming_no_page),
+            }),
         }
     }
 
@@ -404,22 +432,24 @@ impl Unlock<'_> {
         plain.into_iter().zip(ids).filter(|(p, id)| index.get(p).is_some_and(|e| e.id == *id)).map(|(p, _)| p).collect()
     }
 
-    fn refresh(&self, paths: &[RelPath]) -> Result<(), String> {
+    fn refresh(&self, paths: &[RelPath]) -> Result<(), Stopped> {
         if paths.is_empty() {
             return Ok(());
         }
         self.repo
             .check_out_from_index(paths)
-            .map_err(|why| format!("the files are decrypted, but git's index could not be refreshed: {why}"))
+            .map_err(|not| Stopped::by_git("the files are decrypted, but git's index could not be refreshed", not))
     }
 
-    fn undecryptable(&self, path: &RelPath, why: &str) -> Refusal {
-        locked(format!(
+    fn undecryptable(&self, path: &RelPath, why: &str) -> Stopped {
+        let naming_no_page = format!("a page could not be decrypted ({why})");
+        let why = locked(format!(
             "{path}: could not be decrypted ({why}) — nothing else was changed after the files already listed; \
              restore it (`git -C {} checkout -- {}` drops its change) and run `{UNLOCK_COMMAND}` again",
             quoted(self.store),
             quoted(Path::new(path.as_str()))
-        ))
+        ));
+        Stopped { why, naming_no_page }
     }
 }
 
@@ -436,6 +466,18 @@ mod tests {
         assert_eq!(replacing.to_string(), "replacing /s/.git/git-crypt/keys/default: it does not decrypt this store");
         assert!(replacing.on_stderr());
         assert!(!Said::UsingKeyOf("/s".into()).on_stderr());
+    }
+
+    #[test]
+    fn what_git_says_is_told_with_no_page_by_its_reason_alone() {
+        let git = |reason: Option<&str>| {
+            let says = "fatal: cannot create directory at 'tasks/open': Permission denied".to_owned();
+            Stopped::by_git("checkout failed", NotCheckedOut { says, reason: reason.map(str::to_owned) })
+        };
+        let known = git(Some("Permission denied"));
+        assert!(known.why.message().contains("tasks/open"));
+        assert_eq!(known.naming_no_page, "checkout failed: Permission denied");
+        assert_eq!(git(None).naming_no_page, format!("checkout failed: {NOT_TOLD}"));
     }
 
     #[test]

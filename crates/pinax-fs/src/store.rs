@@ -131,7 +131,8 @@ impl StoreWriter for DiskStore {
         if !meta.is_file() || !store_key(dir).starts_with(store_key(&self.root)) {
             return Err(WriteError("a link leads it out of the store".to_owned()));
         }
-        let mut file = tempfile::Builder::new().prefix(".pinax-unlock-").tempfile_in(dir).map_err(why)?;
+        let mut file =
+            tempfile::Builder::new().prefix(".pinax-unlock-").tempfile_in(dir).map_err(|e| why(e.kind().into()))?;
         file.write_all(bytes).map_err(why)?;
         file.as_file()
             .set_permissions(std::fs::Permissions::from_mode(meta.permissions().mode() & 0o7777))

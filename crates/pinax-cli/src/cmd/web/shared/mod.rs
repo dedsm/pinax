@@ -106,7 +106,6 @@ fn opening(cx: &Context<'_>) -> Option<Opening> {
         password,
         gpg: gpg.map(|key| whose(&key)),
         file: key_file,
-        is_mac: cfg!(target_os = "macos"),
     })
 }
 

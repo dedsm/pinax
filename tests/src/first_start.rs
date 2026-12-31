@@ -8,9 +8,9 @@ use std::process::Command;
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
-use crate::reading::in_order;
 use crate::site::{BASE, SITE, pages};
 use crate::waiting::{field, script};
+use crate::work_changed::is_a_program;
 use crate::{Client, SETUP, Sandbox, SetUp, on_path};
 
 pub const NOW: &str = "2026-12-09T09:00:00Z";
@@ -33,10 +33,6 @@ pub const WHAT_PASSWORD: &str = "What is the password of your brain?";
 
 pub const IS_OPEN: &str = "Your brain is open";
 
-pub const WHAT_NAME: &str = "What name goes on your changes?";
-
-pub const WHERE: &str = "Where should your brain be kept?";
-
 pub const THERE_ALREADY: &str = "There is a folder here already, with files in it. Pinax leaves it as it is.";
 
 pub const WHAT_OPENS: &str = "What should open your brain?";
@@ -49,7 +45,19 @@ pub const CLAUDE: &str = ".claude/skills/pinax";
 
 pub const ANTIGRAVITY: &str = ".gemini/config/plugins/pinax";
 
-pub const CONNECTS: &str = "Connect it to this computer";
+pub const ADVANCED: &str = "Advanced";
+
+pub const BY_A_KEY_FILE: &str = "Open it with a key file instead";
+
+pub const MAKE_IT: &str = "Make my brain";
+
+pub const TO_THE_DAY: &str = "Go to your day";
+
+pub const LETS_CLAUDE: &str = "Let Claude Code use your brain";
+
+pub const LETS_BOTH: &str = "Let Claude Code and Antigravity use your brain";
+
+pub const REMINDS: &str = "Remind me when something is due";
 
 pub const READY: &str = "Your brain is ready";
 
@@ -64,7 +72,39 @@ const WORDS_SHOWN: &str = "[...document.querySelectorAll('[aria-label=\"Six word
 
 const STICKS: &str = "/media";
 
+const NAMELESS: &str = r#"echo "fatal: empty ident name (for <nobody>) not allowed" >&2; exit 128"#;
+
+const NAMED: &str =
+    r#"GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-Robin Vale}" GIT_COMMITTER_NAME='Robin Vale' exec "$GIT_OF_THE_TEST" "$@""#;
+
+pub const ROBIN: &str = "Robin Vale";
+
 impl Sandbox {
+    #[track_caller]
+    pub fn forgets_who_commits(&self, keys: &[&str]) {
+        for key in keys {
+            self.git_in(self.root(), &["config", "--global", "--unset", key]).set_up();
+        }
+    }
+
+    #[track_caller]
+    pub fn login(&self) -> String {
+        self.runner(on_path("id")).run(&["-un"]).set_up().stdout.trim().to_owned()
+    }
+
+    #[track_caller]
+    pub fn path_with_an_account(&self, is_named: bool) -> String {
+        let folder = self.root().join("an account");
+        fs::create_dir(&folder).set_up("a folder for git's stand-in");
+        let says = if is_named { NAMED } else { NAMELESS };
+        let does = format!("case \" $* \" in\n    *\" var GIT_\"*) {says} ;;\nesac\nexec \"$GIT_OF_THE_TEST\" \"$@\"");
+        let git = on_path("git").display().to_string();
+        is_a_program(&folder.join("git"), &does.replace("$GIT_OF_THE_TEST", &git));
+        let path = std::env::var_os("PATH").set_up("PATH");
+        let folders = [folder].into_iter().chain(std::env::split_paths(&path));
+        std::env::join_paths(folders).set_up("PATH joins").to_string_lossy().into_owned()
+    }
+
     #[track_caller]
     pub fn with_nothing_yet() -> Sandbox {
         let s = Sandbox::new().at(NOW);
@@ -213,18 +253,12 @@ pub fn six_words(client: &mut Client) -> String {
 }
 
 #[track_caller]
-pub fn goes_on_to(client: &mut Client, title: &str) {
-    client.choose("button", "Go on");
-    client.offers("heading", title);
-}
-
-#[track_caller]
-pub fn is_told_where_it_is_and_what_protects_it(client: &mut Client, place: &str) {
-    client.offers("heading", READY);
-    client.shows(place);
-    client.shows(HERE_ALONE);
-    leads_to(client, "Use Pinax on a second machine", "guides/use-a-second-machine");
-    client.shows(TAKEN_WHILE_OPEN);
+pub fn is_told_where_it_is(client: &mut Client, screen: &str, folder: &str) {
+    client.offers("heading", screen);
+    client.shows(&format!("It is in the folder {folder}."));
+    for told_before in ["What opens it", "Connected", TAKEN_WHILE_OPEN, "Not now"] {
+        client.gone(told_before);
+    }
 }
 
 pub fn manifest(s: &Sandbox, folder: &str) -> PathBuf {
@@ -239,32 +273,57 @@ pub fn is_marked_by(file: &Path, who: &str) {
     fs::write(file, marked).set_up("the mark of another");
 }
 
+const BOXES: &str = "[...document.querySelectorAll('main input[type=checkbox]')].map((at) => [at.labels[0].innerText.trim(), at.checked])";
+
 #[track_caller]
-pub fn ends_with(client: &mut Client, screen: &str, connected: &str, says: &str) {
-    client.offers("heading", screen);
-    if screen == READY {
-        in_order(client, &["What opens it", "Connected", connected, says, HERE_ALONE, TAKEN_WHILE_OPEN]);
-    } else {
-        in_order(client, &[screen, "Connected", connected, says, TAKEN_WHILE_OPEN]);
+pub fn offers_ticked(client: &mut Client, boxes: &[&str]) {
+    let ticked: Vec<Value> = boxes.iter().map(|name| json!([name, true])).collect();
+    client.has(script(BOXES).called("the boxes"), json!(ticked));
+}
+
+#[track_caller]
+pub fn goes_to_the_day_with_none_of(client: &mut Client, boxes: &[&str]) {
+    offers_ticked(client, boxes);
+    for name in boxes {
+        client.choose("checkbox", name);
     }
-}
-
-pub const LATER: &str = "To do it later, press the gear at the top right of any page";
-
-#[track_caller]
-pub fn connects_nothing(client: &mut Client, then: &str) {
-    client.offers("heading", CONNECTS);
-    client.choose("button", "Not now");
-    ends_with(client, then, "Nothing yet", LATER);
+    client.choose("button", TO_THE_DAY);
+    client.gone(TO_THE_DAY);
 }
 
 #[track_caller]
-pub fn reaches_what_opens_it(client: &mut Client, store: &Path) {
+pub fn asks_to_make(client: &mut Client, title: &str) {
     client.offers("heading", WELCOME);
     client.choose("button", MAKE_ONE);
-    client.offers("heading", WHERE);
-    client.has_value(&field("Folder"), &store.to_string_lossy());
-    goes_on_to(client, WHAT_OPENS);
+    client.offers("heading", title);
+    client.offers("button", MAKE_IT);
+}
+
+#[track_caller]
+pub fn opens_what_is_advanced(client: &mut Client, place: &str) {
+    client.click(ADVANCED);
+    client.has_value(&field("Folder"), place);
+}
+
+#[track_caller]
+pub fn is_told_beside_the_folder(client: &mut Client, why: &str, place: &str) {
+    client.has_value(&field("Folder"), place);
+    let beside = "(() => {
+        const field = [...document.querySelectorAll('main input')].find((at) => at.labels[0]?.innerText.trim() === 'Folder');
+        const said = (field.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id));
+        return said.map((at) => at?.innerText ?? '').join(' ');
+    })()";
+    client.waits_for(script(beside).called("beside the folder"), why, |said| {
+        said.as_str().is_some_and(|said| said.contains(why))
+    });
+}
+
+#[track_caller]
+pub fn makes_it_with_a_key_file(client: &mut Client) {
+    client.choose("checkbox", BY_A_KEY_FILE);
+    client.shows("A key file opens it.");
+    client.choose("button", MAKE_IT);
+    client.offers("heading", SAVE_A_COPY);
 }
 
 #[track_caller]

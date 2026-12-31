@@ -55,7 +55,7 @@ pub(super) fn made(
         add_gpg_user: &|key| {
             cx.gitcrypt.add_gpg_user(key).map_err(|why| match why {
                 GpgError::NotHere(why) => NotAdded::NoGpg(why),
-                GpgError::Failed(why) => NotAdded::Refused(why),
+                GpgError::Stopped(why) | GpgError::Failed(why) => NotAdded::Refused(why),
             })
         },
         choose_password,

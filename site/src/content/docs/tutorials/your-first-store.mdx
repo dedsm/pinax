@@ -4,6 +4,7 @@ description: Install Pinax, make a store with a goal and a project in it, and op
 ---
 
 import Screen from '../../../components/Screen.astro'
+import Video from '../../../components/Video.astro'
 
 A store is the folder Pinax keeps your pages in. You make one here, put a goal and a project in it, and open your day
 in the browser. It takes about ten minutes.
@@ -88,16 +89,26 @@ It prints an address that opens once. Open it in a browser on this computer. If 
 
 <Screen of="start-first" shows="The first start: Welcome to Pinax, and the button Make a new brain" />
 
-1. Press **Make a new brain**. If git does not know your name yet, it asks for a name and an address first: they go on each change.
-2. Leave the folder as it is, `~/pinax`, and press **Go on**.
-3. Leave **A password** chosen, and press **Go on**.
-4. It shows six words. They are the password of your store. Write them into your password manager, or on paper that you keep somewhere else than this computer. Nobody can set them again for you.
-5. Press **Make my brain**.
-6. It offers to connect your agent, so that it knows your store in any folder, and to start the reminders, which show on your desktop when something is due. Untick what you do not want, and press **Connect**. **Not now** leaves both for later: the gear at the top right of any page does it then.
+1. Press **Make a new brain**.
+2. The screen says **Choose the password of your brain**, and has six words. They are the password of your store. Write them into your password manager, or on paper that you keep somewhere else than this computer. Nobody can set them again for you.
+3. Press **Make my brain**. Your store is made, in the folder `pinax` in your home.
+4. The last screen has two boxes, both ticked. **Let Claude Code use your brain** connects your agent, so that it knows your store in any folder. **Remind me when something is due** starts the reminders, which show on your desktop. Untick what you do not want.
+5. Press **Go to your day**. It is empty, as you have written nothing yet.
 
-<Screen of="start-words" shows="Six words from Pinax, with the buttons Copy and Other words" />
+<Video of="your-first-store" shows="A store made on three screens, by the steps above" />
 
-The last screen says where your store is, what opens it and what is connected. Press **Go to your day**: it is empty, as you have written nothing yet. Then press Ctrl+C in the terminal, or close the app.
+Then press Ctrl+C in the terminal, or close the app.
+
+What you may meet on the way:
+
+- When git or git-crypt is missing, a screen says so first, with the line that installs it.
+- When you have a GPG key on this computer, the second screen starts with that key chosen in place of the words. Take it if you keep a copy of it somewhere else, and `A password` if not.
+- `Use one of my own`, under the words, has you type a password in their place.
+- `Advanced` has the rest: another folder, and a [key file](/pinax/guides/keep-the-stores-key/#which-way-is-yours) in place of a password.
+- When there is nothing to connect or to start on this computer, the last screen has no boxes. The gear at the top right of any page has them on another day.
+- When git has no name for you, the last screen says which one your store's history carries: that of your account on this computer. [Change the name on your changes](/pinax/guides/use-a-second-machine/#change-the-name-on-your-changes) says how to give it another.
+
+<Screen of="start-words" shows="Six words from Pinax, with the buttons Copy and Other words, and Advanced under them" />
 
 Now go on at [Add a goal and a project](#add-a-goal-and-a-project), in a terminal.
 
@@ -223,7 +234,7 @@ It finds the project, writes what happened, sets the next step and commits.
 - [Why plain files](/pinax/explanation/why-plain-files/): what you gain from a store like this, and what it costs.
 - [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with your password, or the key you put away.
 - [Keep the store's key](/pinax/guides/keep-the-stores-key/): what opens a store, what each way risks, and how to change it.
-- To keep the store in another folder, name it on the screen as you make it. From a terminal, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
+- To keep the store in another folder, name it under `Advanced` on the screen as you make it. From a terminal, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
   For one run, [`--store`](/pinax/reference/commands/#pinax) or `PINAX_DIR` names another.
 - [Open Pinax as an app](/pinax/guides/open-pinax-as-an-app/), in a window of its own, if you added it.
 - [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

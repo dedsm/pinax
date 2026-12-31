@@ -556,7 +556,7 @@ mod tests {
                     brings: Box::new(|_| unreachable!("there is a store")),
                     brought: Box::new(|| None),
                     stops: Box::new(|| {}),
-                    opens: Box::new(|_| None),
+                    opens: Box::new(|_, _| None),
                     connections: Box::new(|| None),
                     connects: Box::new(|_| None),
                 },

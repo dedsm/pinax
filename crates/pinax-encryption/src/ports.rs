@@ -39,7 +39,7 @@ pub trait RepoProbe {
 
     fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<ObjectId>>;
 
-    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), String>;
+    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), NotCheckedOut>;
 
     fn blob(&self, id: &ObjectId) -> Option<Vec<u8>>;
 
@@ -47,7 +47,7 @@ pub trait RepoProbe {
 
     fn is_true(&self, key: &str) -> bool;
 
-    fn check_out_head(&self) -> Result<(), String>;
+    fn check_out_head(&self) -> Result<(), NotCheckedOut>;
 
     fn began_with(&self, path: &RelPath) -> bool;
 }
@@ -125,8 +125,15 @@ pub struct NoGit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotCheckedOut {
+    pub says: String,
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GpgError {
     NotHere(String),
+    Stopped(String),
     Failed(String),
 }
 
@@ -195,8 +202,8 @@ mod memory {
     use pinax_kernel::relpath::RelPath;
 
     use super::{
-        Busy, Checkout, Entry, GitCrypt, GpgError, Held, KeyHere, Keyring, LetGo, NotOpened, NotWritten, ObjectId,
-        Passwords, RepoProbe, StagedKey,
+        Busy, Checkout, Entry, GitCrypt, GpgError, Held, KeyHere, Keyring, LetGo, NotCheckedOut, NotOpened, NotWritten,
+        ObjectId, Passwords, RepoProbe, StagedKey,
     };
 
     #[derive(Clone, Debug)]
@@ -282,7 +289,7 @@ mod memory {
             None
         }
 
-        fn check_out_from_index(&self, _paths: &[RelPath]) -> Result<(), String> {
+        fn check_out_from_index(&self, _paths: &[RelPath]) -> Result<(), NotCheckedOut> {
             Ok(())
         }
 
@@ -294,7 +301,7 @@ mod memory {
             Ok(())
         }
 
-        fn check_out_head(&self) -> Result<(), String> {
+        fn check_out_head(&self) -> Result<(), NotCheckedOut> {
             Ok(())
         }
 

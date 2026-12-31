@@ -7,15 +7,16 @@ use pinax_spec::closed::{
     an_origin_with_a_password,
 };
 use pinax_spec::first_start::{
-    ANTIGRAVITY, BRING_IT, CHOOSE, CLAUDE, CONNECTS, IS_OPEN, LATER, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY,
-    SAVE_A_COPY, Stick, TAKEN_WHILE_OPEN, THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS,
-    WHAT_PASSWORD, WHERE, asks_for_an_address, connects_nothing, ends_with, goes_on_to, is_kept_from_every_answer,
-    is_kept_from_every_other_answer, is_marked_by, is_told_where_it_is_and_what_protects_it, leads_to,
-    reaches_what_opens_it, six_words,
+    ADVANCED, ANTIGRAVITY, BRING_IT, BY_A_KEY_FILE, CHOOSE, CLAUDE, HERE_ALONE, IS_OPEN, LETS_BOTH, LETS_CLAUDE,
+    MAKE_IT, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY, REMINDS, ROBIN, SAVE_A_COPY, Stick, THERE_ALREADY,
+    TO_THE_DAY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_OPENS, WHAT_PASSWORD, asks_for_an_address, asks_to_make,
+    goes_to_the_day_with_none_of, is_kept_from_every_answer, is_kept_from_every_other_answer, is_marked_by,
+    is_told_beside_the_folder, is_told_where_it_is, leads_to, makes_it_with_a_key_file, offers_ticked,
+    opens_what_is_advanced, six_words,
 };
 use pinax_spec::reading::{SHAPES, reads_well, reads_well_but_for_its_segmented_control};
 use pinax_spec::typed::{ASKED, LOCKED_KEY, OFFERED, PASSWORD};
-use pinax_spec::waiting::{field, named, page_text, script};
+use pinax_spec::waiting::{at, field, named, page_text, script};
 use pinax_spec::walking::{interrupted, step};
 use pinax_spec::workload::project;
 use pinax_spec::{Client, RECIPIENTS, Sandbox, Serving, on_path, reminders_files};
@@ -28,15 +29,39 @@ const WHY_NOT: &str = "Whoever gets the online copy of your brain can try passwo
 
 const NOT_THE_SAME: &str = "This is not the same as the first.";
 
-const GPG_HERE: &str = "The GPG key you have here: main, main@example.invalid";
+const GPG_HERE: &str = "main, main@example.invalid";
+
+const KEEP_A_COPY: &str = "Keep a copy of this key off this computer.";
+
+const OWN: &str = "Use one of my own";
+
+const FROM_PINAX: &str = "Use six words from Pinax";
+
+const SWITCH: &str = "[...document.querySelectorAll('[aria-label=\"What opens it\"] button')].map((at) => [at.innerText.trim(), at.getAttribute('aria-pressed') === 'true'])";
+
+const CARRIED: &str = "The history of your brain carries the name";
+
+#[track_caller]
+fn is_switched_to(client: &mut Client, by: &str) {
+    let ways: Vec<_> = ["Your GPG key", "A password"].iter().map(|way| serde_json::json!([way, *way == by])).collect();
+    client.has(script(SWITCH).called("what opens it"), serde_json::json!(ways));
+}
 
 const SAVED_TO: &str = "Where to save it";
+
+const ITS_KEY_ALONE: &str = "Its key is on this computer alone.";
 
 const NOT_READ_BACK: &str = "The copy is not good";
 
 #[track_caller]
 fn opens(client: &mut Client, web: &Serving<'_>, (scheme, width): (&str, u32)) {
     client.open_as(web.address(), scheme, (width, 900));
+}
+
+fn in_the_folder(s: &Sandbox) -> String {
+    let store = s.store();
+    let within = store.parent().expect("a folder above it").display();
+    format!("{}, in {within}", store.file_name().expect("a name").display())
 }
 
 fn path(at: &Path) -> &str {
@@ -87,11 +112,12 @@ fn as_a_terminal_makes_it() -> Made {
 }
 
 #[test]
-fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_terminal_and_the_day_opens() {
+fn ac238a_ac238d_ac238h_ac271a_ac271b_ac271c_ac271f_a_store_is_made_on_one_screen_with_six_words_and_the_day_opens() {
     let s = Sandbox::with_nothing_yet().with_timers();
     s.home_dir(".gemini");
     has_the_key_of_another(&s);
     let settings = fs::read_to_string(s.local_toml()).expect("the settings");
+    let place = path(&s.store()).to_owned();
     let web = s.serve(&[]);
     let shape = SHAPES[0];
     let client = &mut s.client_with_a_browser_of_its_own();
@@ -110,21 +136,20 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
         client.goto(&format!("{}/projects/x.md", web.origin()));
         client.offers("heading", WELCOME);
     });
-    step(client, "where it is kept is asked first, and what opens it after that", |client| {
-        reaches_what_opens_it(client, &s.store());
-        client.shows("Day to day you are not asked.");
-        client.has_so_many(&named("radio", "A password"), 1);
-        client.has(
-            "[...document.querySelectorAll('input[type=radio]')].map((at) => at.checked)",
-            serde_json::json!([true, false]),
-        );
-        client.shows("On another computer you need the address of your brain and this password, and nothing else.");
-        client.shows("You keep the file yourself and need it on each new computer.");
-        client.gone("The GPG key you have here");
-        reads_well(client, WHAT_OPENS, shape);
+    step(client, "one screen has it all: six words, and what is advanced shut", |client| {
+        asks_to_make(client, CHOOSE);
+        six_words(client);
+        client.shows("You need it on a new computer, and after you lock your brain.");
+        client.shows("Nobody can reset it.");
+        client.shows("Put it away now,");
+        client.gone("GPG");
+        client.gone("Next:");
+        client.shows(&format!("Open it with a key file, or keep it in another folder than {place}."));
+        client.has_so_many(&named("checkbox", BY_A_KEY_FILE), 0);
+        client.has_so_many(&field("Folder"), 0);
+        reads_well(client, CHOOSE, shape);
     });
-    step(client, "six words are offered, and others when they are asked for", |client| {
-        goes_on_to(client, CHOOSE);
+    step(client, "others come when they are asked for, and they can be copied", |client| {
         let first = six_words(client);
         client.choose("button", "Other words");
         client.waits_for(
@@ -136,33 +161,56 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
         client.may_read_the_clipboard();
         client.choose("button", "Copy");
         client.has(script("navigator.clipboard.readText()").called("the clipboard"), words.as_str());
-        client.shows("Nobody can reset it:");
-        client.shows("Put it away now,");
-        reads_well_but_for_its_segmented_control(client, CHOOSE, shape);
         assert!(!s.store().exists(), "nothing is made before it is asked for");
     });
     step(client, "back, and there again, the words put away are the same", |client| {
         client.choose("button", "Back");
-        client.offers("heading", WHAT_OPENS);
-        goes_on_to(client, CHOOSE);
+        asks_to_make(client, CHOOSE);
         assert_eq!(six_words(client), words);
     });
-    step(client, "it is made, and the last screen says where it is and what opens it", |client| {
-        client.choose("button", "Make my brain");
-        client.offers("heading", CONNECTS);
-        let before = s.files_of_home();
-        connects_nothing(client, READY);
-        assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "nothing is written or started");
-        is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
-        client.shows("Your password");
-        client.shows("On a new computer, and here after you lock your brain");
-        client.shows("the password does not bring them back.");
+    step(client, "one of their own takes the place of the words, which come back the same", |client| {
+        client.choose("button", OWN);
+        client.has_so_many(&at("[aria-label=\"Six words\"]"), 0);
+        client.fill("Password", PASSWORD);
+        client.fill("The same again", "nine herons");
+        client.choose("button", MAKE_IT);
+        client.shows(NOT_THE_SAME);
+        client.fill("Password", EASY);
+        client.fill("The same again", EASY);
+        client.shows(EASY_TO_GUESS);
+        assert!(!s.store().exists(), "nothing is made");
+        client.choose("button", FROM_PINAX);
+        assert_eq!(six_words(client), words);
+    });
+    step(client, "a key file takes their place too, with nothing on GPG, and gives them back", |client| {
+        opens_what_is_advanced(client, &place);
+        client.gone("GPG");
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.shows("A key file opens it.");
+        client.has_so_many(&at("[aria-label=\"Six words\"]"), 0);
+        client.gone(OWN);
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.gone("A key file opens it.");
+        assert_eq!(six_words(client), words);
+    });
+    step(client, "it is made, and the last screen comes at once, with what else it can do ticked", |client| {
+        client.choose("button", MAKE_IT);
+        is_told_where_it_is(client, READY, &in_the_folder(&s));
+        offers_ticked(client, &[LETS_BOTH, REMINDS]);
+        client.shows("Two things make it more useful here. Untick what you do not want.");
+        client.shows("What each reads there goes to the company that makes it.");
+        client.shows(HERE_ALONE);
+        leads_to(client, "Use Pinax on a second machine", "guides/use-a-second-machine");
+        client.gone(CARRIED);
+        client.gone("Your password");
         reads_well(client, READY, shape);
         is_kept_from_every_other_answer(client, &words);
     });
-    step(client, "the day opens, and what changes in the store shows by itself", |client| {
-        client.choose("button", "Go to your day");
+    step(client, "with nothing ticked the day opens, and what changes in the store shows by itself", |client| {
+        let before = s.files_of_home();
+        goes_to_the_day_with_none_of(client, &[LETS_BOTH, REMINDS]);
         client.offers("heading", TODAY);
+        assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "nothing is written or started");
         client.gone("Pinax cannot follow your store");
         s.write("projects/lease.md", &project("Renew the lease", &[("due", "2026-12-05")]));
         client.shows("Renew the lease");
@@ -182,29 +230,37 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
 }
 
 #[test]
-fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is_warned_of_and_taken() {
+fn ac238c_ac238h_ac271b_ac271c_ac271d_beside_a_gpg_key_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_taken() {
     let s = Sandbox::with_nothing_yet();
     s.gpg_key("main");
     let web = s.serve(&[]);
     let shape = SHAPES[1];
     let client = &mut s.client();
 
-    step(client, "the GPG key that is here is named among what opens it", |client| {
+    step(client, "the GPG key that is here is chosen, and a password is beside it", |client| {
         opens(client, &web, shape);
-        reaches_what_opens_it(client, &s.store());
-        client.has_so_many(&named("radio", GPG_HERE), 1);
-        client.shows("Whoever loses it loses the brain.");
-        reads_well(client, WHAT_OPENS, shape);
+        asks_to_make(client, WHAT_OPENS);
+        is_switched_to(client, "Your GPG key");
+        client.shows("Found here");
+        client.shows(GPG_HERE);
+        client.shows(KEEP_A_COPY);
+        client.shows("If you have no copy, or do not know this key, take a password.");
+        client.has_so_many(&at("main input[type=radio]"), 0);
+        reads_well_but_for_its_segmented_control(client, WHAT_OPENS, shape);
     });
     step(client, "two that differ are said to, and nothing is made", |client| {
-        goes_on_to(client, CHOOSE);
-        client.choose("button", "One of my own");
+        client.choose("button", "A password");
+        is_switched_to(client, "A password");
+        client.gone(GPG_HERE);
+        six_words(client);
+        client.choose("button", OWN);
+        client.has_so_many(&at("[aria-label=\"Six words\"]"), 0);
         client.fill("Password", PASSWORD);
         client.fill("The same again", "nine herons");
-        client.choose("button", "Make my brain");
+        client.choose("button", MAKE_IT);
         client.shows(NOT_THE_SAME);
         reads_well_but_for_its_segmented_control(client, NOT_THE_SAME, shape);
-        client.offers("heading", CHOOSE);
+        client.offers("heading", WHAT_OPENS);
         assert!(!s.store().exists(), "nothing is made");
     });
     step(client, "the same twice, it is said to be hard to guess", |client| {
@@ -217,6 +273,29 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
         client.has("[...document.querySelectorAll('main input')].filter((at) => at.type === 'text').length", 1);
         reads_well_but_for_its_segmented_control(client, "a password of one's own", shape);
     });
+    step(client, "six words take its place, and it is there again as it was typed", |client| {
+        client.choose("button", FROM_PINAX);
+        six_words(client);
+        client.has_so_many(&field("Password"), 0);
+        client.choose("button", OWN);
+        client.has_value(&field("Password"), PASSWORD);
+        client.has_value(&field("The same again"), PASSWORD);
+    });
+    step(client, "a key file takes the place of all of it, and gives it back", |client| {
+        opens_what_is_advanced(client, path(&s.store()));
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.shows("A key file opens it.");
+        client.offers("heading", WHAT_OPENS);
+        client.has_so_many(&at("[aria-label=\"What opens it\"]"), 0);
+        client.has_so_many(&field("Password"), 0);
+        client.gone(FROM_PINAX);
+        reads_well(client, "a key file", shape);
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.gone("A key file opens it.");
+        is_switched_to(client, "A password");
+        client.has_value(&field("Password"), PASSWORD);
+        client.has_value(&field("The same again"), PASSWORD);
+    });
     step(client, "an easy one is warned of", |client| {
         client.fill("Password", EASY);
         client.fill("The same again", EASY);
@@ -227,9 +306,8 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
         assert!(!s.store().exists(), "nothing is made");
     });
     step(client, "and it is taken", |client| {
-        client.choose("button", "Make my brain");
-        connects_nothing(client, READY);
-        client.shows("Your password");
+        client.choose("button", MAKE_IT);
+        client.offers("heading", READY);
         reads_well(client, READY, shape);
     });
 
@@ -243,8 +321,74 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
 }
 
 #[test]
+fn ac271b_ac271d_with_several_gpg_keys_the_first_is_chosen_another_can_be_and_a_key_file_leaves_the_choice() {
+    let s = Sandbox::with_nothing_yet();
+    s.gpg_key("main");
+    let other = s.gpg_key("other");
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    let of_the_other = "other, other@example.invalid";
+    let chosen = |client: &mut Client, which: &str| {
+        let radios = "[...document.querySelectorAll('main input[type=radio]')].map((at) => [at.labels[0].innerText.trim(), at.checked])";
+        let keys = [GPG_HERE, of_the_other].map(|key| serde_json::json!([key, key == which]));
+        client.has(script(radios).called("the keys"), serde_json::json!(keys));
+    };
+
+    step(client, "the first is chosen", |client| {
+        opens(client, &web, shape);
+        asks_to_make(client, WHAT_OPENS);
+        client.shows("Found here");
+        chosen(client, GPG_HERE);
+        client.shows(KEEP_A_COPY);
+        client.shows("If you have no copy, or do not know this key, take a password.");
+        reads_well_but_for_its_segmented_control(client, "several GPG keys", shape);
+    });
+    step(client, "another is, and stays so past a password, a key file and the way back", |client| {
+        client.choose("radio", of_the_other);
+        chosen(client, of_the_other);
+        client.choose("button", "A password");
+        six_words(client);
+        client.choose("button", "Your GPG key");
+        chosen(client, of_the_other);
+        opens_what_is_advanced(client, path(&s.store()));
+        client.choose("checkbox", BY_A_KEY_FILE);
+        client.has_so_many(&at("main input[type=radio]"), 0);
+        client.gone(KEEP_A_COPY);
+        client.choose("checkbox", BY_A_KEY_FILE);
+        is_switched_to(client, "Your GPG key");
+        chosen(client, of_the_other);
+        client.choose("button", "Back");
+        asks_to_make(client, WHAT_OPENS);
+        chosen(client, of_the_other);
+    });
+    step(client, "a folder that is refused opens what is advanced", |client| {
+        let named_by_the_run = "PINAX_DIR, or --store, says where your brain is for this run";
+        opens_what_is_advanced(client, path(&s.store()));
+        client.fill("Folder", "~/photos");
+        client.click(ADVANCED);
+        client.has_so_many(&field("Folder"), 0);
+        client.choose("button", MAKE_IT);
+        is_told_beside_the_folder(client, named_by_the_run, "~/photos");
+        chosen(client, of_the_other);
+        client.fill("Folder", path(&s.store()));
+        client.gone(named_by_the_run);
+    });
+    step(client, "it makes the store with that one", |client| {
+        client.choose("button", MAKE_IT);
+        client.offers("heading", READY);
+        client.gone("GPG");
+    });
+    interrupted(client, web);
+    let recipients = fs::read_dir(s.store().join(RECIPIENTS)).expect("who opens it").flatten();
+    let recipients: Vec<_> = recipients.map(|key| key.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(recipients, [format!("{other}.gpg")], "the key chosen alone opens it");
+    assert!(!s.store().join(LOCKED_KEY).exists(), "no password does");
+}
+
+#[test]
 #[cfg_attr(not(target_os = "linux"), ignore = "a stick is put in at a folder a Linux has")]
-fn ac238e_ac238g_a_copy_of_the_key_is_saved_where_the_person_says_and_what_became_of_it_is_told() {
+fn ac238e_ac271a_ac271f_a_copy_of_the_key_is_saved_where_the_person_says_and_what_became_of_it_is_told() {
     let s = Sandbox::with_nothing_yet();
     let web = s.serve(&[]);
     let shape = SHAPES[0];
@@ -254,10 +398,13 @@ fn ac238e_ac238g_a_copy_of_the_key_is_saved_where_the_person_says_and_what_becam
 
     step(client, "the brain is made, and a copy of its key is asked for", |client| {
         opens(client, &web, shape);
-        reaches_what_opens_it(client, &s.store());
-        client.choose("radio", "A key file");
-        client.choose("button", "Make my brain");
-        client.offers("heading", SAVE_A_COPY);
+        asks_to_make(client, CHOOSE);
+        client.choose("button", OWN);
+        client.fill("Password", PASSWORD);
+        client.fill("The same again", "nine herons");
+        opens_what_is_advanced(client, path(&s.store()));
+        reads_well(client, ADVANCED, shape);
+        makes_it_with_a_key_file(client);
         client.shows(
             "Without a copy, nobody can open your brain on another computer: not you, and not the makers of Pinax.",
         );
@@ -314,104 +461,89 @@ fn ac238e_ac238g_a_copy_of_the_key_is_saved_where_the_person_says_and_what_becam
         reads_well(client, "a good copy", shape);
         assert_eq!(fs::read(&good).expect("the copy"), key());
     });
-    step(client, "the last screen names the copy, and the day opens", |client| {
+    step(client, "the last screen says nothing more of the key, and the day opens", |client| {
         client.choose("button", "Go on");
-        connects_nothing(client, READY);
-        is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
-        client.shows("Your key file");
-        client.shows("pinax.key, the copy you saved on BLUE STICK");
-        client.shows("the key file does not bring them back.");
+        is_told_where_it_is(client, READY, &in_the_folder(&s));
+        client.shows(HERE_ALONE);
+        client.gone(ITS_KEY_ALONE);
+        client.gone("pinax.key");
         reads_well(client, "ready, by a key file", shape);
-        client.choose("button", "Go to your day");
+        client.choose("button", TO_THE_DAY);
         client.offers("heading", TODAY);
     });
 }
 
 #[test]
-fn ac238e_ac238g_who_goes_on_without_a_copy_is_told_what_that_means_and_their_day_opens() {
+fn ac238e_ac271a_ac271f_who_goes_on_without_a_copy_is_told_what_that_means_and_their_day_opens() {
     let s = Sandbox::with_nothing_yet();
+    s.gpg_key("main");
     let web = s.serve(&[]);
     let shape = SHAPES[1];
     let client = &mut s.client();
 
     step(client, "no copy is saved", |client| {
         opens(client, &web, shape);
-        reaches_what_opens_it(client, &s.store());
-        client.choose("radio", "A key file");
-        client.choose("button", "Make my brain");
-        client.offers("heading", SAVE_A_COPY);
+        asks_to_make(client, WHAT_OPENS);
+        opens_what_is_advanced(client, path(&s.store()));
+        makes_it_with_a_key_file(client);
         client.choose("button", "Go on without a copy");
     });
     step(client, "the last screen says that there is none, and how to save one later", |client| {
-        connects_nothing(client, READY);
-        is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
-        client.shows("Your key file");
-        client.shows("You have no copy of it yet");
-        client.gone("the copy you saved");
+        is_told_where_it_is(client, READY, &in_the_folder(&s));
+        client.shows(HERE_ALONE);
+        client.shows(ITS_KEY_ALONE);
+        client.shows("Without a copy of it, nobody can open your brain on another one.");
         leads_to(client, "on keeping its key", "guides/keep-the-stores-key");
         reads_well(client, "ready, with no copy", shape);
-        client.choose("button", "Go to your day");
+        client.choose("button", TO_THE_DAY);
         client.offers("heading", TODAY);
     });
     assert!(!s.home().join("pinax.key").exists(), "nothing was copied");
+    let is_in_the_store = |held: &str| s.store().join(held).exists();
+    assert!(!is_in_the_store(RECIPIENTS) && !is_in_the_store(LOCKED_KEY), "its key file alone opens it");
+}
+
+#[track_caller]
+fn is_told_what_the_history_carries(client: &mut Client, name: &str, address: &str) {
+    client.shows(&format!("{CARRIED} {name} and the address {address}."));
+    client.shows("If you keep a copy online one day, whoever can reach it there can read them.");
 }
 
 #[test]
-fn ac238c_ac238f_ac238g_who_git_does_not_know_is_asked_their_name_first_and_a_gpg_key_opens_the_store() {
+fn ac271a_ac271b_ac271e_ac271f_who_git_does_not_know_is_asked_nothing_and_told_once_what_name_the_history_carries() {
     let s = Sandbox::with_nothing_yet();
     let key = s.gpg_key("main");
-    for held in ["user.name", "user.email"] {
-        s.git_in(s.root(), &["config", "--global", "--unset", held]).ok();
-    }
-    let web = s.serve(&[]);
+    s.forgets_who_commits(&["user.name", "user.email"]);
+    let (name, address) = (ROBIN, format!("{}@localhost", s.login()));
+    let web = s.serve_with(&[("PATH", &s.path_with_an_account(true))]);
     let shape = SHAPES[1];
     let client = &mut s.client();
 
-    step(client, "the name is asked for before the place", |client| {
+    step(client, "what opens it is asked at once, and the GPG key makes it", |client| {
         opens(client, &web, shape);
-        client.choose("button", MAKE_ONE);
-        client.offers("heading", WHAT_NAME);
-        client.shows("Nothing is sent to it.");
-        client.choose("button", "Go on");
-        client.shows("Type a name.");
-        client.shows("Type an address.");
-        reads_well(client, WHAT_NAME, shape);
-        client.fill("Your name", "Robin Vale");
-        client.fill("Your email address", "robin@example.org");
-        goes_on_to(client, WHERE);
+        asks_to_make(client, WHAT_OPENS);
+        client.gone("name goes on your changes");
+        client.shows(GPG_HERE);
+        client.choose("button", MAKE_IT);
     });
-    step(client, "back, what was typed is there", |client| {
-        client.choose("button", "Back");
-        client.has_value(&field("Your name"), "Robin Vale");
-        goes_on_to(client, WHERE);
-        goes_on_to(client, WHAT_OPENS);
-    });
-    step(client, "the GPG key opens it, and the last screen says to keep a copy of it", |client| {
-        client.choose("radio", GPG_HERE);
-        client.choose("button", "Make my brain");
-        connects_nothing(client, READY);
-        is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
-        client.shows("Your GPG key");
-        client.shows("Keep a copy of your GPG key off this computer.");
-        client.shows("the key does not bring them back.");
-        reads_well(client, "ready, by a GPG key", shape);
+    step(client, "the last screen says which name and address the history carries", |client| {
+        is_told_where_it_is(client, READY, &in_the_folder(&s));
+        client.shows(HERE_ALONE);
+        is_told_what_the_history_carries(client, name, &address);
+        client.gone("GPG");
+        reads_well(client, "ready, with a name Pinax gave", shape);
     });
     interrupted(client, web);
 
     assert!(s.store().join(RECIPIENTS).join(format!("{key}.gpg")).is_file(), "the key given opens it");
     assert!(!s.store().join(LOCKED_KEY).exists(), "no password does");
     let git = |args: &[&str]| s.git(args).ok().stdout.trim().to_owned();
-    assert_eq!(
-        git(&["log", "--format=%an <%ae>, %cn <%ce>"]),
-        "Robin Vale <robin@example.org>, Robin Vale <robin@example.org>"
-    );
-    assert_eq!(git(&["config", "--local", "user.name"]), "Robin Vale");
-    assert_eq!(git(&["config", "--local", "user.email"]), "robin@example.org");
-    s.git_in(s.root(), &["config", "--global", "user.name"]).code(1);
+    let who = format!("{name} <{address}>");
+    assert_eq!(git(&["log", "--format=%an <%ae>, %cn <%ce>"]), format!("{who}, {who}"));
 }
 
 #[test]
-fn ac238f_what_is_missing_is_told_with_how_to_install_it_and_looked_for_again() {
+fn ac238f_ac271a_what_is_missing_is_told_with_how_to_install_it_and_looked_for_again() {
     let s = Sandbox::with_nothing_yet();
     let programs = s.path_without("git-crypt");
     let git = Path::new(&programs).join("git");
@@ -458,13 +590,19 @@ fn ac238f_what_is_missing_is_told_with_how_to_install_it_and_looked_for_again() 
     step(client, "once it is there, it goes on", |client| {
         symlink(on_path("git-crypt"), Path::new(&programs).join("git-crypt")).expect("git-crypt installed");
         client.choose("button", "Look again");
-        client.offers("heading", WHERE);
+        client.offers("heading", CHOOSE);
     });
     assert!(!s.store().exists(), "nothing was made");
 }
 
+fn checked(name: &str) -> String {
+    format!(
+        "[...document.querySelectorAll('main input')].find((at) => at.labels[0].innerText.trim() === {name:?}).checked"
+    )
+}
+
 #[test]
-fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_command_finds_the_store() {
+fn ac238a_ac238b_ac271d_another_place_is_kept_in_this_computer_s_settings_and_every_command_finds_the_store() {
     let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
     let place = s.home().join("my-brain");
     let at = fs::canonicalize(s.home()).expect("the home").join("my-brain");
@@ -475,36 +613,54 @@ fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_com
         )
     };
     s.write_local(&settings("~/notes"));
-    let photos = s.home().join("photos");
+    let (notes, photos) = (s.home().join("notes"), s.home().join("photos"));
     fs::create_dir(&photos).expect("a folder");
     fs::write(photos.join("lisbon.jpg"), "a tram").expect("a photo");
     let web = s.serve(&[]);
     let shape = SHAPES[1];
     let client = &mut s.client();
 
-    step(client, "the place the settings name is filled in", |client| {
+    step(client, "the place the settings name is filled in, under what is advanced", |client| {
         opens(client, &web, shape);
-        client.choose("button", MAKE_ONE);
-        client.offers("heading", WHERE);
-        client.has_value(&field("Folder"), "~/notes");
-        client.shows("A new folder named notes, in your home folder.");
+        asks_to_make(client, CHOOSE);
+        client.shows("Open it with a key file, or keep it in another folder than ~/notes.");
+        opens_what_is_advanced(client, "~/notes");
+        client.has(&checked(BY_A_KEY_FILE), false);
+        client.shows("If you want the key nowhere online.");
+        client.gone("GPG");
         client.gone("Choose a folder");
-        reads_well(client, WHERE, shape);
+        reads_well(client, ADVANCED, shape);
+        client.click(ADVANCED);
+        client.has_so_many(&field("Folder"), 0);
     });
-    step(client, "a folder with files in it is said to be so", |client| {
-        client.fill("Folder", "~/photos");
-        client.choose("button", "Go on");
-        client.shows(THERE_ALREADY);
-        client.shows("Type another name, such as ~/my-brain.");
+    step(client, "the folder filled in is refused, and what is advanced opens by itself", |client| {
+        fs::create_dir(&notes).expect("a folder");
+        fs::write(notes.join("ferry.txt"), "at nine").expect("a file in it");
+        fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).expect("a folder nobody reads");
+        let words = six_words(client);
+        client.choose("button", MAKE_IT);
+        is_told_beside_the_folder(client, THERE_ALREADY, "~/notes");
+        client.offers("heading", CHOOSE);
+        assert_eq!(six_words(client), words, "the words put away stay");
         reads_well(client, THERE_ALREADY, shape);
+    });
+    step(client, "so is one that was typed", |client| {
+        client.fill("Folder", "~/photos");
+        client.gone(THERE_ALREADY);
+        client.click(ADVANCED);
+        client.has_so_many(&field("Folder"), 0);
+        client.choose("button", MAKE_IT);
+        is_told_beside_the_folder(client, THERE_ALREADY, "~/photos");
+        client.shows("Type another name, such as ~/my-brain.");
         client.fill("Folder", "photos");
-        client.choose("button", "Go on");
-        client.shows("Type a folder that begins with / or with ~/.");
+        client.choose("button", MAKE_IT);
+        is_told_beside_the_folder(client, "Type a folder that begins with / or with ~/.", "photos");
     });
     step(client, "settings that cannot be written are told before anything is made", |client| {
         fs::set_permissions(s.local_toml(), fs::Permissions::from_mode(0o444)).expect("settings nobody writes");
         client.fill("Folder", "~/my-brain");
-        client.choose("button", "Go on");
+        client.shows("A new folder named my-brain, in your home folder.");
+        client.choose("button", MAKE_IT);
         client.shows("Pinax cannot note that place in your settings on this computer");
         client.shows(&s.local_toml().display().to_string());
         fs::set_permissions(s.local_toml(), fs::Permissions::from_mode(0o644)).expect("settings that are written");
@@ -512,14 +668,9 @@ fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_com
         assert_eq!(fs::read_to_string(s.local_toml()).expect("the settings"), settings("~/notes"));
     });
     step(client, "it is made there, and the day opens on it", |client| {
-        goes_on_to(client, WHAT_OPENS);
-        goes_on_to(client, CHOOSE);
-        six_words(client);
-        client.choose("button", "Make my brain");
-        connects_nothing(client, READY);
-        client.shows("The folder my-brain, in your home folder");
-        client.shows("~/my-brain");
-        client.choose("button", "Go to your day");
+        client.choose("button", MAKE_IT);
+        is_told_where_it_is(client, READY, "my-brain, in your home folder");
+        client.choose("button", TO_THE_DAY);
         client.gone(READY);
         client.choose("button", "Side bar");
         client.follow("Areas 0");
@@ -529,7 +680,9 @@ fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_com
     interrupted(client, web);
 
     assert_eq!(fs::read_to_string(s.local_toml()).expect("the settings"), settings("~/my-brain"));
-    assert!(!s.home().join("notes").exists() && !s.home().join("pinax").exists(), "no other is made");
+    fs::set_permissions(&notes, fs::Permissions::from_mode(0o755)).expect("a folder that is read");
+    assert_eq!(fs::read_dir(&notes).expect("the folder").count(), 1, "nothing was made in it");
+    assert!(!s.home().join("pinax").exists(), "no other is made");
     assert_eq!(fs::read_to_string(photos.join("lisbon.jpg")).expect("the photo"), "a tram");
     assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.starts_with("state: unlocked\n"), "a bare pinax finds it");
 }
@@ -549,7 +702,7 @@ fn is_on_its_way(client: &mut Client, place: &str) {
 }
 
 #[test]
-fn ac263a_ac263c_ac263d_ac263e_a_store_kept_online_is_brought_here_and_its_password_opens_it() {
+fn ac263a_ac263c_ac263d_ac263e_ac271f_a_store_kept_online_is_brought_here_and_its_password_opens_it() {
     let s = an_origin_with_a_password();
     let online = Online::of(&s);
     online.is_slow();
@@ -564,7 +717,7 @@ fn ac263a_ac263c_ac263d_ac263e_a_store_kept_online_is_brought_here_and_its_passw
         opens(client, &web, shape);
         asks_for_an_address(client, &place);
         client.shows("That website shows the address, often under “Clone”.");
-        client.shows("Next: Pinax brings it here, then asks for its password.");
+        client.gone("Next:");
         client.choose("button", BRING_IT);
         client.shows("Type the address of your brain.");
         reads_well(client, WHAT_ADDRESS, shape);
@@ -623,18 +776,18 @@ fn ac263a_ac263c_ac263d_ac263e_a_store_kept_online_is_brought_here_and_its_passw
         reads_well(client, NOT_ITS_PASSWORD, shape);
         assert_eq!(s.tree(), before);
     });
-    step(client, "the right one opens it, and what that means is told", |client| {
+    step(client, "the right one opens it, and where it is is told", |client| {
         client.fill("Password", PASSWORD);
         client.choose("button", OPEN_IT);
-        connects_nothing(client, IS_OPEN);
-        client.shows("You are asked for the password again only after you lock it.");
-        client.shows(TAKEN_WHILE_OPEN);
+        is_told_where_it_is(client, IS_OPEN, &in_the_folder(&s));
+        client.gone(HERE_ALONE);
+        client.gone(CARRIED);
         reads_well(client, IS_OPEN, shape);
         is_kept_from_every_answer(client, PASSWORD);
         is_kept_from_every_answer(client, WRONG);
     });
     step(client, "the day opens", |client| {
-        client.choose("button", "Go to your day");
+        client.choose("button", TO_THE_DAY);
         client.offers("heading", TODAY);
         client.shows(SECRET);
         client.gone("Pinax cannot follow your store");
@@ -713,9 +866,8 @@ fn ac263a_ac263b_ac263c_an_address_that_lets_nobody_in_says_so_and_once_it_does_
     });
     step(client, "the key opens it", |client| {
         client.picks_a_file("button", "Use the key file…", Path::new(&key));
-        connects_nothing(client, IS_OPEN);
-        client.shows("You are asked for the key file again only after you lock it.");
-        client.choose("button", "Go to your day");
+        is_told_where_it_is(client, IS_OPEN, "my-brain, in your home folder");
+        client.choose("button", TO_THE_DAY);
         client.shows(SECRET);
     });
     interrupted(client, web);
@@ -770,57 +922,35 @@ fn ac263c_a_store_brought_here_that_nothing_here_can_open_names_what_to_type() {
     });
 }
 
-const BOTH_AGENTS: &str = "Claude Code and Antigravity";
+const OF_THE_REMINDERS: &str = "With a notification of this computer, also while Pinax is closed.";
 
-const FOR_CLAUDE_CODE: &str = "It learns to use your brain: you can ask what you owe someone, or tell it to note something down. It reads a page when it needs it, and sends what it read to the company that makes it. If you have no Claude Code yet, it finds your brain once you install it.";
+const OF_ANOTHER: &str = "With a notification of this computer, also while Pinax is closed. It is for the brain in ~/pinax, and none for this one, which PINAX_DIR or --store names for this run alone.";
 
-const FOR_BOTH_AGENTS: &str = "They learn to use your brain: you can ask what you owe someone, or tell them to note something down. Each reads a page when it needs it, and sends what it read to the company that makes it.";
+const OF_CLAUDE_CODE: &str = "What it reads there goes to the company that makes it.";
 
-const FOR_THE_REMINDERS: &str = "This computer shows a notification when something in your brain is due. It looks every 15 minutes, also while Pinax is closed, and tells nobody else.";
+const IN_THE_WAY: &str = "Something is in the way. Put it right and try again, or go on, and do it later from the gear at the top right \
+     of any page.";
 
-const TWO_THINGS: &str = "Two things make your brain more useful here. Untick what you do not want.";
-
-const ONE_THING: &str = "This makes your brain more useful here. Untick it if you do not want it.";
-
-const CLAUDE_AND_REMINDERS: &str = "Claude Code, and reminders";
-
-const OPEN_NOW: &str = "A Claude Code that is open now knows of it once you start it again";
-
-const IN_THE_WAY: &str = "Put right what is in the way there and try again, or go on, and do it later from the gear at the top right of any \
-     page.";
+const NOT_TAKEN: &str = "The timer the reminders run by is not there yet. Put right what is in the way and try again, or go on, and start them \
+     later from the gear at the top right of any page.";
 
 const NOT_STARTED: &str = "The reminders could not be started";
-
-#[track_caller]
-fn offers_ticked(client: &mut Client, boxes: &[&str]) {
-    client.offers("heading", CONNECTS);
-    for name in boxes {
-        client.has_so_many(&named("checkbox", name), 1);
-    }
-    client.has(
-        "[...document.querySelectorAll('main input')].map((at) => at.checked)",
-        serde_json::json!(vec![true; boxes.len()]),
-    );
-}
-
-const OF_ANOTHER: &str = "This computer shows a notification when something in the brain in ~/pinax is due, and none for this one, which PINAX_DIR or --store names for this run alone. It looks every 15 minutes, also while Pinax is closed, and tells nobody else.";
 
 fn reminded_of_its_own() -> Sandbox {
     Sandbox::with_nothing_yet().without("PINAX_DIR").without("PINAX_NOW").with_timers()
 }
 
 #[track_caller]
-fn makes_one_with_a_key_file(client: &mut Client, web: &Serving<'_>, shape: (&str, u32)) {
+fn makes_one(client: &mut Client, web: &Serving<'_>, shape: (&str, u32)) {
     opens(client, web, shape);
-    reaches_what_opens_it(client, Path::new("~/pinax"));
-    client.choose("radio", "A key file");
-    client.choose("button", "Make my brain");
-    client.offers("heading", SAVE_A_COPY);
-    client.choose("button", "Go on without a copy");
+    asks_to_make(client, CHOOSE);
+    six_words(client);
+    client.choose("button", MAKE_IT);
+    is_told_where_it_is(client, READY, "pinax, in your home folder");
 }
 
 #[test]
-fn ac267a_ac267b_ac267d_ac267e_both_agents_are_one_box_one_that_fails_is_offered_again_and_what_is_unticked_is_left() {
+fn ac267a_ac267b_ac267d_ac271f_both_agents_are_one_box_one_that_fails_is_offered_again_and_what_is_unticked_is_left() {
     let s = reminded_of_its_own();
     s.home_dir(".gemini");
     s.home_dir(".claude");
@@ -833,66 +963,58 @@ fn ac267a_ac267b_ac267d_ac267e_both_agents_are_one_box_one_that_fails_is_offered
     let shape = SHAPES[0];
     let client = &mut s.client();
 
-    step(client, "once it is made, both are offered, and ticked", |client| {
-        makes_one_with_a_key_file(client, &web, shape);
-        offers_ticked(client, &[BOTH_AGENTS, "Reminders"]);
-        client.shows(TWO_THINGS);
-        client.shows(FOR_BOTH_AGENTS);
-        client.shows(FOR_THE_REMINDERS);
-        client.shows("Next: your brain is ready.");
+    step(client, "the last screen offers both, ticked", |client| {
+        makes_one(client, &web, shape);
+        offers_ticked(client, &[LETS_BOTH, REMINDS]);
+        client.shows(OF_THE_REMINDERS);
         client.gone("Back");
-        reads_well(client, CONNECTS, shape);
         assert!(!s.home().join(ANTIGRAVITY).exists(), "nothing is written before it is asked for");
     });
     step(client, "both that cannot be connected are told in one, as the one box they are", |client| {
-        client.choose("checkbox", "Reminders");
-        client.choose("button", "Connect");
+        client.choose("checkbox", REMINDS);
+        client.choose("button", TO_THE_DAY);
         client.shows("Claude Code and Antigravity could not be connected");
         client.shows(path(&in_the_way));
         client.shows(path(&in_its_way));
-        offers_ticked(client, &[BOTH_AGENTS]);
+        client.offers("heading", READY);
+        client.shows("Your brain is in the folder pinax, in your home folder.");
+        client.shows(HERE_ALONE);
+        offers_ticked(client, &[LETS_BOTH]);
         reads_well(client, "no agent connected", shape);
     });
     step(client, "one that still cannot is named, and offered again alone", |client| {
         fs::remove_file(&in_its_way).expect("the file taken away");
         client.choose("button", "Try again");
         client.shows("Claude Code could not be connected");
-        client.shows(&format!("Antigravity is connected. {}", in_the_way.display()));
-        client.shows(IN_THE_WAY);
+        client.shows(&format!("Antigravity is connected. {IN_THE_WAY}"));
+        client.shows(path(&in_the_way));
         client.gone(NOT_STARTED);
-        offers_ticked(client, &["Claude Code"]);
+        offers_ticked(client, &[LETS_CLAUDE]);
         client.offers("button", "Go on without it");
+        client.gone(TO_THE_DAY);
         reads_well(client, "an agent not connected", shape);
     });
-    step(client, "tried again it is, and the last screen names the agents alone", |client| {
+    step(client, "tried again it is, and the day opens", |client| {
         fs::remove_file(&in_the_way).expect("the file taken away");
         client.choose("button", "Try again");
-        ends_with(
-            client,
-            READY,
-            BOTH_AGENTS,
-            "A Claude Code or Antigravity that is open now knows of it once you start it again",
-        );
-        reads_well(client, "ready, with both agents", shape);
+        client.shows("Nothing needs you today");
         assert!(s.home().join(CLAUDE).join("SKILL.md").is_file());
         assert!(s.home().join(ANTIGRAVITY).join("plugin.json").is_file());
         assert_eq!(s.timers().running(), None);
     });
-    step(client, "and the day opens", |client| {
-        client.choose("button", "Go to your day");
-        client.shows("Nothing needs you today");
-    });
 }
 
 #[test]
-fn ac267a_ac267b_ac267d_ac267e_a_part_that_fails_is_offered_again_and_a_store_that_is_opened_ends_connected() {
+fn ac267a_ac267b_ac267d_ac271e_ac271f_a_store_that_is_opened_is_connected_named_and_a_part_that_fails_offered_again() {
     let s = an_origin_with_a_password().with_timers();
+    s.forgets_who_commits(&["user.name", "user.email"]);
+    let (name, address) = (ROBIN, format!("{}@localhost", s.login()));
     s.timers().refuses();
-    let web = s.serve(&[]);
+    let web = s.serve_with(&[("PATH", &s.path_with_an_account(true))]);
     let shape = SHAPES[1];
     let client = &mut s.client();
 
-    step(client, "once it is open, Claude Code and the reminders are offered", |client| {
+    step(client, "once it is open, Claude Code and the reminders are offered, and the name is told", |client| {
         opens(client, &web, shape);
         asks_for_an_address(client, path(&s.store()));
         client.fill("Address", path(&s.root().join("origin")));
@@ -900,38 +1022,36 @@ fn ac267a_ac267b_ac267d_ac267e_a_part_that_fails_is_offered_again_and_a_store_th
         client.offers("heading", WHAT_PASSWORD);
         client.fill("Password", PASSWORD);
         client.choose("button", OPEN_IT);
-        offers_ticked(client, &["Claude Code", "Reminders"]);
-        client.shows(TWO_THINGS);
-        client.shows(FOR_CLAUDE_CODE);
+        is_told_where_it_is(client, IS_OPEN, &in_the_folder(&s));
+        offers_ticked(client, &[LETS_CLAUDE, REMINDS]);
+        client.shows(OF_CLAUDE_CODE);
         client.shows(OF_ANOTHER);
-        reads_well(client, CONNECTS, shape);
+        is_told_what_the_history_carries(client, name, &address);
+        reads_well(client, IS_OPEN, shape);
     });
     step(client, "the reminders do not start, and are offered again alone", |client| {
-        client.choose("button", "Connect");
+        client.choose("button", TO_THE_DAY);
         client.shows(NOT_STARTED);
-        client.shows("Claude Code is connected. The timer did not start (");
-        offers_ticked(client, &["Reminders"]);
+        client.shows(&format!("Claude Code is connected. {NOT_TAKEN}"));
+        client.shows("The timer did not start (");
+        client.offers("heading", IS_OPEN);
+        offers_ticked(client, &[REMINDS]);
         client.offers("button", "Go on without them");
+        is_told_what_the_history_carries(client, name, &address);
         reads_well(client, NOT_STARTED, shape);
         assert!(s.home().join(".claude/skills/pinax/SKILL.md").is_file(), "what was done stays done");
     });
-    step(client, "tried again they start, and the last screen names both", |client| {
+    step(client, "tried again they start, and the day opens", |client| {
         s.timers().is_well();
         client.choose("button", "Try again");
-        ends_with(client, IS_OPEN, CLAUDE_AND_REMINDERS, OPEN_NOW);
-        client.shows("The reminders are of the brain in ~/pinax, not of this one");
-        reads_well(client, IS_OPEN, shape);
-        assert!(s.timers().running().is_some());
-    });
-    step(client, "and the day opens", |client| {
-        client.choose("button", "Go to your day");
         client.offers("heading", TODAY);
         client.shows(SECRET);
+        assert!(s.timers().running().is_some());
     });
 }
 
 #[test]
-fn ac267b_ac267c_ac267d_ac267e_one_that_is_left_is_offered_alone_and_can_be_gone_on_without() {
+fn ac267b_ac267c_ac267d_ac271f_one_that_is_left_is_offered_alone_and_can_be_gone_on_without() {
     let s = reminded_of_its_own();
     s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
     s.timers().refuses();
@@ -940,18 +1060,18 @@ fn ac267b_ac267c_ac267d_ac267e_one_that_is_left_is_offered_alone_and_can_be_gone
     let client = &mut s.client();
 
     step(client, "with Claude Code connected the reminders alone are offered", |client| {
-        makes_one_with_a_key_file(client, &web, shape);
-        offers_ticked(client, &["Reminders"]);
-        client.shows(ONE_THING);
-        client.shows(FOR_THE_REMINDERS);
-        reads_well(client, ONE_THING, shape);
+        makes_one(client, &web, shape);
+        offers_ticked(client, &[REMINDS]);
+        client.shows("One thing makes it more useful here. Untick it if you do not want it.");
+        reads_well(client, "one box", shape);
     });
     step(client, "they do not start, and it goes on without them", |client| {
-        client.choose("button", "Connect");
+        client.choose("button", TO_THE_DAY);
         client.shows(NOT_STARTED);
         client.choose("button", "Go on without them");
-        ends_with(client, READY, "Claude Code", OPEN_NOW);
+        client.shows("Nothing needs you today");
     });
+    assert_eq!(s.timers().running(), None);
 }
 
 fn of(s: &Sandbox, who: &str) {
@@ -960,40 +1080,37 @@ fn of(s: &Sandbox, who: &str) {
 }
 
 #[test]
-fn ac267c_ac267e_ac268g_with_nothing_left_to_offer_the_step_is_not_shown_and_what_somebody_else_wrote_does_not_count() {
-    let cases = [
-        ((|_| {}) as fn(&Sandbox), CLAUDE_AND_REMINDERS, OPEN_NOW),
-        (|s| of(s, "Home Manager"), CLAUDE_AND_REMINDERS, OPEN_NOW),
-        (|s| of(s, "another"), "Nothing yet", LATER),
-    ];
-    for (plant, connected, says) in cases {
+fn ac267c_ac271f_with_nothing_left_to_offer_there_is_no_box_and_no_word_on_them() {
+    for plant in [(|_| {}) as fn(&Sandbox), |s| of(s, "Home Manager"), |s| of(s, "another")] {
         let s = reminded_of_its_own();
         s.pinax(&["setup", "--yes"]).ok();
         plant(&s);
         let web = s.serve(&[]);
         let client = &mut s.client();
-        step(client, "the last screen comes at once", |client| {
-            makes_one_with_a_key_file(client, &web, SHAPES[0]);
-            ends_with(client, READY, connected, says);
+        step(client, "the last screen has no box, and leads to the day", |client| {
+            makes_one(client, &web, SHAPES[0]);
+            client.shows(HERE_ALONE);
+            offers_ticked(client, &[]);
+            client.gone("more useful here");
+            client.choose("button", TO_THE_DAY);
+            client.shows("Nothing needs you today");
         });
     }
 }
 
 #[test]
-fn ac267c_ac267e_beside_an_agent_s_folder_of_somebody_else_the_reminders_alone_are_offered_and_named() {
+fn ac267c_ac271f_beside_an_agent_s_folder_of_somebody_else_the_reminders_alone_are_offered_and_started() {
     let s = reminded_of_its_own();
     s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
     is_marked_by(&s.home().join(CLAUDE).join(".claude-plugin/plugin.json"), "another");
     let web = s.serve(&[]);
     let client = &mut s.client();
 
-    step(client, "the reminders alone are offered", |client| {
-        makes_one_with_a_key_file(client, &web, SHAPES[0]);
-        offers_ticked(client, &["Reminders"]);
-    });
-    step(client, "and the last screen names them alone", |client| {
-        client.choose("button", "Connect");
-        ends_with(client, READY, "Reminders", "This computer looks every 15 minutes, also while Pinax is closed");
+    step(client, "the reminders alone are offered, and start on the way to the day", |client| {
+        makes_one(client, &web, SHAPES[0]);
+        offers_ticked(client, &[REMINDS]);
+        client.choose("button", TO_THE_DAY);
+        client.shows("Nothing needs you today");
         assert!(s.timers().running().is_some());
     });
 }

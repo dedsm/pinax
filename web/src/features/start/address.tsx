@@ -85,7 +85,6 @@ export function WhatAddress({ address, changeAddress, failure, back, then, isBus
       icon={<LinkIcon size={24} />}
       title={TITLE}
       back={back}
-      aside="Next: Pinax brings it here, then asks for its password."
       then={{ name: told ? 'Try again' : 'Bring it here', go: () => void go() }}
       isBusy={isBusy}
     >
@@ -132,7 +131,6 @@ export function OnItsWay({ address, place, ended }: OnItsWayProps) {
     <Card
       icon={<LinkIcon size={24} />}
       title={TITLE}
-      aside="Next: its password."
       then={{ name: 'Stop', go: stop, isPlain: true }}
       isBusy={isStopping}
     >

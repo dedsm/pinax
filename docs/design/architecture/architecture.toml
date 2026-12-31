@@ -202,7 +202,7 @@ owns = [
   "the store's key locked with a password: its file and name, when a password is asked for and how often, and from how few guesses on one is told to be easy (D-099)",
   "what opens a store: its GPG keys, a password, or a key file alone",
   "a copy of the store's key saved where a person says and read back: whether it is whole, is another, or was not written, and whether that place is a stick or this computer; which GPG keys here can open a store (D-102)",
-  "what of a password, a GPG key and a key file opens a locked store on this computer, and an unlock given one of them: whether it was the wrong one, was refused with nothing changed, or stopped midway (D-103)",
+  "what of a password, a GPG key and a key file opens a locked store on this computer, and an unlock given one of them: whether it was the wrong one, was a GPG key that does not open it, was refused for another reason with nothing changed, or stopped midway, and why, with what names a page apart (D-103, D-107)",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
@@ -436,6 +436,7 @@ owns = [
   "which release of Pinax is the newest that was seen, what its notes say is new, when it is asked for again, and whose message was closed (D-106)",
   "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
   "the first start's making of a store: which place is fit, the order of its steps and what a failure takes away (D-102); the same of a store brought there from where it is kept online: that one is on its way at a time, what became of it, and what a stop or a failure takes away (D-103)",
+  "whose name and address the commits of a store made or brought at the first start carry where git has none, and that it is told once (D-107)",
   "which programs a store cannot be made without, what each is for, and the line that installs what is missing on each system (D-102)",
   "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
@@ -747,18 +748,15 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/computer/sync.tsx",
                                                     "web/src/features/start/welcome.tsx",
                                                     "web/src/features/start/programs.tsx",
-                                                    "web/src/features/start/who.tsx",
-                                                    "web/src/features/start/where.tsx",
+                                                    "web/src/features/start/make.tsx",
+                                                    "web/src/features/start/advanced.tsx",
                                                     "web/src/features/start/place.tsx",
                                                     "web/src/features/start/address.tsx",
                                                     "web/src/features/start/locked.tsx",
-                                                    "web/src/features/start/notes.tsx",
                                                     "web/src/features/start/folder.ts",
-                                                    "web/src/features/start/opens.tsx",
                                                     "web/src/features/start/password.tsx",
                                                     "web/src/features/start/copy.tsx",
                                                     "web/src/features/start/connect.tsx",
-                                                    "web/src/features/start/facts.tsx",
                                                     "web/src/features/start/steps.ts",
                                                     "web/src/features/start/ready.tsx",
                                                     "web/src/features/start/start.tsx",
@@ -845,7 +843,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"]
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports", "tasks_move"] },
          { context = "tasks", surface = ["ports", "task"] },
          { context = "exec", surface = ["run", "tool", "stamp"] }]
-uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020, with the folders above it that were made for it, D-103; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch of a store of before 24 is checked out in, .git/pinax/tasks, looked for, and taken away through git, D-098; on a Mac, the three places Apple's developer tools put a git in, looked for and never run, D-042)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
+uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020, with the folders above it that were made for it, D-103; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch of a store of before 24 is checked out in, .git/pinax/tasks, looked for, and taken away through git, D-098; on a Mac, the three places Apple's developer tools put a git in, looked for and never run, D-042)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)", "the person's login (the system's accounts, by the user's id, through the crate nix, D-107)"]
 
 [[context]]
 id = "gitcrypt"

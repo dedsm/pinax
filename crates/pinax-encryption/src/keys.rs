@@ -61,33 +61,57 @@ fn key_unavailable(message: String) -> Refusal {
 
 const RECIPIENT_MAX: usize = 64 * 1024;
 
-fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, GpgError> {
-    let bytes =
-        files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| GpgError::Failed(format!("cannot be read ({e})")))?;
+fn read_recipient(files: &dyn StoreFiles, path: &RelPath) -> Result<Vec<u8>, String> {
+    let bytes = files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| format!("cannot be read ({e})"))?;
     if bytes.len() > RECIPIENT_MAX {
-        return Err(GpgError::Failed(format!("larger than {} KiB: no recipient file", RECIPIENT_MAX / 1024)));
+        return Err(format!("larger than {} KiB: no recipient file", RECIPIENT_MAX / 1024));
     }
-    keyring.decrypt(&bytes, batch)
+    Ok(bytes)
 }
 
-pub fn recipient_key(repo: &dyn RepoProbe, files: &dyn StoreFiles, keyring: &dyn Keyring) -> Result<Vec<u8>, Refusal> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NotByGpg {
+    pub why: Refusal,
+    pub is_the_key: bool,
+}
+
+pub(crate) fn recipient_key(
+    repo: &dyn RepoProbe,
+    files: &dyn StoreFiles,
+    keyring: &dyn Keyring,
+) -> Result<Vec<u8>, NotByGpg> {
+    let not_by_gpg = |is_the_key, why| NotByGpg { why: key_unavailable(why), is_the_key };
     let recipients = recipients(repo);
     if recipients.is_empty() {
-        return Err(key_unavailable(format!(
-            "no GPG recipient in this store ({RECIPIENTS} is empty): unlock with --key-file"
-        )));
+        return Err(not_by_gpg(
+            false,
+            format!("no GPG recipient in this store ({RECIPIENTS} is empty): unlock with --key-file"),
+        ));
     }
-    let mut last = String::new();
+    let (mut last, mut other, mut is_the_key) = (String::new(), None, false);
     for (path, name) in &recipients {
-        match decrypt(files, keyring, path, true) {
-            Ok(key) => return Ok(key),
-            Err(GpgError::NotHere(why)) => return Err(key_unavailable(why)),
-            Err(GpgError::Failed(why)) => last = format!("{name}: {why}"),
-        }
+        let tried = read_recipient(files, path).map(|bytes| keyring.decrypt(&bytes, true));
+        let why = match tried {
+            Ok(Ok(key)) => return Ok(key),
+            Ok(Err(GpgError::NotHere(why))) => return Err(not_by_gpg(false, why)),
+            Ok(Err(GpgError::Stopped(why))) => {
+                other.get_or_insert_with(|| format!("{name}: {why}"));
+                why
+            }
+            Ok(Err(GpgError::Failed(why))) => {
+                is_the_key = true;
+                why
+            }
+            Err(why) => why,
+        };
+        last = format!("{name}: {why}");
     }
-    Err(key_unavailable(format!(
-        "gpg could not decrypt the store key with any key here ({last}) — is your GPG key available?"
-    )))
+    let is_the_key = is_the_key && other.is_none();
+    let last = other.unwrap_or(last);
+    Err(not_by_gpg(
+        is_the_key,
+        format!("gpg could not decrypt the store key with any key here ({last}) — is your GPG key available?"),
+    ))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,10 +141,11 @@ pub fn verify_key(
         key_unavailable("no local key to compare with: run `pinax encrypt --unlock` first".to_owned())
     })?;
     for (path, name) in recipients {
-        let key = decrypt(files, keyring, &path, false).map_err(|why| {
+        let read = read_recipient(files, &path).map_err(GpgError::Failed);
+        let key = read.and_then(|bytes| keyring.decrypt(&bytes, false)).map_err(|why| {
             key_unavailable(match why {
                 GpgError::NotHere(why) => why,
-                GpgError::Failed(why) => format!("{name}: gpg could not decrypt it: {why}"),
+                GpgError::Stopped(why) | GpgError::Failed(why) => format!("{name}: gpg could not decrypt it: {why}"),
             })
         })?;
         if key != want {
@@ -170,11 +195,20 @@ mod tests {
         let keyring = MemoryKeyring { opens: [(big.clone(), b"\0GITCRYPTKEY".to_vec())].into() };
         let files = pinax_kernel::store::MemoryStore::new().with(path, big);
         let refused = recipient_key(&repo, &files, &keyring).expect_err("refused");
+        assert!(!refused.is_the_key, "gpg was never asked");
         assert_eq!(
-            refused.to_string(),
+            refused.why.to_string(),
             "gpg could not decrypt the store key with any key here (AAAA.gpg: larger than 64 KiB: no recipient file) \
              — is your GPG key available?"
         );
+    }
+
+    #[test]
+    fn a_key_gpg_tried_in_vain_is_told_as_the_key() {
+        let path = RelPath::new(".git-crypt/keys/default/0/AAAA.gpg").expect("a path");
+        let repo = MemoryRepo::new(Checkout::Repository { has_key: false }).tracking(path.clone());
+        let files = pinax_kernel::store::MemoryStore::new().with(path, b"for another".to_vec());
+        assert!(recipient_key(&repo, &files, &MemoryKeyring::default()).expect_err("refused").is_the_key);
     }
 
     #[test]
@@ -182,9 +216,9 @@ mod tests {
         let repo = MemoryRepo::new(Checkout::Repository { has_key: false });
         let refused = recipient_key(&repo, &pinax_kernel::store::MemoryStore::new(), &MemoryKeyring::default())
             .expect_err("refused");
-        assert_eq!(refused.code(), RefusalCode::KeyUnavailable);
+        assert_eq!((refused.why.code(), refused.is_the_key), (RefusalCode::KeyUnavailable, false));
         assert_eq!(
-            refused.to_string(),
+            refused.why.to_string(),
             "no GPG recipient in this store (.git-crypt/keys/default/0/ is empty): unlock with --key-file"
         );
     }

@@ -53,7 +53,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/la
 
 [Your first store](/pinax/tutorials/your-first-store/#install-pinax) says how to get what is missing, and how to do it with Nix.
 
-Give git your name and your address, as for any repository. Then bring the store, in Pinax or in a terminal. Either way this computer has to reach the remote: [Sign in to a private address](/pinax/guides/sign-in-to-a-private-address/) says how.
+Then bring the store, in Pinax or in a terminal. In a terminal, give git your name and your address first, as for any repository. In Pinax you can leave that: [the name of your account](#change-the-name-on-your-changes) goes on your changes when git has none. Either way this computer has to reach the remote: [Sign in to a private address](/pinax/guides/sign-in-to-a-private-address/) says how.
 
 ### In Pinax
 
@@ -63,8 +63,7 @@ This is for a store with a password, and it does as well with a key file or a GP
 2. Put the address of your store in **Address**. **Keep it in** has the folder it goes to: leave it as it is, or type another.
 3. Press **Bring it here**. It can take some minutes. **Stop** ends it, and leaves nothing on this computer.
 4. Type the password in **Password**, and press **Open my brain**. If it is wrong it says so, nothing is changed, and you can try again as often as you like.
-5. It offers to [connect your agent](/pinax/guides/connect-an-agent/) and to start [the reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) on this computer, when there is something left to do. Untick what you do not want, and press **Connect**, or **Not now**.
-6. Press **Go to your day**.
+5. The last screen has a box to [connect your agent](/pinax/guides/connect-an-agent/) and one to start [the reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) on this computer, when they are not there yet. Untick what you do not want, and press **Go to your day**.
 
 If the store has no password, step 4 has another button in its place: `Use the key file…`, which asks for the file you carried, or `Use your GPG key`, when that key is on this computer. If it has a password and another way in too, that one is under it: `Use the key file instead…` or `Use your GPG key instead`.
 
@@ -89,6 +88,18 @@ pinax encrypt --unlock
 ```
 
 What is of one machine stays there: its settings in `~/.config/pinax/local.toml`, and what you have seen in the app.
+
+## Change the name on your changes
+
+Git writes a name and an address on each change, and the store's history keeps them. Whoever can reach your remote can read both, as they are not encrypted. When git had none as you made or brought the store in Pinax, the store took the name of your account on
+this computer, and an address that reaches nobody, such as `ana@localhost`. The last screen says so when you open it there; one you opened in a terminal has it too. This gives the store others:
+
+```console
+$ git -C ~/pinax config user.name "Ana Ferreira"
+$ git -C ~/pinax config user.email "ana@example.com"
+```
+
+They go on the changes you make from then on, on this computer. The changes already made keep the name they have, the first one of a new store among them, and are sent with the rest. If you do not want the name of your account online, give git another before you make the store: the same two lines, as `git config --global`.
 
 ## When you change machines
 

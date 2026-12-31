@@ -512,7 +512,7 @@ fn ac262f_a_password_that_is_easy_to_guess_is_told_so_once_and_taken() {
 }
 
 fn asked_for(place: &Path, opens: &Value) -> Value {
-    json!({"place": place, "who": null, "opens": opens})
+    json!({"place": place, "opens": opens})
 }
 
 #[test]
@@ -591,7 +591,6 @@ fn ac238b_ac238f_the_place_is_the_usual_one_and_each_system_s_own_line_installs_
     let begins = |s: &Sandbox| s.serve_with(&[("PATH", path(&programs))]).asked_by(s).get("/api/start");
     let first = begins(&s);
     assert_eq!(first["place"], "~/pinax");
-    assert_eq!(first["is_named"], true, "git has a name and an address");
     if cfg!(target_os = "macos") {
         assert_eq!(first["install"]["line"], "brew install git-crypt");
     } else {

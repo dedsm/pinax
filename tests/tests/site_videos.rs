@@ -4,12 +4,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
-use pinax_spec::filmed::{DAY, WALKS, store, walk};
+use pinax_spec::filmed::{DAY, MAKES_A_STORE, WALKS, store, walk};
+use pinax_spec::first_start::CLAUDE;
 use pinax_spec::inbox::is_there;
 use pinax_spec::site::{
-    BASE, ONE_TO_ONE, Site, address, films, page, pages, planted, published, published_with, sandbox, steps_of,
-    videos_of,
+    BASE, FIRST_STORE, ONE_TO_ONE, Site, address, films, page, pages, planted, published, published_with, sandbox,
+    steps_of, videos_of,
 };
+use pinax_spec::typed::LOCKED_KEY;
 use pinax_spec::waiting::{script, texts};
 use pinax_spec::{Client, checkout, stays_though_it_opens_no_browser};
 use serde_json::{Value, json};
@@ -64,6 +66,18 @@ fn ac188a_ac188b_the_tour_holds_a_one_to_one_finishes_a_task_and_empties_the_inb
     let done = fs::read_dir(s.tasks_folder().join("done")).expect("the finished tasks").flatten();
     let done: Vec<String> = done.map(|task| fs::read_to_string(task.path()).expect("a task")).collect();
     assert!(done.len() == 1 && done[0].contains("Order the winter gloves"), "added, then finished: {done:?}");
+}
+
+#[test]
+fn ac271i_the_first_store_is_made_by_the_steps_of_its_page_on_three_screens() {
+    let film = walk(MAKES_A_STORE);
+    let s = film.store();
+    let web = s.serve(&[]);
+    let client = &mut film.begins(&s, web.address(), film.opens_on());
+    film.is_walked(client, FIRST_STORE, &page(FIRST_STORE));
+    assert!(s.default_store().join(LOCKED_KEY).is_file(), "a password opens it");
+    assert!(s.home().join(CLAUDE).join("SKILL.md").is_file(), "its agent is connected");
+    assert!(s.timers().running().is_some(), "and the reminders are started");
 }
 
 #[test]

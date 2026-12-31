@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-105 (it is done in every run whose store is open, from a page of its own)
+status: accepted, amended by D-105 (it is done in every run whose store is open, from a page of its own) and D-107 (it is two boxes on the last screen, and no step)
 date: 2026-12-31
 ---
 

@@ -244,6 +244,32 @@
   gap: var(--base-size-16);
 }
 
+.Turns {
+  margin-left: var(--base-size-8);
+}
+
+.Turns:first-child {
+  margin-left: calc(-1 * var(--base-size-12));
+}
+
+.Advanced {
+  margin-top: var(--base-size-8);
+}
+
+.Shuts {
+  cursor: pointer;
+}
+
+.Turn {
+  color: var(--fgColor-link);
+  font-weight: var(--text-title-weight-medium);
+  text-decoration: underline;
+}
+
+.Advanced[open] .Chevron {
+  transform: rotate(90deg);
+}
+
 .Facts {
   display: grid;
   grid-template-columns: calc(var(--base-size-128) + var(--base-size-8)) 1fr;
@@ -271,10 +297,6 @@
   gap: var(--base-size-20);
   padding: var(--base-size-16) 0;
   border-top: var(--borderWidth-thin) solid var(--borderColor-default);
-}
-
-.Facts + .Notes .Note:first-child {
-  padding-top: var(--base-size-24);
 }
 
 .Note:last-child {

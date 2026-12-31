@@ -918,6 +918,18 @@ fn ac231b_who_takes_no_remote_is_told_the_pages_are_here_alone_and_the_last_step
     is_said_in_order(&end, &["where its key is kept", alone[0], alone[1], alone[2], "a new session of their agent"]);
 }
 
+#[test]
+fn ac271i_the_agent_asks_nobody_s_name_for_a_store_made_in_pinax_and_does_for_one_made_in_a_terminal() {
+    let text = text_for_an_agent();
+    assert!(!under(&text, "3. Install Pinax").contains("user.name"), "the screens need none");
+    let brought = in_a_line(under(&text, "4. A new store, or one from another computer"));
+    is_said_in_order(&brought, &["git config --global user.name", "user.email", "pinax clone"]);
+    let made = under(&text, "5. Make the store in Pinax");
+    let (in_pinax, in_a_terminal) = made.split_once("### When no window can open").expect("the way with no window");
+    assert!(!in_pinax.contains("user.name"), "{in_pinax}");
+    is_said_in_order(&in_a_line(in_a_terminal), &["git config --global user.name", "user.email", "pinax init"]);
+}
+
 const PASSWORD: &str = "The administrator's password: what always holds";
 
 const IN_A_TERMINAL: &str = "in a terminal of their own";
@@ -954,7 +966,7 @@ fn ac257d_each_choice_is_asked_in_the_chat_and_the_agent_runs_setup_with_the_opt
 }
 
 #[test]
-fn ac267h_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_alone() {
+fn ac267h_ac271i_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_alone() {
     let text = text_for_an_agent();
     let made = under(&text, "5. Make the store in Pinax");
     let (in_pinax, _) = made.split_once("### When no window can open").expect("the way with no window");
@@ -962,10 +974,11 @@ fn ac267h_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_
         &in_a_line(in_pinax),
         &[
             "Make a new brain",
-            "`Connect it to this computer`",
+            "`Your brain is ready`",
             "connects their agents",
             "starts the reminders",
             "they choose there",
+            "`Go to your day`",
             "Do not ask about either again",
         ],
     );
@@ -976,7 +989,7 @@ fn ac267h_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_
     is_said_in_order(
         &said,
         &[
-            "`Connect it to this computer`",
+            "`Your brain is ready`",
             "Ask about neither",
             "`pinax setup`",
             "what is left",
@@ -987,6 +1000,7 @@ fn ac267h_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_
             "run nothing",
         ],
     );
+    assert!(!text.contains("Connect it to this computer"), "no screen of the first start is called that: {text}");
     assert!(asked_in_the_chat.contains("**The reminders.**"), "they are asked for where no screen did");
     assert_eq!(blocks(after_the_screens), ["pinax setup"], "the look, and what is run is said in a line");
     let runs: Vec<&str> = after_the_screens.split('`').filter(|code| code.starts_with("pinax setup --")).collect();

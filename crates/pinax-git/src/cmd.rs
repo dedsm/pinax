@@ -224,6 +224,11 @@ impl Prepared<'_> {
         self
     }
 
+    pub(crate) fn env_remove(mut self, key: &str) -> Self {
+        self.command = self.command.env_remove([key]);
+        self
+    }
+
     pub(crate) fn stdin(mut self, input: impl Into<Vec<u8>>) -> Self {
         self.command = self.command.stdin(input);
         self.input = true;

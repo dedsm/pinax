@@ -18,8 +18,9 @@ A new quirk goes here in the change that meets it.
 
 ### git, before there is a store
 
-- git looks for its settings in the folder it runs in and those above it, so whether it knows who commits is asked at `/`: in a checkout the app or `pinax web` was
-  started in, that checkout's own name would be taken for the person's.
+- git's words on a file it could not write are translated, and hold the file's path in one of many places. With `LC_ALL=C` such a line ends with the system's own reason, which is told alone where a path may not be (D-076).
+- git has a name for who has set none, that of their account, and `git var GIT_AUTHOR_IDENT` says it. Where the account has none it refuses, as it refuses a commit, and never takes the login (D-107). `user.useConfigOnly` keeps it from saying,
+  so that is off for this question, and an address is given with it, since git would look for the computer's name to make one.
 - A Mac without Apple's developer tools has `/usr/bin/git` all the same. It is no git: run, it opens a window that offers those tools. So `init`, `clone` and the first start take it for git
   only when one of the places those tools put theirs in has it, and never run it to ask.
 
@@ -134,6 +135,8 @@ Until D-098's move goes, a store of before may still have it.
 - A copy of the store's key is written to the disk before it is read back, and what is no regular file cannot be: it answers `EINVAL`, and what is read
   back says the rest. A file that is replaced keeps the leave it had, so it is taken from everyone else, which a stick formatted for Windows refuses, having
   none to take: that is no failure.
+- gpg ends the same way when it has no secret key and when the person closed its prompt, and its words are in the person's language. `--status-fd=2` has it say `ERROR pkdecrypt_failed <code>` on stderr too, whose last 16 bits
+  are libgpg-error's: 7, 17 and 54 are of the key itself, and any other (99, cancelled; 85, no pinentry) is not. Its lines begin with `[GNUPG:]`, and are left out of what is told.
 - A recipient file is a few hundred bytes. Only a regular file within a bound reaches gpg, never a device or a FIFO a
   link leads to.
 

@@ -2877,6 +2877,7 @@ dependencies = [
 name = "pinax-git"
 version = "0.7.0"
 dependencies = [
+ "nix",
  "pinax-activity",
  "pinax-commits",
  "pinax-encryption",

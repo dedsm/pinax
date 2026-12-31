@@ -1604,8 +1604,10 @@ fn ac263c_ac263d_ac263e_a_locked_store_opens_with_its_password_on_the_page_asked
     }
 }
 
+const NOT_BY_THE_KEY: &str = "Your GPG key did not open it.";
+
 #[test]
-fn ac263c_ac263d_a_store_a_gpg_key_alone_opens_says_when_it_cannot_and_is_tried_again() {
+fn ac263c_ac263d_ac271g_a_store_a_gpg_key_alone_opens_says_when_it_cannot_and_is_tried_again() {
     let s = Sandbox::new().at(NOW);
     let fpr = s.gpg_locked_clone();
     let its_key = s.store().join(RECIPIENTS).join(format!("{fpr}.gpg"));
@@ -1628,13 +1630,25 @@ fn ac263c_ac263d_a_store_a_gpg_key_alone_opens_says_when_it_cannot_and_is_tried_
         fs::write(&its_key, "no message of gpg's").expect("a file gpg cannot open");
         client.choose("button", "Use your GPG key");
         client.shows("Your brain could not be opened");
+        client.shows(NOT_BY_THE_KEY);
         client.shows("Nothing was changed.");
         client.gone(NOT_ITS_PASSWORD);
         reads_well(client, "a GPG key that did not open it", shape);
         assert!(!s.installed_key(&s.store()).exists(), "no key is installed");
     });
-    step(client, "tried again, it opens", |client| {
+    let hooks = s.store().join(".git/hooks");
+    step(client, "a hook that cannot be installed is told as that, and not as the key", |client| {
         fs::write(&its_key, &kept).expect("the key as it was");
+        fs::remove_dir_all(&hooks).expect("no hooks");
+        fs::write(&hooks, "a file where the hooks go").expect("a file");
+        client.choose("button", "Use your GPG key");
+        client.waits_for(page_text(), "with the hook, and nothing of the key", |text| {
+            text.contains("Your brain could not be opened") && text.contains("hooks") && !text.contains(NOT_BY_THE_KEY)
+        });
+        assert!(!s.installed_key(&s.store()).exists(), "no key is installed");
+    });
+    step(client, "tried again, it opens", |client| {
+        fs::remove_file(&hooks).expect("the file taken away");
         client.choose("button", "Use your GPG key");
         client.offers("heading", TODAY);
         client.gone("Your brain could not be opened");
