@@ -1122,3 +1122,32 @@ Since ST237 a refusal that comes while the page is drawn without the box waits f
 - **Done when**: `scripts/dev test tests/tests/web_meeting_notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side)
 - **Build**: 2026-12-30
+
+### ST265: Milestones are reached, added and dated in the app
+
+Who looks at a goal, an initiative or a project in the app says there that a milestone is reached, adds one, and gives one another day.
+
+The app draws milestones and changes none (ST264 gave the commands). The screens are the approved ones, but for the green line: `milestones-reached-light-wide.png` draws it in the card, and it stands at the foot of the window, as that of every change does (AC143e). The day of a milestone that has one is changed in the page today, by hand.
+
+Each of the four changes (reach, reopen, add, another day) follows the rules every change of the plan has: a commit of its own with nothing else that is not committed (AC143c), a green line at the foot (AC143e) and an `Undo` that is a second commit (AC143f). The lines are `<text>: reached.`, `<text>: not reached any more.`, `<text>: added.` and `<text>: moved to <date>.`
+
+It also mends one sentence ST257 left in the skill and the manual, which is no part of milestones: small, and in no story of its own.
+
+- **AC265a** `test`: a milestone that is not reached has `Reached` at its row's end. It ticks it as `pinax milestone done` does, and the page then shows it as reached, with the count and the bar. One that is reached has `Reopen` there, which does as `pinax milestone reopen` does. Each has its commit, its line and its `Undo`.
+- **AC265b** `test`: `Add a milestone` stands under the list and opens a dialog with what is reached and by which day; what it adds is what `pinax milestone add` adds, in the same place, with its commit, its line and its `Undo`. An empty text or no day is said beside its field and nothing is written.
+- **AC265c** `test`: the day of a milestone that is not reached is a button, which opens a dialog with the day alone. The new day is written in its line, which keeps its code, its words and its place in the page: nothing is moved. Example: of two milestones on 15 and 29 January, the first is given 5 February; it stays first, with 5 February. A milestone with no day has `No day` for that button, and is given one by the same dialog. The change has its commit, its line and its `Undo`.
+- **AC265d** `test`: an open goal, initiative or project with no milestones shows the section with `None yet. A milestone is something you can say was reached or not, by a day.` and `Add a milestone`. An area has the section only when it has milestones. A closed page shows its milestones with nothing to press.
+- **AC265e** `test`: a committed milestone that has no code yet is changed all the same, and the commit gives it one, as any commit of the page does. A milestone whose line nobody committed, or that reads otherwise in the last commit, is not changed: nothing is written, and it is said that its line is not committed yet. One that was changed or taken away since the page was read is not changed either: that is said, and the page shows what it is now.
+- **AC265f** `test`: while what is private is hidden, nothing of this is offered, as for any other change there.
+- **AC265g** `doc`: the site's page on goals and projects shows how a milestone is added and reached in the app. The skill and the manual say of `pinax setup --yes` that it connects the agents and starts the reminders, in place of `the first two` (left by ST257).
+
+- **Agreed**: 2026-12-31: the five screens; a milestone's words are changed, and one is taken away, in the page
+- **Design**: milestones-list-light-wide.png, milestones-list-dark-wide.png, milestones-reached-light-wide.png, milestones-add-light-wide.png, milestones-day-light-wide.png, milestones-none-light-wide.png, approved 2026-12-31
+- **Size**: M: one place of a page, with four small changes that share how they are saved and undone, and a sentence mended.
+- **Risk**: medium: it writes in the body of a person's page, each change with its undo.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST264
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_milestones.rs tests/tests/asks_milestones.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root); Site
