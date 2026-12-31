@@ -243,3 +243,13 @@ fn ac135i_of_a_locked_store_nothing_is_found_and_nothing_is_told() {
         assert!(!told.contains("Secret") && !told.contains("projects/secret"), "{around}: {told}");
     }
 }
+
+#[test]
+fn ac272e_what_the_log_or_raw_alone_say_is_not_found_in_the_app() {
+    let s = store();
+    s.write("log.md", "# Log\n\n- 2026-01-02 — The lighthouse\n");
+    s.write("raw/2026-01-02-lighthouse.md", "The lighthouse\n");
+    s.write("raw/inbox/2026-01-02-0900-e-00000001.md", "---\ncaptured: 2026-01-02 09:00\n---\nThe lighthouse\n");
+    let web = s.serve(&[]);
+    is_found(&mut web.asked_by(&s), "lighthouse", &[]);
+}

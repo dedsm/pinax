@@ -123,12 +123,13 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`
      (an area's goals, their projects, those projects' events and digests). **But anything about a subject starts
-     with `pinax find`**, before you answer, advise or write: search it in two or three wordings; open whole the first ten
-     pages of `Current` and the first five of `Records`, of all the searches together, whatever their excerpts say; tell
-     each fact that would change what the person does, what is missing among them (no owner, no decision, no answer); when
-     you tell how something stands, tell what is being done about it, and the date; where pages disagree, give both; and
-     name a page that may matter and that you did not open. Pull open tasks (`pinax task list`) and any linked external issues
-     when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
+     with `pinax find`**, before you answer, advise or write: search it in two or three wordings; several
+     subjects are a search each, with `--limit 5`; put the pages of all the searches together, then open whole each that
+     could matter, once (of `Sources`, the log and `raw/`, read around the lines shown); `grep` is for a line inside a page
+     that was found, and for each place of a phrase that is about to change; tell each fact that would change what the
+     person does, what is missing among them (no owner, no decision, no answer); when you tell how something stands, tell
+     what is being done about it, and the date; where pages disagree, give both; and name a page you passed over that may
+     matter. Pull open tasks (`pinax task list`) and any linked external issues when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
      DAYS`, plus the dated `log.md` (+ `log-archive/`) and `created/started/finished/due` filtered
      to the window (git log as a backstop). **If the answer took synthesizing 3+
      pages/systems and lives on no single page, offer to file it back** as a `resources/` page

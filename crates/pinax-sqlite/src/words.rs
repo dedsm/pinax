@@ -17,15 +17,28 @@ const FILE: &str = "find-v1.db";
 
 const OF_ANY_VERSION: &str = "find-v";
 
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
-const TABLES: &str = "
-    CREATE TABLE page (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, digest BLOB NOT NULL);
-    CREATE VIRTUAL TABLE speech USING fts5(
-        title, body, content = '', contentless_delete = 1, tokenize = 'porter unicode61 remove_diacritics 2');
-    CREATE VIRTUAL TABLE passage USING fts5(
-        page UNINDEXED, line UNINDEXED, text, tokenize = 'porter unicode61 remove_diacritics 2');
-";
+const TOKENS: &str = "tokenize = 'porter unicode61 remove_diacritics 2'";
+
+#[derive(Clone, Copy)]
+struct Shelf {
+    page: &'static str,
+    speech: &'static str,
+    passage: &'static str,
+}
+
+const PAGES: Shelf = Shelf { page: "page", speech: "speech", passage: "passage" };
+
+const SOURCES: Shelf = Shelf { page: "source", speech: "source_speech", passage: "source_passage" };
+
+fn tables(Shelf { page, speech, passage }: Shelf) -> String {
+    format!(
+        "CREATE TABLE {page} (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, digest BLOB NOT NULL);
+        CREATE VIRTUAL TABLE {speech} USING fts5(title, body, content = '', contentless_delete = 1, {TOKENS});
+        CREATE VIRTUAL TABLE {passage} USING fts5(page UNINDEXED, line UNINDEXED, text, {TOKENS});"
+    )
+}
 
 const FORMS: &str = "
     CREATE VIRTUAL TABLE asked USING fts5(word, tokenize = 'porter unicode61 remove_diacritics 2');
@@ -36,22 +49,43 @@ const EACH_ONCE: &str = "
     SELECT min(doc) FROM (SELECT doc, group_concat(term, ' ' ORDER BY offset) AS said FROM form GROUP BY doc)
     GROUP BY said";
 
-const SPEAKING: &str = "
-    WITH spoke AS MATERIALIZED (
-        SELECT speech.rowid AS id, bm25(speech) AS far
-        FROM json_each(?1) AS word JOIN speech ON speech MATCH word.value)
-    SELECT page.path, count(*), -sum(far) FROM spoke JOIN page USING (id) GROUP BY id";
+fn asks_who_speaks(Shelf { page, speech, .. }: Shelf) -> String {
+    format!(
+        "WITH spoke AS MATERIALIZED (
+            SELECT {speech}.rowid AS id, bm25({speech}) AS far
+            FROM json_each(?1) AS word JOIN {speech} ON {speech} MATCH word.value)
+        SELECT {page}.path, count(*), -sum(far) FROM spoke JOIN {page} USING (id) GROUP BY id"
+    )
+}
 
-const NEAREST: &str = "
-    WITH near AS MATERIALIZED (
-        SELECT passage.rowid AS at, passage.line AS line, passage.text AS text, bm25(passage) AS far
-        FROM json_each(?1) AS word JOIN passage ON passage MATCH word.value
-        WHERE passage.page = (SELECT id FROM page WHERE path = ?2))
-    SELECT line, text, count(*), -sum(far) FROM near GROUP BY at ORDER BY at";
+fn asks_what_is_near(Shelf { page, passage, .. }: Shelf) -> String {
+    format!(
+        "WITH near AS MATERIALIZED (
+            SELECT {passage}.rowid AS at, {passage}.line AS line, {passage}.text AS text, bm25({passage}) AS far
+            FROM json_each(?1) AS word JOIN {passage} ON {passage} MATCH word.value
+            WHERE {passage}.page = (SELECT id FROM {page} WHERE path = ?2))
+        SELECT line, text, count(*), -sum(far) FROM near GROUP BY at ORDER BY at"
+    )
+}
 
 pub struct WordsFile(Option<PathBuf>);
 
 pub struct FoundWords(Connection);
+
+pub struct WordsOf<'a> {
+    database: &'a Connection,
+    shelf: Shelf,
+}
+
+impl FoundWords {
+    pub fn of_pages(&self) -> WordsOf<'_> {
+        WordsOf { database: &self.0, shelf: PAGES }
+    }
+
+    pub fn of_sources(&self) -> WordsOf<'_> {
+        WordsOf { database: &self.0, shelf: SOURCES }
+    }
+}
 
 fn said(why: impl std::fmt::Display) -> String {
     format!("the search's database, .git/{DIR}/{FILE}: {why}")
@@ -111,7 +145,8 @@ fn is_damaged(why: &rusqlite::Error) -> bool {
 fn made(dir: &Path) -> Result<Connection, String> {
     OpenOptions::new().create_new(true).append(true).mode(0o600).open(dir.join(FILE)).map_err(said)?;
     let database = at(dir)?;
-    database.execute_batch(&format!("BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;")).map_err(said)?;
+    let tables = [PAGES, SOURCES].map(tables).concat();
+    database.execute_batch(&format!("BEGIN; {tables} PRAGMA user_version = {VERSION}; COMMIT;")).map_err(said)?;
     Ok(database)
 }
 
@@ -145,27 +180,31 @@ fn phrases(words: &Words) -> String {
     serde_json::Value::from(each.collect::<Vec<_>>()).to_string()
 }
 
-fn held(database: &Connection) -> rusqlite::Result<BTreeMap<String, Digest>> {
-    let mut asked = database.prepare("SELECT path, digest FROM page")?;
+fn held(database: &Connection, Shelf { page, .. }: Shelf) -> rusqlite::Result<BTreeMap<String, Digest>> {
+    let mut asked = database.prepare(&format!("SELECT path, digest FROM {page}"))?;
     asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
 }
 
-fn keep(database: &Connection, read: &[Kept], gone: &[&str]) -> rusqlite::Result<()> {
+fn keep(database: &Connection, shelf: Shelf, read: &[Kept], gone: &[&str]) -> rusqlite::Result<()> {
+    let Shelf { page, speech, passage } = shelf;
     let change = database.unchecked_transaction()?;
     for path in gone.iter().copied().chain(read.iter().map(|kept| kept.path.as_str())) {
-        let was = "DELETE FROM page WHERE path = ?1 RETURNING id";
-        if let Some(id) = change.query_row(was, [path], |row| row.get::<_, i64>(0)).optional()? {
-            change.execute("DELETE FROM speech WHERE rowid = ?1", [id])?;
-            change.execute("DELETE FROM passage WHERE page = ?1", [id])?;
+        let was = format!("DELETE FROM {page} WHERE path = ?1 RETURNING id");
+        if let Some(id) = change.query_row(&was, [path], |row| row.get::<_, i64>(0)).optional()? {
+            change.execute(&format!("DELETE FROM {speech} WHERE rowid = ?1"), [id])?;
+            change.execute(&format!("DELETE FROM {passage} WHERE page = ?1"), [id])?;
         }
     }
+    let keeps_page = format!("INSERT INTO {page} (path, digest) VALUES (?1, ?2)");
+    let keeps_speech = format!("INSERT INTO {speech} (rowid, title, body) VALUES (?1, ?2, ?3)");
+    let keeps_passage = format!("INSERT INTO {passage} (page, line, text) VALUES (?1, ?2, ?3)");
     for Kept { path, digest, cut } in read {
-        change.execute("INSERT INTO page (path, digest) VALUES (?1, ?2)", params![path.as_str(), digest])?;
+        change.execute(&keeps_page, params![path.as_str(), digest])?;
         let id = change.last_insert_rowid();
         let body = cut.passages.iter().map(|passage| passage.text.as_str()).collect::<Vec<_>>().join("\n");
-        change.execute("INSERT INTO speech (rowid, title, body) VALUES (?1, ?2, ?3)", params![id, cut.title, body])?;
+        change.execute(&keeps_speech, params![id, cut.title, body])?;
         for Passage { line, text } in &cut.passages {
-            change.execute("INSERT INTO passage (page, line, text) VALUES (?1, ?2, ?3)", params![id, line, text])?;
+            change.execute(&keeps_passage, params![id, line, text])?;
         }
     }
     change.commit()
@@ -186,26 +225,26 @@ fn weight(row: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Weight> {
     Ok(Weight { words: row.get(at)?, much: row.get(at + 1)? })
 }
 
-fn speaking(database: &Connection, words: &Words) -> rusqlite::Result<Vec<Speaks>> {
-    let mut asked = database.prepare(SPEAKING)?;
+fn speaking(database: &Connection, shelf: Shelf, words: &Words) -> rusqlite::Result<Vec<Speaks>> {
+    let mut asked = database.prepare(&asks_who_speaks(shelf))?;
     asked.query_map([phrases(words)], |row| Ok(Speaks { path: row.get(0)?, weight: weight(row, 1)? }))?.collect()
 }
 
-fn nearest(database: &Connection, words: &Words, path: &RelPath) -> rusqlite::Result<Vec<Near>> {
-    let mut asked = database.prepare_cached(NEAREST)?;
+fn nearest(database: &Connection, shelf: Shelf, words: &Words, path: &RelPath) -> rusqlite::Result<Vec<Near>> {
+    let mut asked = database.prepare_cached(&asks_what_is_near(shelf))?;
     let near = |row: &rusqlite::Row<'_>| {
         Ok(Near { passage: Passage { line: row.get(0)?, text: row.get(1)? }, weight: weight(row, 2)? })
     };
     asked.query_map([phrases(words).as_str(), path.as_str()], near)?.collect()
 }
 
-impl Database for FoundWords {
+impl Database for WordsOf<'_> {
     fn held(&self) -> Result<BTreeMap<String, Digest>, String> {
-        held(&self.0).map_err(told)
+        held(self.database, self.shelf).map_err(told)
     }
 
     fn keep(&self, read: &[Kept], gone: &[&str]) -> Result<(), String> {
-        keep(&self.0, read, gone).map_err(told)
+        keep(self.database, self.shelf, read, gone).map_err(told)
     }
 
     fn each_once(&self, words: &Words) -> Result<Words, String> {
@@ -213,11 +252,11 @@ impl Database for FoundWords {
     }
 
     fn speaking(&self, words: &Words) -> Result<Vec<Speaks>, String> {
-        speaking(&self.0, words).map_err(told)
+        speaking(self.database, self.shelf, words).map_err(told)
     }
 
     fn nearest(&self, words: &Words, path: &RelPath) -> Result<Vec<Near>, String> {
-        nearest(&self.0, words, path).map_err(told)
+        nearest(self.database, self.shelf, words, path).map_err(told)
     }
 }
 
@@ -238,7 +277,7 @@ mod tests {
         (git, file)
     }
 
-    fn spoken(database: &FoundWords, asked: &str) -> Vec<(String, usize)> {
+    fn spoken(database: &WordsOf<'_>, asked: &str) -> Vec<(String, usize)> {
         let words = Words::of(asked).expect("words");
         let speaks = database.speaking(&words).expect("asked");
         let mut found: Vec<_> = speaks.into_iter().map(|s| (s.path, s.weight.words)).collect();
@@ -247,17 +286,18 @@ mod tests {
     }
 
     fn holds(file: &WordsFile) -> usize {
-        file.open().expect("opened").held().expect("held").len()
+        file.open().expect("opened").of_pages().held().expect("held").len()
     }
 
     fn keeps(file: &WordsFile, path: &str) {
-        file.open().expect("opened").keep(&[kept(path, "A", &["tide"])], &[]).expect("kept");
+        file.open().expect("opened").of_pages().keep(&[kept(path, "A", &["tide"])], &[]).expect("kept");
     }
 
     #[test]
     fn a_page_put_again_or_taken_away_leaves_nothing_of_what_it_said() {
         let (_git, file) = folder();
-        let database = file.open().expect("made");
+        let opened = file.open().expect("made");
+        let database = opened.of_pages();
         database.keep(&[kept("a.md", "Boats", &["tide"]), kept("b.md", "B", &["tides"])], &[]).expect("kept");
         let each = |path: &str, words| (path.to_owned(), words);
         assert_eq!(spoken(&database, "tide boat"), [each("a.md", 2), each("b.md", 1)]);
@@ -267,17 +307,35 @@ mod tests {
     }
 
     #[test]
+    fn what_a_page_and_what_a_source_say_are_kept_and_weighed_apart() {
+        let (_git, file) = folder();
+        let opened = file.open().expect("made");
+        let (pages, sources) = (opened.of_pages(), opened.of_sources());
+        pages.keep(&[kept("a.md", "A", &["tide"])], &[]).expect("kept");
+        let much = |database: &WordsOf<'_>| {
+            database.speaking(&Words::of("tide").expect("a word")).expect("asked")[0].weight.much
+        };
+        let alone = much(&pages);
+        sources.keep(&[kept("log.md", "", &["tide", "tide and tide"])], &[]).expect("kept");
+        assert_eq!(much(&pages).total_cmp(&alone), std::cmp::Ordering::Equal);
+        assert_eq!((spoken(&pages, "tide").len(), spoken(&sources, "tide").len()), (1, 1));
+        sources.keep(&[], &["log.md", "a.md"]).expect("gone");
+        assert_eq!((spoken(&pages, "tide").len(), sources.held().expect("held").len()), (1, 0));
+    }
+
+    #[test]
     fn of_the_forms_of_a_word_the_first_alone_is_asked() {
         let asked = Words::of("Pilots pilot café v1.2 piloting cafe 1.2 crane").expect("words");
         let (_git, file) = folder();
-        let once = file.open().expect("made").each_once(&asked).expect("asked");
+        let once = file.open().expect("made").of_pages().each_once(&asked).expect("asked");
         assert_eq!(once.as_slice(), ["pilots", "café", "v1.2", "1.2", "crane"]);
     }
 
     #[test]
     fn a_passage_is_told_with_how_many_of_the_words_it_has_and_weighs_more_when_it_says_little_else() {
         let (_git, file) = folder();
-        let database = file.open().expect("made");
+        let opened = file.open().expect("made");
+        let database = opened.of_pages();
         let long = format!("tide and boat {}", "and so on ".repeat(20));
         let page = kept("a.md", "A", &["boat", &long, "the boat of someone", "wind"]);
         database.keep(&[page, kept("b.md", "B", &["boat tide"])], &[]).expect("kept");

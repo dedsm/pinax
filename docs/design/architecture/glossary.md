@@ -688,20 +688,22 @@ path>`, `[[<old stem>` `[[<new stem>`); the first page renamed gets `updated` to
 lines, N2's commit order, and what became of the tasks of the page's old stem, as above; exit 0.
 
 ### Find
-`pinax find <words>… [--changed P] [--limit N] [--json]` (a page reader; `--json`, a contract read: pinax.find/1) lists the pages that speak of the words, joined by spaces. A page is found when its title, its summary or its
+`pinax find <words>… [--changed P] [--limit N] [--json]` (a page reader; `--json`, a contract read: pinax.find/2) lists the pages, and the files of the log and of `raw/`, that speak of the words, joined by spaces. A page is found when its title, its summary or its
 text has one of them, in any of its English forms (Porter's stems), in any case, with or without accents. Words too common to tell pages apart (the English list of NLTK) are passed over, unless there is no
-other. Not searched: HTML comments, generated blocks, `index.md` and the other generated files. First comes the page that has most of the words, a word given in several forms being one, however long it is; of those with as many, live work, then the one SQLite's `bm25` puts first, then by path. When it lists a page, it first says how to
-read them, `Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once more in other words.`, and a blank line (not with `--changed`, nor in `--json`). It
-has two groups, `Current` and `Records` (done, dropped and archived pages, those under `archive/`, event and digest pages), at most N each (10), under its name, an empty group left out, a blank line between them.
-Per page: `[[<ref>]] <title>[ · <status>][ · updated <date>]`, then up to three passages, those with most of the words first, then by `bm25`, then by line, `  <line>: <text>`, the line of the file it starts on, at most 240 characters (a longer paragraph is cut
-at a word, `…` at the cut); then, active or blocked, `  next: <next>` and `  check: <what its `## Tracker` names, `, `-joined>`. A review or evidence page about a person is never listed: those that
-would have been listed otherwise are counted, `left out: <n> review or evidence page[s] about a person`, last. `nothing found` when no page is; exit 0.
-`--changed P` lists the pages a change of P (resolved as `links --to` resolves it) may have left out of date, in one list with no heading, ` · found`, ` · linked` or ` · parent` ending each first line: at most N (20) the
+other. Not searched: HTML comments, generated blocks, `index.md` and the other generated files. First comes the page that has most of the words, a word given in several forms being one, however long it is; of those with as many, live work, then the one SQLite's `bm25` puts first, then by path. When it lists something, it first says how to
+read it, `Excerpts only: open whole each page that could matter, once, before you answer, and name those you passed over that may matter too.`, and a blank line (not with `--changed`, nor in `--json`). It
+has three groups, `Current`, `Records` (done, dropped and archived pages, those under `archive/`, event and digest pages) and `Sources`, at most N each (10, 5 and 5), under its name, an empty group left out, a blank line between them.
+A page has up to three passages, those with most of the words first, then by `bm25`, then by line, each with the line of the file it starts on, at most 240 characters (a longer paragraph is cut at a word, `…` at the cut).
+Per page: `<path> · <title>[ · <status>][ · updated <date>]`, then the first of its passages, `  <line>: <text>`, cut the same way at 160 characters.
+`Sources` are `log.md`, the Markdown files directly in `log-archive/` and the Markdown files of `raw/`, at any depth, `raw/inbox/` among them: per file its path, then its passages, up to three, cut at 160 too. They are found, read and ordered as pages are, but weighed among themselves, so what they hold moves no page; one that is not UTF-8 is passed over, and one still encrypted stops the search.
+A review or evidence page about a person is never listed, and neither is a file of `raw/` that such a page names, or that names such a page, as a capture's `about` does. Those that would have been listed otherwise are counted together, `left out: <n> review or evidence page[s] about a person`, last. An entry of the log
+(from a line that begins with `- ` and a date to the next such line or a heading; one with no date, that no dated one stands before under the same heading, to the next line that begins with `- `) that names one of these pages or files is not searched, nor counted. To name is a `[[link]]` that leads there, or leads nowhere and has its file name in any case; its path written out; or a capture's `about` that resolves to it. A name a page had before it was moved is not known: `mv` rewrites the links of the log, but neither `raw/`, which is never edited, nor a path written out. `nothing found` when nothing is; exit 0.
+`--changed P` lists the pages a change of P (resolved as `links --to` resolves it) may have left out of date, in one list with no heading, ` · found`, ` · linked` or ` · parent` ending each first line, which begins as above; under it all its passages, whole, then, active or blocked, `  next: <next>` and `  check: <what its `## Tracker` names, `, `-joined>`: at most N (20) the
 words find, then every other page that links to P or that P links to, by path, but P's parent, which is last and always `parent` when the words did not find it. P and the records are left out, its parent too when it is one; the pages
-about a person are left out and counted as above. `--limit` is a whole number, 1 or more (else a usage error); words with no letter or digit in them are `pinax: there is no word to look for in '<words>'`, exit 2.
+about a person are left out and counted, the log and `raw/` have no part in it. `--limit` is a whole number, 1 or more (else a usage error); words with no letter or digit in them are `pinax: there is no word to look for in '<words>'`, exit 2.
 A page that cannot be read stops it as it stops `q`.
-What it reads is kept in `.git/pinax/find-v1.db`, an SQLite database that its owner alone may read, whose `user_version` is 1: for each page its path, the SHA-256 of its text, its words and its passages. It is
-the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run opens it, then reads every page and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
+What it reads is kept in `.git/pinax/find-v1.db`, an SQLite database that its owner alone may read, whose `user_version` is 2: for each page, and apart from them each file of `Sources`, its path, the SHA-256 of its text (the log's without the entries not searched), its words and its passages. It is
+the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run opens it, then reads every page (and, without `--changed`, every file of `Sources`) and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
 is missing, of another version or no database is made again, by one search at a time: another waits for it and uses it. One that cannot be taken away to be made again, cannot be written (a lock took it away meanwhile), or is damaged further in, stops the search: `pinax: the search's database, .git/pinax/find-v1.db: <why>`, and for a damaged one `; delete it, and the next search makes it again`, exit 1; so does a store with no repository to keep it in, `pinax: <store> is not a git repository` (NotARepository). `pinax encrypt --lock` takes away every `find-v*` there.
 
 ### Milestone
@@ -2351,7 +2353,7 @@ when a file cannot be read, its detail `<file>: <why> — <the command that puts
 
 ### Contracts
 pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/4, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/1, pinax.milestones/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/2, pinax.milestones/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate
@@ -2381,10 +2383,10 @@ pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the fron
 sorted by path); `to` null and `from` [] when the store cannot be read.
 pinax.milestones/1: the head, then `page` (a PageRef) and `milestones` (in the page's order, `{code, date, text, reached}`: `code` with its `^`, null when it has none, `date` null when it has none, `reached` whether it is ticked); `page` null and
 `milestones` [] when the store cannot be read.
-pinax.find/1: the head, then `words` (what was asked, its words joined by a space), `changed` (the PageRef of the page `--changed` names, else
+pinax.find/2: the head, then `words` (what was asked, its words joined by a space), `changed` (the PageRef of the page `--changed` names, else
 null), `current` and `records` (each a list, in the text's order, of `{page, status, updated, why: found|linked|parent, passages, next, check}`: `page` a PageRef,
 `status`, `updated` and `next` as the page writes them or null, `passages` of `{line, text}`, `check` a list of texts, `next` null and `check` [] unless the page is active
-or blocked; `records` [] with `--changed`) and `left_out` (a count). A store that cannot be read has `changed` null, both lists [] and `left_out` 0.
+or blocked; `records` [] with `--changed`), `sources` (a list of `{path, passages}`; [] with `--changed`) and `left_out` (a count). A store that cannot be read has `changed` null, the three lists [] and `left_out` 0.
 Each contract's JSON schema is derived from its type (Views' `contract`) and printed by the `pinax-schemas` binary as
 one object keyed by contract id; `scripts/dev` writes it to `target/pinax-schemas.json` and names it in PINAX_SCHEMAS,
 which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/. The Nix

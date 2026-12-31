@@ -155,6 +155,32 @@ pub fn all_entries(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Logged> {
     all.iter().filter_map(|line| Logged::of(line)).collect()
 }
 
+pub fn files(files: &[RelPath]) -> Vec<RelPath> {
+    let log = log_path();
+    let log = files.contains(&log).then_some(log);
+    log.into_iter().chain(archives(files).into_iter().cloned()).collect()
+}
+
+fn is_heading(line: &str) -> bool {
+    let words = line.trim_end().trim_start_matches('#');
+    let signs = line.trim_end().len() - words.len();
+    (1..=6).contains(&signs) && (words.is_empty() || words.starts_with(' '))
+}
+
+pub fn blanked(text: &str, is_out: &dyn Fn(&str) -> bool) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for line in text.split_inclusive('\n') {
+        let goes_on =
+            |part: &&mut String| !is_entry(line) && !is_heading(line) && (is_entry(part) || !line.starts_with("- "));
+        match parts.last_mut().filter(goes_on) {
+            Some(part) => part.push_str(line),
+            None => parts.push(line.to_owned()),
+        }
+    }
+    let lines_alone = |part: String| "\n".repeat(part.matches('\n').count());
+    parts.into_iter().map(|part| if is_out(&part) { lines_alone(part) } else { part }).collect()
+}
+
 pub fn no_entries(page: &RelPath) -> String {
     format!("(no log entries for {})", stem(page.as_str()))
 }
@@ -230,6 +256,18 @@ mod tests {
     fn an_empty_message_is_refused() {
         assert_eq!(Message::new("").map_err(|r| r.code()), Err(RefusalCode::MissingArgument));
         assert!(Message::new(" ").is_ok());
+    }
+
+    #[test]
+    fn an_entry_taken_out_goes_with_what_is_under_it_and_leaves_its_lines_empty() {
+        let log = "# Log\n\n- 2026-01-03 — x\n  more\n\n  of it\n- 2026-01-02 — y\ngoes on\n## x\n- 2026-01-01 — x";
+        let out = blanked(log, &|part| part.contains('x'));
+        assert_eq!(out, "# Log\n\n\n\n\n\n- 2026-01-02 — y\ngoes on\n\n");
+        assert_eq!(blanked(log, &|part| part.contains("of it")).lines().nth(6), Some("- 2026-01-02 — y"));
+        assert_eq!(blanked(log, &|_| false), log);
+        let of_several = "- 2026-01-03 — x:\n- y\n#z\n- z\n## 2026-01-02\n- x\n- y\n";
+        let out = blanked(of_several, &|part| part.contains('x'));
+        assert_eq!(out, "\n\n\n\n## 2026-01-02\n\n- y\n", "one with no date is alone, but under one with a date");
     }
 
     #[test]

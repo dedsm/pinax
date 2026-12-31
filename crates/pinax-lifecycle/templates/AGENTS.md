@@ -175,7 +175,7 @@ pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY brie
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D
          | --due-within DAYS | --stale DAYS [--all] | --unverified [DAYS] | --under PAGE] [--json]
                                    # --under: everything whose parent chain reaches PAGE
-pinax find "<words>" [--changed P]  # pages that speak of it; those a change of P may leave stale
+pinax find "<words>" [--changed P]  # pages, log, raw/ that speak of it; or stale if P changed
 pinax check [--staged] [--strict]  # validate frontmatter + links + state readings (the gate);
                                    # --staged: only lines a commit ADDS; --strict: whole store
 pinax normalize [paths…]           # repair-on-drift: lowercase status/kind, map synonyms, sort tags

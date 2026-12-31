@@ -1,5 +1,6 @@
 use pinax_kernel::relpath::RelPath;
 
+use crate::event::is_raw;
 use crate::page::stem;
 use crate::schema::{Bucket, is_gitkeep};
 
@@ -16,6 +17,13 @@ pub fn is_out(path: &RelPath) -> bool {
 
 pub fn markdown(files: &[RelPath]) -> impl Iterator<Item = &RelPath> {
     files.iter().filter(|p| p.as_str().ends_with(".md") && !is_out(p))
+}
+
+pub fn raw(files: &[RelPath]) -> Vec<&RelPath> {
+    let mut found: Vec<&RelPath> = markdown(files).filter(|p| is_raw(p)).collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 pub fn with_stem<'f>(files: &'f [RelPath], wanted: &str) -> Vec<&'f RelPath> {
@@ -92,6 +100,13 @@ mod tests {
             texts(&pages(&files)),
             ["goals/g.md", "projects/a/x.md", "projects/a-b/x.md", "archive/x.md", "resources/r.md"]
         );
+    }
+
+    #[test]
+    fn what_was_kept_as_it_came_is_the_markdown_of_raw_at_any_depth() {
+        let files =
+            paths(&["raw/b.md", "raw/a/c.md", "raw/a.txt", "raw/.x/d.md", "raw.md", "projects/raw/e.md", "raw/b.md"]);
+        assert_eq!(raw(&files).into_iter().map(RelPath::as_str).collect::<Vec<_>>(), ["raw/a/c.md", "raw/b.md"]);
     }
 
     #[test]

@@ -3,7 +3,7 @@ source: tests/tests/find.rs
 expression: "&whole.join(\"\\n\")"
 ---
 {
-  "schema": "pinax.find/1",
+  "schema": "pinax.find/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -65,11 +65,22 @@ expression: "&whole.join(\"\\n\")"
       "check": []
     }
   ],
+  "sources": [
+    {
+      "path": "log.md",
+      "passages": [
+        {
+          "line": 3,
+          "text": "- 2026-12-08 \u2014 The pilots came"
+        }
+      ]
+    }
+  ],
   "left_out": 0
 }
 
 {
-  "schema": "pinax.find/1",
+  "schema": "pinax.find/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -116,5 +127,6 @@ expression: "&whole.join(\"\\n\")"
     }
   ],
   "records": [],
+  "sources": [],
   "left_out": 0
 }

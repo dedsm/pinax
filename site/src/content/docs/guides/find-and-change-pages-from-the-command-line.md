@@ -38,25 +38,24 @@ The word after the date is the page's name, which the other commands take. `--ta
 `--stale`, for what has not moved in some days, are other filters. [All of them](/pinax/reference/commands/#pinax-q) can go together, and `--json` gives the
 same to a script.
 
-It looks at the fields of a page and not in its text. `pinax find` looks for words, in the titles, the summaries and the text of all your pages:
+It looks at the fields of a page and not in its text. `pinax find` looks for words, in the titles, the summaries and the text of all your pages, in the history and in what you kept as it came (`raw/`):
 
 ```console
 $ pinax find a second gate for the cranes
-Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once more in other words.
+Excerpts only: open whole each page that could matter, once, before you answer, and name those you passed over that may matter too.
 
 Current
-[[gate]] A second gate for lorries · active · updated 2027-01-11
-  next: ask for a price
-[[berth-feed]] Berth data feed · active · updated 2027-01-11
+projects/gate.md · A second gate for lorries · active · updated 2027-01-11
+projects/berth-feed.md · Berth data feed · active · updated 2027-01-11
   11: The port tells each crane when a berth is free
-  next: ask the port for test credentials
 ```
 
 The first line is for your agent, which would otherwise answer from the few lines it sees. A page is found when it has some of the words, in any of their forms: the one that speaks most of them comes first, and
 of two that speak of them as much, the one you are working on. `Current` is what stands now. `Records`, when there are any, is under it: what is
-finished, and what tells of one day, such as a meeting. Under a page are the lines nearest to the words, each with its number, and the next step of one you are working on. `--limit` says how many pages you want of each, in place of ten.
+finished, and what tells of one day, such as a meeting. `Sources`, last, are the files of the history and of `raw/`. Each page and file is
+named by its path. Under a page is the line nearest to the words, with its number, and under a file of `Sources` up to three. You get ten of `Current` at most and five of each other group; `--limit` sets another number for all three.
 
-A review or evidence page about another person is never listed: a last line says how many were left out.
+A review or evidence page about another person is never listed, nor a file of `raw/` that such a page names or that names one: a last line says how many were left out. A line of the history that names one is not shown either.
 
 For everything at once, what is in focus, late, blocked or quiet:
 

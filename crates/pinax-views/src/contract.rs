@@ -210,7 +210,7 @@ mod tests {
             [
                 "pinax.day/3",
                 "pinax.evidence/1",
-                "pinax.find/1",
+                "pinax.find/2",
                 "pinax.health/2",
                 "pinax.links/1",
                 "pinax.meetings/1",

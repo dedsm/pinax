@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use pinax_spec::computer::{GATE_SAID, HALL};
 use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
 use pinax_spec::newest::{NEW, NEWER, REST, page_of};
-use pinax_spec::noted::news;
+use pinax_spec::noted::{Note, news};
 use pinax_spec::page_read::said;
 use pinax_spec::reading::{SHAPES, headings, never_says, reads_well};
 use pinax_spec::store::VERSION;
@@ -130,7 +130,9 @@ fn ac268a_ac268c_ac268d_ac268e_ac268g_the_store_is_synced_from_the_page_of_this_
             client.shows(&note.line.replace('`', ""));
             client.shows(&note.way().expect("how to try what is new").replace('`', ""));
         }
-        client.has("document.querySelectorAll('[role=dialog] li a[href^=\"https://dedsm.github.io/\"]').length", 2);
+        let ways = news()[..2].iter().filter_map(Note::way).collect::<String>();
+        let pages = ways.matches("https://dedsm.github.io/").count();
+        client.has("document.querySelectorAll('[role=dialog] li a[href^=\"https://dedsm.github.io/\"]').length", pages);
         client.shows(TO_CHECK);
         client.shows(TO_THE_AGENT);
         reads_well(client, "a store that is synced", shape);
