@@ -278,3 +278,28 @@ Who goes from 0.5.0 to 0.7.0 is told what 0.6.1 held, which was never published.
 - **Done when**: `scripts/dev test tests/tests/install.rs tests/tests/notes.rs tests/tests/health.rs tests/tests/sync.rs .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Build and verification
 - **Build**: 2026-12-30
+
+### ST278: What Pinax is built with has its updates proposed each week
+
+The flake, the crates, the npm packages and the actions Pinax is built with are proposed anew each week with nobody asking for it, and a person has only to say yes to the ones that pass.
+
+Today each is updated when a person asks, by a build. Dependabot, GitHub's own, does all four, the flake's lock file among them. It opens a pull request, which our checks judge as any other.
+
+- **AC278a** `test`: the repository's settings for Dependabot ask, once a week, for a pull request for each of the four, the flake's inputs, the crates, the npm packages (the web app's and the site's) and the actions, with all its updates in one. A version is taken seven days after it came out, at the soonest, the flake's inputs among them. A new major version of a crate or a package has a pull request of its own.
+- **AC278f** `test`: what moves only together with something else is in none of them, so that it holds no other update back: what has to be at the version of the flake's browser (its driver and the crate that speaks to it), the package our colours are made from, and the actions of the release's own workflow, which is written from its settings and never edited. The decision record lists each with what it moves with, and a new pair is added there.
+- **AC278b** `test`: such a pull request passes `title`, `commits` and `notes` when it changes nothing but which versions are used; one that changes anything else of what a release holds is asked for its note as today.
+- **AC278c** `test`: no workflow of this repository merges one.
+- **AC278g** `person`: GitHub's own setting for merging by itself is off, and the pull requests of the first week came as AC278a says.
+- **AC278d** `doc`: a decision record says why Dependabot, why seven days, and why a person merges them: one that passes every check may still be bad, and computers install from `main`; AGENTS.md says that they wait for a person's word, and what to do with a red one, the file of the tools' versions that a newer flake changes among it.
+- **AC278e** `test`: the story brings the flake's inputs up to date once, without the seven days, as asked for on 2026-12-31, and with them all that follows the flake: the tools' versions and the sums of what CI downloads, the browser's driver and its crate, and the Electron that `pinax setup` fetches, with its sums, which its note tells who uses Pinax.
+
+- **Agreed**: 2026-12-31: each week, in groups, after seven days, and merged by a person; the flake brought up to date at once, this one time
+- **Design**: none: nothing of Pinax's screens
+- **Size**: M: one capability, and its first round done by hand: that round shows which versions move together, which the settings have to say.
+- **Risk**: high: `.github/**` and the flake change, and with the flake the Electron that `pinax setup` fetches.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST203, ST259
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/action_pins.rs tests/tests/notes.rs tests/tests/setup.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Store lifecycle (manual and versions); Build and verification

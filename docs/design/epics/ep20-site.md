@@ -237,3 +237,27 @@ Each was noted by a build's last read, or failed once, and was left; the retro o
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notes.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/web_pictures.rs` passes, then `scripts/dev check`
 - **Contexts**: Command line (composition root); Build and verification; Site
 - **Build**: 2026-12-30
+
+### ST277: The front page of the site installs with the agent
+
+Who comes to the site without knowing a terminal finds at once that their coding agent can install Pinax with them.
+
+Today `Install it`, on the front page, gives the line for a terminal and Nix alone. The sentence to give an agent is in the README and in the first tutorial (AC222e), where who does not read on never meets it, and there it has no heading, so the page's menu lists Nix and leaves it out.
+
+- **AC277a** `test`: `Install it`, on the front page, has one way, the agent: that a coding agent installs Pinax with the person and opens the screen where the store is made, with no terminal to know, and the sentence to give it, in a block that can be copied. Under it one line leads to the other ways, in the docs: by a line in a terminal, and with Nix. No other command is on the front page.
+- **AC277b** `test`: the front page has two buttons: `Install it with your agent`, the first, leads to that part, and `Make your first store` to the tutorial.
+- **AC277c** `test`: what the front page said of the other ways is all in the docs, where that line leads: the systems Pinax runs on, the programs it needs, the line that installs it, Nix, and what to do on a Mac with a file a browser downloaded. The sentence for the agent is the same on the front page, in the tutorial and in the README: a change of one alone fails.
+- **AC277d** `test`: in the first tutorial each way to install has a heading of its own under `Install Pinax`, so that the page's menu lists them: `With your agent` first, then `With a line in a terminal`, `With Nix` and what is said of a Mac. The front page's line leads to the second.
+
+What it changes of what landed: the front page's buttons are these two, and `See the guides` (AC185a) goes, since the bar leads there; and the front page no longer gives the install line (AC194d), which the docs give.
+
+- **Agreed**: 2026-12-31: the agent is the way the front page gives, and the others are in the docs
+- **Design**: none: words and a button of a page there is
+- **Size**: XS
+- **Risk**: low: words of the site.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST222
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/site_guides.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Site
