@@ -1,17 +1,20 @@
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::typed::OWN;
 use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, PAGE, Sandbox};
 use serde_json::{Value, json};
 
 const NO_KEY: &str = "no key on this checkout";
-const UNLOCK: &str = "pinax encrypt --unlock (needs your GPG key)";
+const UNLOCK: &str = "pinax encrypt --unlock (needs its key file: --key-file <file>)";
 const REPOINT: &str = "pinax encrypt --repoint";
 const PLAIN_REMEDY: &str = "create an encrypted store with `pinax init` and copy its content in";
-const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
-const HOOKS_UNLOCK: &str = "pinax hooks --install first, then pinax encrypt --unlock (needs your GPG key)";
+const LOCKED_REFUSAL: &str =
+    "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
+const HOOKS_UNLOCK: &str =
+    "pinax hooks --install first, then pinax encrypt --unlock (needs its key file: --key-file <file>)";
 const HOOKS_REPOINT: &str = "pinax hooks --install first, then pinax encrypt --repoint";
 const HOOKS_LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax hooks --install` first, then `pinax \
-                                    encrypt --unlock` (needs your GPG key)";
+                                    encrypt --unlock` (needs its key file: --key-file <file>)";
 const HOOKS_REPOINT_REFUSAL: &str =
     "pinax: store is locked (git-crypt): run `pinax hooks --install` first, then `pinax encrypt --repoint`";
 
@@ -20,11 +23,17 @@ fn status(s: &Sandbox) -> Value {
 }
 
 fn doc(state: &str, detail: &str, remedy: Option<&str>) -> Value {
-    json!({"state": state, "detail": detail, "remedy": remedy, "hooks": true})
+    let doc = json!({"state": state, "detail": detail, "remedy": remedy, "hooks": true});
+    if ["locked", "unlocked"].contains(&state) { opens_with(doc, &["key-file"]) } else { doc }
 }
 
 fn hookless(detail: &str, remedy: &str) -> Value {
-    json!({"state": "locked", "detail": detail, "remedy": remedy, "hooks": false})
+    opens_with(json!({"state": "locked", "detail": detail, "remedy": remedy, "hooks": false}), &["key-file"])
+}
+
+fn opens_with(mut doc: Value, ways: &[&str]) -> Value {
+    doc["opens_with"] = json!(ways);
+    doc
 }
 
 fn state(s: &Sandbox) -> (String, String, Option<String>) {
@@ -127,7 +136,7 @@ fn a_store_with_its_key_and_a_filter_that_runs_is_unlocked() {
     let s = Sandbox::new();
     s.crypt_store();
     let run = s.pinax(&["encrypt", "--status"]).ok();
-    assert_eq!(run.stdout, "state: unlocked\n");
+    assert_eq!(run.stdout, "state: unlocked\nopens with: a key file alone\n");
     assert_eq!(status(&s), doc("unlocked", "unlocked", None));
     std::fs::remove_file(s.store().join(".gitattributes")).expect("removed");
     assert_eq!(state(&s).0, "unlocked", "the key and the filter decide, not the working .gitattributes");
@@ -138,7 +147,7 @@ fn a_clone_without_the_key_is_locked() {
     let s = Sandbox::new();
     s.locked_store();
     let run = s.pinax(&["encrypt", "--status"]).ok();
-    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nremedy: {UNLOCK}\n"));
+    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nopens with: a key file alone\nremedy: {UNLOCK}\n"));
     assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)));
     let ga = s.store().join(".gitattributes");
     let mut bytes = std::fs::read(&ga).expect("read");
@@ -154,7 +163,7 @@ fn a_clone_without_its_hooks_says_hooks_first() {
     let s = Sandbox::new();
     s.locked_clone();
     let run = s.pinax(&["encrypt", "--status"]).ok();
-    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nremedy: {HOOKS_UNLOCK}\n"));
+    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nopens with: a key file alone\nremedy: {HOOKS_UNLOCK}\n"));
     assert_eq!(status(&s), hookless(NO_KEY, HOOKS_UNLOCK));
     let run = s.pinax(&["config"]).code(1);
     assert_eq!(run.said(), [HOOKS_LOCKED_REFUSAL], "every refusal says hooks first");
@@ -235,8 +244,8 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
     assert_eq!(
         run.stdout,
         format!(
-            "state: locked (the git-crypt filter cannot run (filter.git-crypt.clean is not set))\nremedy: \
-             {HOOKS_REPOINT}\n"
+            "state: locked (the git-crypt filter cannot run (filter.git-crypt.clean is not set))\nopens with: \
+             a key file alone\nremedy: {HOOKS_REPOINT}\n"
         )
     );
 
@@ -394,4 +403,68 @@ fn plain_unlocked_and_off_stores_are_read() {
     s.pinax(&["config"]).ok();
     assert!(s.read(PAGE).starts_with("# p"), "the page is plaintext in an unlocked store");
     Sandbox::new().pinax(&["config"]).ok();
+}
+
+#[test]
+fn ac262i_the_status_says_what_opens_the_store_whether_it_is_locked_or_not() {
+    let of = |s: &Sandbox, text: &str, ways: &[&str]| {
+        let said = s.pinax(&["encrypt", "--status"]).ok().stdout;
+        assert_eq!(said.lines().nth(1), Some(format!("opens with: {text}").as_str()), "{said}");
+        assert_eq!(status(s)["opens_with"], json!(ways));
+    };
+    let s = Sandbox::new();
+    s.crypt_store();
+    of(&s, "a key file alone", &["key-file"]);
+    s.install_hooks();
+    let fpr = s.gpg_key("main");
+    s.add_recipient_at(&s.store(), &fpr);
+    of(&s, "a GPG key", &["gpg"]);
+    s.typing(&["encrypt", "--password"], &OWN).ok();
+    of(&s, "a GPG key, a password", &["gpg", "password"]);
+    s.commit_all("store: 1 file");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    of(&s, "a GPG key, a password", &["gpg", "password"]);
+
+    let s = Sandbox::new();
+    s.password_store();
+    of(&s, "a password", &["password"]);
+}
+
+#[test]
+fn ac262d_every_line_of_a_locked_store_names_what_opens_it() {
+    let by_password = Sandbox::new();
+    by_password.password_clone();
+    let by_gpg = Sandbox::new();
+    by_gpg.gpg_locked_clone();
+    by_gpg.install_hooks();
+    let by_both = Sandbox::new();
+    by_both.password_store();
+    let fpr = by_both.gpg_key("main");
+    by_both.add_recipient_at(&by_both.store(), &fpr);
+    by_both.pinax(&["encrypt", "--lock"]).ok();
+    for (s, note, ways) in [
+        (by_password, "in a terminal (needs its password)", &["password"][..]),
+        (by_gpg, "(needs your GPG key)", &["gpg"]),
+        (by_both, "in a terminal (needs your GPG key or its password)", &["gpg", "password"]),
+    ] {
+        let remedy = format!("pinax encrypt --unlock {note}");
+        let locked = json!({"state": "locked", "detail": NO_KEY, "remedy": remedy, "hooks": true});
+        assert_eq!(status(&s), opens_with(locked, ways));
+        let refused = format!("pinax: store is locked (git-crypt): run `pinax encrypt --unlock` {note}");
+        for args in [&["q"][..], &["log", "an entry"], &["config"]] {
+            assert_eq!(s.pinax(args).code(1).said(), [refused.as_str()], "{args:?}");
+        }
+        let links = s.pinax(&["links", "--to", "p", "--json"]).json();
+        assert_eq!(links["store"]["remedy"], json!(remedy), "{links}");
+        let day = s.pinax(&["day", "--json"]).ok().json();
+        assert_eq!(day["sources"]["encryption"]["detail"], json!(format!("{NO_KEY} — {remedy}")));
+        let health = s.pinax(&["health", "--json", "--no-fetch"]).json();
+        let told = health["tokens"].as_array().and_then(|all| all.iter().find(|token| token["key"] == "locked"));
+        assert_eq!(told.map(|token| &token["remedy"]), Some(&json!(remedy)), "{health}");
+        let hook = s.pinax(&["where", "--hook"]).ok().stdout;
+        let line =
+            format!("store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` {note}");
+        assert_eq!(hook.lines().last(), Some(line.as_str()));
+        assert!(s.pinax(&["check"]).stderr.contains(note), "a check of a locked store");
+    }
 }

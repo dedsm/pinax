@@ -2,8 +2,7 @@ use pinax_spec::session_beside::{NOW, STARTED_FROM, machine, store, stored};
 use pinax_spec::{Sandbox, resolved};
 use serde_json::{Value, json};
 
-const LOCKED: &str =
-    "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
+const LOCKED: &str = "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
 
 #[test]
 fn ac123a_where_hook_names_the_page_beside_its_store_lines_whatever_the_workspaces_switch_says() {

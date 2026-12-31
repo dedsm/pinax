@@ -275,7 +275,10 @@ fn a_locked_or_plain_store_refuses_every_answer() {
     plain.git_init();
     plain.commit_all("store: 4 files");
     let says = [
-        (&locked, "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"),
+        (
+            &locked,
+            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)",
+        ),
         (
             &plain,
             "pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in",

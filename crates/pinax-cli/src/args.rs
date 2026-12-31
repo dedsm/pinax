@@ -139,7 +139,7 @@ pub enum Command {
     /// What the pre-push hook's shim runs, on the repository git runs it in.
     Hook(HookArgs),
     /// Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG
-    /// key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed.
+    /// key, locked with a password with --password, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed.
     Init(InitArgs),
     /// Clone a store, install its hooks, then unlock it (--key-file) or say how.
     Clone(CloneArgs),

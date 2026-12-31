@@ -14,6 +14,7 @@ Look whether the store is as it should be:
 ```console
 $ pinax encrypt --status
 state: unlocked
+opens with: a key file alone
 ```
 
 Make an empty private repository where you keep others, with no README in it. Give the store its address, which is another than this one:
@@ -31,7 +32,9 @@ git -C ~/pinax push -u origin main
 Before it is sent, a hook looks at each file, and stops if one is not encrypted. From now on `pinax commit` sends what it commits, and a task is sent as
 you add or change it.
 
-The other computer needs the store's key. If you put a copy away when you made the store, use that one. If not, write one:
+`opens with` says what the other computer needs. When it names a password or a GPG key, you carry no file: go on with the second machine.
+
+With a key file alone, the other computer needs the store's key. If you put a copy away when you made the store, use that one. If not, write one:
 
 ```sh unrun="it writes the key of the store beside it"
 git -C ~/pinax crypt export-key ~/pinax.key
@@ -60,10 +63,9 @@ pinax day
 Use `pinax clone` and not `git clone`, which leaves out the hooks and the encryption. When it is done, [keep the key
 somewhere safe](/pinax/guides/keep-the-stores-key/) and delete the file from both computers.
 
-If the store is encrypted to your GPG key, there is no key file. Have that GPG key on the second machine, leave out
-`--key-file`, and unlock the store after:
+If the store has a password, or is encrypted to your GPG key, there is no key file. Leave out `--key-file`, and unlock the store after. It asks for the password, or it needs that GPG key on this machine:
 
-```sh unrun="it asks for a GPG key"
+```sh unrun="it asks for a password or a GPG key"
 pinax encrypt --unlock
 ```
 

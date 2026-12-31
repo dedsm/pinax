@@ -23,13 +23,17 @@ pub struct InitArgs {
     /// No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key).
     #[arg(long)]
     pub no_gpg: bool,
+    /// No GPG recipient: a password opens the store, six words chosen at random or your own, asked for at the terminal.
+    #[arg(long, conflicts_with_all = ["gpg_key", "no_gpg"])]
+    pub password: bool,
 }
 
 pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
-    let key = match (&args.gpg_key, args.no_gpg) {
-        (_, true) => Key::None,
-        (Some(key), false) => Key::Given(key),
-        (None, false) => Key::Signing,
+    let key = match &args.gpg_key {
+        _ if args.password => Key::Password,
+        _ if args.no_gpg => Key::None,
+        Some(key) => Key::Given(key),
+        None => Key::Signing,
     };
     let found = || cx.gitcrypt.program().map_err(|why| Refusal::new(RefusalCode::StorePlain, why));
     let owners = Owners {
@@ -41,6 +45,8 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
                 GpgError::Failed(why) => NotAdded::Refused(why),
             })
         },
+        choose_password: &|notes| cx.password().choose("pinax init --password", notes),
+        keep_password: &|password| cx.password().keep(password),
         filter: &|| set_filter(cx.repo, &found()?),
         normalize: &|| {
             let set = normalize(&Target::Store, cx.universe, cx.files, cx.clock.today())
@@ -54,7 +60,7 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         hooks: &|| install_hooks(cx).map(|()| problems(cx.git)),
         state: &|| cx.crypt_state(),
     };
-    let gpg_key = make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
-    writeln!(out, "{}\n{}", initialised(cx.store, cx.bare_store), opened_by(cx.store, gpg_key.as_deref()))?;
+    let way = make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
+    writeln!(out, "{}\n{}", initialised(cx.store, cx.bare_store), opened_by(cx.store, &way))?;
     Ok(0)
 }

@@ -313,7 +313,7 @@ fn ac264c_a_locked_store_refuses_the_commands_and_gives_a_document_with_nothing_
     ] {
         assert_eq!(
             refused(&s, args),
-            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"
+            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"
         );
     }
 }

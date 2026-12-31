@@ -1,13 +1,14 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pinax_spec::store::{SOURCE, SYNCED, VERSION};
+use pinax_spec::typed::{AGAIN, APART, ASKED, LOCKED_KEY, OFFERED, OWN, PASSWORD, TAKEN};
 use pinax_spec::{GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, RECIPIENTS, Sandbox, git_crypt, not_here, on_path};
 
 const NOT_EMPTY: &str = "exists and is not empty — init only creates a new store";
-const NO_KEY: &str =
-    "pinax: no GPG key: pass --gpg-key, or --no-gpg for a symmetric key you export yourself (git-crypt export-key)\n";
+const NO_KEY: &str = "pinax: no GPG key: pass --gpg-key, --password to open the store with a password, or --no-gpg for a symmetric key you export yourself (git-crypt export-key)\n";
 
 fn path(p: &Path) -> &str {
     p.to_str().expect("UTF-8")
@@ -90,7 +91,10 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
     }
     assert_eq!(config(&s, &dest, "filter.git-crypt.required").as_deref(), Some("true"));
     let here = [("PINAX_DIR", path(&dest))];
-    assert_eq!(s.pinax_env(&here, &["encrypt", "--status"]).ok().stdout, "state: unlocked\n");
+    assert_eq!(
+        s.pinax_env(&here, &["encrypt", "--status"]).ok().stdout,
+        "state: unlocked\nopens with: a key file alone\n"
+    );
     assert_eq!(s.pinax_env(&here, &["hooks", "--check"]).ok().stdout, "hooks: installed\n");
 }
 
@@ -365,4 +369,143 @@ fn ac193a_a_git_or_a_gpg_named_by_a_variable_keeps_its_words() {
         run.said(),
         [format!("pinax: gpg could not decrypt the store key with any key here ({why}) — is your GPG key available?")]
     );
+}
+
+const LAST_LINES: &str = "The password opens this store on any computer.\nNobody can set it again for who forgets it: \
+                          keep it in a password manager, or on paper.\n";
+
+fn first_commit(s: &Sandbox) {
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    s.warm("off");
+    let files = s.git(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).ok().stdout;
+    s.pinax_with_input(&["commit", "--paths-from-stdin"], &files).ok();
+}
+
+fn opens_elsewhere(s: &Sandbox, password: &str) {
+    let there = s.root().join("there");
+    s.pinax(&["clone", path(&s.store()), path(&there)]).ok();
+    s.typing_in(&there, &["encrypt", "--unlock"], &[(ASKED, password)]).ok();
+    assert!(fs::read_to_string(there.join("AGENTS.md")).expect("the manual").contains("pinax"));
+}
+
+#[test]
+fn ac262a_six_words_chosen_at_random_open_the_store_on_another_computer() {
+    let s = Sandbox::new();
+    let made = s.typing(&["init", "--password"], &TAKEN).ok();
+    assert_eq!(made.run.stdout, made_as(&s.store(), path(&s.store()), "") + LAST_LINES);
+    let words = made.six_words();
+    assert_eq!(words.split(' ').count(), 6, "{words}");
+    let locked = s.read(LOCKED_KEY);
+    assert!(locked.starts_with("-----BEGIN AGE ENCRYPTED FILE-----\n"), "as other programs read it: {locked}");
+    assert!(!s.store().join(RECIPIENTS).exists(), "no GPG key");
+    first_commit(&s);
+    let files = s.git(&["ls-tree", "-r", "--name-only", "HEAD"]).ok().stdout;
+    assert!(files.lines().any(|file| file == LOCKED_KEY), "in the first commit: {files}");
+    opens_elsewhere(&s, &words);
+
+    fs::remove_dir_all(s.store()).expect("taken away");
+    let anew = s.typing(&["init", "--password"], &TAKEN).ok().six_words();
+    assert_ne!(anew, words, "chosen anew in the same place at the same time");
+    let list = pinax_spec::checkout().join("crates/pinax-age/data/eff-long.txt");
+    let list = fs::read_to_string(list).expect("the long list of the EFF");
+    let listed: BTreeSet<&str> = list.lines().collect();
+    assert_eq!(listed.len(), 7776);
+    assert!(format!("{words} {anew}").split(' ').all(|word| listed.contains(word)), "{words}, {anew}");
+}
+
+#[test]
+fn ac262a_a_store_with_a_password_has_no_gpg_key_though_git_signs_with_one() {
+    let s = Sandbox::new();
+    let fpr = s.gpg_key("main");
+    global(&s, "user.signingkey", &fpr);
+    let made = s.typing(&["init", "--password"], &OWN).ok().run;
+    assert!(!made.stderr.contains("encrypting to"), "{}", made.stderr);
+    assert!(!s.store().join(RECIPIENTS).exists());
+    let status = s.pinax(&["encrypt", "--status"]).ok().stdout;
+    assert_eq!(status, "state: unlocked\nopens with: a password\n");
+}
+
+#[test]
+fn ac262a_where_no_store_can_be_made_no_password_is_asked_for() {
+    let s = Sandbox::new();
+    let taken = s.root().join("taken");
+    fs::create_dir(&taken).expect("a directory");
+    fs::write(taken.join("notes.md"), "mine\n").expect("a file");
+    let run = s.typing(&["init", path(&taken), "--password"], &[]).code(1);
+    assert!(run.shown.is_empty() && run.run.stderr.contains(NOT_EMPTY), "{}{}", run.shown, run.run.stderr);
+    let s = s.with_env("PINAX_GITCRYPT", "/nonexistent/git-crypt");
+    let run = s.typing(&["init", "--password"], &[]).code(1);
+    assert!(run.shown.is_empty() && run.run.stderr.contains("git-crypt not found"), "{}{}", run.shown, run.run.stderr);
+    assert!(!s.store().exists());
+}
+
+#[test]
+fn ac262a_a_password_of_the_person_s_own_is_typed_twice_alike_and_never_shown() {
+    let s = Sandbox::new();
+    let typed =
+        [(OFFERED, PASSWORD), (AGAIN, "nine herons stole the plum jar"), (OFFERED, PASSWORD), (AGAIN, PASSWORD)];
+    let made = s.typing(&["init", "--password"], &typed).ok();
+    assert_eq!(made.run.stderr.matches(APART).count(), 1, "{}", made.run.stderr);
+    assert!(made.run.stdout.ends_with(LAST_LINES), "{}", made.run.stdout);
+    first_commit(&s);
+    opens_elsewhere(&s, PASSWORD);
+
+    let never = s.root().join("never");
+    let apart = [(OFFERED, PASSWORD), (AGAIN, "ten herons")];
+    let run = s.typing(&["init", path(&never), "--password"], &[apart, apart, apart].concat()).code(1).run;
+    assert_eq!((run.stdout.as_str(), never.exists()), ("", false), "nothing is made: {}", run.stderr);
+}
+
+#[test]
+fn ac262a_a_password_with_a_gpg_key_or_with_no_gpg_is_a_usage_error() {
+    let s = Sandbox::new();
+    for other in [&["--gpg-key", "K"][..], &["--no-gpg"]] {
+        let run = s.pinax(&[&["init", "--password"], other].concat()).code(2);
+        assert!(run.stderr.contains("cannot be used with"), "{}", run.stderr);
+        assert!(!s.store().exists());
+    }
+}
+
+#[test]
+fn ac262e_init_takes_a_password_at_a_terminal_alone_and_makes_nothing_without_one() {
+    let s = Sandbox::new();
+    let refused = "pinax: a password is typed by a person, at a terminal, and there is none here: run `pinax init \
+                   --password` in one";
+    let typed = format!("{PASSWORD}\n{PASSWORD}\n");
+    for run in [
+        s.pinax(&["init", "--password"]),
+        s.pinax_with_input(&["init", "--password"], &typed),
+        s.pinax_with_env(&["init", "--password"], "PINAX_PASSWORD", PASSWORD),
+    ] {
+        let run = run.code(1);
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![refused]));
+        assert!(!s.store().exists());
+    }
+    s.pinax(&["init", &format!("--password={PASSWORD}")]).code(2);
+    let made = s.typing(&["init", "--password"], &TAKEN).ok();
+    let (words, run) = (made.six_words(), made.run);
+    assert!(!run.stdout.contains(&words) && !run.stderr.contains(&words), "the terminal alone has them: {run:?}");
+}
+
+#[test]
+fn ac262f_a_password_that_is_easy_to_guess_is_told_so_once_and_taken() {
+    let risk = "who gets a copy of the store can try passwords for as long as they like";
+    let s = Sandbox::new();
+    let easy = ["sunshine1", "passwordpassword", "aaaaaaaaaaaaaaaaaaaa", "qwertyuiop1234567890"];
+    for password in easy {
+        let _ = fs::remove_dir_all(s.store());
+        let made = s.typing(&["init", "--password"], &[(OFFERED, password), (AGAIN, password)]).ok().run;
+        let told: Vec<&str> = made.stderr.lines().filter(|line| line.contains(risk)).collect();
+        assert!(told.len() == 1 && told[0].contains("easy to guess"), "{password}: {}", made.stderr);
+    }
+    let given = s.typing(&["encrypt", "--password"], &[(OFFERED, easy[0]), (AGAIN, easy[0])]).ok().run;
+    assert_eq!(given.stderr.matches(risk).count(), 1, "{}", given.stderr);
+    first_commit(&s);
+    opens_elsewhere(&s, easy[0]);
+    let strong = s.root().join("strong");
+    for typed in [&OWN[..], &TAKEN, &[(OFFERED, "vK9#tq!Lw2zR"), (AGAIN, "vK9#tq!Lw2zR")]] {
+        let made = s.typing(&["init", path(&strong), "--password"], typed).ok().run;
+        assert!(!made.stderr.contains("easy to guess"), "{}", made.stderr);
+        fs::remove_dir_all(&strong).expect("taken away");
+    }
 }

@@ -54,7 +54,8 @@ use pinax_config::registry::KeysTable;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::switches::ContextSwitch;
 use pinax_config::validate::{BuiltinFields, Unavailable};
-use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, RepoProbe};
+use pinax_encryption::password::StorePassword;
+use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, Passwords, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
@@ -98,6 +99,10 @@ pub fn template() -> Result<Vec<(RelPath, Vec<u8>)>, Refusal> {
         .map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))
 }
 
+fn asked(question: &str) -> Result<String, String> {
+    rpassword::prompt_password(question).map_err(|why| why.to_string())
+}
+
 pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     pub store: &'a Path,
@@ -117,6 +122,7 @@ pub struct Context<'a> {
     pub old_tasks: &'a dyn TasksBranch,
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
+    pub passwords: &'a dyn Passwords,
     pub sessions: &'a Arc<dyn Sessions>,
     pub spaces: &'a Arc<dyn Spaces>,
     pub terminal: Option<&'a str>,
@@ -249,6 +255,18 @@ impl Context<'_> {
             writer: self.writer,
             gitcrypt: self.gitcrypt,
             keyring: self.keyring,
+            password: self.password(),
+        }
+    }
+
+    pub fn password(&self) -> StorePassword<'_> {
+        StorePassword {
+            repo: self.repo,
+            files: self.whole_files(),
+            writer: self.writer,
+            gitcrypt: self.gitcrypt,
+            passwords: self.passwords,
+            ask: if self.stdin_tty { Some(&asked) } else { None },
         }
     }
 

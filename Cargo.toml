@@ -9,6 +9,9 @@ license = "MIT"
 repository = "https://github.com/dedsm/pinax"
 
 [workspace.dependencies]
+# pinax-age (D-099): the store's key locked with a password. `armor`: written as text, which no setting of git's on line
+# endings can spoil.
+age = { version = "0.13", features = ["armor"] }
 anyhow = "1"
 # pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which of the product's crates it
 # alone has;
@@ -65,6 +68,8 @@ percent-encoding = "2"
 plist = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
+# pinax-age (D-099): six words picked from a list by the system's source of randomness.
+rand = "0.10"
 # pinax-links: wikilinks and markdown links; pinax-config: the registry's
 # value patterns, shown in its messages as written; pinax-pages: the field registry's value
 # patterns and the tracker links; pinax-views: the names a shared screen hides. `perf` keeps the crate's fast engines and literal search: without
@@ -80,6 +85,8 @@ schemars = "1"
 # pinax-sqlite (D-081): the search's database, by SQLite's full-text search. `bundled` builds SQLite into the program, so
 # that no computer needs its library and each has the same version of it; `fallible_uint`: a line's number as Rust counts it.
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
+# pinax-cli (D-099): a password asked for at the terminal, never shown as it is typed.
+rpassword = "8"
 # pinax-timer: whose session launchd is asked of.
 rustix = { version = "1", features = ["process"] }
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
@@ -120,6 +127,8 @@ zbus = { version = "6", features = ["p2p"] }
 # other programs' archives are pressed by and are locked with; Electron's are deflated and have no password, and `deflate`,
 # which the browser's library asks for too, is all that reads them.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# pinax-age (D-099): how many guesses a password would take.
+zxcvbn = "3"
 # The tests crate (D-074): the commands the site's pages show, run as they are shown, and what they print.
 trycmd = "1"
 # What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own

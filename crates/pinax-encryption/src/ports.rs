@@ -119,6 +119,26 @@ pub trait Keyring {
     fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, GpgError>;
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotOpened {
+    WrongPassword,
+    Failed(String),
+}
+
+pub trait Passwords {
+    fn lock(&self, key: &[u8], password: &str) -> Result<Vec<u8>, String>;
+
+    fn open(&self, locked: &[u8], password: &str) -> Result<Vec<u8>, NotOpened>;
+
+    fn is_locked(&self, bytes: &[u8]) -> bool;
+
+    fn words(&self) -> String;
+
+    fn guesses_log10(&self, password: &str) -> f64;
+}
+
+pub type Ask<'a> = &'a dyn Fn(&str) -> Result<String, String>;
+
 pub trait StagedKey {
     fn path(&self) -> &Path;
 
@@ -140,7 +160,7 @@ impl Held {
 pub struct Busy;
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory::{MemoryGitCrypt, MemoryKeyring, MemoryRepo};
+pub use memory::{MemoryGitCrypt, MemoryKeyring, MemoryPasswords, MemoryRepo};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
@@ -150,7 +170,10 @@ mod memory {
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Busy, Checkout, Entry, GitCrypt, GpgError, Held, Keyring, LetGo, ObjectId, RepoProbe, StagedKey};
+    use super::{
+        Busy, Checkout, Entry, GitCrypt, GpgError, Held, Keyring, LetGo, NotOpened, ObjectId, Passwords, RepoProbe,
+        StagedKey,
+    };
 
     #[derive(Clone, Debug)]
     pub struct MemoryRepo {
@@ -320,6 +343,34 @@ mod memory {
         fn decrypt(&self, ciphertext: &[u8], _batch: bool) -> Result<Vec<u8>, GpgError> {
             let no_key = || GpgError::Failed("gpg: decryption failed: No secret key".to_owned());
             self.opens.get(ciphertext).cloned().ok_or_else(no_key)
+        }
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct MemoryPasswords;
+
+    const LOCKED: &str = "locked with ";
+
+    impl Passwords for MemoryPasswords {
+        fn lock(&self, key: &[u8], password: &str) -> Result<Vec<u8>, String> {
+            Ok([format!("{LOCKED}{password}\n").as_bytes(), key].concat())
+        }
+
+        fn open(&self, locked: &[u8], password: &str) -> Result<Vec<u8>, NotOpened> {
+            let opened = locked.strip_prefix(format!("{LOCKED}{password}\n").as_bytes());
+            opened.map(<[u8]>::to_vec).ok_or(NotOpened::WrongPassword)
+        }
+
+        fn is_locked(&self, bytes: &[u8]) -> bool {
+            bytes.starts_with(LOCKED.as_bytes())
+        }
+
+        fn words(&self) -> String {
+            "six words chosen at random here".to_owned()
+        }
+
+        fn guesses_log10(&self, password: &str) -> f64 {
+            f64::from(u32::try_from(password.len()).unwrap_or(u32::MAX))
         }
     }
 }

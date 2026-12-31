@@ -9,9 +9,23 @@ Every file in the store is committed **encrypted with git-crypt**, except three 
 git-crypt must read first: `.gitattributes`, `.gitignore` and `.git-crypt/`. Their bytes are fixed
 (the CLI writes them; `pinax sync` restores them), so **never edit them**. A pattern of your own
 for something to ignore goes in `$(git -C <store> rev-parse --git-path info/exclude)`. The
-encrypted text is readable only on a machine holding the GPG key. **Paths are not hidden** (names
+encrypted text is readable only on a machine holding the store's key. **Paths are not hidden** (names
 of pages, folders and `raw/` files are public on the remote), so a file name must say nothing
 confidential; a sensitive page has a neutral ID (`meetings-and-reviews.md`).
+
+## What opens the store
+
+`pinax encrypt --status` says it. A store may have several:
+
+| What | How a store gets it | What it risks |
+|---|---|---|
+| a GPG key | `pinax init --gpg-key K` | whoever loses that key loses the store: a copy of it is kept off this computer |
+| a password | `pinax init --password`, or `pinax encrypt --password` in a store that is open | who gets a copy of the store can try passwords for as long as they like, and nobody can set a forgotten one again. Take the six words it offers; keep them in a password manager or on paper |
+| a key file alone | `pinax init --no-gpg`, then `git -C <store> crypt export-key <file>` | whoever has the file opens the store, and without a copy of it nobody opens it elsewhere |
+
+**The password is typed by the person alone**, in a terminal of their own: never ask for it, or put it in a
+command, a file or a message. The key it locks is `.git-crypt/password.age`: after `pinax encrypt --password`,
+`pinax commit .git-crypt/password.age`. Copies made before still open with the old one.
 
 ## The three states
 
@@ -20,22 +34,22 @@ confidential; a sensitive page has a neutral ID (`meetings-and-reviews.md`).
 | State | Means | Allowed |
 |---|---|---|
 | unlocked | the key is in this clone and the filter names git-crypt | everything |
-| locked | a fresh clone, or after `--lock`: every file, this manual included, is ciphertext | `pinax encrypt --unlock` (needs your GPG key), `--repoint`, `hooks --install`, `version`. Nothing else: **do not run `git add` or edit a file** |
+| locked | a fresh clone, or after `--lock`: every file, this manual included, is ciphertext | `pinax encrypt --unlock` (it says what it needs), `--repoint`, `hooks --install`, `version`. Nothing else: **do not run `git add` or edit a file** |
 | plain | a repository that was never encrypted | reading. Every writer, `commit` and `sync` refuse: create an encrypted store with `pinax init` and copy the content in |
 
 A `locked` message that starts with `pinax hooks --install` means the clone has no hooks (a plain
 `git clone`): install them first. Never `git clone` a store.
 
 **Unlocking by itself.** A writer or page read (`q`, `review`, `new`, `log`, `commit`, `sync`...)
-that finds the store locked for want of the key runs `pinax encrypt --unlock` first, when the PIN
-prompt can reach the user (a terminal, or their display): gpg asks them for the PIN, the CLI says
+that finds the store locked for want of the key runs `pinax encrypt --unlock` first, when the question
+can reach the user (a terminal; for a GPG key, their display too): gpg asks them for the PIN, or Pinax for the password, the CLI says
 "unlocked (N files decrypted); carrying on" and the command runs. Two commands at once: one asks,
 the other waits for it and never asks again; after two minutes it refuses, saying another
-command's PIN prompt is open (ask the user to answer or cancel it). A command started while an
+command is asking for the PIN or the password (ask the user to answer or cancel it). A command started while an
 unlock is still decrypting waits for it to finish. It never happens for `day`, `health`, `check`,
 a `--json` read or anything a hook runs, nor when the key
 is here but the filter is not (that is `--repoint`). When no prompt can appear, or the user
-cancels it, the command refuses as before: ask the user to run `pinax encrypt --unlock`, and do
+cancels it, the command refuses as before: ask the user to run `pinax encrypt --unlock` in a terminal of their own, and do
 not retry it yourself.
 
 **A new machine**, in this order: bring its Pinax to the current version first (`maintaining.md`; an older CLI with an

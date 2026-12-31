@@ -151,7 +151,8 @@ pub(super) fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> Resul
     let mut lines = String::new();
     io::stdin().read_to_string(&mut lines)?;
     let history: &dyn PushRange = cx.git;
-    let refused = pre_push(&cx.crypt_state(), remote, &push_lines(&lines), history);
+    let refused =
+        pre_push(&cx.crypt_state(), remote, &push_lines(&lines), history, &|data| cx.passwords.is_locked(data));
     for line in &refused.findings {
         writeln!(err, "{line}")?;
     }

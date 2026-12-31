@@ -226,7 +226,7 @@ fn is_within(moved: &[String], there: &[String]) -> bool {
 pub(crate) mod tests {
     use std::cell::{Cell, RefCell};
 
-    use pinax_encryption::state::{Cause, Locked};
+    use pinax_encryption::state::{Cause, Locked, Ways};
 
     use super::*;
     use crate::ports::Joined;
@@ -356,7 +356,7 @@ pub(crate) mod tests {
         let lock = |goes: Goes<'_>| branch.does("lock".to_owned()).map_err(still).and_then(|()| goes());
         assert_eq!(locked(&CryptState::Unlocked, &branch, lock), Ok(()));
         assert_eq!(branch.did(), ["lock", "folder"]);
-        let shut = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: true });
+        let shut = CryptState::Locked(Locked { cause: Cause::NoKey(Ways::default()), hooks: true });
         assert!(locked(&shut, &branch, refused).is_err());
         assert_eq!(branch.did(), ["lock", "folder", "folder"], "a store git-crypt locked has none left");
     }

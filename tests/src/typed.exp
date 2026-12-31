@@ -1,0 +1,25 @@
+# What a person at a terminal does: <how many answers> (<what is asked> <what is typed>)… <program and its arguments>.
+# The terminal alone is what this prints. Each answer is typed once what it answers was asked and nothing typed is shown.
+set timeout 60
+set answers [lrange $argv 1 [expr {2 * [lindex $argv 0]}]]
+set program [lrange $argv [expr {2 * [lindex $argv 0] + 1}] end]
+log_user 0
+spawn {*}$program
+log_user 1
+foreach {asked typed} $answers {
+    expect {
+        -exact $asked {}
+        eof { puts "\nended before it asked: $asked"; exit 97 }
+        timeout { puts "\nnot asked in time: $asked"; exit 99 }
+    }
+    for {set looked 0} {$looked < 500} {incr looked} {
+        if {![catch {exec stty -a < $spawn_out(slave,name)} how] && [regexp -- {(^|\s)-echo(\s|$)} $how]} { break }
+        after 10
+    }
+    send -- "$typed\r"
+}
+expect {
+    eof {}
+    timeout { puts "\nit did not end"; exit 98 }
+}
+exit [lindex [wait] 3]

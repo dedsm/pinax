@@ -91,7 +91,7 @@ impl Key {
             Key::TasksUnmatched => (Store, "pinax task set <id> --untag <old> --tag <new>"),
             Key::Clock => (Store, pinax_activity::clock::REMEDY),
             Key::Hooks => (Store, "run `pinax hooks --install`"),
-            Key::Locked => (Store, "pinax encrypt --unlock (needs your GPG key)"),
+            Key::Locked => (Store, "pinax encrypt --unlock"),
             Key::Encryption => (Store, "pinax encrypt --status"),
         }
     }

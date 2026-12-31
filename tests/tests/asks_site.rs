@@ -826,7 +826,8 @@ fn ac229d_a_store_is_made_its_key_kept_and_all_committed_by_the_commands_the_tex
     let text = text_for_an_agent();
     let (makes, commits) =
         (under(&text, "6. Make the store, and put its key away"), under(&text, "7. Make the first commit"));
-    let (with_gpg, with_a_file) = makes.split_once("### With a key file").expect("the way with a file");
+    let (by_no_file, with_a_file) = makes.split_once("### With a key file").expect("the way with a file");
+    let (with_gpg, with_a_password) = by_no_file.split_once("### With a password").expect("the way with a password");
     let s = sandbox();
     let types = |command: &str| {
         let at = command.replace("~/pinax-key", "~/KEY").replace("~/pinax", &s.store().to_string_lossy());
@@ -835,6 +836,7 @@ fn ac229d_a_store_is_made_its_key_kept_and_all_committed_by_the_commands_the_tex
         s.runner("bash").env(&[("PATH", path.as_str())]).run(&["-ec", &at.replace("~/KEY", "~/pinax-key")]).ok().stdout
     };
     assert_eq!(blocks(with_gpg), ["pinax init ~/pinax --gpg-key <ID>", "pinax encrypt --verify-key"]);
+    assert_eq!(blocks(with_a_password), ["pinax init ~/pinax --password"]);
     let steps = blocks(with_a_file);
     assert_eq!(steps.len(), 4, "made, written, compared and taken away: {steps:?}");
     types(&steps[0]);
@@ -978,13 +980,17 @@ fn ac257e_the_leave_the_app_needs_on_an_ubuntu_is_told_first_and_given_through_t
 }
 
 #[test]
-fn ac257e_but_for_no_window_a_terminal_is_for_gpg_and_a_password_manager_alone_and_the_text_says_why() {
+fn ac257e_ac262e_but_for_no_window_a_terminal_is_for_gpg_a_password_manager_and_the_store_s_password_alone_and_the_text_says_why()
+ {
     let text = text_for_an_agent();
     let sent: Vec<_> = text.split("\n\n").flat_map(|part| part.split("\n- ")).map(in_a_line).collect();
     let sent: Vec<_> = sent.into_iter().filter(|part| part.contains(IN_A_TERMINAL)).collect();
-    let is_one =
-        |part: &String| ["gpg", "GPG", "password manager", "where no window comes"].iter().any(|by| part.contains(by));
+    let asks = ["gpg", "GPG", "password manager", "where no window comes", "six words"];
+    let is_one = |part: &String| asks.iter().any(|by| part.contains(by));
     assert!(sent.len() > 3 && sent.iter().all(is_one), "{sent:#?}");
     let key = in_a_line(under(&text, "The key: what always holds"));
     is_said_in_order(&key, &[IN_A_TERMINAL, "ask for their password in the terminal they run in", "pass through you"]);
+    let password =
+        ["The store's password is typed by the person alone", IN_A_TERMINAL, "Never ask for it", "six words"];
+    is_said_in_order(&key, &password);
 }

@@ -269,6 +269,10 @@
           "defined_in": "encryption"
         },
         {
+          "name": "Passwords",
+          "defined_in": "encryption"
+        },
+        {
           "name": "WordsBeside",
           "defined_in": "encryption"
         }
@@ -289,6 +293,7 @@
             "crates/pinax-encryption/src/unlock.rs",
             "crates/pinax-encryption/src/auto_unlock.rs",
             "crates/pinax-encryption/src/lock.rs",
+            "crates/pinax-encryption/src/password.rs",
             "crates/pinax-encryption/src/repoint.rs",
             "crates/pinax-encryption/src/keys.rs",
             "crates/pinax-encryption/src/filters.rs"
@@ -1112,6 +1117,24 @@
       ],
       "ports": [],
       "published": []
+    },
+    {
+      "id": "age",
+      "name": "age adapter",
+      "crate": "crates/pinax-age",
+      "paths": [
+        "crates/pinax-age/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-age/src/passwords.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "clock",

@@ -1,6 +1,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
+use pinax_encryption::state::Ways;
 use pinax_lifecycle::clone::{clone, cloned};
 
 use super::encrypt::unlocked;
@@ -22,7 +23,7 @@ pub fn run(args: &CloneArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     clone(cx.store, &args.url, cx.cwd, cx.git)?;
     install_hooks(cx)?;
     match &args.key_file {
-        None => writeln!(out, "{}", cloned(cx.store, cx.bare_store))?,
+        None => writeln!(out, "{}", cloned(cx.store, cx.bare_store, Ways::of(cx.repo, cx.files)))?,
         Some(file) => unlocked(Some(file), cx, out, err)?,
     }
     Ok(0)

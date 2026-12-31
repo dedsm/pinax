@@ -1,6 +1,6 @@
 ---
 title: Keep the store's key
-description: What the key of your store opens, the ways to keep a copy of it, and how to know that the copy is good.
+description: What opens your store, a password, a GPG key or a key file, what each of them risks, and how to keep it.
 ---
 
 A store is encrypted with one key. Keep a copy of it before you write much in the store: once this computer is lost, it is too late.
@@ -13,20 +13,60 @@ The key opens everything in the store, and all that was ever sent to its remote.
 - when this computer is lost, stolen or broken;
 - when you [locked the store](/pinax/guides/look-after-the-store/#lock-it-and-open-it-again) here, and want to open it again.
 
-Without it nobody can open the store there, you included, and there is nobody to ask. Whoever else gets it can read your store, once they reach the remote.
+A password can stand in for the copy: the store then carries its key with it, locked, and [the password opens it](#with-a-password).
+
+Without either nobody can open the store there, you included, and there is nobody to ask. Whoever else gets it can read your store, once they reach the remote.
 
 ## Which way is yours
 
 | What you have | How you keep the key |
 |---|---|
+| Somewhere to keep a password: a password manager of any kind, or paper | [A password locks it](#with-a-password), and there is no file |
 | A GPG key that you use already, with a copy of it elsewhere | [The store's key is encrypted to it](#with-a-gpg-key), and there is no file |
 | A password manager with a command for the terminal | [You store the file with the command](#a-password-manager-with-a-command) |
 | A password manager with a window alone, or in a browser | [You attach the file by hand](#a-password-manager-with-a-window-alone) |
-| None of these | [A USB stick or a disk](#a-usb-stick-or-a-disk), kept somewhere else |
+| No wish for a password, and none of these | [A USB stick or a disk](#a-usb-stick-or-a-disk), kept somewhere else |
 
-If you are not sure about GPG, take one of the others.
+If you are not sure about GPG, take one of the others. A store can have more than one of them, and `pinax encrypt --status` says which it has.
+
+Each of them risks something else:
+
+- **A password** can be guessed. Who gets a copy of the store can try passwords for as long as they like, so take the six words Pinax offers. And nobody can set it again for you if you forget it.
+- **A GPG key** can be lost. Whoever loses it loses the store, unless there is a copy of it.
+- **A key file** opens the store for whoever has it, with nothing to type. And without a copy of it off this computer, the store is lost with the computer.
 
 A copy is one that is still there when this computer is not. A keychain that stays on this computer is no copy, and neither is a file in another folder of the same disk.
+
+## With a password
+
+You choose this as you make the store:
+
+```sh unrun="it asks for a password at a terminal"
+pinax init --password
+```
+
+It shows six words chosen at random. Press Enter to take them, or type a password of your own, twice. Nothing shows as you type. If yours is easy to guess, it says so, and takes it all the same.
+
+A store that you have already gets a password so, while it is unlocked. It asks the same, and a GPG key that opened the store still does:
+
+```sh unrun="it asks for a password at a terminal"
+pinax encrypt --password
+pinax commit .git-crypt/password.age
+```
+
+The file you commit is the store's key, locked with the password. It goes with the store to its remote, so on another computer you need the store's address and the password, and no file.
+
+Write the words into your password manager at once, as the password of an item named `Pinax store`, or on paper that you keep somewhere else than the computer. Then see that you wrote them well: lock the store, and open it with what you wrote.
+If they do not open it, you need another way in, so do this before you write much in the store:
+
+```sh unrun="it asks for the password at a terminal"
+pinax encrypt --lock
+pinax encrypt --unlock
+```
+
+Where a GPG key opens the store too and is on this computer, it is tried first, and no password is asked for: that shows nothing of what you wrote. There, give the store the password once more, in the same way as above: type what you wrote, twice, and commit the file again. Then what you wrote is the password.
+
+To change the password, give the store another in the same way. A copy of the store from before still opens with the old one, and so does what its history holds. If someone may know the old one and have a copy, a new store with a new key is what helps.
 
 ## With a GPG key
 
@@ -64,7 +104,7 @@ pinax encrypt --verify-key
 
 ## Write the key to a file
 
-For every other way, begin here. Make a folder that only you can open, and write the key into it:
+For the ways with a file, begin here. Make a folder that only you can open, and write the key into it:
 
 ```console
 $ mkdir -m 700 ~/pinax-key && git -C ~/pinax crypt export-key ~/pinax-key/pinax.key
@@ -143,6 +183,13 @@ pinax clone git@github.com:ana/pinax.git ~/pinax --key-file ~/pinax.key
 rm ~/pinax.key
 ```
 
+With a password there is no file to bring. Leave out `--key-file`, and open the store after. It asks for the password:
+
+```sh unrun="it asks for the password at a terminal"
+pinax clone git@github.com:ana/pinax.git ~/pinax
+pinax encrypt --unlock
+```
+
 With a GPG key, bring that key to the computer first, with `gpg --import` and the file you put away. Then there is no `--key-file`, and you open the store after:
 
 ```sh unrun="it asks for a GPG key"
@@ -160,4 +207,6 @@ Tell your agent:
 
 > Help me keep a copy of my store's key off this computer. Never show the key or read it: give commands the path of the file. Compare the copy with the first before you delete anything, and ask me before you do.
 
-It can write the file, store it with your password manager's command, and compare. You sign in, and you say where the copy is.
+With a password there is nothing for it to do: you alone type it, in a terminal of your own, and never in the chat.
+
+With a file, it can write it, store it with your password manager's command, and compare. You sign in, and you say where the copy is.

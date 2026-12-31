@@ -26,12 +26,11 @@ fn porcelain(s: &Sandbox, dir: &Path) -> String {
     s.git_in(dir, &["status", "--porcelain"]).ok().stdout
 }
 
-fn cloned(dest: &Path, pinax: &str) -> String {
-    format!(
-        "cloned {} (hooks installed; locked). Next: run `{pinax} encrypt --unlock` (needs your GPG key)\n",
-        dest.display()
-    )
+fn cloned(dest: &Path, pinax: &str, opens: &str) -> String {
+    format!("cloned {} (hooks installed; locked). Next: run `{pinax} encrypt --unlock`{opens}\n", dest.display())
 }
+
+const A_KEY_FILE: &str = " (needs its key file: --key-file <file>)";
 
 fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -74,7 +73,7 @@ fn without_a_key_file_the_clone_is_locked_and_its_next_step_names_it() {
     s.gpg_store_at(&origin);
     let dest = s.root().join("clone");
     let run = s.pinax(&["clone", path(&origin), path(&dest)]).ok();
-    assert_eq!(run.stdout, cloned(&dest, &format!("PINAX_DIR={} pinax", dest.display())));
+    assert_eq!(run.stdout, cloned(&dest, &format!("PINAX_DIR={} pinax", dest.display()), " (needs your GPG key)"));
     assert!(fs::read(dest.join(PAGE)).expect("the page").starts_with(CRYPT_HEADER), "still ciphertext");
     assert_eq!(state(&s, &dest), "locked");
     assert_eq!(on(&s, &dest, &["hooks", "--check"]).ok().stdout, "hooks: installed\n");
@@ -89,7 +88,7 @@ fn a_clone_a_bare_pinax_reaches_needs_no_prefix() {
     let s = Sandbox::new();
     let origin = origin(&s);
     let run = s.pinax(&["clone", path(&origin)]).ok();
-    assert_eq!(run.stdout, cloned(&s.store(), "pinax"));
+    assert_eq!(run.stdout, cloned(&s.store(), "pinax", A_KEY_FILE));
     assert_eq!(state(&s, &s.store()), "locked");
 }
 
@@ -99,7 +98,7 @@ fn a_relative_url_and_directory_are_read_from_the_working_directory() {
     origin(&s);
     let dest = fs::canonicalize(s.root()).expect("the root resolved").join("my clone");
     let run = s.pinax(&["clone", "origin", "my clone"]).ok();
-    assert_eq!(run.stdout, cloned(&dest, &format!("PINAX_DIR='{}' pinax", dest.display())));
+    assert_eq!(run.stdout, cloned(&dest, &format!("PINAX_DIR='{}' pinax", dest.display()), A_KEY_FILE));
     assert!(dest.join(PAGE).is_file());
 }
 
@@ -193,4 +192,21 @@ fn ac261a_a_new_clone_has_the_tasks_once_it_is_unlocked() {
     s.pinax(&["task", "done", "aaaaaaaa"]).ok();
     let files = s.git_in(&origin, &["ls-tree", "-r", "--name-only", "HEAD"]).ok().stdout;
     assert!(files.contains("tasks/done/aaaaaaaa-0000-4000-8000-000000000001.toml"), "sent back: {files}");
+}
+
+#[test]
+fn ac262d_a_clone_of_a_store_with_a_password_says_that_its_password_opens_it() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let (origin, dest) = (s.root().join("origin"), s.root().join("dest"));
+    let run = s.pinax(&["clone", path(&origin), path(&dest)]).ok();
+    let pinax = format!("PINAX_DIR={} pinax", dest.display());
+    assert_eq!(run.stdout, cloned(&dest, &pinax, " in a terminal (needs its password)"));
+
+    let fpr = s.gpg_key("main");
+    s.add_recipient_at(&origin, &fpr);
+    let both = s.root().join("both");
+    let run = s.pinax(&["clone", path(&origin), path(&both)]).ok();
+    let pinax = format!("PINAX_DIR={} pinax", both.display());
+    assert_eq!(run.stdout, cloned(&both, &pinax, " in a terminal (needs your GPG key or its password)"));
 }

@@ -23,6 +23,8 @@ Whoever has the store's key can read the store. Whoever loses it can never open 
 - **A password manager is used only through its own command,** after you read that command's own help. The person signs in, themselves, in a terminal of their own. Never ask for a master
   password, a PIN or a session key, and never print one. `gpg` and the command of a password manager ask for their password in the terminal they run in: in yours, what the person types would
   pass through you. So these are the steps where the person opens a terminal.
+- **The store's password is typed by the person alone,** in a terminal of their own. Never ask for it, never type it, and never have it in a command, a file, a variable or a message. The same goes for the six words Pinax offers: they show in that terminal
+  alone, and the person does not send them to you.
 - **You open no window and no website to put the key away.** Where there is no command for it, the person does it, and you say where.
 - **The two files are deleted only when** you brought the copy back and it was the same, and the person said that the copy is off this computer.
 - **Never make a GPG key,** unless the person asks for one.
@@ -146,8 +148,9 @@ Git writes a name and an address on each change. When step 1 showed none, look a
   pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
   ```
 
-  `pinax encrypt --status` says `unlocked` after it. When it does not, show the person what it said, and stop. Then ask whether a copy of its key is kept off this computer. If not, or if the person does not know, choose a way with a file in step 5, and take step 6 from `mkdir` on: the store is made already. Then go on with step 8.
-- When it says `locked (no key on this checkout)`, the person needs the key they put away, or their GPG key. First run `pinax hooks --install`. The end of step 4 has how the store is opened. Then go on with step 9.
+  `pinax encrypt --status` says `unlocked` after it. When it does not, show the person what it said, and stop. Then look at its line `opens with`, when it prints one. With a password, or a GPG key, there is no file to put away: ask whether the password is written down, or a copy of the GPG key kept, off this computer. With a key file alone, or no such line, ask whether a copy of its key is kept
+  off this computer. If not, or if the person does not know, choose a way in step 5. The store is made already: for a password, the person runs `pinax encrypt --password` in a terminal of their own, and you then `pinax commit .git-crypt/password.age`; for a way with a file, take step 6 from `mkdir` on. Then go on with step 8.
+- When it says `locked (no key on this checkout)`, the person needs what opens it: the key they put away, their GPG key or its password. First run `pinax hooks --install`. The end of step 4 has how the store is opened. Then go on with step 9.
 - When it says anything else, show the person what it said, and stop.
 
 ## 4. A new store, or one from another computer
@@ -171,6 +174,8 @@ pinax clone <address> ~/pinax
 pinax encrypt --unlock
 ```
 
+With a password, it is the same two lines, and `pinax encrypt --unlock` asks the person for the password in that terminal. `pinax clone` says in its last line what opens the store it brought.
+
 A store that is here already and locked is opened the same way, without `pinax clone`: with `pinax encrypt --unlock`, and `--key-file ~/pinax-key/pinax.key` after it when what opens it is a key file.
 
 Then go on with step 9.
@@ -181,16 +186,18 @@ Ask the person which password manager they use, also in a browser or on their ph
 
 - **Their GPG key,** when there is one here that can encrypt, they use it already, and a copy of it is kept off this computer. Ask about the copy: you cannot see it. The store's key is then
   encrypted to it, and there is no file to put away. Whoever loses that GPG key loses the store.
+- **A password,** when `pinax init --help` names `--password`. The person types it in a terminal of their own, or takes the six words that are offered there, and keeps it in their password manager or on paper. There is no file, and another computer needs the store's address and the
+  password alone. Who gets a copy of the store can try passwords for as long as they like, so the six words are the better choice, and nobody can set a forgotten one again.
 - **Their password manager, through its command,** when that command is here. You do it, once they have signed in.
 - **Their password manager, in its own window,** when it has no command here. They attach the file by hand, and you say which file. A manager may ask for a paid plan to keep files.
 - **A USB stick or a disk that is kept somewhere else,** when there is none.
 
 A copy has to be off this computer. A keychain or a password file that stays on this disk is no copy, whatever program it belongs to: ask whether theirs is kept in another place too.
 
-When you are in doubt between a GPG key and a key file, take the key file.
+The other ways have a file with the key, which whoever has it opens the store with. When you are in doubt between a GPG key and another way, take the password, or a key file when there is no `--password`.
 
 **When the person says they have a GPG key, and none was found,** it is not on this computer, or `gpg` was not here when you looked. Look once more, now that git-crypt is here:
-`gpg --list-secret-keys --keyid-format long`. When it still lists none, or there is no `gpg`, make none, and take a key file. If the person would rather use that key, they bring it to this computer themselves, in a
+`gpg --list-secret-keys --keyid-format long`. When it still lists none, or there is no `gpg`, make none, and take a key file or a password. If the person would rather use that key, they bring it to this computer themselves, in a
 terminal of their own, and you wait and look again.
 
 **When the stick or the disk is not at hand,** the person may choose another way that is. If they would rather wait for it, take that way all the same: the store can be made now, and at the end of step 6 is what to do until the disk is there.
@@ -210,6 +217,18 @@ Then have the person run this in a terminal of their own, since gpg may ask them
 ```sh
 pinax encrypt --verify-key
 ```
+
+There is no file to put away. Go on with step 7.
+
+### With a password
+
+The person runs this in a terminal of their own. It is refused in yours. It shows six words and asks whether to take them: Enter takes them, or they type a password of their own, twice.
+
+```sh
+pinax init ~/pinax --password
+```
+
+They write the words into their password manager, or on paper kept off this computer, before they close that terminal. Ask whether they did, and never what they are. If they wrote nothing down, `pinax encrypt --password`, in their terminal too, gives the store another.
 
 There is no file to put away. Go on with step 7.
 
@@ -348,7 +367,7 @@ pinax day
 Show it. It is empty in a new store. Then say, in a few lines:
 
 - where the store is, and that it is encrypted;
-- **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. When it is not put away yet, say that
+- **where its key is kept,** in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. With a password, that it alone opens the store there, and that nobody can set it again. When it is not put away yet, say that
   first: that `~/pinax-key/pinax.key` waits for the disk, and what is lost if this computer is. Give them what to tell their agent once they have it: "Follow https://dedsm.github.io/pinax/install-with-an-agent.md
   at step 6, from 'Put the file away': my store's key waits in ~/pinax-key, and I have the disk now. Stop once it is put away, and commit nothing.";
 - whether there is a remote. When there is no remote, say again that the pages are on this computer alone, and that a copy of the key does not bring them back;

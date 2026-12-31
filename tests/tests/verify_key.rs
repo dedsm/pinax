@@ -92,7 +92,7 @@ fn a_store_without_a_recipient_says_it_was_made_without_gpg() {
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(
         run.said(),
-        ["pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty) — it was made with --no-gpg"]
+        ["pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty): no GPG key opens it"]
     );
 }
 

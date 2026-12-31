@@ -2,12 +2,13 @@ use pinax_encryption::state::{Cause, CryptState, Locked};
 
 use crate::crypt_rules::attribute_sources;
 use crate::ports::{AttributeSources, PushRange, Range};
-use crate::push::{MARK, blob_findings, message_findings};
+use crate::push::{IsLockedKey, MARK, blob_findings, message_findings};
 
 pub fn deep(
     state: &CryptState,
     store: &str,
     history: &dyn PushRange,
+    is_locked_key: IsLockedKey<'_>,
     sources: impl FnOnce() -> AttributeSources,
     attr_source_set: bool,
 ) -> Vec<String> {
@@ -31,7 +32,7 @@ pub fn deep(
     let (mut walked, mut messages_walked) = (Vec::new(), Vec::new());
     for reference in refs {
         let blobs = Range::Reach { reference: reference.clone(), walked: walked.clone() };
-        let found = blob_findings(&blobs, history).and_then(|mut found| {
+        let found = blob_findings(&blobs, history, is_locked_key).and_then(|mut found| {
             if reference.holds_messages() {
                 let range = Range::Reach { reference: reference.clone(), walked: messages_walked.clone() };
                 found.said.extend(message_findings(&range, history)?);
@@ -54,6 +55,7 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
 
+    use pinax_encryption::state::Ways;
     use pinax_kernel::relpath::RelPath;
 
     use super::*;
@@ -110,7 +112,7 @@ mod tests {
             refs: vec!["refs/heads/main", "refs/stash", "refs/remotes/origin/main"],
             asked: RefCell::default(),
         };
-        assert_eq!(deep(&CryptState::Unlocked, "/s", &history, no_sources, false), Vec::<String>::new());
+        assert_eq!(deep(&CryptState::Unlocked, "/s", &history, &|_| false, no_sources, false), Vec::<String>::new());
         let s = |v: &[&str]| v.iter().map(ToString::to_string).collect::<Vec<_>>();
         assert_eq!(
             history.asked.into_inner(),
@@ -127,13 +129,13 @@ mod tests {
     #[test]
     fn a_store_that_cannot_be_checked_here_is_a_finding_of_its_own() {
         let history = Empty { refs: vec!["refs/heads/main"], asked: RefCell::default() };
-        let locked = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: true });
+        let locked = CryptState::Locked(Locked { cause: Cause::NoKey(Ways::default()), hooks: true });
         assert_eq!(
-            deep(&locked, "/s", &history, no_sources, false),
+            deep(&locked, "/s", &history, &|_| false, no_sources, false),
             ["pinax-gate: store is locked (git-crypt): the history cannot be decrypted here"]
         );
         assert_eq!(
-            deep(&CryptState::Off, "/s", &history, no_sources, false),
+            deep(&CryptState::Off, "/s", &history, &|_| false, no_sources, false),
             ["pinax-gate: /s is not a git repository: there is no history to check"]
         );
         assert!(history.asked.into_inner().is_empty(), "no history read");

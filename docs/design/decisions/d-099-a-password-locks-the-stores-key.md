@@ -26,7 +26,7 @@ for good, and one stray file opens. A password is what people know how to keep: 
 6. **The look before a push knows the file**, as it knows the keys GPG locked: under its name nothing is sent but a key locked so. A commit is not judged on it, as D-067 has it.
 7. **Where each part stands.** Encryption owns the file, its name, when a password is asked for and from which strength on one is weak. It gains a port for what is not pure: locking a key with a
    password, opening one, choosing the words and telling how strong a password is, which need randomness or the clock (`zxcvbn` weighs a year in a password against this one). An adapter of its own, `crates/pinax-age`, implements it and holds `age`, `zxcvbn`, the list and the source of randomness.
-   The question at the terminal is the command line's. The declaration gains the port and the adapter in the build's own change.
+   The question at the terminal is the command line's. A lock compares the copy of the key in the home, `~/pinax.key`, with the store's, and the git-crypt adapter reads it, as it reads every file with such a key. The declaration gains the port and the adapter in the build's own change.
 
 ## Rejected
 
@@ -39,6 +39,9 @@ for good, and one stray file opens. A password is what people know how to keep: 
 
 Who has a copy of the store can try passwords for as long as they like, slowed by the format alone: the words suggested are what makes that hopeless. A password changed does not
 close the copies made before, the store's own history among them. One that is forgotten cannot be set again without another way in.
+
+`age` brings about ninety crates, most for ways of locking that are not used here (keys of its own, of a curve or of hardware, and its messages' translations), and no feature of it leaves them out. A build with none of them compiled yet takes some fifty seconds more on 24 cores,
+and each cold cache in CI pays it once; a warm one pays nothing. Writing the format ourselves, with what little of it is used, would save that and make the code that shuts a store ours to get right, so it is paid.
 
 ## Reversal
 

@@ -75,7 +75,10 @@ fn a_locked_store_fails_before_anything_is_read() {
     let run = check(&s, &[]).code(1);
     assert_eq!(
         run.said(),
-        ["error: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)", &count(1)]
+        [
+            "error: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)",
+            &count(1)
+        ]
     );
     check(&s, &[PAGE]).code(1);
 }

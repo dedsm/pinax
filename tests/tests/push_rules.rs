@@ -1,3 +1,4 @@
+use pinax_spec::typed::{LOCKED_KEY, TAKEN};
 use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
@@ -393,4 +394,68 @@ fn ac261b_what_is_in_the_clear_on_the_branch_checked_out_names_its_way_back_what
     s.commit_past_hooks("projects: 1 file");
     let run = s.git(&["push", "-q", "origin", "main:backup"]).code(1);
     assert!(run.stderr.contains(&format!("reset {}~1", id(&s, "HEAD"))), "{}", run.stderr);
+}
+
+const LOCKED_WITH_AN_AGE_KEY: &str = "-----BEGIN AGE ENCRYPTED FILE-----
+YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBBUUlEQkFVR0J3Z0pDZ3NN
+RFE0UEVCRVNFeFFWRmhjWUdSb2JIQjBlSHlBCktDa3FLeXd0TGk4d01USXpORFUy
+TnpnNU9qczhQVDQvUUVGQ1EwUkZSa2MKLS0tIFVGRlNVMVJWVmxkWVdWcGJYRjFl
+WDJCaFltTmtaV1puYUdscWEyeHRibTgKAAECAwQFBgcICQoLDA0OD2RlZmdoaWpr
+bG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqb
+nJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsc=
+-----END AGE ENCRYPTED FILE-----
+";
+
+#[test]
+fn ac262g_under_the_name_of_the_locked_key_nothing_leaves_but_a_key_locked_with_a_password() {
+    let s = Sandbox::new();
+    s.password_store();
+    s.bare_remote();
+    let run = pre_push(&s, &main_line(&id(&s, "HEAD"), ZERO)).ok();
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![]), "what init wrote is sent");
+    s.pinax(&["encrypt", "--deep"]).ok();
+
+    let key = std::fs::read(s.installed_key(&s.store())).expect("the store's key");
+    let locked = s.read(LOCKED_KEY).into_bytes();
+    let encrypted = s.filtered_blob("projects/key.md", &key);
+    let refused = [
+        ("the key in the clear", s.raw_blob(&key)),
+        ("the key after a locked one", s.raw_blob(&[locked.as_slice(), &key].concat())),
+        ("words", s.raw_blob(b"nine herons\n")),
+        ("a key locked with another key", s.raw_blob(LOCKED_WITH_AN_AGE_KEY.as_bytes())),
+        ("a key encrypted with itself", encrypted),
+        ("nothing", s.raw_blob(b"")),
+    ];
+    for (what, blob) in refused {
+        let bad = s.plumb(&[(LOCKED_KEY, &blob)], "HEAD", "store: 1 file", "refs/heads/bad");
+        let run = pre_push(&s, &format!("refs/heads/bad {bad} refs/heads/bad {ZERO}\n")).code(1);
+        assert_eq!(run.said(), [format!("pinax-gate: {bad} {LOCKED_KEY}: not a key locked with a password")], "{what}");
+        let run = s.pinax(&["encrypt", "--deep"]).code(1);
+        let deep = format!("pinax-gate: refs/heads/bad: {bad} {LOCKED_KEY}: not a key locked with a password");
+        assert_eq!(run.said(), [deep], "{what}");
+    }
+}
+
+#[test]
+fn ac262g_a_key_committed_in_the_clear_is_told_with_the_way_back() {
+    let s = Sandbox::new();
+    s.password_store();
+    s.install_hooks();
+    s.bare_remote();
+    let sent = s.remote_head();
+    s.write_bytes(LOCKED_KEY, &std::fs::read(s.installed_key(&s.store())).expect("the store's key"));
+    s.commit_all("store: 1 file");
+    let bad = id(&s, "HEAD");
+    let run = s.git(&["push", "-q", "origin", "main"]).code(1);
+    let store = s.store().canonicalize().expect("the store").display().to_string();
+    for words in ["not a key locked with a password", "nothing was sent", &format!("git -C {store} reset {bad}~1")] {
+        assert!(run.stderr.contains(words), "{words}: {}", run.stderr);
+    }
+    assert_eq!(s.remote_head(), sent);
+
+    assert!(run.stderr.contains("lock it with `pinax encrypt --password`"), "{}", run.stderr);
+    s.git(&["reset", "-q", &format!("{bad}~1")]).ok();
+    s.typing(&["encrypt", "--password"], &TAKEN).ok();
+    s.pinax(&["commit", LOCKED_KEY]).ok();
+    assert_ne!(s.remote_head(), sent, "what the way back says is sent");
 }

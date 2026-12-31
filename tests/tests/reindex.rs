@@ -328,7 +328,8 @@ fn a_directory_without_the_column_or_missing_is_left_alone() {
     assert!(!s.store().join("mocs/orgs.md").exists());
 }
 
-const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+const LOCKED: &str =
+    "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
 
 #[test]
 fn a_locked_store_refuses_reindex_and_its_check() {
@@ -366,10 +367,7 @@ fn a_page_still_ciphertext_stops_it_before_anything_is_written() {
     cipher.extend_from_slice(b"\x01\x02\x03");
     s.write_bytes("projects/x.md", &cipher);
     let run = s.pinax(&["reindex"]).code(1);
-    assert_eq!(
-        run.said(),
-        ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"]
-    );
+    assert_eq!(run.said(), ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock`"]);
     assert_eq!(run.stdout, "");
     assert!(!s.store().join("index.md").exists());
 }

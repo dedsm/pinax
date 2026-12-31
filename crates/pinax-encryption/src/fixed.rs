@@ -27,6 +27,10 @@ pub const CRYPT_ATTRIBUTES: RelPath = RelPath::from_static(".git-crypt/.gitattri
 pub const CURRENT: [(RelPath, &str); 3] =
     [(ROOT_ATTRIBUTES, GITATTRIBUTES), (ROOT_IGNORE, GITIGNORE), (CRYPT_ATTRIBUTES, GITCRYPT_ATTRIBUTES)];
 
+pub const PASSWORD_FILE: RelPath = RelPath::from_static(".git-crypt/password.age");
+
+pub const KEY_COPY: &str = "pinax.key";
+
 const KEY_DIR: &str = "keys/default/0/";
 
 pub const RELEASED: &[(&str, &[&str])] = &[

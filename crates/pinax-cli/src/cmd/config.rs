@@ -210,6 +210,7 @@ mod tests {
             old_tasks: &OldTasks::new(&git),
             gitcrypt: &MemoryGitCrypt::default(),
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
+            passwords: &pinax_encryption::ports::MemoryPasswords,
             sessions: &sessions,
             spaces: &spaces,
             terminal: None,

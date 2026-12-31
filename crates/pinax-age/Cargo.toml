@@ -1,0 +1,16 @@
+[package]
+name = "pinax-age"
+description = "Pinax's age adapter: the store's key locked with a password in the age format and opened again, the six words offered as one, and how strong a password is, behind the encryption context's Passwords port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-encryption = { path = "../pinax-encryption" }
+age.workspace = true
+rand.workspace = true
+zxcvbn.workspace = true
+
+[lints]
+workspace = true

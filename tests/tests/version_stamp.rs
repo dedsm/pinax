@@ -118,7 +118,10 @@ fn a_locked_store_refuses_stamp_and_keeps_its_stamp() {
     s.locked_store();
     let before = std::fs::read(s.store().join(STAMP)).ok();
     let run = s.pinax(&["version", "--stamp"]).code(1);
-    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(
+        run.said(),
+        ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"]
+    );
     assert_eq!(run.stdout, "");
     assert_eq!(std::fs::read(s.store().join(STAMP)).ok(), before);
 }

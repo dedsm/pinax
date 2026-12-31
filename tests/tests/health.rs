@@ -243,8 +243,8 @@ fn the_locked_documents() {
     assert_eq!(
         locked,
         json!({"key": "locked", "class": "store", "count": 1,
-               "detail": "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)",
-               "remedy": "pinax encrypt --unlock (needs your GPG key)"})
+               "detail": "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs its key file: --key-file <file>)",
+               "remedy": "pinax encrypt --unlock (needs its key file: --key-file <file>)"})
     );
     let h = doc(&s, &[]);
     assert_eq!((&h["ok"], &h["tokens"], &h["sources"]), (&json!(false), &day["tokens"], &day["sources"]));
@@ -1022,4 +1022,16 @@ fn ac228d_a_store_that_kept_no_notes_has_as_many_in_health_and_the_day_as_a_sync
     let said = s.pinax(&["sync"]).ok().stdout;
     assert!(said.ends_with(&news_told(&brought)), "{said}");
     assert_eq!(said.contains(NEWS), told.is_some(), "a version that only mends has nothing new to tell: {said}");
+}
+
+#[test]
+fn ac262d_the_health_of_a_locked_store_names_what_opens_it() {
+    let s = Sandbox::new().at(NOW);
+    s.password_clone();
+    let told = token(&doc(&s, &[]), "locked").expect("the locked token");
+    let opens = "in a terminal (needs its password)";
+    assert_eq!(told["remedy"], json!(format!("pinax encrypt --unlock {opens}")));
+    let line = format!("store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` {opens}");
+    assert_eq!(told["detail"], json!(line));
+    assert_eq!(health(&s, &["--no-fetch"]).code(1).stdout, line + "\n");
 }

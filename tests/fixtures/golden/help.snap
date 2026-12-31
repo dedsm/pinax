@@ -37,7 +37,7 @@ Commands:
   review         The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
   hooks          The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or with --check) say whether git runs them, repairing nothing
   hook           What the pre-push hook's shim runs, on the repository git runs it in
-  init           Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
+  init           Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, locked with a password with --password, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
   clone          Clone a store, install its hooks, then unlock it (--key-file) or say how
   setup          Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. And add the Pinax app to your menu, on Linux and on a Mac, but for who installed Pinax with Nix: it downloads Electron. Says what it would write and asks, for each of the three; with --remove, takes away what it wrote. Run it again after an update
   uninstall      Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown, what its installer wrote in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes off only a Pinax the installer put there; no store is changed, and your local.toml stays
@@ -105,12 +105,13 @@ Options:
 === encrypt ===
 The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy
 
-Usage: pinax encrypt [OPTIONS] <--status|--unlock|--lock|--verify-key|--repoint|--deep>
+Usage: pinax encrypt [OPTIONS] <--status|--unlock|--lock|--password|--verify-key|--repoint|--deep>
 
 Options:
       --status        Unlocked, locked or plain, why, and the remedy
-      --unlock        Install the key (from --key-file, the one here, a linked worktree's main checkout, or the store's GPG recipients through gpg) and decrypt the working files
+      --unlock        Install the key (from --key-file, the one here, a linked worktree's main checkout, the store's GPG recipients through gpg, or its password, asked for at the terminal) and decrypt the working files
       --lock          Make the working tree ciphertext again and remove the key from this checkout
+      --password      Give the store a password that opens it, or another in its place, asked for at the terminal; its GPG keys stay
       --verify-key    Check that each GPG recipient of the store decrypts to this checkout's key
       --repoint       Point the git-crypt filter at git-crypt by its absolute path again, and require it
       --deep          The state, then the gate's findings over every ref's history (P1) and the attribute sources (G5)
@@ -457,7 +458,7 @@ Options:
   -h, --help  Print help
 
 === init ===
-Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
+Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, locked with a password with --password, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
 
 Usage: pinax init [OPTIONS] [DIR]
 
@@ -467,6 +468,7 @@ Arguments:
 Options:
       --gpg-key <K>  The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey, when git signs with GPG
       --no-gpg       No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key)
+      --password     No GPG recipient: a password opens the store, six words chosen at random or your own, asked for at the terminal
   -h, --help         Print help
 
 === clone ===

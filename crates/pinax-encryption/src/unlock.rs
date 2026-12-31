@@ -11,8 +11,9 @@ use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_c
 use crate::filters::{quoted, set_filter};
 use crate::fixed::is_plaintext_path;
 use crate::keys::{is_key, key_path, recipient_key, sample};
+use crate::password::StorePassword;
 use crate::ports::{Entry, GitCrypt, Held, Keyring, LetGo, RepoProbe};
-use crate::state::{CryptState, UNLOCK_COMMAND, crypt_state};
+use crate::state::{CryptState, UNLOCK_COMMAND, Ways, crypt_state};
 
 pub const UNLOCK_WAIT: Duration = Duration::from_secs(120);
 
@@ -21,11 +22,13 @@ pub enum Said {
     UsingKeyOf(PathBuf),
     Replacing(PathBuf),
     Decrypted(RelPath),
+    NoGpgKey(String),
+    NotThePassword,
 }
 
 impl Said {
     pub fn on_stderr(&self) -> bool {
-        matches!(self, Said::Replacing(_))
+        matches!(self, Said::Replacing(_) | Said::NoGpgKey(_) | Said::NotThePassword)
     }
 }
 
@@ -35,6 +38,8 @@ impl fmt::Display for Said {
             Said::UsingKeyOf(main) => write!(f, "using the key of {}", main.display()),
             Said::Replacing(key) => write!(f, "replacing {}: it does not decrypt this store", key.display()),
             Said::Decrypted(path) => write!(f, "decrypted {path}"),
+            Said::NoGpgKey(why) => f.write_str(why),
+            Said::NotThePassword => f.write_str("That is not the store's password."),
         }
     }
 }
@@ -47,6 +52,7 @@ pub struct Unlock<'a> {
     pub writer: &'a dyn StoreWriter,
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
+    pub password: StorePassword<'a>,
 }
 
 pub struct InProgress(LetGo);
@@ -95,8 +101,8 @@ impl Unlock<'_> {
             Refusal::new(
                 RefusalCode::UnlockInProgress,
                 format!(
-                    "another command's PIN prompt for this store is open (waited {} s): answer or cancel it, then run \
-                     `{UNLOCK_COMMAND}`",
+                    "another command is asking for this store's PIN or password (waited {} s): answer or cancel it, then \
+                     run `{UNLOCK_COMMAND}`",
                     UNLOCK_WAIT.as_secs()
                 ),
             )
@@ -127,7 +133,6 @@ impl Unlock<'_> {
             CryptState::Locked(_) | CryptState::Unlocked => {}
         }
         let program = self.gitcrypt.program().map_err(locked)?;
-        install_hooks()?;
         let git_dir = self.repo.git_dir().ok_or_else(|| locked("git cannot say where the repository is".into()))?;
         let key = key_path(&git_dir);
         let data = match key_file {
@@ -135,8 +140,9 @@ impl Unlock<'_> {
                 Refusal::new(RefusalCode::BadValue, format!("{}: cannot be read ({why})", file.display()))
             })?),
             None if self.gitcrypt.has_key(&key) => None,
-            None => Some(self.main_checkouts_key(&key, said)?),
+            None => Some(self.key_from_elsewhere(&key, said)?),
         };
+        install_hooks()?;
         self.install(&key, data, said)?;
         set_filter(self.repo, &program)?;
         if self.repo.has_head() && self.repo.tracked_files().is_empty() {
@@ -149,7 +155,7 @@ impl Unlock<'_> {
         }
     }
 
-    fn main_checkouts_key(&self, key: &Path, said: &mut dyn FnMut(Said)) -> Result<Vec<u8>, Refusal> {
+    fn key_from_elsewhere(&self, key: &Path, said: &mut dyn FnMut(Said)) -> Result<Vec<u8>, Refusal> {
         if let Some(common) = self.repo.common_dir() {
             let main = key_path(&common);
             if main != key && self.gitcrypt.has_key(&main) {
@@ -161,7 +167,14 @@ impl Unlock<'_> {
                 return Ok(data);
             }
         }
-        recipient_key(self.repo, self.files, self.keyring)
+        let ways = Ways::of(self.repo, self.files);
+        if ways.password && !ways.gpg {
+            return self.password.key(None, said);
+        }
+        match recipient_key(self.repo, self.files, self.keyring) {
+            Err(why) if ways.password => self.password.key(Some(&why), said),
+            key => key,
+        }
     }
 
     // D-042

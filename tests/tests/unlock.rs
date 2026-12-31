@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 
+use pinax_spec::typed::{ASKED, LOCKED_KEY, NOT_IT, PASSWORD};
 use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm, task};
 use serde_json::json;
 
 const Q: &str = "projects/q.md";
 
-const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+const LOCKED_REFUSAL: &str =
+    "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
 
 const UNLOCKED: &str = "decrypted .pinax-version\ndecrypted projects/p.md\ndecrypted projects/q.md\nunlocked\n";
 
@@ -492,4 +494,125 @@ fn ac261h_a_task_is_read_whenever_in_an_unlock_it_was_asked_for_by_the_day_and_b
     assert!(run.stdout.contains("Ring the notary"), "{}", run.stdout);
     let said = app.get("/api/day").to_string();
     assert!(said.contains("Ring the notary"), "{said}");
+}
+
+const NO_TERMINAL: &str = "a password is typed by a person, at a terminal, and there is none here: run `pinax encrypt \
+                           --unlock` in one";
+
+#[test]
+fn ac262c_the_password_opens_a_clone_and_is_not_asked_for_again_until_a_lock() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let opened = s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD)]).ok();
+    let said = opened.run.stdout;
+    assert!(said.starts_with("decrypted ") && said.ends_with("\nunlocked\n"), "{said}");
+    assert_eq!(porcelain(&s, &s.store()), "");
+    let kept = std::fs::read(s.installed_key(&s.store())).expect("the key installed");
+    assert!(kept == std::fs::read(s.installed_key(&origin(&s))).expect("the origin's key"), "the store's own key");
+    assert_eq!(s.pinax(&["encrypt", "--unlock"]).ok().stdout, "unlocked\n");
+    s.pinax(&["q"]).ok();
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(run.said(), [format!("pinax: {NO_TERMINAL}")]);
+    s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD)]).ok();
+}
+
+#[test]
+fn ac262c_a_wrong_password_is_asked_for_again_three_times_in_all_and_changes_nothing() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let config = || std::fs::read_to_string(s.store().join(".git/config")).expect("the repository's settings");
+    let (tree, settings) = (s.tree(), config());
+    let wrong = [(ASKED, "nine herons"), (ASKED, ""), (ASKED, "nine herons stole the plum jar")];
+    let run = s.typing(&["encrypt", "--unlock"], &wrong).code(1);
+    let refused = "pinax: the password typed is not this store's, three times over: nothing was changed";
+    assert_eq!((run.run.stdout.as_str(), run.run.said()), ("", vec![NOT_IT, NOT_IT, NOT_IT, refused]));
+    assert!(!s.installed_key(&s.store()).exists());
+    assert_eq!((s.tree(), config()), (tree, settings));
+    let third = [(ASKED, "ten herons"), (ASKED, "six herons"), (ASKED, PASSWORD)];
+    let run = s.typing(&["encrypt", "--unlock"], &third).ok();
+    assert_eq!(run.run.stderr.matches(NOT_IT).count(), 2, "{}", run.run.stderr);
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+fn with_both(s: &Sandbox) -> String {
+    s.password_store();
+    let fpr = s.gpg_key("main");
+    let recipient = s.add_recipient_at(&s.store(), &fpr);
+    s.pinax(&["encrypt", "--lock"]).ok();
+    recipient
+}
+
+#[test]
+fn ac262c_a_gpg_key_here_opens_the_store_first_and_the_password_is_asked_for_when_none_does() {
+    let s = Sandbox::new();
+    let recipient = with_both(&s);
+    let opened = s.typing(&["encrypt", "--unlock"], &[]).ok();
+    assert_eq!(opened.shown, "", "nothing is asked");
+    s.pinax(&["encrypt", "--lock"]).ok();
+
+    s.write_bytes(&recipient, b"not an OpenPGP message\n");
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    let said = run.said().join("\n");
+    let opens = "Its password opens this store too: run `pinax encrypt --unlock` in a terminal";
+    assert!(said.contains("gpg could not decrypt the store key with any key here") && said.ends_with(opens), "{said}");
+    let opened = s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD)]).ok().run;
+    let why = "gpg could not decrypt the store key with any key here";
+    assert_eq!(opened.stderr.matches(why).count(), 1, "why the password is asked for: {}", opened.stderr);
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn ac262c_a_computer_without_gpg_opens_the_store_by_its_password() {
+    let s = Sandbox::new();
+    with_both(&s);
+    let s = s.with_env("PINAX_GPG", "/nonexistent/gpg");
+    let opened = s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD)]).ok().run;
+    assert!(opened.stderr.contains("/nonexistent/gpg"), "gpg is told missing: {}", opened.stderr);
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn ac262c_a_key_file_still_opens_a_store_with_a_password() {
+    let s = Sandbox::new();
+    s.password_clone();
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&s.origin_key())]).ok();
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn ac262c_a_file_that_is_no_key_locked_with_a_password_is_named_and_nothing_is_asked() {
+    let s = Sandbox::new();
+    s.password_clone();
+    s.write(LOCKED_KEY, "nine herons\n");
+    let run = s.typing(&["encrypt", "--unlock"], &[]).code(1);
+    assert_eq!(run.shown, "");
+    assert_eq!(
+        run.run.said(),
+        [format!("pinax: {LOCKED_KEY} is not a key locked with a password: nothing was changed")]
+    );
+}
+
+#[test]
+fn ac262e_a_password_is_never_taken_from_a_pipe_an_argument_or_a_variable() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let before = s.tree();
+    let bin = pinax_spec::bin();
+    let bin = bin.to_str().expect("UTF-8");
+    let piped = ["sh", "-c", "printf '%s\\n' \"$1\" | \"$2\" encrypt --unlock", "sh", PASSWORD, bin];
+    let at_a_terminal = s.at_the_keyboard(&s.store(), &piped, &[]);
+    assert_eq!(at_a_terminal.shown, "", "nothing is asked");
+    let unlock = &["encrypt", "--unlock"];
+    for run in [
+        at_a_terminal.run,
+        s.pinax(unlock),
+        s.pinax_with_input(unlock, &format!("{PASSWORD}\n")),
+        s.pinax_with_env(unlock, "PINAX_PASSWORD", PASSWORD),
+    ] {
+        assert_eq!(run.code(1).said(), [format!("pinax: {NO_TERMINAL}")]);
+    }
+    s.pinax(&["encrypt", "--unlock", PASSWORD]).code(2);
+    assert_eq!(s.tree(), before);
+    assert_eq!(state(&s, &s.store()), "locked");
 }

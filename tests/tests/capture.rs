@@ -194,7 +194,10 @@ fn a_locked_store_refuses_it() {
     let s = Sandbox::new().at(NOW);
     s.locked_store();
     let run = capture(&s, &["x"]).code(1);
-    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(
+        run.said(),
+        ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"]
+    );
     assert!(!s.store().join("raw/inbox").exists());
 }
 
