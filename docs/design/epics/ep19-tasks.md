@@ -208,3 +208,32 @@ What it changes of what landed: ST156's branch, folder and key, and the push of 
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/sync.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/health.rs tests/tests/clone.rs tests/tests/version_stamp.rs tests/tests/find.rs tests/tests/reindex.rs tests/tests/asks_changed.rs tests/tests/asks_change_tasks.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Encryption; Commits; Attention (day, health, review); Tasks; Store lifecycle (manual and versions); Web; git adapter; Command line (composition root); Site
 - **Commands**: `pinax task`, `pinax sync`, `pinax health`
+
+### ST279: The move of the tasks out of their branch is deleted
+
+What each store needed once is no longer carried by every change of the sync, the lock and the tasks.
+
+ST261 made tasks files of the store, and `pinax sync` moves there what a store of format 23 had on a branch. Every store in use was synced by 2026-12-31, and the releases from 0.7.0 to 0.8.0 make the move. So the move goes, with all that served it alone: the reading of the branch, and what is counted and said of what another computer had not sent. One thing of it stays, since a locked store is shut: the lock still takes away the folder the tasks were in.
+
+- **AC279a** `test`: `pinax sync`, with `--dry-run` and from the app's page too, on a store of format 23 changes nothing and exits as a store of 22 does today (VersionSkew), saying `pinax: store is v23, and pinax sync starts at v24: sync it once with Pinax 0.8.0`. An older store, which 0.8.0 does not take either, is told the first half alone, with its own number.
+- **AC279e** `test`: on a store of 23 what reads or changes tasks, the day and the review among it, still says that they are unavailable and changes nothing, never that there are none: `tasks unavailable: store is v23: sync it once with Pinax 0.8.0`. `pinax version --stamp` refuses there with the same remedy.
+- **AC279g** `test`: whatever else says of a store below 24 that `pinax sync` is to be run (`pinax health`, the day, `pinax check` and the app's page) gives the remedy the sync gives there, and the page has no `Sync…` for it. Nothing sends a person to a sync that refuses.
+- **AC279f** `test`: where the folder the tasks were in is still there, `pinax encrypt --lock` takes it away with its key, as today, and no task is readable after it.
+- **AC279b** `test`: on a store of 24 every command and screen prints and shows what it does today, and `pinax sync` neither asks `origin` for the branch `pinax-tasks` nor names it.
+- **AC279c** `test`: what a store's history holds is read as today: a push whose commits hold the move and its message is not refused for it.
+- **AC279d** `doc`: D-098 says that the move is gone and since when, D-060 that nothing reads its branch any more, and D-042 what is left of the folder the tasks were in: that the lock removes it; the glossary, the manual and the site no longer tell of the move, and say what a store of 23 meets.
+
+What it gives up: a store, or a copy of one, that was not synced since 0.7.0 has to be synced once by 0.8.0 first. One that was never stamped, or a copy that still holds tasks on the branch, is no longer told so: the branch stays in git as it is, unread.
+
+What it changes of what landed: AC261d, AC261e, AC261f and AC261g go, with their tests, and the day's words of AC268g for tasks that wait become those of AC279e. The skill, which names the oldest store a sync takes, names 24.
+
+- **Agreed**: proposal: P135
+- **Design**: none: no screen changes but by the words of one refusal
+- **Size**: S: deletions, and the format a sync begins at.
+- **Risk**: high: it works in the sync, the lock and the git adapter.
+- **Status**: open
+- **Depends on**: ST261
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/version_stamp.rs tests/tests/task.rs tests/tests/encrypt.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/review.rs tests/tests/asks_change_tasks.rs tests/tests/asks_computer.rs tests/tests/asks_day.rs tests/tests/skill.rs tests/tests/health.rs tests/tests/check.rs` passes, then `scripts/dev check`
+- **Contexts**: Kernel; Encryption; Attention (day, health, review); Tasks; Store lifecycle (manual and versions); Web; git adapter; Command line (composition root); Site
+- **Commands**: `pinax sync`, `pinax task`, `pinax version`, `pinax health`, `pinax check`, `pinax day`, `pinax encrypt`

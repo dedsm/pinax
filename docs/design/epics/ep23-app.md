@@ -295,3 +295,24 @@ Two gaps in the tests that ST268's closing read noted ride along: no test would 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/unlock.rs` passes, then `scripts/dev check`
 - **Contexts**: Encryption; Store lifecycle (manual and versions); gpg adapter; process toolkit
+
+### ST280: An update that is interrupted leaves nothing running, and the page says one thing of the reminders
+
+Who updates Pinax from its page can close the terminal it runs in, and is never told two things at once.
+
+Three things that the closing read of ST270 noted. The terminal closed during an update ends Pinax and leaves the install going by itself, which D-108 took as a cost and is no longer to be one. And where the reminders could not be brought up to date, the page's part on this computer and the message over it can say opposite things.
+
+- **AC280a** `test`: when the terminal of `pinax web` is closed during an update, it ends as when Pinax is interrupted there, and nothing of the install goes on. Before the newer one is in place, the Pinax of before is there and works, with no copy left beside it. After that the newer one stays, and what was not brought up to date with it counts as left.
+- **AC280b** `test`: when the reminders are left of the older version and their timer still runs, the page's part on this computer shows them as connected, and does not offer to connect them.
+- **AC280c** `test`: when they were left and are then connected from that part, the message no longer says that they were left, and its `Try again` is there only for what else was left.
+- **AC280d** `doc`: D-108 no longer has that cost, and it and the glossary name the closed terminal among what ends `pinax web` and an update.
+
+- **Agreed**: 2026-12-31: closing the terminal during an update stops it cleanly, and the page says one thing of the reminders
+- **Design**: none: each state and its words are there already
+- **Size**: S: three small repairs of one thing, an update that ends badly and what is said of it.
+- **Risk**: high: it changes how the install of a new Pinax is ended.
+- **Status**: open
+- **Depends on**: ST270
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Web; Web server adapter; Command line (composition root)
