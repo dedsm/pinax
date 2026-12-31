@@ -249,13 +249,13 @@ Today `Install it`, on the front page, gives the line for a terminal and Nix alo
 - **AC277c** `test`: what the front page said of the other ways is all in the docs, where that line leads: the systems Pinax runs on, the programs it needs, the line that installs it, Nix, and what to do on a Mac with a file a browser downloaded. The sentence for the agent is the same on the front page, in the tutorial and in the README: a change of one alone fails.
 - **AC277d** `test`: in the first tutorial each way to install has a heading of its own under `Install Pinax`, so that the page's menu lists them: `With your agent` first, then `With a line in a terminal`, `With Nix` and what is said of a Mac. The front page's line leads to the second.
 
-What it changes of what landed: the front page's buttons are these two, and `See the guides` (AC185a) goes, since the bar leads there; and the front page no longer gives the install line (AC194d), which the docs give.
+What it changes of what landed: the front page's buttons are these two, and `See the guides` (AC185a) goes, since `Hold a 1:1`, in the list of what Pinax does, leads to the same page, whose side bar has every guide; and the front page no longer gives the install line (AC194d), which the docs give.
 
 - **Agreed**: 2026-12-31: the agent is the way the front page gives, and the others are in the docs
 - **Design**: none: words and a button of a page there is
 - **Size**: XS
 - **Risk**: low: words of the site.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST222
 - **Open decisions**: none

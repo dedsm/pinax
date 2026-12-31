@@ -10,8 +10,6 @@ const BY_CURL: &str = "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/
 
 const BY_NIX: &str = "nix --extra-experimental-features \"nix-command flakes\" profile install";
 
-const FRONT: &str = "index.mdx";
-
 const FIRST_STORE: &str = "tutorials/your-first-store.mdx";
 
 const SECOND_MACHINE: &str = "guides/use-a-second-machine.md";
@@ -152,9 +150,9 @@ fn says(of: &str, text: &str, all: &[&str]) {
 #[test]
 fn ac194d_the_pages_and_the_readme_give_the_line_what_it_needs_and_nix_as_the_other_way() {
     let readme = fs::read_to_string(checkout().join("README.md")).expect("the README");
-    let (front, first) = (page(FRONT), page(FIRST_STORE));
+    let first = page(FIRST_STORE);
     let line = format!("{BY_CURL}pinax-cli-installer.sh | sh\n");
-    for (of, text) in [("the front page", &front), ("the first store", &first), ("the README", &readme)] {
+    for (of, text) in [("the first store", &first), ("the README", &readme)] {
         says(of, text, &[&line, BY_NIX, "xattr -d com.apple.quarantine", "in a browser"]);
         let (before, after) = text.split_once(&line).expect("the line");
         let before = &before[before.rfind("\n## ").expect("a part that installs")..];

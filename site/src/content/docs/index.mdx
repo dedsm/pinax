@@ -5,10 +5,10 @@ template: splash
 hero:
   tagline: Your goals, projects, people and meetings in plain files on your own computer, encrypted before they leave it. You talk to your agent, and it does the writing.
   actions:
+    - text: Install it with your agent
+      link: /pinax/#install-it
     - text: Make your first store
       link: /pinax/tutorials/your-first-store/
-    - text: See the guides
-      link: /pinax/guides/hold-a-one-to-one/
       variant: minimal
 ---
 
@@ -58,23 +58,14 @@ import Video from '../../components/Video.astro'
 
 ## Install it
 
-You need Linux with glibc 2.35 or later, as Ubuntu 22.04 and Debian 12 have, or a Mac with Apple silicon and macOS 15 or later, with git, git-crypt and curl. Then this
-line installs Pinax:
+Your coding agent, such as Claude Code, installs Pinax with you and opens the screen where you make your store. You need not know how to use a terminal.
+Give it this sentence, and answer what it asks:
 
-```sh unrun="it installs programs from the network"
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
+```text
+Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.
 ```
 
-Or install it with [Nix](https://nixos.org/download/), which brings git and git-crypt too. It is the way on any other Linux, and while the
-[page of releases](https://github.com/dedsm/pinax/releases) has none:
-
-```sh unrun="it installs programs from the network"
-nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
-```
-
-[Your first store](/pinax/tutorials/your-first-store/) starts with this, and says how to get what is missing.
-On a Mac, do not download Pinax in a browser: macOS marks such a file and does not start it, until
-`xattr -d com.apple.quarantine ~/.local/bin/pinax` takes the mark off.
+There are other ways too: [with a line in a terminal, or with Nix](/pinax/tutorials/your-first-store/#with-a-line-in-a-terminal).
 
 ## What else to know
 

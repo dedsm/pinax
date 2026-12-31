@@ -455,6 +455,7 @@ fn ac222e_the_readme_and_the_tutorial_begin_with_one_sentence_for_an_agent_then_
     let parts = [under(&readme, "Install"), under(&tutorial, "Install Pinax")];
     for part in parts {
         let before = part.split("```").next().expect("what is said first").trim();
+        let before = before.strip_prefix("### With your agent\n").unwrap_or(before).trim();
         assert!(!before.contains("\n\n"), "the sentence comes first, after a word on what it is: {before}");
         let ways = blocks(part);
         let at = |start: &str| ways.iter().position(|block| block.starts_with(start));
@@ -477,6 +478,76 @@ fn ac257f_the_sentence_is_short_and_the_text_says_to_ask_first_and_never_to_show
     let text = text_for_an_agent();
     assert!(in_a_line(under(&text, "3. Install Pinax")).contains(&format!("{AGREED}, and not before")), "{text}");
     assert!(in_a_line(under(&text, "The key: what always holds")).contains("Never read the key and never show it"));
+}
+
+fn ways_of_the_tutorial() -> Vec<(String, String)> {
+    let tutorial = page(FIRST_STORE);
+    let ways = under(&tutorial, "Install Pinax").split("\n### ").skip(1);
+    ways.map(|way| way.split_once('\n').expect("a heading, and what is under it"))
+        .map(|(heading, says)| (heading.to_owned(), in_a_line(says)))
+        .collect()
+}
+
+#[test]
+fn ac277a_the_front_page_has_the_sentence_for_the_agent_and_no_other_command() {
+    let front = page("index.mdx");
+    let part = under(&front, "Install it");
+    assert_eq!(codes(&front), blocks(part), "nothing else to type");
+    assert_eq!(blocks(part).len(), 1, "one way: {part}");
+    let before = part.split("```").next().expect("what is said first");
+    is_said_in_order(
+        &in_a_line(before),
+        &[
+            "coding agent",
+            "installs Pinax with you",
+            "the screen where you make your store",
+            "You need not know how to use a terminal",
+        ],
+    );
+}
+
+#[test]
+fn ac277c_the_sentence_for_the_agent_is_the_same_on_the_front_page_in_the_tutorial_and_in_the_readme() {
+    let front = page("index.mdx");
+    let sentence = &blocks(under(&front, "Install it"))[0];
+    assert_eq!(sentence, &blocks(under(&page(FIRST_STORE), "Install Pinax"))[0], "the tutorial");
+    assert_eq!(sentence, &blocks(under(&of_the_checkout("README.md"), "Install"))[0], "the README");
+}
+
+#[test]
+fn ac277c_ac277d_the_tutorial_has_each_way_under_its_heading_and_all_the_front_page_said_of_them() {
+    let ways = ways_of_the_tutorial();
+    let headings: Vec<_> = ways.iter().map(|(heading, _)| heading.as_str()).collect();
+    let first = ["With your agent", "With a line in a terminal", "With Nix"];
+    assert!(headings.starts_with(&first), "{headings:?}");
+    assert!(headings.len() == 4 && headings[3].contains("Mac"), "{headings:?}");
+    let releases = "https://github.com/dedsm/pinax/releases";
+    let said: [&[&str]; 4] = [
+        &[FOR_AN_AGENT],
+        &["glibc 2.35 or later", "Ubuntu 22.04", "Debian 12", "Apple silicon", "macOS 15 or later", releases],
+        &[
+            "https://nixos.org/download/",
+            "brings git and git-crypt too",
+            "any other Linux",
+            releases,
+            " profile install ",
+        ],
+        &[
+            "in a browser",
+            "macOS marks the file, and does not start",
+            "xattr -d com.apple.quarantine ~/.local/bin/pinax",
+        ],
+    ];
+    for ((heading, says), said) in ways.iter().zip(said) {
+        for one in said {
+            assert!(says.contains(one), "{heading} says {one:?}: {says}");
+        }
+    }
+    let (before, _) = ways[1].1.split_once("curl --proto").expect("the line that installs Pinax");
+    for program in ["git", "git-crypt", "curl"] {
+        let is_named = |word: &str| word.trim_matches([',', '.']) == program;
+        assert!(before.split_whitespace().any(is_named), "it needs {program}, said before the line: {before}");
+    }
 }
 
 fn installs(text: &str) -> BTreeSet<String> {

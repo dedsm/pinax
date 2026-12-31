@@ -15,16 +15,20 @@ what is printed, and `...` stands for lines left out.
 
 ## Install Pinax
 
+### With your agent
+
 Your coding agent can do it with you, and open the screen where you make your store. Give it this sentence, and answer what it asks:
 
 ```text
 Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.
 ```
 
-Then go on at [Add a goal and a project](#add-a-goal-and-a-project). To do it yourself, read on.
+Then go on at [Add a goal and a project](#add-a-goal-and-a-project). To do it yourself, take one of the ways below.
 
-This is for a Linux with glibc 2.35 or later, as Ubuntu 22.04, Debian 12 and Fedora 36 have: `ldd --version` prints it. On an
-older one, or while the [page of releases](https://github.com/dedsm/pinax/releases) has none, install it [with Nix](#with-nix).
+### With a line in a terminal
+
+This is for a Linux with glibc 2.35 or later, as Ubuntu 22.04, Debian 12 and Fedora 36 have (`ldd --version` prints it), or a Mac with
+Apple silicon and macOS 15 or later. On any other Linux, or while the [page of releases](https://github.com/dedsm/pinax/releases) has none, install it [with Nix](#with-nix).
 
 Pinax needs git, and git-crypt, which encrypts your pages. The line that installs it needs curl. On Ubuntu or Debian, this
 installs all three. [Install the programs Pinax needs](/pinax/guides/install-the-programs-pinax-needs/) has other systems, and what to do when you may not install programs:
@@ -61,7 +65,8 @@ The same line again, on another day, brings the newest release.
 
 ### With Nix
 
-[Nix](https://nixos.org/download/) is the other way. It brings git and git-crypt too. Once it is there, in a new terminal:
+[Nix](https://nixos.org/download/) brings git and git-crypt too. It is the way on any other Linux than those above, and while the
+[page of releases](https://github.com/dedsm/pinax/releases) has none. Once it is there, in a new terminal:
 
 ```sh unrun="it installs programs from the network"
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
@@ -69,7 +74,7 @@ nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#g
 
 ### On a Mac, not in a browser
 
-Use one of these two ways. If you download the archive from the
+Use one of the ways above. If you download the archive from the
 [page of releases](https://github.com/dedsm/pinax/releases) in a browser instead, macOS marks the file, and does not start a
 program with that mark. Once `pinax` is in `.local/bin`, this takes the mark off:
 

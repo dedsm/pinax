@@ -7,10 +7,11 @@ use pinax_spec::colours::{Paint, Palette, is_near, is_painted, paint, palette, r
 use pinax_spec::icon::has_the_icon_of_a_tab;
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{
-    BASE, FIRST_STORE, FOR_AN_AGENT, ONE_TO_ONE, SITE, Site, WAITING, address, links, page, pages, planted, sandbox,
-    site_check, text_for_an_agent, title, yaml_edited,
+    BASE, FIRST_STORE, FOR_AN_AGENT, ONE_TO_ONE, SITE, Site, WAITING, address, blocks, links, page, pages, planted,
+    sandbox, site_check, text_for_an_agent, title, yaml_edited,
 };
 use pinax_spec::waiting::{Reading, at, focus_where, script, text_of, texts, the_page};
+use pinax_spec::walking::step;
 use pinax_spec::{Client, checkout, stays_though_it_opens_no_browser};
 use serde_json::json;
 
@@ -66,13 +67,70 @@ fn ac185a_the_front_page_says_what_pinax_is_and_leads_to_what_it_does() {
     assert_eq!(client.complaints(), Vec::<String>::new());
     let canonical = format!("<link rel=\"canonical\" href=\"{SITE}{BASE}\"");
     assert!(site.file("index.html").contains(&canonical), "it is built for its own address");
+}
 
-    for (button, to) in [("Make your first store", FIRST_STORE), ("See the guides", ONE_TO_ONE)] {
+const TO_THE_OTHER_WAYS: &str = "#with-a-line-in-a-terminal";
+
+const BUTTONS: &str = "[...document.querySelectorAll('.hero .actions a')].map((at) => at.innerText.trim())";
+
+const PART: &str = "(() => {
+    const at = document.getElementById('install-it').closest('.sl-heading-wrapper');
+    const part = [];
+    for (let next = at.nextElementSibling; next && !next.querySelector('h2'); next = next.nextElementSibling) part.push(next);
+    return part;
+})()";
+
+const MENU: &str = "[...document.querySelectorAll('starlight-toc a')].filter((at) => at.checkVisibility())
+    .map((at) => at.innerText.trim())";
+
+#[track_caller]
+fn is_come_to(client: &mut Client, page: &str, part: &str) {
+    let heading = format!("document.getElementById({:?})?.getBoundingClientRect()", part.trim_start_matches('#'));
+    let is_seen = format!("(({{ top, bottom }}) => top >= 0 && bottom <= innerHeight)({heading} ?? {{}})");
+    client.until(&format!("location.pathname === {page:?} && location.hash === {part:?} && {is_seen}"));
+}
+
+#[test]
+fn ac277a_ac277b_ac277d_the_front_page_installs_with_the_agent_and_leads_to_the_other_ways() {
+    let s = sandbox();
+    let site = Site::built();
+    let client = &mut s.client();
+    step(client, "the first button leads to the part that installs", |client| {
         site.opened(client, BASE, "light", (1440, 900));
-        client.follow(button);
-        client.until(&format!("location.pathname === {:?} && document.querySelector('h1')", address(to)));
-        assert_eq!(client.complaints(), Vec::<String>::new(), "{button}");
-    }
+        client.has(texts(BUTTONS).called("the buttons"), ["Install it with your agent", "Make your first store"]);
+        client.follow("Install it with your agent");
+        is_come_to(client, BASE, "#install-it");
+    });
+    step(client, "it has the sentence for the agent, to copy, and nothing else to copy", |client| {
+        let copied =
+            format!("{PART}.flatMap((at) => [...at.querySelectorAll('.copy button')]).map((at) => at.dataset.code)");
+        client.has(texts(&copied).called("what is copied"), blocks(&page("index.mdx")));
+        client.has(script("document.querySelectorAll('main pre').length").called("the blocks of the page"), json!(1));
+        client.has(script("document.querySelectorAll('main code').length").called("all that is code"), json!(1));
+    });
+    step(client, "one line under it leads to the other ways", |client| {
+        let under = format!("{PART}.filter((at) => at.querySelector('a')).map((at) => at.innerText.trim())");
+        client.waits_for(texts(&under), "one line, that names both", |lines| {
+            lines.len() == 1 && ["terminal", "Nix"].iter().all(|way| lines[0].contains(way))
+        });
+        let link = format!("{PART}.at(-1).querySelector('a').innerText.trim()");
+        let link = client.waits_for(text_of(&link), "its link", |link| !link.is_empty());
+        client.follow(&link);
+        is_come_to(client, &address(FIRST_STORE), TO_THE_OTHER_WAYS);
+    });
+    step(client, "the menu of the tutorial lists each way", |client| {
+        client.waits_for(texts(MENU), "the four ways, in their order, under Install Pinax", |menu| {
+            let ways = menu.iter().skip_while(|one| *one != "Install Pinax").skip(1).take(4).collect::<Vec<_>>();
+            let [agent, line, nix, mac] = ways[..] else { return false };
+            (agent, line, nix) == (&"With your agent".into(), &"With a line in a terminal".into(), &"With Nix".into())
+                && mac.contains("Mac")
+        });
+    });
+    step(client, "the second button leads to the tutorial", |client| {
+        site.opened(client, BASE, "light", (1440, 900));
+        client.follow("Make your first store");
+        client.until(&format!("location.pathname === {:?} && document.querySelector('h1')", address(FIRST_STORE)));
+    });
 }
 
 #[test]
@@ -149,7 +207,7 @@ fn ac185g_a_link_to_nothing_and_a_page_in_none_of_the_four_parts_are_refused() {
         );
         fs::write(docs.join(ONE_TO_ONE), format!("{guide}\n{links}\n")).expect("links to nothing");
         let front = fs::read_to_string(docs.join("index.mdx")).expect("the front page");
-        let button = format!("link: {}", address(ONE_TO_ONE));
+        let button = format!("link: {}", address(FIRST_STORE));
         assert!(front.contains(&button), "{front}");
         let front = front.replacen(&button, &format!("link: {gone_from_the_front}"), 1);
         fs::write(docs.join("index.mdx"), front).expect("a button to nothing");
