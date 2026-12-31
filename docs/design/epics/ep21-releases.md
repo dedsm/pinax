@@ -300,7 +300,7 @@ One test's fault rides along, met three times on 2026-12-31 in CI (AC278h).
 - **Design**: none: nothing of Pinax's screens
 - **Size**: M: one capability, and its first round done by hand: that round shows which versions move together, which the settings have to say.
 - **Risk**: high: `.github/**` and the flake change, and with the flake the Electron that `pinax setup` fetches.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST203, ST259
 - **Open decisions**: none

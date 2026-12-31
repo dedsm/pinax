@@ -1287,3 +1287,27 @@ fn ac270b_updated_from_is_given_a_version_and_goes_with_no_other_option() {
     let run = s.pinax(&["setup", "--updated-from", "soon"]).code(2);
     assert!(run.stderr.contains("invalid value 'soon'"), "{}", run.stderr);
 }
+
+const THE_INPUTS_WERE_OF: [(&str, u64); 3] =
+    [("crane", 1797626930), ("home-manager", 1798379587), ("nixpkgs", 1798352418)];
+
+#[test]
+fn ac278e_the_flake_s_inputs_are_newer_than_they_were_and_what_follows_them_is_at_its_version() {
+    let lock = parsed(&checkout().join("flake.lock"));
+    for (input, was) in THE_INPUTS_WERE_OF {
+        let of = lock["nodes"][input]["locked"]["lastModified"].as_u64().expect("when it was written");
+        assert!(of > was, "{input} is brought up to date: {of}");
+    }
+    let place = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} (run through scripts/dev)"));
+    let electron = parsed(&checkout().join("app/setup/electron.json"))["version"].as_str().expect("one").to_owned();
+    if cfg!(target_os = "linux") {
+        let of_the_flake = place("PINAX_ELECTRON");
+        assert!(of_the_flake.contains(&format!("-electron-{electron}/")), "{electron}, not {of_the_flake}");
+    }
+    let driver = parsed(&checkout().join("web/node_modules/playwright-core/browsers.json"));
+    let headless = driver["browsers"].as_array().expect("browsers").iter();
+    let headless = headless.clone().find(|one| one["name"] == "chromium-headless-shell").expect("the one tests open");
+    let revision = headless["revision"].as_str().expect("its revision");
+    let browser = Path::new(&place("PINAX_BROWSERS")).join(format!("chromium_headless_shell-{revision}"));
+    assert!(browser.exists(), "the driver is for the flake's browser: {}", browser.display());
+}

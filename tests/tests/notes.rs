@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use pinax_spec::noted::{every_note, numbers};
 use pinax_spec::release::Release;
-use pinax_spec::site::yaml_read;
+use pinax_spec::site::{proposals, yaml_read};
 use pinax_spec::store::VERSION;
 use pinax_spec::{Run, Sandbox, checkout};
 use serde_json::{Value, json};
@@ -52,7 +52,9 @@ fn tree(notes: &[(&str, &str)]) -> Sandbox {
     for (name, text) in notes {
         s.write(&format!("changelog.d/{name}"), text);
     }
-    s.commit_all("the notes");
+    if !notes.is_empty() {
+        s.commit_all("the notes");
+    }
     s
 }
 
@@ -272,4 +274,155 @@ fn ac228e_ac230a_a_release_keeps_the_notes_under_their_names_and_its_text_says_h
         }
         assert!(!said.contains("Its own code counts") && !said.contains("hens"), "{which}: {said}");
     }
+}
+
+const WEB: &str = r#"{
+  "name": "pinax-web",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "tinykeys": "^4.0.1"
+  }
+}
+"#;
+
+const LOCK: &str = r#"{
+  "packages": {
+    "node_modules/react": {
+      "version": "19.3.1",
+      "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "integrity": "sha512-a"
+    }
+  }
+}
+"#;
+
+const CRATE: &str = r#"[package]
+name = "pinax-one"
+version.workspace = true
+
+[dependencies]
+serde.workspace = true
+uuid = { version = "1.30.0", features = ["v5"] }
+"#;
+
+const TREE: [(&str, &str); 8] = [
+    ("web/package.json", WEB),
+    ("web/package-lock.json", LOCK),
+    ("web/src/app.tsx", "export const version = '1.0.0'\n"),
+    ("crates/one/Cargo.toml", CRATE),
+    ("Cargo.lock", "[[package]]\nname = \"uuid\"\nversion = \"1.30.0\"\n"),
+    ("flake.lock", r#"{"nodes": {"nixpkgs": {"locked": {"rev": "a"}}}}"#),
+    ("app/setup/electron.json", r#"{"version": "45.8.2"}"#),
+    ("nix/one.nix", "{ version = \"1.0.0\"; }\n"),
+];
+
+type Edit = (&'static str, &'static str, &'static str);
+
+const NEWER: [Edit; 7] = [
+    ("web/package.json", "19.3.1", "20.0.0-rc.1"),
+    ("web/package.json", "^4.0.1", "^4.1.0"),
+    ("web/package-lock.json", "19.3.1", "20.0.0-rc.1"),
+    ("web/package-lock.json", "sha512-a", "sha512-b"),
+    ("crates/one/Cargo.toml", "1.30.0", "1.31.2"),
+    ("Cargo.lock", "1.30.0", "1.31.2"),
+    ("flake.lock", "\"rev\": \"a\"", "\"rev\": \"b\""),
+];
+
+const ANYTHING_ELSE: [Edit; 15] = [
+    ("web/package.json", "\n    \"tinykeys\"", "\n    \"another\": \"1.0.0\",\n    \"tinykeys\""),
+    ("web/package.json", "    \"react\": \"19.3.1\",\n", ""),
+    ("web/package.json", "\"react\"", "\"preact\""),
+    ("web/package.json", "\"19.3.1\"", "\"npm:preact@10.0.0\""),
+    ("web/package.json", "\"19.3.1\"", "\"github:somebody/react\""),
+    ("web/package.json", "\"^4.1.0\"", "\"file:../2.0.0\""),
+    ("web/package.json", "vite build", "vite build --minify"),
+    ("web/package-lock.json", "https://registry.npmjs.org/", "https://example.org/"),
+    ("web/package-lock.json", "https://registry.npmjs.org/", "git+ssh://git@github.com/"),
+    ("web/src/app.tsx", "1.0.0", "1.1.0"),
+    ("crates/one/Cargo.toml", "[\"v5\"]", "[\"v5\", \"v7\"]"),
+    ("crates/one/Cargo.toml", "version = \"1.31.2\"", "git = \"https://example.org/uuid\""),
+    ("crates/one/Cargo.toml", "serde.workspace = true\n", ""),
+    ("app/setup/electron.json", "45.8.2", "45.9.0"),
+    ("nix/one.nix", "1.0.0", "1.1.0"),
+];
+
+fn title() -> String {
+    let asked = proposals()["updates"].as_array().expect("what updates are asked for").clone();
+    let message = &asked[0]["commit-message"];
+    assert!(asked.iter().all(|one| one["commit-message"] == *message), "each is titled alike: {asked:?}");
+    let scope = if message["include"] == "scope" { "(deps)" } else { "" };
+    let prefix = message["prefix"].as_str().expect("how a title begins");
+    format!("{prefix}{scope}: bump the npm group across 2 directories with 12 updates")
+}
+
+fn proposed(edits: &[Edit]) -> Sandbox {
+    let s = tree(&[]);
+    s.write(
+        ".github/committed.toml",
+        &fs::read_to_string(checkout().join(".github/committed.toml")).expect("settings"),
+    );
+    std::os::unix::fs::symlink(checkout().join("scripts"), s.store().join("scripts")).expect("the scripts");
+    for (file, text) in TREE {
+        s.write(file, text);
+    }
+    s.commit_all("what is on main");
+    s.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]).set_up();
+    for (file, was, is) in edits {
+        let held = fs::read_to_string(s.store().join(file)).expect("a file of the tree");
+        assert!(held.contains(was), "setting up the test: {file} holds {was}");
+        s.write(file, &held.replace(was, is));
+    }
+    s.commit_all(&format!(
+        "{}\n\nBumps the npm group with 12 updates in the /web directory: [react](https://github.com/facebook/react) and others.\n\n\
+         ---\nupdated-dependencies:\n- dependency-name: react\n  dependency-version: 20.0.0\n...\n\n\
+         Signed-off-by: dependabot[bot] <support@github.com>",
+        title()
+    ));
+    s
+}
+
+fn asked_for_a_note(s: &Sandbox) -> Run {
+    let root = s.store();
+    s.tool_in(&checkout().join("scripts/check.d/notes"), &root, &[root.to_str().expect("a UTF-8 path")])
+}
+
+#[test]
+fn ac278b_what_changes_only_which_versions_are_used_passes_the_checks_of_its_title_its_commit_and_its_notes() {
+    let s = proposed(&NEWER);
+    asked_for_a_note(&s).ok();
+    s.tool_in(&s.store().join("scripts/check.d/commits"), &s.store(), &[]).ok();
+    let steps = yaml_read(".github/workflows/title.yml")["jobs"]["title"]["steps"].clone();
+    let reads =
+        steps.as_array().expect("its steps").last().expect("a step")["run"].as_str().expect("what it runs").to_owned();
+    let is_titled = |title: &str| {
+        let programs = s.root().join("programs");
+        fs::create_dir_all(&programs).expect("a folder");
+        fs::write(programs.join("nix"), NIX).expect("a program");
+        fs::set_permissions(programs.join("nix"), fs::Permissions::from_mode(0o755)).expect("executable");
+        let path = format!("{}:{}", programs.display(), std::env::var("PATH").expect("PATH"));
+        s.runner("bash").cwd(&s.store()).env(&[("PATH", &path), ("TITLE", title)]).run(&["-e", "-c", &reads])
+    };
+    is_titled(&title()).ok();
+    assert_ne!(is_titled("Bump the npm group").code, 0, "one with no type is refused, as any other");
+}
+
+#[test]
+fn ac278b_one_that_changes_anything_else_of_what_a_release_holds_is_asked_for_its_note() {
+    let s = proposed(&NEWER);
+    for (file, was, is) in ANYTHING_ELSE {
+        let held = fs::read_to_string(s.store().join(file)).expect("a file of the tree");
+        let was = was.replace("19.3.1", "20.0.0-rc.1");
+        assert!(held.contains(&was), "setting up the test: {file} holds {was}");
+        s.write(file, &held.replace(&was, is));
+        s.commit_all("build(deps): and more");
+        let run = asked_for_a_note(&s);
+        let said = format!("{}{}", run.stdout, run.stderr);
+        assert_ne!(run.code, 0, "{file}, {was:?} now {is:?}: {said}");
+        assert!(said.contains(file) && said.contains("changelog.d/<story>.<kind>.md"), "{file}: {said}");
+        s.git(&["reset", "-q", "--hard", "HEAD~"]).set_up();
+    }
+    asked_for_a_note(&s).ok();
 }

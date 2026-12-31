@@ -1,0 +1,60 @@
+# What Pinax is built with, proposed anew each week by Dependabot (D-109): one pull request for each of the four with all its updates in it, and
+# one more for each new major version of a crate or a package. A person merges them, never a workflow or the build loop.
+# What moves only together with something else is left out of them: D-109 lists each with what it moves with, and a new pair is
+# added there and here.
+version: 2
+updates:
+  - package-ecosystem: nix
+    directories: ["/"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: build, include: scope }
+    groups:
+      flake: { patterns: ["*"] }
+    ignore:
+      # A newer release of nixpkgs or of Home Manager, which Dependabot would take the day it is there: it counts one as 27.05, and
+      # the commits it follows as 0.0.0.
+      - dependency-name: "*"
+        versions: [">= 1"]
+
+  - package-ecosystem: cargo
+    directories: ["/"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    # Past the five that are the default, so that major versions that wait for a person hold no other update back.
+    open-pull-requests-limit: 20
+    commit-message: { prefix: build, include: scope }
+    groups:
+      crates: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: jiff
+      - dependency-name: playwright-rs
+      # Below 1.0 the second number is the one that breaks, and Dependabot calls that a minor version.
+      - { dependency-name: age, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: axum, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: getrandom, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: rand, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: rusqlite, update-types: ["version-update:semver-minor"] }
+
+  - package-ecosystem: npm
+    directories: ["/web", "/site"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 20
+    commit-message: { prefix: build, include: scope }
+    groups:
+      packages: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "@primer/primitives"
+      - dependency-name: playwright-core
+
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: build, include: scope }
+    groups:
+      actions: { patterns: ["*"] }
+    exclude-paths:
+      - .github/workflows/release.yml
+      - .github/workflows/release-rehearsal.yml

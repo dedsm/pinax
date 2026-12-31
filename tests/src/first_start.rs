@@ -234,8 +234,8 @@ const LEAVES_ONE_TALKING: &str = r#"case " $* " in *" clone "*)
     (
         exec 3>'HELD'
         while kill -0 $$ 2>&-; do sleep 0.02; done
-        echo 'git has ended' >&3
         trap 'echo told to stop >&3; exit' TERM
+        echo 'git has ended' >&3
         while echo 'still here' >&2; do sleep 0.02; done
     ) &
     ;;

@@ -1,4 +1,10 @@
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pinax_spec::site::proposals;
 use pinax_spec::{Run, Sandbox, checkout};
+use serde_json::{Value, json};
 
 const PINNED: &str = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262";
 
@@ -20,7 +26,7 @@ fn checked(files: &[(&str, String)]) -> Run {
     let s = Sandbox::new();
     s.write(
         ".github/pinact.yaml",
-        &std::fs::read_to_string(checkout().join(".github/pinact.yaml")).expect("the linter's settings"),
+        &fs::read_to_string(checkout().join(".github/pinact.yaml")).expect("the linter's settings"),
     );
     s.write(".github/workflows/sound.yml", &workflow(&format!("{PINNED} # v4")));
     for (rel, text) in files {
@@ -59,5 +65,167 @@ fn ac203b_an_action_named_otherwise_fails_with_its_file_and_line() {
         assert_ne!(run.code, 0, "{file}: {said}");
         assert!(said.contains(&format!("{file}:{line}")), "names {file}:{line}: {said}");
         assert!(!said.contains("sound.yml"), "names no other: {said}");
+    }
+}
+
+fn asked_for() -> Vec<Value> {
+    proposals()["updates"].as_array().expect("what updates are asked for").clone()
+}
+
+fn asked_of(ecosystem: &str) -> Value {
+    let mut asked = asked_for().into_iter().filter(|update| update["package-ecosystem"] == ecosystem);
+    let one = asked.next().unwrap_or_else(|| panic!("the updates of {ecosystem} are asked for"));
+    assert!(asked.next().is_none(), "{ecosystem} is asked for once, so its updates come in one");
+    one
+}
+
+fn words(of: &Value) -> BTreeSet<&str> {
+    of.as_array().into_iter().flatten().map(|word| word.as_str().expect("a word")).collect()
+}
+
+fn files_under(folder: &str) -> Vec<PathBuf> {
+    let files = walkdir::WalkDir::new(checkout().join(folder)).into_iter().map(|file| file.expect("a file"));
+    files.filter(|file| file.file_type().is_file()).map(walkdir::DirEntry::into_path).collect()
+}
+
+fn text(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()))
+}
+
+const SAID_OF_EACH: [&str; 6] =
+    ["commit-message", "cooldown", "directories", "groups", "package-ecosystem", "schedule"];
+
+#[test]
+fn ac278a_each_week_the_updates_of_the_four_are_asked_for_in_one_after_seven_days() {
+    let ecosystems: BTreeSet<String> =
+        asked_for().iter().map(|update| update["package-ecosystem"].as_str().expect("its name").to_owned()).collect();
+    assert_eq!(ecosystems, ["cargo", "github-actions", "nix", "npm"].map(str::to_owned).into());
+    for (ecosystem, folders, but_a_major) in [
+        ("nix", vec!["/"], false),
+        ("cargo", vec!["/"], true),
+        ("npm", vec!["/site", "/web"], true),
+        ("github-actions", vec!["/", "/.github/actions/*"], false),
+    ] {
+        let asked = asked_of(ecosystem);
+        let says: BTreeSet<&str> = asked.as_object().expect("its settings").keys().map(String::as_str).collect();
+        let more: BTreeSet<&str> = says.difference(&SAID_OF_EACH.into()).copied().collect();
+        assert!(
+            more.is_subset(&["exclude-paths", "ignore", "open-pull-requests-limit"].into()),
+            "{ecosystem}: nothing else narrows it: {more:?}"
+        );
+        let most = asked.get("open-pull-requests-limit").map(|most| most.as_u64().expect("a number"));
+        assert_eq!(most, but_a_major.then_some(20), "{ecosystem}: major versions that wait hold no other back");
+        assert_eq!(asked["schedule"], json!({"interval": "weekly"}), "{ecosystem}");
+        assert_eq!(asked["cooldown"], json!({"default-days": 7}), "{ecosystem}: seven days, with nothing let off");
+        assert_eq!(words(&asked["directories"]), folders.into_iter().collect(), "{ecosystem}");
+        let groups = asked["groups"].as_object().unwrap_or_else(|| panic!("{ecosystem}: a group"));
+        let group = groups.values().next().expect("a group");
+        let says = group.as_object().expect("its settings").keys();
+        assert!(says.clone().all(|key| ["patterns", "update-types"].contains(&key.as_str())), "{ecosystem}: {group}");
+        assert_eq!((groups.len(), &group["patterns"]), (1, &json!(["*"])), "{ecosystem}: all in one");
+        let sizes = if but_a_major { ["minor", "patch"].into() } else { BTreeSet::new() };
+        assert_eq!(words(&group["update-types"]), sizes, "{ecosystem}: a new major version is on its own, or is not");
+    }
+}
+
+#[test]
+fn ac278a_no_input_of_the_flake_is_moved_to_a_newer_release_which_dependabot_takes_with_no_wait() {
+    let ignored = asked_of("nix")["ignore"].clone();
+    let every_release_and_no_commit = json!([{"dependency-name": "*", "versions": [">= 1"]}]);
+    assert_eq!(ignored, every_release_and_no_commit, "it counts a release as 27.05 and a commit as 0.0.0");
+}
+
+const BANS: &str = "`tools/archcheck/src/clippy.rs`";
+
+type With = (&'static str, &'static str);
+
+const BREAKS_IN_ITS_SECOND_NUMBER: [&str; 5] = ["age", "axum", "getrandom", "rand", "rusqlite"];
+
+const MOVES_WITH_SOMETHING_ELSE: [(&str, &[With]); 2] = [
+    (
+        "cargo",
+        &[
+            ("age", BANS),
+            ("axum", BANS),
+            ("getrandom", BANS),
+            ("jiff", BANS),
+            ("playwright-rs", "the flake's browser"),
+            ("rand", BANS),
+            ("rusqlite", BANS),
+        ],
+    ),
+    ("npm", &[("@primer/primitives", "`web/src/ui/colours.css`"), ("playwright-core", "the flake's browser")]),
+];
+
+const WRITTEN_FROM_THE_RELEASE_S_SETTINGS: [With; 2] = [
+    (".github/workflows/release-rehearsal.yml", "`dist-workspace.toml`"),
+    (".github/workflows/release.yml", "`dist-workspace.toml`"),
+];
+
+fn written_from_the_release_s_settings() -> BTreeSet<String> {
+    let folder = ".github/workflows";
+    let files = files_under(folder).into_iter();
+    let written = files.filter(|file| {
+        let head: Vec<String> = text(file).lines().take(2).map(str::to_lowercase).collect();
+        head.iter().any(|line| line.contains("autogenerated by dist") || line.contains("never edited"))
+    });
+    written.map(|file| format!("{folder}/{}", file.file_name().expect("its name").to_string_lossy())).collect()
+}
+
+#[test]
+fn ac278f_what_moves_only_with_something_else_is_in_none_of_them_and_the_decision_record_says_with_what() {
+    let record = fs::read_dir(checkout().join("docs/design/decisions")).expect("the decision records");
+    let record = record.map(|file| file.expect("a record").path());
+    let record = record.filter(|file| file.to_string_lossy().contains("proposed-each-week")).map(|file| text(&file));
+    let record: String = record.collect();
+    let is_listed = |(name, with): &With| {
+        let row = record.lines().find(|line| line.starts_with(&format!("| `{name}` |")));
+        let row = row.unwrap_or_else(|| panic!("the decision record has a row for {name}"));
+        assert!(row.split('|').nth(2).is_some_and(|cell| cell.contains(with)), "{name} moves with {with}: {row}");
+    };
+    for (ecosystem, names) in MOVES_WITH_SOMETHING_ELSE {
+        let asked = asked_of(ecosystem);
+        let left_out = asked["ignore"].as_array().into_iter().flatten();
+        let named = |one: &Value| {
+            let name = one["dependency-name"].as_str().expect("its name");
+            let whole = json!({"dependency-name": name});
+            let breaking = json!({"dependency-name": name, "update-types": ["version-update:semver-minor"]});
+            assert_eq!(*one, if BREAKS_IN_ITS_SECOND_NUMBER.contains(&name) { breaking } else { whole });
+            name.to_owned()
+        };
+        let left_out: BTreeSet<String> = left_out.map(named).collect();
+        assert_eq!(left_out, names.iter().map(|(name, _)| (*name).to_owned()).collect(), "{ecosystem}");
+        names.iter().for_each(is_listed);
+    }
+    let written = written_from_the_release_s_settings();
+    assert_eq!(written, WRITTEN_FROM_THE_RELEASE_S_SETTINGS.map(|(file, _)| file.to_owned()).into());
+    let kept: BTreeSet<String> =
+        words(&asked_of("github-actions")["exclude-paths"]).into_iter().map(str::to_owned).collect();
+    assert_eq!(kept, written, "a workflow written from the release's settings is left as it is");
+    WRITTEN_FROM_THE_RELEASE_S_SETTINGS.iter().for_each(is_listed);
+}
+
+#[test]
+fn ac278c_none_of_them_is_merged_by_a_workflow() {
+    assert!(!asked_for().is_empty(), "they are proposed");
+    let merges = [
+        "gh pr merge",
+        "pulls.merge",
+        "/merge",
+        "mergepullrequest",
+        "enablepullrequestautomerge",
+        "auto-merge",
+        "automerge",
+        "merge-dependabot",
+        "@dependabot",
+        "enqueuepullrequest",
+        "git merge ",
+        "git push",
+    ];
+    for file in [".github/workflows", ".github/actions", "scripts"].into_iter().flat_map(files_under) {
+        let held = String::from_utf8_lossy(&fs::read(&file).expect("a file")).to_lowercase();
+        for way in merges {
+            assert!(!held.contains(way), "{} merges a pull request: {way}", file.display());
+        }
     }
 }

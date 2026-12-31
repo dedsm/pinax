@@ -166,6 +166,13 @@ pub fn yaml_read(file: &str) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).set_up("what a file holds")
 }
 
+#[track_caller]
+pub fn proposals() -> serde_json::Value {
+    let settings = ".github/dependabot.yml";
+    assert!(checkout().join(settings).is_file(), "expected what updates are proposed, and when, in {settings}");
+    yaml_read(settings)
+}
+
 pub struct Site(PathBuf);
 
 impl Site {

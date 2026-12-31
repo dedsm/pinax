@@ -80,7 +80,7 @@ test('AC201b, AC201c: a job of the change that failed is asked for again by hand
   assert.match(retroOf(w), asked, 'its file changed, and not the test')
   // One mended elsewhere is told by the builds it did not fail in since.
   assert.match(retroOf(w), new RegExp(`^- \`${TEST}\`[^\\n]*0 builds since`, 'm'))
-  const later = '2026-12-31T10:00:00Z'
+  const later = new Date(Date.parse(reportOf(w).at) + 3_600_000).toISOString()
   w.report('ST11', { ...reported('ST11', { start: later, end: later, at: later }), now_and_then: [] })
   assert.match(retroOf(w), new RegExp(`^- \`${TEST}\`[^\\n]*1 build since`, 'm'))
   w.land({ [OTHER]: fn('let waited = 1;') }, 'test(new): it waits')
