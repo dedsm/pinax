@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-102 (the bundle's warning)
 date: 2026-12-25
 ---
 
@@ -36,7 +36,7 @@ person it is about may be looking at the screen.
 6. **A part that moved is not marked.** The assessment goes above the evidence once it has text; what stood there before is
    put in the new order before the two are compared (`reviews.rs` in Web), so only the words that differ are marked.
 7. A finished review has no `Start a session`: it no longer changes, and `pinax perf --write` refuses it.
-8. **The bundle's warning is at 1400 kB**, up from 1200 (D-048): the app is about 1350 kB with this.
+8. **The bundle's warning is at 1400 kB** (1600 since D-102), up from 1200 (D-048): the app is about 1350 kB with this.
 
 ## Rejected
 

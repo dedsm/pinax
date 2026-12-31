@@ -24,7 +24,7 @@ const STORE: &str = "store";
 const FETCH_TIMEOUT: &str = "fetch_timeout";
 const BEFORE_THE_STORES: [&str; 2] = [STORE, FETCH_TIMEOUT];
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Said {
     pub store: Result<Option<PathBuf>, String>,
     pub fetch_timeout: Option<u32>,
@@ -43,6 +43,36 @@ pub fn said_of_the_machine(machine: &dyn MachineConfig) -> Said {
             fetch_timeout: fetch_timeout_of(&table).ok().flatten(),
         },
     }
+}
+
+fn edited(machine: &dyn MachineConfig) -> Result<toml_edit::DocumentMut, String> {
+    let text = match machine.read_local() {
+        Err(ReadError::Missing) => String::new(),
+        read => {
+            let read = read.and_then(|bytes| String::from_utf8(bytes).map_err(|_| ReadError::NotText));
+            read.map_err(|why| why.to_string())?
+        }
+    };
+    text.parse().map_err(|why: toml_edit::TomlError| why.message().to_owned())
+}
+
+pub fn can_name_the_store(machine: &dyn MachineConfig) -> Result<(), String> {
+    edited(machine)?;
+    machine.can_be_written()
+}
+
+// D-100
+pub fn name_the_store(machine: &dyn MachineConfig, place: &str) -> Result<(), String> {
+    let mut document = edited(machine)?;
+    let mut named = toml_edit::Value::from(place);
+    match document.get_mut(STORE).and_then(toml_edit::Item::as_value_mut) {
+        Some(held) => {
+            *named.decor_mut() = held.decor().clone();
+            *held = named;
+        }
+        None => drop(document.insert(STORE, toml_edit::Item::Value(named))),
+    }
+    machine.write_local(document.to_string().as_bytes())
 }
 
 fn store_of(table: &toml::Table) -> Result<Option<PathBuf>, ConfigError> {
@@ -233,6 +263,14 @@ mod tests {
             Err(ReadError::Missing)
         }
 
+        fn can_be_written(&self) -> Result<(), String> {
+            Err("nothing is written here".to_owned())
+        }
+
+        fn write_local(&self, _bytes: &[u8]) -> Result<(), String> {
+            self.can_be_written()
+        }
+
         fn store_key(&self, path: &Path) -> PathBuf {
             if path == Path::new("/link") { PathBuf::from("/stores/s") } else { path.components().collect() }
         }
@@ -245,6 +283,14 @@ mod tests {
     impl MachineConfig for Holds {
         fn read_local(&self) -> Result<Vec<u8>, ReadError> {
             self.0.clone().map(|text| text.as_bytes().to_vec())
+        }
+
+        fn can_be_written(&self) -> Result<(), String> {
+            Err("nothing is written here".to_owned())
+        }
+
+        fn write_local(&self, _bytes: &[u8]) -> Result<(), String> {
+            self.can_be_written()
         }
 
         fn store_key(&self, path: &Path) -> PathBuf {
@@ -352,5 +398,47 @@ mod tests {
         let layer = read_here("");
         assert_eq!(layer.notes.len(), 1);
         assert!(layer.notes[0].to_string().ends_with("keep their defaults"));
+    }
+
+    struct Written(std::cell::RefCell<Option<String>>);
+
+    impl MachineConfig for Written {
+        fn read_local(&self) -> Result<Vec<u8>, ReadError> {
+            self.0.borrow().clone().map(String::into_bytes).ok_or(ReadError::Missing)
+        }
+
+        fn can_be_written(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn write_local(&self, bytes: &[u8]) -> Result<(), String> {
+            *self.0.borrow_mut() = Some(String::from_utf8(bytes.to_vec()).expect("text"));
+            Ok(())
+        }
+
+        fn store_key(&self, path: &Path) -> PathBuf {
+            path.to_path_buf()
+        }
+    }
+
+    #[test]
+    fn the_store_is_named_and_all_else_that_is_written_there_stays() {
+        let named = |was: Option<&str>| {
+            let machine = Written(std::cell::RefCell::new(was.map(str::to_owned)));
+            name_the_store(&machine, "~/a \"b\"").expect("written");
+            assert_eq!(said_of_the_machine(&machine).store, Ok(Some(PathBuf::from("~/a \"b\""))));
+            machine.0.take().expect("a file")
+        };
+        let place = "store = '~/a \"b\"'";
+        assert_eq!(named(None), format!("{place}\n"));
+        assert_eq!(
+            named(Some("# mine\nstore   =   '/x' # here\n\n[stores.\"/x\"] # one\n")),
+            "# mine\nstore   =   '~/a \"b\"' # here\n\n[stores.\"/x\"] # one\n"
+        );
+        let with_none = named(Some("fetch_timeout = 9 # slow\n\n# of one store\n[stores.\"/x\"]\n"));
+        assert_eq!(with_none, format!("fetch_timeout = 9 # slow\n{place}\n\n# of one store\n[stores.\"/x\"]\n"));
+        let broken = Written(std::cell::RefCell::new(Some("store = ".to_owned())));
+        assert!(can_name_the_store(&broken).is_err() && name_the_store(&broken, "/x").is_err());
+        assert_eq!(broken.0.take().as_deref(), Some("store = "));
     }
 }

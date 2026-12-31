@@ -1,6 +1,7 @@
 #![allow(clippy::too_many_lines)]
 
 mod films;
+mod start;
 mod stores;
 
 use std::fs;
@@ -13,12 +14,11 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 12] = [
+const SCREENS: [(&str, &[State]); 13] = [
     ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
         &[
-            ("absent", stores::absent),
             ("missing", stores::missing),
             ("hidden", stores::hidden_meeting),
             ("locked", stores::locked),
@@ -127,6 +127,31 @@ const SCREENS: [(&str, &[State]); 12] = [
         ],
     ),
     ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),
+    (
+        "start",
+        &[
+            ("first", start::first),
+            ("programs", start::both_missing),
+            ("program", start::one_missing),
+            ("name", start::name),
+            ("place", start::place),
+            ("folder-there", start::folder_there),
+            ("opens", start::opens),
+            ("words", start::six),
+            ("own", start::own),
+            ("differ", start::differ),
+            ("weak", start::weak),
+            ("save", start::save),
+            ("still-here", start::still_here),
+            ("good", start::good),
+            ("not-written", start::not_written),
+            ("not-whole", start::not_whole),
+            ("ready", start::ready),
+            ("ready-gpg", start::ready_by_gpg),
+            ("ready-file", start::ready_by_a_file),
+            ("ready-no-copy", start::ready_with_no_copy),
+        ],
+    ),
     (
         "task",
         &[

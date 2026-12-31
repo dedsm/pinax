@@ -16,6 +16,13 @@ line is undone. A reader who finds the line still needs the reason, and some hav
 The reasons are kept here, by program. A line whose reason is not plain from its name and its tests cites this record.
 A new quirk goes here in the change that meets it.
 
+### git, before there is a store
+
+- git looks for its settings in the folder it runs in and those above it, so whether it knows who commits is asked at `/`: in a checkout the app or `pinax web` was
+  started in, that checkout's own name would be taken for the person's.
+- A Mac without Apple's developer tools has `/usr/bin/git` all the same. It is no git: run, it opens a window that offers those tools. So `init`, `clone` and the first start take it for git
+  only when one of the places those tools put theirs in has it, and never run it to ask.
+
 ### The system's file events and the browser: how a change is followed
 
 - The watcher tells of a file opened or read as of one written. Pinax reads the store to answer, so events of access are
@@ -122,6 +129,11 @@ Until D-098's move goes, a store of before may still have it.
 - The filter names git-crypt by its absolute path, since a hook started elsewhere may not find the name, and is
   `required`, or git stores plaintext when it fails.
 - Whoever held the unlock lock may have unlocked the store, so its state is read again once the lock is had.
+- `gpg --list-secret-keys` makes GnuPG's folder and its files in a home that has none. With `--dry-run` it lists the same and writes nothing, so the
+  first start looks for a key that way. In its listing with colons a `:` of a name is written `\x3a`, and a `\`, `\x5c`.
+- A copy of the store's key is written to the disk before it is read back, and what is no regular file cannot be: it answers `EINVAL`, and what is read
+  back says the rest. A file that is replaced keeps the leave it had, so it is taken from everyone else, which a stick formatted for Windows refuses, having
+  none to take: that is no failure.
 - A recipient file is a few hundred bytes. Only a regular file within a bound reaches gpg, never a device or a FIFO a
   link leads to.
 

@@ -192,7 +192,7 @@ kind = "core"
 pattern = "hexagon + state machine (CryptState)"
 crate = "crates/pinax-encryption"
 paths = ["crates/pinax-encryption/**"]
-surface = ["state", "fixed", "refusal", "unlock", "lock", "password", "repoint", "keys", "filters", "auto_unlock", "ports"]
+surface = ["state", "fixed", "refusal", "unlock", "lock", "password", "repoint", "keys", "copy", "filters", "auto_unlock", "ports"]
 owns = [
   "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
   "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (those an adopted history holds included)",
@@ -201,12 +201,13 @@ owns = [
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
   "the store's key locked with a password: its file and name, when a password is asked for and how often, and from how few guesses on one is told to be easy (D-099)",
   "what opens a store: its GPG keys, a password, or a key file alone",
+  "a copy of the store's key saved where a person says and read back: whether it is whole, is another, or was not written, and whether that place is a stick or this computer; which GPG keys here can open a store (D-102)",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
   { part = "output", paths = ["crates/pinax-encryption/src/state.rs", "crates/pinax-encryption/src/unlock.rs",
                               "crates/pinax-encryption/src/auto_unlock.rs", "crates/pinax-encryption/src/lock.rs",
-                              "crates/pinax-encryption/src/password.rs",
+                              "crates/pinax-encryption/src/password.rs", "crates/pinax-encryption/src/copy.rs",
                               "crates/pinax-encryption/src/repoint.rs", "crates/pinax-encryption/src/keys.rs",
                               "crates/pinax-encryption/src/filters.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
@@ -341,7 +342,7 @@ owns = [
   "the config key registry (declared once: type, default, bounds, local-only, machine), and the names a store or machine file is cleared of",
   "validation, cross-key rules, near-miss (0.6), TOML error positions",
   "layers: default < pinax.toml < local.toml [stores.\"<abs path>\"] (< page fields < flags, applied by readers)",
-  "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`",
+  "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`; and writing `store` there, the rest of the file as it was, when a person chooses another place on the first start (D-100)",
   "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
   "context switches contexts.meetings / contexts.workspaces (auto|on|off)",
 ]
@@ -421,7 +422,7 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
+surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "needs", "first_start", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
 owns = [
   "store format version (24), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
@@ -432,13 +433,15 @@ owns = [
   "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
   "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080)",
   "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
+  "the first start's making of a store: which place is fit, the order of its steps and what a failure takes away (D-102)",
+  "which programs a store cannot be made without, what each is for, and the line that installs what is missing on each system (D-102)",
   "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
   { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
-                              "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
+                              "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs", "crates/pinax-lifecycle/src/needs.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs", "crates/pinax-lifecycle/src/tasks_move.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
@@ -624,7 +627,7 @@ pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
 surface = ["app", "changed", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
-           "tasks", "work"]
+           "start", "tasks", "work"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, known to be ready, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
   "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
@@ -639,6 +642,7 @@ owns = [
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
+  "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
 published = [
@@ -670,6 +674,7 @@ published = [
                               "crates/pinax-web/src/shared/reading.rs",
                               "crates/pinax-web/src/shared/saving.rs",
                               "crates/pinax-web/src/shared/sheet.rs",
+                              "crates/pinax-web/src/start/mod.rs",
                               "crates/pinax-web/src/tasks/asked.rs",
                               "crates/pinax-web/src/tasks/task.rs",
                               "crates/pinax-web/src/work/mod.rs"] },
@@ -727,6 +732,16 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/sessions/terminal.tsx",
                                                     "web/src/features/privacy/eye.tsx",
                                                     "web/src/features/find/find.tsx", "web/src/features/find/pick.tsx",
+                                                    "web/src/features/start/welcome.tsx",
+                                                    "web/src/features/start/programs.tsx",
+                                                    "web/src/features/start/who.tsx",
+                                                    "web/src/features/start/where.tsx",
+                                                    "web/src/features/start/folder.ts",
+                                                    "web/src/features/start/opens.tsx",
+                                                    "web/src/features/start/password.tsx",
+                                                    "web/src/features/start/copy.tsx",
+                                                    "web/src/features/start/ready.tsx",
+                                                    "web/src/features/start/start.tsx",
                                                     "web/src/shared/address.ts", "web/src/shared/shortcuts.ts",
                                                     "web/src/shared/opening/closed.tsx",
                                                     "web/src/shared/opening/shut.tsx",
@@ -744,7 +759,8 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/app.tsx", "web/src/clock.ts"] }]
 reads = [{ context = "web", surface = ["app"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
-        "the page's address, with its history (web/src/history.ts)", "the browser's clock (web/src/clock.ts)"]
+        "the page's address, with its history (web/src/history.ts)", "the browser's clock (web/src/clock.ts)",
+        "the system's own windows for a folder and a file, in the Pinax app alone (web/src/desktop.ts, D-102)"]
 
 [[context]]
 id = "app"
@@ -756,13 +772,14 @@ surface = ["files"]
 owns = [
   "asking the person's shell for a terminal's variables, starting `pinax web` with them, showing what it serves, and interrupting it when the window is closed",
   "what the window says while Pinax starts, when it did not or has stopped",
+  "the two windows of the system the page of `pinax web` may ask for, a folder and where a file is saved, what the windows are called, and that it is given the path a person chose and nothing else (D-102)",
   "which addresses the window shows, which it hands to the person's browser, and what a page of it may ask of the computer",
   "the window's keys, its size and its place, and that nothing else of it stays on the disk (D-092)",
   "its name, its entry in the menu and its icon, and the Electron it is made of, its makers' release with the sum of each archive (app/setup/, D-094)",
 ]
-published = [{ part = "output", paths = ["app/main.js", "app/says.html"] }, { part = "files", paths = ["app/main.js", "app/package.json", "app/setup/pinax.desktop", "app/setup/electron.json", "app/setup/bundle.json"] }]
+published = [{ part = "output", paths = ["app/main.js", "app/says.html"] }, { part = "files", paths = ["app/main.js", "app/asks.js", "app/package.json", "app/setup/pinax.desktop", "app/setup/electron.json", "app/setup/bundle.json"] }]
 reads = []
-uses = ["Electron", "processes (`pinax web`, and the person's shell, asked for its variables)", "file system (the app's own folder in the person's settings)", "the person's browser and mail program (a link to another place)"]
+uses = ["Electron", "the system's own windows for a folder and a file (D-102)", "processes (`pinax web`, and the person's shell, asked for its variables)", "file system (the app's own folder in the person's settings)", "the person's browser and mail program (a link to another place)"]
 
 # ---------------------------------------------------------------- adapters (one per outside program, but hc and its window, D-071, and what starts a timer, D-078)
 [[context]]
@@ -780,7 +797,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pa
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
          { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, D-100)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -806,7 +823,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"]
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports", "tasks_move"] },
          { context = "tasks", surface = ["ports", "task"] },
          { context = "exec", surface = ["run", "tool", "stamp"] }]
-uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch of a store of before 24 is checked out in, .git/pinax/tasks, looked for, and taken away through git, D-098)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
+uses = ["git", "processes", "flock (.git/pinax, the folder itself, for the notes of what was seen, D-081)", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch of a store of before 24 is checked out in, .git/pinax/tasks, looked for, and taken away through git, D-098; on a Mac, the three places Apple's developer tools put a git in, looked for and never run, D-042)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
 
 [[context]]
 id = "gitcrypt"
@@ -823,7 +840,7 @@ published = [
 ]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["git-crypt", "processes", "flock (.git/pinax/unlock.lock)",
-        "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017; the copy of the key a lock looks for in the home, ~/pinax.key, D-099)"]
+        "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017; the copy of the key a lock looks for in the home, ~/pinax.key, D-099; a copy of the key written where a person says on the first start, readable by them alone, and read back, D-102)"]
 
 [[context]]
 id = "gpg"
@@ -986,7 +1003,7 @@ published = [
                               "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs",
                               "crates/pinax-cli/src/cmd/config_page.rs", "crates/pinax-cli/src/cmd/uninstall.rs",
                               "crates/pinax-cli/src/cmd/find.rs",
-                              "crates/pinax-cli/src/cmd/web/shared/writing.rs"] },
+                              "crates/pinax-cli/src/cmd/web/shared/writing.rs", "crates/pinax-cli/src/cmd/web/start.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]

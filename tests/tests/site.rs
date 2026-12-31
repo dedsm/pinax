@@ -317,7 +317,9 @@ fn ac222e_the_text_the_tutorial_gives_an_agent_is_served_whole_as_plain_markdown
     assert!(!text.contains("\nimport "), "it is markdown alone");
     let ours = format!("{}{BASE}", SITE.trim_start_matches("https://"));
     let named = |address: &str| text.matches(address).count();
-    assert_eq!(named(&ours), named(&format!("{ours}{FOR_AN_AGENT}")), "it sends its reader to no page of the site");
+    let itself_and_the_guide_for_the_person = [FOR_AN_AGENT, "guides/keep-the-stores-key/"];
+    let allowed: usize = itself_and_the_guide_for_the_person.iter().map(|one| named(&format!("{ours}{one}"))).sum();
+    assert_eq!(named(&ours), allowed, "it sends its reader to no other page of the site");
     assert!(links(&text).iter().all(|link| link.starts_with("https://")), "nor to one beside it: {:?}", links(&text));
 }
 

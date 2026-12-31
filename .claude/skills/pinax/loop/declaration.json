@@ -294,6 +294,7 @@
             "crates/pinax-encryption/src/auto_unlock.rs",
             "crates/pinax-encryption/src/lock.rs",
             "crates/pinax-encryption/src/password.rs",
+            "crates/pinax-encryption/src/copy.rs",
             "crates/pinax-encryption/src/repoint.rs",
             "crates/pinax-encryption/src/keys.rs",
             "crates/pinax-encryption/src/filters.rs"
@@ -668,6 +669,7 @@
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
             "crates/pinax-lifecycle/src/clone.rs",
+            "crates/pinax-lifecycle/src/needs.rs",
             "crates/pinax-lifecycle/src/sync_plan.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs",
             "crates/pinax-lifecycle/src/tasks_move.rs",
@@ -908,6 +910,7 @@
             "crates/pinax-web/src/shared/reading.rs",
             "crates/pinax-web/src/shared/saving.rs",
             "crates/pinax-web/src/shared/sheet.rs",
+            "crates/pinax-web/src/start/mod.rs",
             "crates/pinax-web/src/tasks/asked.rs",
             "crates/pinax-web/src/tasks/task.rs",
             "crates/pinax-web/src/work/mod.rs"
@@ -965,6 +968,16 @@
             "web/src/features/privacy/eye.tsx",
             "web/src/features/find/find.tsx",
             "web/src/features/find/pick.tsx",
+            "web/src/features/start/welcome.tsx",
+            "web/src/features/start/programs.tsx",
+            "web/src/features/start/who.tsx",
+            "web/src/features/start/where.tsx",
+            "web/src/features/start/folder.ts",
+            "web/src/features/start/opens.tsx",
+            "web/src/features/start/password.tsx",
+            "web/src/features/start/copy.tsx",
+            "web/src/features/start/ready.tsx",
+            "web/src/features/start/start.tsx",
             "web/src/shared/address.ts",
             "web/src/shared/shortcuts.ts",
             "web/src/shared/opening/closed.tsx",
@@ -1016,6 +1029,7 @@
           "what": "store and machine files and their format",
           "paths": [
             "app/main.js",
+            "app/asks.js",
             "app/package.json",
             "app/setup/pinax.desktop",
             "app/setup/electron.json",
@@ -1366,7 +1380,8 @@
             "crates/pinax-cli/src/cmd/config_page.rs",
             "crates/pinax-cli/src/cmd/uninstall.rs",
             "crates/pinax-cli/src/cmd/find.rs",
-            "crates/pinax-cli/src/cmd/web/shared/writing.rs"
+            "crates/pinax-cli/src/cmd/web/shared/writing.rs",
+            "crates/pinax-cli/src/cmd/web/start.rs"
           ]
         }
       ]

@@ -50,7 +50,8 @@ function holdsSheets(visit: Visit | undefined) {
   return !ofKind(visit.now, ({ isPlain }, words) => isPlain?.(words))
 }
 
-const isShut = (visit: Visit | undefined) => typeof visit?.now === 'object' && visit.now !== null && 'shut' in visit.now
+const isA = (kind: 'shut' | 'absent', visit: Visit | undefined) =>
+  typeof visit?.now === 'object' && visit.now !== null && kind in visit.now
 
 function onKeyToFind(find: () => void) {
   const pressed = (event: KeyboardEvent) => {
@@ -103,7 +104,8 @@ interface FrameProps {
 export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, captures, children }: FrameProps) {
   const besideSession = useContext(BesideASession)
   const { words: held, kept } = useSyncExternalStore(onSide, sideSeen)
-  const words = isAlone ? null : held
+  const hasNoStore = isA('absent', visit)
+  const words = isAlone || hasNoStore ? null : held
   const wide = useSyncExternalStore(onSize, isWide)
   const [open, setOpen] = useState(false)
   const address = visit?.address ?? ''
@@ -152,7 +154,7 @@ export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, 
     if (tucked) setOpen(!over)
     else showSide(!kept.shown)
   }
-  const barred = served || !isShut(visit)
+  const barred = served || !(hasNoStore || isA('shut', visit))
   return (
     <div className={styles.Frame}>
       {barred && (

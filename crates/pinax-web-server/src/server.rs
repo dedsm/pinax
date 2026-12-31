@@ -3,6 +3,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use axum::Router;
@@ -67,18 +68,9 @@ impl Listening {
         self.port
     }
 
-    pub fn told_of_changes(&self) -> Tell {
-        let (tells, is_told) = (self.tells.clone(), Arc::clone(&self.is_told));
-        Box::new(move || {
-            if !is_told.swap(true, Ordering::AcqRel) {
-                let _ = tells.send(Heard::Changed);
-            }
-        })
-    }
-
-    pub fn serve(self, site: &mut dyn App, interrupted: fn() -> !) -> io::Error {
+    pub fn starts(self, interrupted: fn() -> !) -> Serving {
         let Listening { runtime, listener, ends: [mut interrupt, mut terminate], tells, heard, is_told, .. } = self;
-        let app = Router::new().fallback(ask).with_state(tells);
+        let app = Router::new().fallback(ask).with_state(tells.clone());
         let server = std::thread::spawn(move || {
             runtime.block_on(async {
                 tokio::select! {
@@ -88,14 +80,39 @@ impl Listening {
                 }
             })
         });
-        let mut held: Vec<(Request, oneshot::Sender<Reply>)> = Vec::new();
-        for heard in heard {
+        Serving { server, tells, heard, is_told, held: Vec::new() }
+    }
+}
+
+pub struct Serving {
+    server: JoinHandle<io::Result<()>>,
+    tells: Sender<Heard>,
+    heard: Receiver<Heard>,
+    is_told: Arc<AtomicBool>,
+    held: Vec<(Request, oneshot::Sender<Reply>)>,
+}
+
+impl Serving {
+    pub fn told_of_changes(&self) -> Tell {
+        let (tells, is_told) = (self.tells.clone(), Arc::clone(&self.is_told));
+        Box::new(move || {
+            if !is_told.swap(true, Ordering::AcqRel) {
+                let _ = tells.send(Heard::Changed);
+            }
+        })
+    }
+
+    pub fn serve(&mut self, site: &mut dyn App) {
+        self.asks_again(site);
+        while !site.is_over()
+            && let Ok(heard) = self.heard.recv()
+        {
             match heard {
                 Heard::Asked((request, reply)) if !reply.is_closed() => {
                     let said = match site.answer(&request) {
                         Reply::Held => {
                             let (later, answered) = oneshot::channel();
-                            held.push((request, later));
+                            self.held.push((request, later));
                             Said::Later(answered)
                         }
                         now => Said::Now(now),
@@ -105,19 +122,26 @@ impl Listening {
                 Heard::Asked(_) => {}
                 Heard::Knocked(head, reply) => drop(reply.send(site.takes_a_body(&head))),
                 Heard::Changed => {
-                    is_told.store(false, Ordering::Release);
+                    self.is_told.store(false, Ordering::Release);
                     site.changed();
-                    for (request, later) in std::mem::take(&mut held) {
-                        match site.answer(&request) {
-                            Reply::Held => held.push((request, later)),
-                            now => drop(later.send(now)),
-                        }
-                    }
+                    self.asks_again(site);
                 }
             }
-            held.retain(|(_, reply)| !reply.is_closed());
+            self.held.retain(|(_, reply)| !reply.is_closed());
         }
-        let served = server.join().unwrap_or(Ok(()));
+    }
+
+    fn asks_again(&mut self, site: &mut dyn App) {
+        for (request, later) in std::mem::take(&mut self.held) {
+            match site.answer(&request) {
+                Reply::Held => self.held.push((request, later)),
+                now => drop(later.send(now)),
+            }
+        }
+    }
+
+    pub fn ended(self) -> io::Error {
+        let served = self.server.join().unwrap_or(Ok(()));
         served.err().unwrap_or_else(|| io::Error::other("the server ended"))
     }
 }

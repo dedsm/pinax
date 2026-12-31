@@ -39,13 +39,13 @@ A copy is one that is still there when this computer is not. A keychain that sta
 
 ## With a password
 
-You choose this as you make the store:
+You choose this as you make the store, on [the screens of the first start](/pinax/tutorials/your-first-store/#make-the-store) or in a terminal:
 
 ```sh unrun="it asks for a password at a terminal"
 pinax init --password
 ```
 
-It shows six words chosen at random. Press Enter to take them, or type a password of your own, twice. Nothing shows as you type. If yours is easy to guess, it says so, and takes it all the same.
+In a terminal it shows six words chosen at random. Press Enter to take them, or type a password of your own, twice. Nothing shows as you type. If yours is easy to guess, it says so, and takes it all the same.
 
 A store that you have already gets a password so, while it is unlocked. It asks the same, and a GPG key that opened the store still does:
 
@@ -112,7 +112,7 @@ $ mkdir -m 700 ~/pinax-key && git -C ~/pinax crypt export-key ~/pinax-key/pinax.
 
 When the folder is there already, this says so and writes nothing. Look what is in it first: it may be the key of another store.
 
-If you wrote it already with the line that `pinax init` printed, move that file, `pinax.key`, from your home into this folder.
+If you wrote it already with the line that `pinax init` printed, or saved it in your home on the first start, move that file, `pinax.key`, from your home into this folder.
 
 The file is not text. Do not open it, and do not paste it into a note: attach it, as a file.
 
@@ -207,6 +207,6 @@ Tell your agent:
 
 > Help me keep a copy of my store's key off this computer. Never show the key or read it: give commands the path of the file. Compare the copy with the first before you delete anything, and ask me before you do.
 
-With a password there is nothing for it to do: you alone type it, in a terminal of your own, and never in the chat.
+With a password there is nothing for it to do: you alone type it, in Pinax's own window or in a terminal of your own, and never in the chat.
 
 With a file, it can write it, store it with your password manager's command, and compare. You sign in, and you say where the copy is.

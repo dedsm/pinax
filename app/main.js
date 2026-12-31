@@ -1,8 +1,8 @@
 // The Pinax app: a window around `pinax web`, which it starts, shows and stops (D-089, D-092). It holds nothing of Pinax's logic.
-const { app, BrowserWindow, dialog, Menu, screen, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
-const { join } = require('node:path')
+const { basename, delimiter, join } = require('node:path')
 const { createInterface } = require('node:readline')
 
 const { name, pinax } = require('./package.json')
@@ -14,6 +14,8 @@ const OPENED_ELSEWHERE = ['http:', 'https:', 'mailto:']
 const KEPT = 'window.json'
 const MOST_SAID = 4000
 const SHELL_SAYS_WITHIN = 10_000
+// Where Homebrew puts programs: what it brings while Pinax waits for it is in no variable the app was started with.
+const BROUGHT_TO_A_MAC = ['/opt/homebrew/bin', '/usr/local/bin']
 const MARK = ['_PINAX_APP_', 'VARIABLES_']
 // Electron is node for the one line it runs there; the others keep oh-my-zsh from asking to update and from opening tmux.
 const FOR_THE_SHELL = {
@@ -101,9 +103,15 @@ function start() {
   asksTheShell(serves)
 }
 
+function findsWhatIsBrought(env) {
+  if (process.platform !== 'darwin') return env
+  const had = (env.PATH ?? '').split(delimiter).filter(Boolean)
+  return { ...env, PATH: [...BROUGHT_TO_A_MAC.filter((folder) => !had.includes(folder)), ...had].join(delimiter) }
+}
+
 function serves(env) {
   let said = ''
-  const run = spawn(pinax, ['web'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const run = spawn(pinax, ['web'], { env: findsWhatIsBrought(env), stdio: ['ignore', 'pipe', 'pipe'] })
   server = { run, address: null, isInterrupted: false }
   const hears = (words) => (said = (said + words).slice(-MOST_SAID))
   run.stderr.on('data', hears)
@@ -160,6 +168,34 @@ function goes(event) {
   else if (event.isMainFrame) goesElsewhere(event.url)
 }
 
+// The page is given the path a person chose and nothing else, and no other page or frame is answered.
+function answersOurPage(asked, shows) {
+  ipcMain.handle(asked, async ({ senderFrame }, name) => {
+    if (!window || !senderFrame || senderFrame !== window.webContents.mainFrame || !isOurs(senderFrame.url)) return null
+    return shows(window, name)
+  })
+}
+
+async function asksForAFolder(over) {
+  const { canceled, filePaths } = await dialog.showOpenDialog(over, {
+    title: 'Choose a folder for your brain',
+    message: 'Choose a folder for your brain',
+    defaultPath: app.getPath('home'),
+    properties: ['openDirectory', 'createDirectory'],
+  })
+  return canceled ? null : (filePaths[0] ?? null)
+}
+
+async function asksWhereToSave(over, name) {
+  const { canceled, filePath } = await dialog.showSaveDialog(over, {
+    title: 'Save a copy of your key',
+    message: 'Save a copy of your key',
+    defaultPath: join(app.getPath('home'), basename(String(name))),
+    properties: ['createDirectory', 'showOverwriteConfirmation'],
+  })
+  return canceled ? null : filePath || null
+}
+
 function placed() {
   try {
     const { isMaximized, ...bounds } = JSON.parse(readFileSync(join(home, KEPT), 'utf8'))
@@ -187,7 +223,7 @@ function opens() {
   window = new BrowserWindow({
     ...bounds,
     show: false,
-    webPreferences: { session: held, sandbox: true, spellcheck: false },
+    webPreferences: { session: held, sandbox: true, spellcheck: false, preload: join(__dirname, 'asks.js') },
   })
   // On Linux a window is drawn a few pixels larger than it was asked for: kept as drawn, it would grow at each start.
   const drawn = window.getNormalBounds()
@@ -266,6 +302,8 @@ if (app.requestSingleInstanceLock()) {
   })
   app.whenReady().then(() => {
     Menu.setApplicationMenu(keys())
+    answersOurPage('folder', asksForAFolder)
+    answersOurPage('file', asksWhereToSave)
     opens()
     start()
   })

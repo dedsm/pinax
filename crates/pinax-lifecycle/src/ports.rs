@@ -166,6 +166,10 @@ pub trait RepoSetup {
 
     fn gpg_signing_key(&self) -> Option<String>;
 
+    fn knows_who_commits(&self) -> bool;
+
+    fn keep_who_commits(&self, name: &str, address: &str) -> Result<(), String>;
+
     fn remove(&self, existed: bool);
 }
 

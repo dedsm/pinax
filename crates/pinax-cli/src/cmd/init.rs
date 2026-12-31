@@ -6,7 +6,7 @@ use pinax_config::registry::KeysTable;
 use pinax_encryption::filters::set_filter;
 use pinax_encryption::ports::GpgError;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_lifecycle::init::{Key, NotAdded, Owners, initialised, make, opened_by, unwritten};
+use pinax_lifecycle::init::{Key, NotAdded, OpenedBy, Owners, initialised, make, opened_by, unwritten};
 use pinax_pages::normalize::{Target, normalize};
 
 use super::{Context, Ran, install_hooks, unreadable};
@@ -28,6 +28,8 @@ pub struct InitArgs {
     pub password: bool,
 }
 
+type Chooses<'a> = dyn Fn(&mut dyn Write) -> Result<String, Refusal> + 'a;
+
 pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let key = match &args.gpg_key {
         _ if args.password => Key::Password,
@@ -35,6 +37,17 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         Some(key) => Key::Given(key),
         None => Key::Signing,
     };
+    let way = made(cx, key, &|notes| cx.password().choose("pinax init --password", notes), err)?;
+    writeln!(out, "{}\n{}", initialised(cx.store, cx.bare_store), opened_by(cx.store, &way))?;
+    Ok(0)
+}
+
+pub(super) fn made(
+    cx: &Context<'_>,
+    key: Key<'_>,
+    choose_password: &Chooses<'_>,
+    notes: &mut dyn Write,
+) -> Result<OpenedBy, Refusal> {
     let found = || cx.gitcrypt.program().map_err(|why| Refusal::new(RefusalCode::StorePlain, why));
     let owners = Owners {
         git_crypt: &|| found().map(drop),
@@ -45,7 +58,7 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
                 GpgError::Failed(why) => NotAdded::Refused(why),
             })
         },
-        choose_password: &|notes| cx.password().choose("pinax init --password", notes),
+        choose_password,
         keep_password: &|password| cx.password().keep(password),
         filter: &|| set_filter(cx.repo, &found()?),
         normalize: &|| {
@@ -60,7 +73,5 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         hooks: &|| install_hooks(cx).map(|()| problems(cx.git)),
         state: &|| cx.crypt_state(),
     };
-    let way = make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
-    writeln!(out, "{}\n{}", initialised(cx.store, cx.bare_store), opened_by(cx.store, &way))?;
-    Ok(0)
+    make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, notes)
 }

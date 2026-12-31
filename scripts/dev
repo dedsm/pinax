@@ -645,7 +645,7 @@ inside_sandbox() {
     local args=(
         --die-with-parent --unshare-all --unshare-user --disable-userns --new-session --clearenv
         --ro-bind /nix/store /nix/store --symlink "$sh" /bin/sh --symlink "$env" /usr/bin/env
-        --proc /proc --dev /dev --tmpfs /tmp --dir /tmp/home
+        --proc /proc --dev /dev --tmpfs /tmp --dir /tmp/home --tmpfs /media
         --chdir "$here"
     )
     local v

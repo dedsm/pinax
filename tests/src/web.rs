@@ -567,6 +567,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn may_read_the_clipboard(&mut self) {
+        assert!(self.whose == Whose::ItsOwn, "{SETUP}the clipboard is one for a whole browser: {ASKS_FOR_ITS_OWN}");
+        self.ask("clipboard", self.window().may_read_the_clipboard());
+    }
+
+    #[track_caller]
     pub fn paste(&mut self, on: &Part, text: &str) {
         self.paste_by(on, "Control+Shift+V", text);
     }

@@ -258,7 +258,7 @@ If you installed Pinax with the line that begins with `curl`, this takes it off:
 pinax uninstall
 ```
 
-It says what it would take away, and asks once: what `pinax setup` wrote, the app with it, the line that lets your terminal find Pinax, and Pinax itself. What you wrote stays: your store, and `~/.config/pinax/local.toml` if you made one.
+It says what it would take away, and asks once: what `pinax setup` wrote, the app with it, the line that lets your terminal find Pinax, and Pinax itself. What is yours stays: your store, and your settings on this computer, `~/.config/pinax/local.toml`, if there are any.
 
 If you installed it with Nix, take away what `pinax setup` wrote, and then the program:
 

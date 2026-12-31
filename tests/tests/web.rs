@@ -2,6 +2,7 @@ use pinax_spec::closed::{
     BY_ITSELF, LOCKED, NOW, PAGE, SECRET, UNLOCK, an_origin_with_a_page, changes, cloned, decrypts, installs,
     keeps_to_its_origin, locked_with_a_page, store, unlocked_with_a_page,
 };
+use pinax_spec::first_start::{NONE_YET, WELCOME};
 use pinax_spec::reading::{SHAPES, never_says, reads_well};
 use pinax_spec::waiting::{field, page_text, script, text_of};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
@@ -15,10 +16,6 @@ const UNLOCKING: &str = "Another command is unlocking it. This page opens by its
 const USED: &str = "This address was already used";
 
 const NONE_HERE: &str = "There is no page here";
-
-const ABSENT: &str = "There is no store here";
-
-const MAKE: &str = "Run pinax init to make one, or pinax clone <url> to bring one here. Then reload this page.";
 
 fn with(headers: &[(String, String)], name: &str, value: &str) -> Vec<(String, String)> {
     let kept = headers.iter().filter(|(k, _)| k != name);
@@ -387,8 +384,8 @@ fn ac120d_ac142c_ac142e_a_store_cloned_while_it_serves_is_read_as_it_is_on_the_n
 
     step(client, "no store says so, and how to have one, dark and narrow", |client| {
         opens(client, &web, shape);
-        is_absent(client, &s);
-        reads_well(client, ABSENT, shape);
+        is_absent(client);
+        reads_well(client, WELCOME, shape);
     });
     step(client, "cloned, it is locked at the next load, and is not followed", |client| {
         cloned(&s);
@@ -420,12 +417,10 @@ fn ac120d_ac142c_ac142e_a_store_cloned_while_it_serves_is_read_as_it_is_on_the_n
 }
 
 #[track_caller]
-fn is_absent(client: &mut Client, s: &Sandbox) {
-    let text = closed(client, ABSENT, MAKE, "--unlock");
+fn is_absent(client: &mut Client) {
+    let text = closed(client, WELCOME, NONE_YET, "--unlock");
     assert!(!text.contains("locked"), "{text}");
-    let at = std::fs::canonicalize(s.root()).expect("the sandbox").join("store");
-    let says = format!("Pinax looked for it at {}. {MAKE}", at.display());
-    says_in_one_screen(client, ABSENT, &says, &["pinax init", "pinax clone <url>"]);
+    says_in_one_screen(client, WELCOME, NONE_YET, &[]);
 }
 
 #[test]
@@ -501,8 +496,8 @@ fn ac120d_ac133a_ac142c_while_a_screen_waits_for_an_unlock_the_app_opens_and_ref
     let nowhere = none.serve(&[]);
     step(client, "where there is no store it says so, light and wide", |client| {
         opens(client, &nowhere, SHAPES[0]);
-        is_absent(client, &none);
-        reads_well(client, ABSENT, SHAPES[0]);
+        is_absent(client);
+        reads_well(client, WELCOME, SHAPES[0]);
     });
 }
 

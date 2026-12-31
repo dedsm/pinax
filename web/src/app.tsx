@@ -9,6 +9,7 @@ import * as meetings from './features/meetings'
 import * as pages from './features/page'
 import * as privacy from './features/privacy'
 import * as sessions from './features/sessions'
+import * as firstStart from './features/start'
 import * as tasks from './features/tasks'
 import * as work from './features/work'
 import { pathAt } from './shared/address'
@@ -37,6 +38,7 @@ const KINDS: Kinds = {
   ...lists.kinds,
   ...inbox.kinds,
   ...tasks.kinds,
+  ...firstStart.kinds,
 }
 
 const BOXES: Drawn = { ...meetings.boxes, ...inbox.boxes, ...tasks.boxes, ...work.boxes }

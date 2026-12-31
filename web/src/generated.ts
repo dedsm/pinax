@@ -372,6 +372,19 @@ export type Answered =
       };
     };
 /**
+ * What became of a copy of the key: it is `whole`, it was `unwritten`, or it reads back `different`, and why.
+ */
+export type Copied =
+  | {
+      whole: Kept;
+    }
+  | {
+      unwritten: string;
+    }
+  | {
+      different: string;
+    };
+/**
  * What changed on a screen: on the day the rows, each by its id, and on a page each block.
  */
 export type Marked =
@@ -437,6 +450,27 @@ export type Listed =
  */
 export type State = "Running" | "Working" | "Waiting for you" | "Ended";
 /**
+ * The store was `made`, and where, or it was `refused`, why, and nothing is left of it.
+ */
+export type Made =
+  | {
+      made: At;
+    }
+  | {
+      refused: string;
+    };
+/**
+ * What opens a store: a password, a GPG key by its fingerprint, or its key alone, in a file.
+ */
+export type Opens =
+  | "file"
+  | {
+      password: string;
+    }
+  | {
+      gpg: string;
+    };
+/**
  * What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, a decision, its
  * notes, and its closing.
  */
@@ -483,6 +517,19 @@ export type Filed =
     }
   | {
       project: ProjectAsked;
+    };
+/**
+ * Whether a store can be kept there: the place `settled`, `taken` by what is in it already, or `refused`, and why.
+ */
+export type Settled2 =
+  | {
+      settled: string;
+    }
+  | {
+      taken: string;
+    }
+  | {
+      refused: string;
     };
 /**
  * What is answered to ending a session, to moving it to another page or task, or to having it prepare a
@@ -534,24 +581,32 @@ export type TaskAsked =
 
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
- * hide what is private, to capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
+ * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
+ * make a store.
  */
 export interface Answers {
   alone: AloneShown;
   answered: Answered;
+  begins: Begins;
   capture: CaptureAsked;
   change: ChangeAsked;
   changes: Changes;
+  copied: Copied;
+  copy: CopyAsked;
   evidence: Lines;
   followed: Followed;
   found: FoundWords;
   hides: PrivacyAsked;
   kept: SeenKept;
   listed: Listed;
+  made: Made;
+  make: MakeAsked;
   meeting: MeetingAsked;
   milestone: MilestoneAsked;
   note: NoteAsked;
   pages: TitlesAsked;
+  place: PlaceAsked;
+  placed: Settled2;
   privacy: Privacy;
   screen: Screen;
   seen: SeenAsked;
@@ -564,6 +619,9 @@ export interface Answers {
   titles: Titles;
   token: Token;
   undo: UndoAsked;
+  weigh: WeighAsked;
+  weighed: Weighed;
+  words: Words;
 }
 /**
  * The day as its page says it, part by part: the sheet's `groups`, the `lists` under it and what stands beside them.
@@ -1381,6 +1439,43 @@ export interface OwnStep {
   to: number;
 }
 /**
+ * What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
+ * how this system installs those that are missing (none for a system Pinax does not know), whether git knows whose the
+ * commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, and whether
+ * this is a Mac.
+ */
+export interface Begins {
+  copy: string;
+  install: Install | null;
+  is_mac: boolean;
+  is_named: boolean;
+  keys: Key[];
+  place: string;
+  programs: Program[];
+}
+/**
+ * The line that installs what is missing, and whether Homebrew, which it asks, is to be installed first.
+ */
+export interface Install {
+  line: string;
+  needs_homebrew: boolean;
+}
+/**
+ * A GPG key whose secret part is here, by its fingerprint, and whose it is.
+ */
+export interface Key {
+  id: string;
+  whose: string;
+}
+/**
+ * A program Pinax needs, and what for.
+ */
+export interface Program {
+  does: string;
+  is_here: boolean;
+  name: string;
+}
+/**
  * Words the browser asks to capture, and the page they are about, if any.
  */
 export interface CaptureAsked {
@@ -1412,6 +1507,21 @@ export interface PageChanged {
   at: number;
   gone: boolean;
   path: string;
+}
+/**
+ * A copy of the key: its file, its folder, and the stick it is on, none when it is on this computer.
+ */
+export interface Kept {
+  at: string;
+  file: string;
+  stick: string | null;
+}
+/**
+ * Where a copy of the key is to be saved, and whether it replaces a file that is there.
+ */
+export interface CopyAsked {
+  replaces: boolean;
+  to: string;
 }
 /**
  * The lines of evidence a person's page counts, and the page that holds all that was ever saved.
@@ -1484,6 +1594,27 @@ export interface Session {
   state: State;
 }
 /**
+ * Where a store was made.
+ */
+export interface At {
+  place: string;
+}
+/**
+ * The store to be made: its place, whose its commits are when git does not know, and what opens it.
+ */
+export interface MakeAsked {
+  opens: Opens;
+  place: string;
+  who: Who | null;
+}
+/**
+ * Whose the commits are.
+ */
+export interface Who {
+  address: string;
+  name: string;
+}
+/**
  * A change the browser asks of a meeting: its page, or a regular meeting's when the next one has none yet.
  */
 export interface MeetingAsked {
@@ -1553,6 +1684,12 @@ export interface ProjectAsked {
  */
 export interface TitlesAsked {
   pages: string[];
+}
+/**
+ * The folder a store is to be kept in, as it was typed or chosen.
+ */
+export interface PlaceAsked {
+  place: string;
 }
 /**
  * Whether what is private is hidden, and whether the page asked of is a `meeting`, which can be shown alone.
@@ -1692,4 +1829,22 @@ export interface Token {
  */
 export interface UndoAsked {
   undo: string;
+}
+/**
+ * A password to be weighed.
+ */
+export interface WeighAsked {
+  password: string;
+}
+/**
+ * Whether a password is easy to guess.
+ */
+export interface Weighed {
+  easy: boolean;
+}
+/**
+ * Six words chosen at random.
+ */
+export interface Words {
+  words: string;
 }

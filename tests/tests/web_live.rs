@@ -1,3 +1,4 @@
+use pinax_spec::first_start::NONE_YET;
 use pinax_spec::reading::{SHAPES, blocks, never_says, reads_well, shows_a_block};
 use pinax_spec::waiting::{Reading, items, leaves, page_text, script, text_of, texts};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
@@ -919,11 +920,11 @@ fn ac122e_ac133b_ac142b_a_store_that_locks_takes_every_screen_away_and_its_unloc
         NOBODY_ANSWERS,
         |client| {
             client.open(absent.address());
-            client.shows("Then reload this page.");
+            client.shows(NONE_YET);
             interrupted(client, absent);
             client.shows(STOPPED);
             client.waits_for(page_text(), "of no store, asking for no reload", |text| {
-                text.contains("There is no store here") && !text.contains("reload this page")
+                text.contains(NONE_YET) && !text.contains("reload this page")
             });
         },
     );

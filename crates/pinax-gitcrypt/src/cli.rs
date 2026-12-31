@@ -1,9 +1,11 @@
 use std::ffi::OsString;
-use std::io::Write;
+use std::fs::{OpenOptions, Permissions};
+use std::io::{ErrorKind, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pinax_encryption::ports::{Busy, GitCrypt, GpgError, Held, LetGo, StagedKey};
+use pinax_encryption::ports::{Busy, GitCrypt, GpgError, Held, LetGo, NotWritten, StagedKey};
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::Tool;
 
@@ -25,6 +27,8 @@ pub struct GitCryptCli<'a> {
 }
 
 const STAGED_KEY: &str = ".pinax-key-";
+
+const OWNERS_ALONE: u32 = 0o600;
 
 // D-042
 const NO_GPG: &str = "gpg: No such file or directory";
@@ -125,6 +129,45 @@ impl GitCrypt for GitCryptCli<'_> {
             match self.programs.gpg.missing(self.path.as_deref()).filter(|_| found_none) {
                 Some(missing) => GpgError::NotHere(missing.to_string()),
                 None => GpgError::Failed(why),
+            }
+        })
+    }
+
+    fn copy_at(&self, to: &Path, usual: &str) -> PathBuf {
+        let file = if to.is_dir() { to.join(usual) } else { to.to_path_buf() };
+        match (file.parent().and_then(|folder| folder.canonicalize().ok()), file.file_name()) {
+            (Some(folder), Some(name)) => folder.join(name),
+            _ => file,
+        }
+    }
+
+    fn write_copy(&self, at: &Path, key: &[u8], replaces: bool) -> Result<(), NotWritten> {
+        let was_there = at.is_file();
+        if was_there && !replaces {
+            return Err(NotWritten::IsThere);
+        }
+        let mut opens = OpenOptions::new();
+        let opened = opens.write(true).create(true).truncate(true).mode(OWNERS_ALONE).open(at);
+        let wrote = opened.and_then(|mut file| {
+            if was_there {
+                // D-042
+                let _ = file.set_permissions(Permissions::from_mode(OWNERS_ALONE));
+            }
+            file.write_all(key)?;
+            match file.sync_all() {
+                // D-042
+                Err(why) if why.kind() == ErrorKind::InvalidInput => Ok(()),
+                synced => synced,
+            }
+        });
+        wrote.map_err(|why| {
+            if !was_there && at.is_file() {
+                let _ = std::fs::remove_file(at);
+            }
+            match why.kind() {
+                ErrorKind::NotFound | ErrorKind::NotADirectory => NotWritten::NoFolder,
+                ErrorKind::StorageFull => NotWritten::NoRoom,
+                _ => NotWritten::Failed(why.to_string()),
             }
         })
     }

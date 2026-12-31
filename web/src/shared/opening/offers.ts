@@ -17,6 +17,7 @@ export interface Kind<Words> {
   version?: (words: Words) => string | null
   paths?: (words: Words) => string[]
   isToldByItself?: (lost: Lost) => boolean
+  isUnderWay?: () => boolean
 }
 
 export type Kinds = { [Of in KeyOf<Shown>]: Kind<Extract<Shown, Record<Of, unknown>>[Of]> }

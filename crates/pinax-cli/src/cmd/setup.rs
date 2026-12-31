@@ -11,7 +11,7 @@ use pinax_timer::launchd::Launchd;
 use pinax_timer::systemd::Systemd;
 
 use super::hooks::program;
-use super::{Context, Ran, Stop};
+use super::{Context, Ran, Stop, in_the_home};
 
 #[derive(Debug, clap::Args)]
 pub struct SetupArgs {
@@ -168,9 +168,5 @@ pub(super) fn say(said: &[Said], out: &mut dyn Write, err: &mut dyn Write) -> io
 }
 
 pub(super) fn timed(cx: &Context<'_>) -> String {
-    let store = cx.store_with_no_variable.unwrap_or(cx.store);
-    match cx.home.and_then(|home| store.strip_prefix(home).ok()) {
-        Some(under) => format!("~/{}", under.display()),
-        None => store.display().to_string(),
-    }
+    in_the_home(cx, cx.store_with_no_variable.unwrap_or(cx.store))
 }

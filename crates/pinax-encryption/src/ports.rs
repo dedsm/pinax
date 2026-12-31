@@ -78,6 +78,15 @@ pub trait WordsBeside {
     fn take_away(&self) -> Result<(), String>;
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotWritten {
+    IsThere,
+    InTheStore,
+    NoFolder,
+    NoRoom,
+    Failed(String),
+}
+
 pub trait GitCrypt {
     fn program(&self) -> Result<PathBuf, String>;
 
@@ -92,6 +101,10 @@ pub trait GitCrypt {
     fn init(&self) -> Result<(), String>;
 
     fn add_gpg_user(&self, key: &str) -> Result<(), GpgError>;
+
+    fn copy_at(&self, to: &Path, usual: &str) -> PathBuf;
+
+    fn write_copy(&self, at: &Path, key: &[u8], replaces: bool) -> Result<(), NotWritten>;
 
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String>;
 
@@ -115,8 +128,17 @@ pub enum GpgError {
     Failed(String),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyHere {
+    pub fingerprint: String,
+    pub name: String,
+    pub address: String,
+}
+
 pub trait Keyring {
     fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, GpgError>;
+
+    fn keys_here(&self) -> Vec<KeyHere>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,8 +193,8 @@ mod memory {
     use pinax_kernel::relpath::RelPath;
 
     use super::{
-        Busy, Checkout, Entry, GitCrypt, GpgError, Held, Keyring, LetGo, NotOpened, ObjectId, Passwords, RepoProbe,
-        StagedKey,
+        Busy, Checkout, Entry, GitCrypt, GpgError, Held, KeyHere, Keyring, LetGo, NotOpened, NotWritten, ObjectId,
+        Passwords, RepoProbe, StagedKey,
     };
 
     #[derive(Clone, Debug)]
@@ -314,6 +336,14 @@ mod memory {
             Err(GpgError::Failed("no git-crypt".to_owned()))
         }
 
+        fn copy_at(&self, to: &Path, _usual: &str) -> PathBuf {
+            to.to_path_buf()
+        }
+
+        fn write_copy(&self, _at: &Path, _key: &[u8], _replaces: bool) -> Result<(), NotWritten> {
+            Err(NotWritten::Failed("no file system".to_owned()))
+        }
+
         fn stage_key(&self, _dir: &Path, _data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
             Err("no file system".to_owned())
         }
@@ -343,6 +373,10 @@ mod memory {
         fn decrypt(&self, ciphertext: &[u8], _batch: bool) -> Result<Vec<u8>, GpgError> {
             let no_key = || GpgError::Failed("gpg: decryption failed: No secret key".to_owned());
             self.opens.get(ciphertext).cloned().ok_or_else(no_key)
+        }
+
+        fn keys_here(&self) -> Vec<KeyHere> {
+            Vec::new()
         }
     }
 

@@ -15,6 +15,7 @@ mod electron;
 mod env;
 mod figures;
 pub mod filmed;
+pub mod first_start;
 pub mod found;
 mod git;
 mod gpg;

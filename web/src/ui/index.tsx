@@ -5,6 +5,7 @@ import './colours.css'
 import './ground.css'
 import { BaseStyles, ThemeProvider } from '@primer/react'
 import type { ReactNode } from 'react'
+import icon from './app-icon.svg'
 
 export {
   ActionList,
@@ -25,6 +26,8 @@ export {
   NavList,
   PageLayout,
   ProgressBar,
+  Radio,
+  RadioGroup,
   SegmentedControl,
   SelectPanel,
   SkeletonBox,
@@ -53,10 +56,12 @@ export {
   CircleIcon,
   CircleSlashIcon,
   CommentDiscussionIcon,
-  DatabaseIcon,
+  CopyIcon,
+  DeviceDesktopIcon,
   DotFillIcon,
   EyeClosedIcon,
   EyeIcon,
+  FileDirectoryIcon,
   FileIcon,
   GitCommitIcon,
   GoalIcon,
@@ -66,6 +71,7 @@ export {
   IssueDraftIcon,
   IterationsIcon,
   KebabHorizontalIcon,
+  KeyIcon,
   LinkIcon,
   LockIcon,
   LogIcon,
@@ -85,6 +91,7 @@ export {
   StackIcon,
   BlockedIcon,
   SunIcon,
+  SyncIcon,
   TelescopeIcon,
   TerminalIcon,
   TrashIcon,
@@ -92,6 +99,8 @@ export {
   UnlinkIcon,
   XIcon,
 } from '@primer/octicons-react'
+
+export const AppIcon = () => <img src={icon} alt="" width={56} height={56} />
 
 export const Ground = ({ children }: { children: ReactNode }) => (
   <ThemeProvider colorMode="auto">

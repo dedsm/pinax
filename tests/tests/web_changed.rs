@@ -1,6 +1,7 @@
 use std::fs;
 
 use pinax_spec::changing::{LISTS_WHAT_IS_ASKED, tab_to};
+use pinax_spec::first_start::WELCOME;
 use pinax_spec::news::{
     BEGUN, BODY, FIELDS, HARBOUR, JUDGED, LAST_NIGHT, LOG, NONE, PAT, ROUTE, SEEN, THIS_MORNING, UNCOMMITTED, YARD,
     committed, edit, harbour, logged, noted, person, review, route, store, store_of, store_of_a_person,
@@ -310,7 +311,7 @@ fn ac146a_a_store_locked_or_lost_while_a_page_is_open_leaves_it_unseen() {
         let aside = s.root().join("aside");
         fs::rename(s.store(), &aside).expect("the store set aside");
         clicks(client, &link("/"));
-        client.shows("There is no store here");
+        client.offers("heading", WELCOME);
         fs::rename(&aside, s.store()).expect("the store put back");
         assert_eq!(s.serve(&[]).asked_by(&s).news(), [["Route planner", "Risks changed"]]);
     });

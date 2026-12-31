@@ -223,7 +223,7 @@ fn ac204b_of_a_shell_s_file_the_installer_s_own_line_goes_and_every_other_byte_s
 }
 
 #[test]
-fn ac204b_the_line_is_found_where_the_person_keeps_settings_elsewhere() {
+fn ac204b_ac238b_the_line_is_found_where_the_person_keeps_settings_elsewhere_and_the_settings_stay() {
     let s = Sandbox::new().at(NOW);
     let (config, zsh, state) = (s.home().join("settings"), s.home().join("zsh"), s.home().join("state"));
     fs::create_dir_all(&zsh).expect("zsh's folder");
@@ -238,7 +238,8 @@ fn ac204b_the_line_is_found_where_the_person_keeps_settings_elsewhere() {
     fs::write(&local, "# mine\n").expect("the person's settings of this machine");
     assert!(fs::read_to_string(zsh.join(".zshrc")).expect("zsh's settings").contains("settings/pinax-cli/env.sh"));
     let run = uninstall(&s).ok();
-    assert!(run.stdout.contains(local.to_str().expect("UTF-8")), "it stays: {}", run.stdout);
+    let stays = format!("settings: {} — stays: it holds your settings\n", local.display());
+    assert!(run.stdout.contains(&stays), "it stays: {}", run.stdout);
     assert_eq!(texts(&s), owned(&[("zsh/.zshrc", "bindkey -v\n"), ("settings/pinax/local.toml", "# mine\n")]));
 }
 

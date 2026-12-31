@@ -5,6 +5,7 @@ use path_clean::PathClean;
 use pinax_capture::log;
 use pinax_commits::commit::{Related, Request, Store, commit, failed};
 use pinax_commits::hooks::require;
+use pinax_commits::ports::Recorded;
 use pinax_fs::store::store_key;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -14,6 +15,7 @@ use pinax_lifecycle::skew::{self, Skew};
 use super::check::{judged, stamps};
 use super::hook::after_a_commit;
 use super::{Context, Ran, generated_files};
+use crate::root::fixed_clock_commit;
 
 #[derive(Debug, clap::Args)]
 pub struct CommitArgs {
@@ -71,7 +73,7 @@ pub(super) fn is_no_newer_store(cx: &Context<'_>) -> Result<(), Refusal> {
     newer.map_or(Ok(()), |newer| Err(Refusal::new(RefusalCode::VersionSkew, newer.to_string())))
 }
 
-fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports::Recorded, Refusal> {
+fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<Recorded, Refusal> {
     cx.repository()?;
     cx.git.as_it_stands(&cx.universe.files());
     if args.paths_from_stdin && !args.paths.is_empty() {
@@ -87,10 +89,24 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
         Some(given) => Some(log::entry(cx.clock.today(), &log::Message::new(given)?)),
         None => None,
     };
-    let request = Request { message: args.message.clone(), log: entry, paths, related: args.related() };
+    recorded(&Request { message: args.message.clone(), log: entry, paths, related: args.related() }, cx)
+}
+
+pub(super) fn first_commit(cx: &Context<'_>) -> Result<(), Refusal> {
+    if cx.fixed_clock && !cx.git.fixed_clock_commits() {
+        return Err(fixed_clock_commit());
+    }
+    cx.git.as_it_stands(&cx.universe.files());
+    may_commit(cx)?;
+    let paths = cx.universe.files();
+    let first = recorded(&Request { message: None, log: None, paths, related: Related::Unchecked }, cx)?;
+    if first.ok { Ok(()) } else { Err(Refusal::new(RefusalCode::GateFailed, first.what_it_said())) }
+}
+
+fn recorded(request: &Request, cx: &Context<'_>) -> Result<Recorded, Refusal> {
     let generated = generated_files(cx);
     let judge = |tree: &dyn StagedTree| judged(tree, cx);
-    commit(&request, &Store { files: cx.files, writer: cx.writer, generated: &generated, judge: &judge }, cx.git)
+    commit(request, &Store { files: cx.files, writer: cx.writer, generated: &generated, judge: &judge }, cx.git)
 }
 
 fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {

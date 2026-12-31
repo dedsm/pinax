@@ -7,7 +7,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     reportCompressedSize: false,
-    // D-056
-    chunkSizeWarningLimit: 1400,
+    // D-102
+    chunkSizeWarningLimit: 1600,
   },
 })

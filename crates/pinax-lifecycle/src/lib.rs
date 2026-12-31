@@ -3,8 +3,10 @@
 pub mod agents;
 pub mod app;
 pub mod clone;
+pub mod first_start;
 pub mod init;
 pub mod manual;
+pub mod needs;
 pub mod notes;
 pub mod ports;
 pub mod reminders;

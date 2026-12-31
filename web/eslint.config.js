@@ -43,7 +43,7 @@ const OUTSIDE_SHORTCUTS = {
   message: `The key a person presses is used in web/${SHORTCUTS} alone.`,
 }
 
-// Each reached in one file of the app (D-043, D-075); the keys, in the one that declares each shortcut (D-074).
+// Each reached in one file of the app (D-043, D-075, D-102); the keys, in the one that declares each shortcut (D-074).
 const REACHES = {
   'src/clock.ts': {
     what: 'The clock',
@@ -65,6 +65,7 @@ const REACHES = {
     globals: ['location', 'history', 'navigation'],
     properties: ['location', 'URL', 'documentURI'].map((name) => ['document', name]),
   },
+  'src/desktop.ts': { what: 'What the app lends its page', globals: ['pinaxApp'], properties: [] },
   [SHORTCUTS]: {
     what: 'The key a person presses',
     globals: [],

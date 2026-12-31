@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use pinax_spec::store::{SOURCE, SYNCED, VERSION};
 use pinax_spec::typed::{AGAIN, APART, ASKED, LOCKED_KEY, OFFERED, OWN, PASSWORD, TAKEN};
 use pinax_spec::{GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, RECIPIENTS, Sandbox, git_crypt, not_here, on_path};
+use serde_json::{Value, json};
 
 const NOT_EMPTY: &str = "exists and is not empty — init only creates a new store";
 const NO_KEY: &str = "pinax: no GPG key: pass --gpg-key, --password to open the store with a password, or --no-gpg for a symmetric key you export yourself (git-crypt export-key)\n";
@@ -508,4 +509,107 @@ fn ac262f_a_password_that_is_easy_to_guess_is_told_so_once_and_taken() {
         assert!(!made.stderr.contains("easy to guess"), "{}", made.stderr);
         fs::remove_dir_all(&strong).expect("taken away");
     }
+}
+
+fn asked_for(place: &Path, opens: &Value) -> Value {
+    json!({"place": place, "who": null, "opens": opens})
+}
+
+#[test]
+fn ac238b_ac238e_ac238h_the_words_go_to_who_asked_for_them_alone_and_no_key_is_copied_but_of_the_store_just_made() {
+    let s = Sandbox::with_nothing_yet();
+    let web = s.serve(&[]);
+    let mut asks = web.asked_by(&s);
+    let all = ["/api/start/words", "/api/start/weigh", "/api/start/place", "/api/start/make", "/api/start/copy"];
+    for at in all {
+        assert_eq!(asks.answer_sent_with(("authorization", "Bearer no"), at, "{}").status, 403, "{at}");
+        assert_eq!(asks.answer("GET", at, "").status, 405, "{at}");
+    }
+    let words = asks.post(all[0], &Value::Null)["words"].clone();
+    let words = words.as_str().expect("the words");
+    assert_eq!(words.split(' ').count(), 6, "{words}");
+    assert_ne!(asks.post(all[0], &Value::Null)["words"], words, "others each time");
+    for other in ["/api/start", "/api/day", "/api/side"] {
+        assert!(!asks.answer("GET", other, "").body.contains(words), "{other}");
+    }
+    let copy = json!({"to": s.home().join("pinax.key"), "replaces": false}).to_string();
+    assert_eq!(asks.answer("POST", all[4], &copy).status, 404, "there is no key yet");
+
+    let another = asks.post(all[2], &json!({"place": s.root().join("another")}));
+    let why = another["refused"].as_str().unwrap_or_else(|| panic!("PINAX_DIR goes before the settings: {another}"));
+    assert!(why.contains("PINAX_DIR") && why.contains(path(&s.store())), "{why}");
+
+    let made = asks.post(all[3], &asked_for(&s.store(), &json!({"password": words})));
+    assert!(made["made"].is_object(), "{made}");
+    assert!(!made.to_string().contains(words), "{made}");
+    for at in all {
+        assert_eq!(asks.answer("POST", at, &copy).status, 404, "{at}: the store is there, and no file opens it");
+    }
+    assert!(!s.home().join("pinax.key").exists(), "its key is copied nowhere");
+    assert!(!asks.answer("GET", "/api/day", "").body.contains(words));
+}
+
+#[test]
+fn ac238a_ac238b_what_cannot_be_made_to_its_end_leaves_nothing_behind() {
+    let s = Sandbox::new();
+    let web = s.serve(&[]);
+    let mut asks = web.asked_by(&s);
+    let made = asks.post("/api/start/make", &asked_for(&s.store(), &json!("file")));
+    let why = made["refused"].as_str().unwrap_or_else(|| panic!("a commit by a fixed clock is refused: {made}"));
+    assert!(why.contains("test clock set"), "{why}");
+    assert!(!s.store().exists(), "and what was made for it is gone");
+
+    fs::create_dir(s.store()).expect("a folder");
+    fs::write(s.store().join("lisbon.jpg"), "a tram").expect("a photo");
+    let made = asks.answer("POST", "/api/start/make", &asked_for(&s.store(), &json!("file")).to_string());
+    assert_eq!(made.status, 404, "{}", made.body);
+    assert_eq!(listing(&s.store()), ["lisbon.jpg"], "what is there is left as it is");
+}
+
+#[test]
+fn ac238a_ac238b_with_no_settings_yet_another_place_is_written_there_and_the_usual_one_is_not() {
+    for (place, noted) in [("~/pinax", None), ("~/brain", Some("store = \"~/brain\"\n"))] {
+        let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
+        assert!(!s.local_toml().exists(), "there are no settings");
+        let web = s.serve(&[]);
+        let mut asks = web.asked_by(&s);
+        let asked = asks.post("/api/start/place", &json!({"place": place}));
+        assert!(asked["refused"].is_null(), "{asked}");
+        assert!(!s.local_toml().exists(), "nothing is written before the store is made");
+        let made = asks.post("/api/start/make", &asked_for(Path::new(place), &json!({"password": PASSWORD})));
+        assert!(made["made"].is_object(), "{made}");
+        assert_eq!(fs::read_to_string(s.local_toml()).ok().as_deref(), noted, "{place}");
+        s.pinax(&["hooks", "--check"]).ok();
+        assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.starts_with("state: unlocked\n"));
+    }
+}
+
+#[test]
+fn ac238b_ac238f_the_place_is_the_usual_one_and_each_system_s_own_line_installs_what_is_missing() {
+    let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
+    let programs = PathBuf::from(s.path_without("git-crypt"));
+    let begins = |s: &Sandbox| s.serve_with(&[("PATH", path(&programs))]).asked_by(s).get("/api/start");
+    let first = begins(&s);
+    assert_eq!(first["place"], "~/pinax");
+    assert_eq!(first["is_named"], true, "git has a name and an address");
+    if cfg!(target_os = "macos") {
+        assert_eq!(first["install"]["line"], "brew install git-crypt");
+    } else {
+        assert_eq!(first["install"], Value::Null, "no line is made up for a system Pinax does not know: {first}");
+        for (program, line) in [
+            ("apt", "sudo apt install git-crypt"),
+            ("dnf", "sudo dnf install git-crypt"),
+            ("pacman", "sudo pacman -S git-crypt"),
+            ("zypper", "sudo zypper install git-crypt"),
+            ("apk", "sudo apk add git-crypt"),
+        ] {
+            let at = programs.join(program);
+            std::os::unix::fs::symlink(on_path("true"), &at).expect("a system's own");
+            assert_eq!(begins(&s)["install"]["line"], line);
+            fs::remove_file(&at).expect("taken away");
+        }
+    }
+    let here = |program: &Value| (program["name"].clone(), program["is_here"].clone());
+    let programs: Vec<_> = first["programs"].as_array().into_iter().flatten().map(here).collect();
+    assert_eq!(programs, [(json!("git"), json!(true)), (json!("git-crypt"), json!(false))]);
 }

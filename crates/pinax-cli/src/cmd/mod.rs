@@ -42,6 +42,7 @@ pub mod web;
 pub mod workspaces;
 
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -103,11 +104,26 @@ fn asked(question: &str) -> Result<String, String> {
     rpassword::prompt_password(question).map_err(|why| why.to_string())
 }
 
+pub fn in_the_home(cx: &Context<'_>, path: &Path) -> String {
+    let under = |home: &Path| {
+        path.strip_prefix(home).or_else(|_| path.strip_prefix(store_key(home))).ok().map(Path::to_path_buf)
+    };
+    match cx.home.and_then(under) {
+        Some(under) => format!("~/{}", under.display()),
+        None => path.display().to_string(),
+    }
+}
+
+pub type Elsewhere<'a> = dyn Fn(&Path, &mut dyn FnMut(&Context<'_>)) + 'a;
+
 pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     pub store: &'a Path,
+    pub is_store_named: bool,
     pub bare_store: Option<&'a Path>,
     pub store_with_no_variable: Option<&'a Path>,
+    pub elsewhere: &'a Elsewhere<'a>,
+    pub path: Option<&'a OsStr>,
     pub cwd: &'a Path,
     pub files: &'a dyn StoreFiles,
     pub writer: &'a dyn StoreWriter,

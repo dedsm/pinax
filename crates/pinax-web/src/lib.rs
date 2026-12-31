@@ -12,5 +12,6 @@ pub mod privacy;
 pub mod reviews;
 pub mod sessions;
 pub mod shared;
+pub mod start;
 pub mod tasks;
 pub mod work;

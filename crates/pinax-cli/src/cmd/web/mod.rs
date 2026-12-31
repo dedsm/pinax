@@ -8,12 +8,14 @@ mod page;
 mod reviews;
 mod sessions;
 mod shared;
+mod start;
 mod tasks;
 mod work;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
+use std::path::PathBuf;
 
 use pinax_activity::ports::{History, Repository};
 use pinax_commits::ports::SeenNote;
@@ -38,12 +40,13 @@ use pinax_web::shared::run::{Run, UnlockEnds};
 use pinax_web::shared::saving::Undos;
 use pinax_web_server::files;
 use pinax_web_server::secrets::SystemSecrets;
-use pinax_web_server::server::listen;
+use pinax_web_server::server::{Serving, listen};
 
 use self::changed::first_seen;
 use self::shared::eyes::Shown;
 use self::shared::writing::no_change_half_written;
 use self::shared::{Served, read_unless_unlocking, shut_store};
+use self::start::NewStore;
 pub use self::tasks::known;
 use super::{Context, Ran, Stop};
 
@@ -63,12 +66,40 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         None => Stop::Failed(format!("no port can be served at ({why})")),
     })?;
     let door = Door::at(listening.port(), &SystemSecrets).map_err(Stop::Failed)?;
-    let eyes = Shown::default();
-    first_seen(cx, &eyes);
+    let eyes = seen_first(cx);
     writeln!(out, "{}", door.address())?;
     out.flush()?;
+    let mut serving = listening.starts(interrupted);
+    let mut next = serves(cx, Began { door, eyes, before: None, copies: false }, &mut serving);
+    while let Some((store, went)) = next.take() {
+        (cx.elsewhere)(&store, &mut |cx| {
+            next = went.take().and_then(|(door, before, copies)| {
+                serves(cx, Began { door, eyes: seen_first(cx), before: Some(before), copies }, &mut serving)
+            });
+        });
+    }
+    Err(Stop::Failed(format!("serving stopped ({})", serving.ended())))
+}
+
+fn seen_first(cx: &Context<'_>) -> Shown {
+    let eyes = Shown::default();
+    first_seen(cx, &eyes);
+    eyes
+}
+
+struct Began {
+    door: Door,
+    eyes: Shown,
+    before: Option<News>,
+    copies: bool,
+}
+
+type Went = (PathBuf, Cell<Option<(Door, News, bool)>>);
+
+fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went> {
+    let Began { door, eyes, before, copies } = began;
     let mut changes = DiskChanges::new(cx.store);
-    let followed = has_store(cx.store).then(|| changes.follow(listening.told_of_changes()));
+    let followed = has_store(cx.store).then(|| changes.follow(serving.told_of_changes()));
     if let Some(Err(why)) = &followed {
         eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
     }
@@ -78,8 +109,13 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let tidied = sessions.clone();
     std::thread::spawn(move || tidied.tidy());
     let served = Served { cx, eyes: &eyes, names: &NamesKept::default() };
+    let made = RefCell::default();
+    let mut run = running(served, &noting, door, matches!(followed, Some(Ok(()))));
+    if let Some(before) = &before {
+        run.news = run.news.after(before);
+    }
     let site = Site {
-        run: running(served, &noting, door, matches!(followed, Some(Ok(())))),
+        run,
         features: Features {
             changed: changed::asks(served),
             day: day::asks(served),
@@ -88,21 +124,26 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             lists: lists::asks(served),
             meetings: meetings::asks(served),
             page: page::asks(served),
-            privacy: Asks { turned: listening.told_of_changes() },
+            privacy: Asks { turned: serving.told_of_changes() },
             reviews: reviews::asks(served),
             sessions: sessions::asks(served, sessions),
+            start: start::asks(cx, copies, &made),
             tasks: tasks::asks(served),
             work: work::asks(served),
         },
         file: Box::new(files::file),
     };
-    let why = listening.serve(&mut AskedAnew { site, cx }, interrupted);
-    Err(Stop::Failed(format!("serving stopped ({why})")))
+    let mut asked = AskedAnew { site, cx, made: &made };
+    serving.serve(&mut asked);
+    let Run { door, news, .. } = asked.site.run;
+    let NewStore { at, copies } = made.take()?;
+    Some((at, Cell::new(Some((door, news, copies)))))
 }
 
 struct AskedAnew<'c> {
     site: Site<'c>,
     cx: &'c Context<'c>,
+    made: &'c RefCell<Option<NewStore>>,
 }
 
 // D-082
@@ -118,6 +159,10 @@ impl App for AskedAnew<'_> {
 
     fn changed(&mut self) {
         self.site.changed();
+    }
+
+    fn is_over(&self) -> bool {
+        self.made.borrow().is_some()
     }
 }
 

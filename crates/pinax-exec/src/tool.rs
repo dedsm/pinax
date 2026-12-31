@@ -70,10 +70,7 @@ impl Tool {
             let full = cwd.join(program);
             return is_executable(&full).then_some(full);
         }
-        std::env::split_paths(path?)
-            .filter(|dir| dir.is_absolute())
-            .map(|dir| dir.join(program))
-            .find(|candidate| is_executable(candidate))
+        on_path(program, path)
     }
 
     pub fn missing(&self, path: Option<&OsStr>) -> Option<Missing> {
@@ -122,6 +119,13 @@ pub fn folders_of(tools: &[Tool], path: Option<&OsStr>) -> Vec<PathBuf> {
         }
     }
     folders
+}
+
+pub fn on_path(program: &Path, path: Option<&OsStr>) -> Option<PathBuf> {
+    std::env::split_paths(path?)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(program))
+        .find(|candidate| is_executable(candidate))
 }
 
 pub fn is_executable(path: &Path) -> bool {

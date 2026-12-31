@@ -959,23 +959,6 @@ pub fn area_page(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "areas/house.md", "Open work"));
 }
 
-pub fn absent(draw: Draw<'_>) {
-    let s = Sandbox::new().at(NOW);
-    let web = s.serve(&[]);
-    let mut client = at(&s, web.address(), "There is no store here");
-    client.does(
-        "(() => {
-            const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            while (texts.nextNode()) {
-                const text = texts.currentNode;
-                text.data = text.data.replace(/\\/\\S+\\/store/g, '/home/pat/pinax');
-            }
-        })()",
-    );
-    client.shows("/home/pat/pinax");
-    draw(&mut client);
-}
-
 pub fn missing(draw: Draw<'_>) {
     let s = store();
     let web = s.serve(&[]);

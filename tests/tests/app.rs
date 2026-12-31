@@ -4,9 +4,10 @@ use std::fs;
 use std::net::TcpListener;
 
 use pinax_spec::changing::commits;
+use pinax_spec::first_start::{MAKE_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, goes_on_to};
 use pinax_spec::meeting_open::{EMPTY, ONE, TODAY, meeting, saved_with};
 use pinax_spec::session_beside::{self, NOW, PLANNER, SHOW, START, stored};
-use pinax_spec::waiting::{at, named, page_text, script, text_of, the_page, the_session};
+use pinax_spec::waiting::{at, field, named, page_text, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::workload::project;
 use pinax_spec::{Client, Desk, Sandbox, bin, path_of_meeting};
@@ -575,4 +576,51 @@ fn ac224g_on_a_mac_its_menu_has_the_keys_of_any_app() {
         let line = format!("{role} commandorcontrol+{key}");
         assert!(said.lines().any(|has| has == line), "{line} in:\n{said}");
     }
+}
+
+#[test]
+fn ac238a_ac238b_ac238e_with_no_store_it_makes_one_and_the_system_s_own_window_is_asked_for_each_place() {
+    let s = Sandbox::new().without("PINAX_DIR").without("PINAX_NOW");
+    let brain = fs::canonicalize(s.home()).expect("the home").join("brain");
+    fs::create_dir(&brain).expect("an empty folder");
+    s.write_local(&format!("[stores.\"{}\".hooks]\nwarm = \"off\"\n", brain.display()));
+    let desk = s.desk();
+    let mut app = desk.opens();
+    step(&mut app, "a folder is chosen in the system's own window", |app| {
+        app.offers("heading", WELCOME);
+        app.choose("button", MAKE_ONE);
+        app.offers("heading", WHERE);
+        app.has_value(&field("Folder"), "~/pinax");
+        app.choose("button", "Choose a folder…");
+        desk.is_shown_a_folder("Choose a folder for your brain", &brain);
+        app.has_value(&field("Folder"), "~/brain");
+        goes_on_to(app, WHAT_OPENS);
+    });
+    step(&mut app, "a window that is shut chooses nothing", |app| {
+        app.choose("radio", "A key file");
+        app.choose("button", "Make my brain");
+        app.offers("heading", SAVE_A_COPY);
+        app.gone("Where to save it");
+        app.choose("button", "Save the copy…");
+        desk.shuts_the_window_that_asks("Save a copy of your key");
+        app.offers("button", "Save the copy…");
+        app.gone("The copy could not be saved");
+    });
+    let stick = Stick::put_in();
+    step(&mut app, "the copy goes where it is said there", |app| {
+        app.choose("button", "Save the copy…");
+        desk.is_told_where_to_save("Save a copy of your key", &stick.at().join("pinax.key"));
+        app.offers("heading", "The copy is good");
+        app.shows("On the USB stick BLUE STICK");
+        app.choose("button", "Go on");
+        app.offers("heading", READY);
+        app.choose("button", "Go to your day");
+        app.offers("link", "Pinax");
+    });
+    app.closes();
+    assert!(fs::read_to_string(s.local_toml()).expect("the settings").starts_with("store = \"~/brain\"\n"));
+    let mut app = desk.opens();
+    app.offers("link", "Pinax");
+    app.gone(WELCOME);
+    app.closes();
 }
