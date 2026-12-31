@@ -4,6 +4,7 @@
   buildNpmPackage,
   importNpmLock,
   jq,
+  curl,
   git,
   git-crypt,
   gnupg,
@@ -85,6 +86,7 @@ let
         PINAX_BAKED_GIT = "${git}/bin/git";
         PINAX_BAKED_GITCRYPT = "${git-crypt}/bin/git-crypt";
         PINAX_BAKED_GPG = "${gnupg}/bin/gpg";
+        PINAX_BAKED_CURL = "${lib.getExe curl}";
         PINAX_SOURCE_DATE = noDate;
       };
 

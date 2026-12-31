@@ -1,50 +1,14 @@
-import type { ReactNode } from 'react'
 import type { ComputerWords, Manual } from '../../generated'
-import { Button, CheckCircleIcon, Heading, Label, PageLayout, SyncIcon, Text } from '../../ui'
+import { Button, Heading, Label, PageLayout, SyncIcon, Text } from '../../ui'
 import { isOffered } from '../start'
 import { askToConnect, askToSync, places } from './boxes'
 import styles from './computer.module.css'
 import { type Connections, connectedIn, isOfHomeManager, saysOf } from './connected'
+import { Words } from '../../shared/text/said'
+import { ThePinax } from './newest'
+import { Asks, Good, Muted, Part } from './part'
 
 export const TITLE = 'Pinax on this computer'
-
-interface PartProps {
-  name: string
-  at?: string
-  beside?: ReactNode
-  children?: ReactNode
-}
-
-const Part = ({ name, at, beside, children }: PartProps) => (
-  <section className={styles.Part}>
-    <div className={styles.Head}>
-      <Heading as="h2" variant="small" className={styles.Name} tabIndex={-1} data-changes={at}>
-        {name}
-      </Heading>
-      {beside}
-    </div>
-    {children}
-  </section>
-)
-
-const Muted = ({ children }: { children: string }) => (
-  <Text as="p" size="medium" className={styles.Muted}>
-    {children}
-  </Text>
-)
-
-const Asks = ({ children }: { children: string }) => (
-  <Text as="p" size="medium" className={styles.Line}>
-    {children}
-  </Text>
-)
-
-const Good = ({ children }: { children: string }) => (
-  <Text size="medium" className={styles.Good}>
-    <CheckCircleIcon />
-    {children}
-  </Text>
-)
 
 function TheManual({ manual, version }: { manual: Manual; version: string }) {
   if ('newer' in manual)
@@ -86,7 +50,7 @@ function Beside({ connections }: { connections: Connections }) {
   return connected !== null && <Good>{connected}</Good>
 }
 
-export const ComputerScreen = ({ version, manual, connections }: ComputerWords) => (
+export const ComputerScreen = ({ version, newest, manual, connections }: ComputerWords) => (
   <PageLayout containerWidth="medium">
     <PageLayout.Header>
       <Heading as="h1">{TITLE}</Heading>
@@ -96,12 +60,12 @@ export const ComputerScreen = ({ version, manual, connections }: ComputerWords) 
     </PageLayout.Header>
     <PageLayout.Content>
       <div className={styles.Parts}>
-        <Part name={`Pinax ${version}`}>
-          <Muted>This is the Pinax installed on this computer.</Muted>
-        </Part>
+        <ThePinax version={version} newest={newest} />
         <TheManual manual={manual} version={version} />
         <Part name="Connected" at={places.connected} beside={<Beside connections={connections} />}>
-          <Muted>{saysOf(connections)}</Muted>
+          <Muted>
+            <Words text={saysOf(connections)} />
+          </Muted>
         </Part>
       </div>
     </PageLayout.Content>

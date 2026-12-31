@@ -22,12 +22,14 @@ pub(crate) struct LocalLayer {
 
 const STORE: &str = "store";
 const FETCH_TIMEOUT: &str = "fetch_timeout";
-const BEFORE_THE_STORES: [&str; 2] = [STORE, FETCH_TIMEOUT];
+const LOOK_FOR_UPDATES: &str = "look_for_updates";
+const BEFORE_THE_STORES: [&str; 3] = [STORE, FETCH_TIMEOUT, LOOK_FOR_UPDATES];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Said {
     pub store: Result<Option<PathBuf>, String>,
     pub fetch_timeout: Option<u32>,
+    pub look_for_updates: bool,
 }
 
 pub fn said_of_the_machine(machine: &dyn MachineConfig) -> Said {
@@ -37,10 +39,11 @@ pub fn said_of_the_machine(machine: &dyn MachineConfig) -> Said {
         validate::parse(LOCAL_NAME, text.as_deref().unwrap_or_default()).map_err(|why| why.to_string())
     });
     match table {
-        Err(why) => Said { store: Err(why), fetch_timeout: None },
+        Err(why) => Said { store: Err(why), fetch_timeout: None, look_for_updates: false },
         Ok(table) => Said {
             store: store_of(&table).map_err(|why| why.to_string()),
             fetch_timeout: fetch_timeout_of(&table).ok().flatten(),
+            look_for_updates: looks_for_updates(&table).unwrap_or(false),
         },
     }
 }
@@ -56,21 +59,30 @@ fn edited(machine: &dyn MachineConfig) -> Result<toml_edit::DocumentMut, String>
     text.parse().map_err(|why: toml_edit::TomlError| why.message().to_owned())
 }
 
-pub fn can_name_the_store(machine: &dyn MachineConfig) -> Result<(), String> {
+pub fn can_be_edited(machine: &dyn MachineConfig) -> Result<(), String> {
     edited(machine)?;
     machine.can_be_written()
 }
 
 // D-100
 pub fn name_the_store(machine: &dyn MachineConfig, place: &str) -> Result<(), String> {
+    writes(machine, STORE, place.into())
+}
+
+// D-106
+pub fn look_for_updates(machine: &dyn MachineConfig, is_on: bool) -> Result<(), String> {
+    can_be_edited(machine)?;
+    writes(machine, LOOK_FOR_UPDATES, is_on.into())
+}
+
+fn writes(machine: &dyn MachineConfig, name: &str, mut said: toml_edit::Value) -> Result<(), String> {
     let mut document = edited(machine)?;
-    let mut named = toml_edit::Value::from(place);
-    match document.get_mut(STORE).and_then(toml_edit::Item::as_value_mut) {
+    match document.get_mut(name).and_then(toml_edit::Item::as_value_mut) {
         Some(held) => {
-            *named.decor_mut() = held.decor().clone();
-            *held = named;
+            *said.decor_mut() = held.decor().clone();
+            *held = said;
         }
-        None => drop(document.insert(STORE, toml_edit::Item::Value(named))),
+        None => drop(document.insert(name, toml_edit::Item::Value(said))),
     }
     machine.write_local(document.to_string().as_bytes())
 }
@@ -85,6 +97,11 @@ fn fetch_timeout_of(table: &toml::Table) -> Result<Option<u32>, ConfigError> {
     let Some(value) = table.get(FETCH_TIMEOUT) else { return Ok(None) };
     let seconds = value.as_integer().and_then(|seconds| u32::try_from(seconds).ok());
     seconds.map(Some).ok_or_else(|| Place::local().error(Problem::NotSeconds { name: FETCH_TIMEOUT }))
+}
+
+fn looks_for_updates(table: &toml::Table) -> Result<bool, ConfigError> {
+    let Some(value) = table.get(LOOK_FOR_UPDATES) else { return Ok(true) };
+    value.as_bool().ok_or_else(|| Place::local().error(Problem::NotASwitch { name: LOOK_FOR_UPDATES }))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,6 +177,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
     }
     layer.errors.extend(store_of(&table).err());
     layer.errors.extend(fetch_timeout_of(&table).err());
+    layer.errors.extend(looks_for_updates(&table).err());
     let empty = toml::Table::new();
     let stores = match table.get("stores") {
         None => &empty,
@@ -302,15 +320,24 @@ mod tests {
     fn what_stands_before_the_stores_is_the_machine_s_and_a_fault_there_is_told() {
         let of = |text| said_of_the_machine(&Holds(Ok(text)));
         let all = of("store = \"~/notes\"\nfetch_timeout = 9\n[stores.\"/o\"]\n");
-        assert_eq!(all, Said { store: Ok(Some(PathBuf::from("~/notes"))), fetch_timeout: Some(9) });
-        let nothing = Said { store: Ok(None), fetch_timeout: None };
+        assert_eq!(
+            all,
+            Said { store: Ok(Some(PathBuf::from("~/notes"))), fetch_timeout: Some(9), look_for_updates: true }
+        );
+        let nothing = Said { store: Ok(None), fetch_timeout: None, look_for_updates: true };
         assert_eq!(said_of_the_machine(&Holds(Err(ReadError::Missing))), nothing);
         for (wrong, why) in [
             ("store = \"notes\"", "store: not a path in quotes that starts with / or ~/"),
             ("store = 1", "store: not a path in quotes that starts with / or ~/"),
             ("fetch_timeout = -1", "fetch_timeout: not a whole number of seconds"),
+            ("look_for_updates = 0", "look_for_updates: not true or false"),
         ] {
             assert_eq!(errors(&read_here(wrong)), [format!("local.toml: {why}")]);
+        }
+        for (text, is_on) in
+            [("", true), ("look_for_updates = false", false), ("look_for_updates = 0", false), ("store = ", false)]
+        {
+            assert_eq!(of(text).look_for_updates, is_on, "{text}");
         }
         assert!(of("store = 1").store.is_err());
         let why = of("store = ").store.expect_err("a fault");
@@ -438,7 +465,7 @@ mod tests {
         let with_none = named(Some("fetch_timeout = 9 # slow\n\n# of one store\n[stores.\"/x\"]\n"));
         assert_eq!(with_none, format!("fetch_timeout = 9 # slow\n{place}\n\n# of one store\n[stores.\"/x\"]\n"));
         let broken = Written(std::cell::RefCell::new(Some("store = ".to_owned())));
-        assert!(can_name_the_store(&broken).is_err() && name_the_store(&broken, "/x").is_err());
+        assert!(can_be_edited(&broken).is_err() && name_the_store(&broken, "/x").is_err());
         assert_eq!(broken.0.take().as_deref(), Some("store = "));
     }
 }

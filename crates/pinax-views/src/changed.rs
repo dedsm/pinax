@@ -19,7 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::page::{in_details, is_in_focus, is_left_out, stands_now};
-use crate::words::{dated, on_a_line};
+use crate::words::{dated, day, on_a_line};
 use crate::work::PageKind;
 
 pub const TITLE: &str = "What changed";
@@ -574,14 +574,6 @@ impl Told {
                 said(first).into_iter().chain(history).chain(said(others)).collect()
             }
         }
-    }
-}
-
-fn day(on: Date, today: Date) -> String {
-    match today.days_since(on) {
-        0 => "today".to_owned(),
-        1 => "yesterday".to_owned(),
-        _ => dated(on, Some(today.year())),
     }
 }
 

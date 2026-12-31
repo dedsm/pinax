@@ -63,5 +63,36 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--bgColor-muted);
+  border: var(--borderWidth-thin) solid var(--borderColor-muted);
   border-radius: var(--borderRadius-medium);
+}
+
+.Message {
+  margin-bottom: var(--base-size-24);
+}
+
+.Beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8) var(--base-size-16);
+}
+
+.Way {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-8);
+}
+
+.Daily {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--base-size-16);
+  padding-top: var(--base-size-16);
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Wrong {
+  color: var(--fgColor-danger);
 }

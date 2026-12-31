@@ -676,7 +676,7 @@ export type TaskAsked =
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
  * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
- * make a store, to bring one here, to open it and to sync it.
+ * make a store, to bring one here, to open it, to sync it and to look for a newer Pinax.
  */
 export interface Answers {
   alone: AloneShown;
@@ -687,16 +687,19 @@ export interface Answers {
   capture: CaptureAsked;
   change: ChangeAsked;
   changes: Changes;
+  closed: ToldAsked;
   connect: ConnectAsked;
   connections: Connections;
   copied: Copied;
   copy: CopyAsked;
+  daily: DailyAsked;
   evidence: Lines;
   followed: Followed;
   found: FoundWords;
   hides: PrivacyAsked;
   kept: SeenKept;
   listed: Listed;
+  looked: LookTold;
   made: Made;
   make: MakeAsked;
   meeting: MeetingAsked;
@@ -720,6 +723,7 @@ export interface Answers {
   task: TaskAsked;
   titles: Titles;
   token: Token;
+  turned: DailyTold;
   undo: UndoAsked;
   weigh: WeighAsked;
   weighed: Weighed;
@@ -1530,11 +1534,13 @@ export interface WithWhom {
   says: string;
 }
 /**
- * What Pinax is on this computer: its version, how the manual of the store stands beside it, and what is connected.
+ * What Pinax is on this computer: its version, what is known of the newest one, how the manual of the store stands beside
+ * it, and what is connected.
  */
 export interface ComputerWords {
   connections: Connections;
   manual: Manual;
+  newest: NewestWords;
   version: string;
 }
 /**
@@ -1553,6 +1559,43 @@ export interface Connections {
 export interface AgentStands {
   name: string;
   stands: Stands2;
+}
+/**
+ * What is known of the newest Pinax: when it was `looked` for with an answer, the `newer` one there is, whether it is
+ * looked for `daily`, and the file that says so when it cannot be written, where it is `kept`.
+ */
+export interface NewestWords {
+  daily: boolean;
+  kept: string | null;
+  looked: string | null;
+  newer: NewerWords | null;
+}
+/**
+ * A newer Pinax: what is `new` in it, how much besides, the page of its `notes`, whom this one was installed `by`, the
+ * `ways` to have it, and where the `guide` is of what is left to do.
+ */
+export interface NewerWords {
+  by: string | null;
+  guide: GuideWords;
+  new: string[];
+  notes: string;
+  rest: string | null;
+  version: string;
+  ways: WayWords[];
+}
+/**
+ * What the guide has, and its address.
+ */
+export interface GuideWords {
+  said: string;
+  to: string;
+}
+/**
+ * One way to have the newer Pinax, and the command to `run` for it.
+ */
+export interface WayWords {
+  run: string | null;
+  said: string;
 }
 /**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
@@ -1670,6 +1713,12 @@ export interface PageChanged {
   path: string;
 }
 /**
+ * The message of this `version` was closed.
+ */
+export interface ToldAsked {
+  version: string;
+}
+/**
  * What is to be connected to this computer: the agents, the reminders, both or neither.
  */
 export interface ConnectAsked {
@@ -1690,6 +1739,12 @@ export interface Kept {
 export interface CopyAsked {
   replaces: boolean;
   to: string;
+}
+/**
+ * The daily look is to be `on`, or not.
+ */
+export interface DailyAsked {
+  on: boolean;
 }
 /**
  * The lines of evidence a person's page counts, and the page that holds all that was ever saved.
@@ -1760,6 +1815,12 @@ export interface Session {
   page: string | null;
   program: string;
   state: State;
+}
+/**
+ * Whether a look that was asked for was `answered`.
+ */
+export interface LookTold {
+  answered: boolean;
 }
 /**
  * The store to be made: its place, whose its commits are when git does not know, and what opens it.
@@ -1885,7 +1946,8 @@ export interface VersionShown {
   version: string;
 }
 /**
- * The side bar: today, the lists with their counts, then the open work as a tree. There is no Inbox, and no list of what
+ * The side bar: today, the lists with their counts, then the open work as a tree, and the `newer` Pinax the bar
+ * over it tells of. There is no Inbox, and no list of what
  * is private or empty, while what is private is hidden.
  */
 export interface SideWords {
@@ -1893,6 +1955,7 @@ export interface SideWords {
   heading: string;
   inbox: InboxEntry | null;
   lists: Entry[];
+  newer: NewerTold | null;
   today: string;
   work: Branch[];
 }
@@ -1917,6 +1980,14 @@ export interface Entry {
   count: number | null;
   list: ListName;
   name: string;
+}
+/**
+ * A newer Pinax than this one: what is `new` in it, and whether its message was closed, `told`.
+ */
+export interface NewerTold {
+  new: string | null;
+  told: boolean;
+  version: string;
 }
 /**
  * A goal, an initiative or a project of the tree, or the group of those under no goal, which has no path. `id` is
@@ -2014,6 +2085,12 @@ export interface Titles {
  */
 export interface Token {
   token: string;
+}
+/**
+ * Why the setting of the daily look was not written, when it was `refused`.
+ */
+export interface DailyTold {
+  refused: string | null;
 }
 /**
  * A change the browser asks to take back, by the `undo` it was answered with.

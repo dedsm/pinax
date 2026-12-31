@@ -6,6 +6,7 @@ use pinax_web::lists::{Asks, kept_id};
 
 use super::changed::{counted, uncounted};
 use super::inbox::waiting;
+use super::newest::told as told_of_a_newer;
 use super::shared::eyes::Shown;
 use super::shared::{Served, cycles_told, is_shut, read_unless_unlocking, shut_store};
 use super::tasks::count;
@@ -36,11 +37,20 @@ fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
             let cycles = cycles_told(cx, &pages, &config, today);
             let changed = counted(cx, eyes);
             if cx.veil.is_some() {
-                return told(SideWords { changed, ..work::side(&pages, &cycles, None, today, &kept_id) });
+                return told(SideWords {
+                    changed,
+                    newer: told_of_a_newer(cx),
+                    ..work::side(&pages, &cycles, None, today, &kept_id)
+                });
             }
             let inbox = Some(waiting(cx));
             let tasks = count(cx, &config);
-            SideWords { changed, inbox, ..work::side(&pages, &cycles, tasks, today, &kept_id) }
+            SideWords {
+                changed,
+                inbox,
+                newer: told_of_a_newer(cx),
+                ..work::side(&pages, &cycles, tasks, today, &kept_id)
+            }
         },
     )
 }

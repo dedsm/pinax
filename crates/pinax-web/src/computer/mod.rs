@@ -1,19 +1,28 @@
+mod newest;
+
 use pinax_kernel::relpath::RelPath;
 use pinax_views::words::listed_in_words;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::shared::answer::{Request, Status};
+use crate::shared::answer::{Answer, Reply, Request, Status};
 use crate::shared::asks::Offer;
 use crate::shared::curtain::{Shareable, shareable};
 use crate::shared::following::{Drawn, Follows};
 use crate::start::Connections;
 
+pub use self::newest::{DailyAsked, DailyTold, Had, LookTold, Newer, Newest, NewestWords, ToldAsked, message, rest};
+
 pub struct Asks<'a, S> {
     pub computer: Box<dyn Fn() -> S + 'a>,
     pub plans: Box<dyn Fn() -> Option<Result<Vec<String>, Stops>> + 'a>,
     pub syncs: Box<dyn Fn() -> Option<Result<Synced, Stops>> + 'a>,
+    pub looks: Box<dyn Fn() -> Look + 'a>,
+    pub looks_daily: Box<dyn Fn(bool) -> Result<(), String> + 'a>,
+    pub closes: Box<dyn Fn(&str) + 'a>,
 }
+
+pub type Look = Box<dyn FnOnce() -> bool + Send>;
 
 pub enum Stops {
     Uncommitted(Vec<RelPath>),
@@ -46,6 +55,8 @@ shareable! {
     ComputerWords => true,
     PlanTold => true,
     SyncTold => true,
+    LookTold => true,
+    DailyTold => true,
 }
 
 pub(crate) fn is_a_place(path: &str) -> bool {
@@ -71,15 +82,33 @@ impl<S> Asks<'_, S> {
                 let plan = (self.plans)().ok_or(Status::NotFound)?;
                 Ok(run.says(&PlanTold::of(plan, run.curtain.is_drawn())))
             }),
+            ("/api/computer/newest", "POST") => Offer::takes(|run, _| {
+                let (look, is_hidden) = ((self.looks)(), run.curtain.is_drawn());
+                Ok(Reply::Later(Box::new(move || {
+                    Reply::Answer(Answer::json(&LookTold { answered: look() }, is_hidden))
+                })))
+            })
+            .with_no_body(),
+            ("/api/computer/daily", "POST") => Offer::takes(|run, asked| {
+                let DailyAsked { on } = asked.body()?;
+                Ok(run.says(&DailyTold { refused: (self.looks_daily)(on).err() }))
+            }),
+            ("/api/computer/told", "POST") => Offer::takes(|_, asked| {
+                let ToldAsked { version } = asked.body()?;
+                (self.closes)(&version);
+                Ok(Reply::Answer(Answer::nothing_yet()))
+            }),
             _ => return None,
         })
     }
 }
 
-/// What Pinax is on this computer: its version, how the manual of the store stands beside it, and what is connected.
+/// What Pinax is on this computer: its version, what is known of the newest one, how the manual of the store stands beside
+/// it, and what is connected.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ComputerWords {
     pub version: String,
+    pub newest: NewestWords,
     pub manual: Manual,
     pub connections: Connections,
 }

@@ -2818,6 +2818,8 @@ version = "0.7.0"
 dependencies = [
  "pinax-exec",
  "pinax-lifecycle",
+ "serde",
+ "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "zip",
@@ -2941,6 +2943,7 @@ dependencies = [
  "pinax-pages",
  "pinax-tasks",
  "plist",
+ "pulldown-cmark",
  "regex",
  "semver",
  "serde",

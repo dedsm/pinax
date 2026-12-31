@@ -1,8 +1,10 @@
 use std::cell::Cell;
 use std::io::sink;
+use std::sync::Arc;
 
 use pinax_attention::hygiene::tokens;
 use pinax_attention::token::{WhySync, sorted};
+use pinax_config::resolved::look_for_updates;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_git::tasks_branch::OldTasks;
 use pinax_lifecycle::sync_apply::Stopped;
@@ -10,7 +12,9 @@ use pinax_lifecycle::sync_plan::OLDEST;
 use pinax_lifecycle::version::{Build, CLI_VERSION, Stamp, StoreVersion, is_synced_by_newer, store_version};
 use pinax_web::app::Screen;
 use pinax_web::computer::{Asks, Behind, ComputerWords, Noted, Stand, Stops, Synced};
+use pinax_web::shared::ports::Tell;
 
+use super::newest;
 use super::shared::writing::{in_the_order_of_the_pushes, no_change_half_written, sends_a_sync};
 use super::shared::{Served, is_shut, read_unless_unlocking, shut_store};
 use super::start::stands_now;
@@ -19,8 +23,9 @@ use crate::cmd::hook::sends;
 use crate::cmd::state::of_a_sync;
 use crate::cmd::sync::{Prepared, by_hand};
 
-pub fn asks(served: Served<'_>) -> Asks<'_, Screen> {
+pub fn asks<'a>(served: Served<'a>, tells: &Arc<Tell>) -> Asks<'a, Screen> {
     let cx = served.cx;
+    let (after_a_look, once_turned, once_closed) = (tells.clone(), tells.clone(), tells.clone());
     Asks {
         computer: Box::new(|| {
             read_unless_unlocking(cx, Screen::from, |cx| {
@@ -34,7 +39,22 @@ pub fn asks(served: Served<'_>) -> Asks<'_, Screen> {
             })
         }),
         syncs: Box::new(|| unless_shut(cx, |cx| synced(cx).map_err(stops))),
+        looks: Box::new(move || newest::asked_for(cx, tells_by(&after_a_look))),
+        looks_daily: Box::new(move |is_on| {
+            look_for_updates(cx.machine, is_on)?;
+            once_turned();
+            Ok(())
+        }),
+        closes: Box::new(move |version| {
+            newest::closed(cx, version);
+            once_closed();
+        }),
     }
+}
+
+pub fn tells_by(tells: &Arc<Tell>) -> Tell {
+    let tells = tells.clone();
+    Box::new(move || tells())
 }
 
 fn unless_shut<T>(cx: &Context<'_>, ask: impl FnOnce(&Context<'_>) -> T) -> Option<T> {
@@ -85,7 +105,7 @@ fn synced(cx: &Context<'_>) -> Result<Synced, Stopped> {
         news: prepared
             .untold
             .iter()
-            .map(|note| Noted { line: note.line().to_owned(), way: note.way(cx.installed) })
+            .map(|note| Noted { line: note.line().to_owned(), way: note.way(&(cx.installed)()) })
             .collect(),
         to_check: prepared.to_check,
         besides: Some(said).filter(|said| !said.is_empty()).into_iter().chain(by_hand(cx)).collect(),
@@ -95,6 +115,7 @@ fn synced(cx: &Context<'_>) -> Result<Synced, Stopped> {
 fn computer(cx: &Context<'_>) -> ComputerWords {
     ComputerWords {
         version: Build::running().version.to_string(),
+        newest: newest::newest(cx).into(),
         manual: stand(cx).into(),
         connections: stands_now(cx),
     }

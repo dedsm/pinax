@@ -1,3 +1,4 @@
+use pinax_views::words::capital;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -70,7 +71,7 @@ impl Shut {
     }
 
     pub fn untold(why: &str, remedy: &str) -> Shut {
-        let says = format!("{}. To put it right: {remedy}.", capitalised(why));
+        let says = format!("{}. To put it right: {remedy}.", capital(why));
         Shut::Locked(reloaded("Pinax cannot tell whether your store is locked", &says))
     }
 
@@ -125,11 +126,6 @@ fn code(text: &str) -> String {
 fn to_type(commands: &[&str]) -> String {
     let commands: Vec<String> = commands.iter().map(|command| format!("`{command}`")).collect();
     format!("Run {} in a terminal.", commands.join(", then "))
-}
-
-fn capitalised(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 #[cfg(test)]

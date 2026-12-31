@@ -16,7 +16,7 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 
 ## The frame
 
-- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`, the eye (A shared screen, below), and a gear, last, which opens Pinax on this computer (below). With no session their menu is absent; a waiting one is amber.
+- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, a newer Pinax when there is one (below), `Capture`, the eye (A shared screen, below), and a gear, last, which opens Pinax on this computer (below). With no session their menu is absent; a waiting one is amber.
 - **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds and, after Projects, Tasks, with a count (beside Reviews, those to come; beside Tasks, the open ones); then **Your work**.
 - Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews; a task, Tasks. A title cut short in the tree is shown whole in a `Tooltip` while the pointer or the focus is on its row.
 - From 1280 px the side bar stands beside the page. Under that, and beside an open session at any width, it is tucked away and opens over the page (`Dialog`, left).
@@ -143,7 +143,8 @@ The gear opens it. It says what is installed here and what that is connected to,
 - A title, a grey line, and three boxes, one under the other, 16 px apart: Pinax and its version, `Your agent's manual`, `Connected`.
 - A box has its name at the left, how it stands or its one button at the right, and a grey line that says what that means. That line is grey while all is well, and in ink when it asks for something. What is well has a green tick and its word. When Home Manager looks after all that is connected, and nothing is left to connect, there is a `Label` in its place.
 - `Sync…` and `Connect…` open a `Dialog`: what is changed first, then the main button. A sync that was refused stays in it, with why in a yellow `Banner` and `Try again`. One that was done says what is new, then what is left for the agent, with the sentence to give it.
-- What a picture shows of a newer Pinax (`The newest`, `Looked today`, `Update`) is not built yet.
+- The first box also says what is known of the newest Pinax: `The newest`, with when it looked, or, before any answer, `Not looked yet.` (`computer-never`). A newer one gives the box its name, how it is had, and what is new in it (`computer-nix`). Under a line stands the switch of the daily look, with what is asked of whom in small.
+- A newer Pinax has a button in the bar, before `Capture`, and a message at the top of the day until it is closed (`computer-tells`). Both open this page, and neither does more. The button of a picture that says `Update` is not built yet.
 
 ## The first start (`start-…`)
 

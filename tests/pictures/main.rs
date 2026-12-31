@@ -38,11 +38,15 @@ const SCREENS: [(&str, &[State]); 14] = [
             ("connect", computer::what_is_left_to_connect),
             ("connected", computer::up_to_date_and_connected),
             ("home-manager", computer::by_home_manager),
+            ("never", computer::never_looked),
+            ("newest", computer::the_newest),
+            ("out", computer::a_newer_one_is_out),
         ],
     ),
     (
         "day",
         &[
+            ("newer", computer::a_newer_one_is_told_on_the_day),
             ("busy", stores::busy_day),
             ("quiet", stores::quiet_day),
             ("changed", stores::changed_day),

@@ -37,6 +37,7 @@ export {
   TextInput,
   Textarea,
   Timeline,
+  ToggleSwitch,
   Tooltip,
   TreeView,
   UnderlineNav,

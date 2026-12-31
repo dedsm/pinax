@@ -9,6 +9,7 @@ use pinax_spec::first_start::{
     MAKE_ONE, OPEN_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, connects_nothing, goes_on_to,
 };
 use pinax_spec::meeting_open::{EMPTY, ONE, TODAY, meeting, saved_with};
+use pinax_spec::newest::{NEW, NEWER};
 use pinax_spec::session_beside::{self, NOW, PLANNER, SHOW, START, stored};
 use pinax_spec::waiting::{at, field, named, page_text, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
@@ -654,6 +655,24 @@ fn ac263c_the_system_s_own_window_asks_for_the_key_file_of_a_locked_store() {
         desk.is_shown_a_file("Open File", std::path::Path::new(&key));
         app.offers("heading", THE_DAY);
         app.shows(SECRET);
+    });
+    app.closes();
+}
+
+#[test]
+fn ac269c_the_app_tells_of_a_newer_pinax_as_a_browser_does_and_opens_its_page() {
+    let s = a_store().with_curl();
+    s.newest_is(NEWER);
+    let desk = s.desk();
+    let mut app = desk.opens();
+    step(&mut app, "the day and the bar tell of it", |app| {
+        app.offers("button", &format!("Pinax {NEWER} is out"));
+        app.shows(&NEW[0].replace('`', ""));
+    });
+    step(&mut app, "and the button opens the page that says how it is had", |app| {
+        app.choose("button", &format!("Pinax {NEWER} is out"));
+        app.offers("heading", &format!("Pinax {NEWER} is out"));
+        app.shows("the guide");
     });
     app.closes();
 }

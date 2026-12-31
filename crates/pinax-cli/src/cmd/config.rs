@@ -157,15 +157,18 @@ mod tests {
 
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
+    use pinax_electron::newest::OnGitHub;
     use pinax_electron::release::Release;
     use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
+    use pinax_fs::looks::DiskLooks;
     use pinax_git::repo::Repo;
     use pinax_git::tasks::StoreTasks;
     use pinax_git::tasks_branch::OldTasks;
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
+    use pinax_lifecycle::ports::{Looks, Newest};
     use pinax_lifecycle::reminders::Service;
     use pinax_pages::ports::MemoryUniverse;
     use pinax_web::sessions::{HeldSessions, NoSpace, Sessions, Spaces};
@@ -200,6 +203,9 @@ mod tests {
         let git = Repo::new(Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/s"));
         let sessions: Arc<dyn Sessions> = Arc::new(HeldSessions::default());
         let spaces: Arc<dyn Spaces> = Arc::new(Err(NoSpace::NoProgram));
+        let curl = Tool::find("curl", "PINAX_CURL", None, None);
+        let newest: Arc<dyn Newest> = Arc::new(OnGitHub::new(curl, None));
+        let looks: Arc<dyn Looks> = Arc::new(DiskLooks::new(Some(Path::new("/nowhere")), None));
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
@@ -235,7 +241,9 @@ mod tests {
             tools_in: &Vec::new,
             electron: &Release::new(Tool::find("curl", "PINAX_CURL", None, None), None),
             system: None,
-            installed: pinax_lifecycle::notes::Installed::WithoutNix,
+            newest: &newest,
+            looks: &looks,
+            installed: &|| pinax_lifecycle::notes::Installed::ByNeither,
             stdin_tty: false,
             fixed_clock: true,
             attr_source_set: false,

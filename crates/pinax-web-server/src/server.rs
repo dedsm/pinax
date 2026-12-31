@@ -39,6 +39,7 @@ enum Heard {
     Knocked(Request, oneshot::Sender<bool>),
     Asked(Asked),
     Changed,
+    Rang,
 }
 
 pub struct Listening {
@@ -102,6 +103,11 @@ impl Serving {
         })
     }
 
+    pub fn told_of_the_hour(&self) -> Tell {
+        let tells = self.tells.clone();
+        Box::new(move || drop(tells.send(Heard::Rang)))
+    }
+
     pub fn serve(&mut self, site: &mut dyn App) {
         self.asks_again(site);
         while !site.is_over()
@@ -121,6 +127,7 @@ impl Serving {
                 }
                 Heard::Asked(_) => {}
                 Heard::Knocked(head, reply) => drop(reply.send(site.takes_a_body(&head))),
+                Heard::Rang => site.rang(),
                 Heard::Changed => {
                     self.is_told.store(false, Ordering::Release);
                     site.changed();

@@ -45,18 +45,23 @@ pub(crate) fn lines_of(from: impl Read + Send + 'static) -> Receiver<String> {
 impl Sandbox {
     #[track_caller]
     pub fn serve(&self, args: &[&str]) -> Serving<'_> {
-        self.serving(args, &[])
+        self.serving(&bin(), args, &[])
     }
 
     #[track_caller]
     pub fn serve_with(&self, env: &[(&str, &str)]) -> Serving<'_> {
-        self.serving(&[], env)
+        self.serving(&bin(), &[], env)
     }
 
     #[track_caller]
-    fn serving(&self, args: &[&str], env: &[(&str, &str)]) -> Serving<'_> {
+    pub fn serve_by(&self, program: &Path) -> Serving<'_> {
+        self.serving(program, &[], &[])
+    }
+
+    #[track_caller]
+    fn serving(&self, program: &Path, args: &[&str], env: &[(&str, &str)]) -> Serving<'_> {
         let mut child = self
-            .command(&bin(), self.root())
+            .command(program, self.root())
             .arg("web")
             .args(args)
             .envs(env.iter().copied())

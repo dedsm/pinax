@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use include_dir::{Dir, include_dir};
@@ -31,31 +32,40 @@ enum Kind {
     Untold,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Installed {
     WithNix,
-    WithoutNix,
+    ByTheScript { folder: PathBuf },
+    ByNeither,
+}
+
+pub(crate) fn without_the_ways(item: &str) -> String {
+    let lines = item.lines().map(str::trim).filter(|line| !line.is_empty() && Way::parse(line).is_none());
+    lines.collect::<Vec<_>>().join(" ")
+}
+
+impl Installed {
+    fn is_with_nix(&self) -> bool {
+        *self == Installed::WithNix
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Way {
     does: String,
-    whom: Option<Installed>,
+    is_with_nix: Option<bool>,
     says: String,
 }
 
 impl Way {
     fn parse(line: &str) -> Option<Way> {
         let found = WAY.captures(line)?;
-        let whom = found.name("whom").map(|whom| match whom.as_str() {
-            "with" => Installed::WithNix,
-            _ => Installed::WithoutNix,
-        });
-        Some(Way { does: found["does"].to_owned(), whom, says: found["says"].to_owned() })
+        let is_with_nix = found.name("whom").map(|whom| whom.as_str() == "with");
+        Some(Way { does: found["does"].to_owned(), is_with_nix, says: found["says"].to_owned() })
     }
 
-    fn fits(&self, installed: Installed) -> bool {
-        self.whom.is_none_or(|whom| whom == installed)
+    fn fits(&self, is_with_nix: bool) -> bool {
+        self.is_with_nix.is_none_or(|with| with == is_with_nix)
     }
 }
 
@@ -107,8 +117,8 @@ impl Note {
         if ways.is_empty() && kind == Kind::New {
             return Err(Fault::NoWay);
         }
-        let is_told_twice = |installed| ways.iter().filter(|way| way.fits(installed)).count() > 1;
-        if is_told_twice(Installed::WithNix) || is_told_twice(Installed::WithoutNix) {
+        let is_told_twice = |is_with_nix| ways.iter().filter(|way| way.fits(is_with_nix)).count() > 1;
+        if is_told_twice(true) || is_told_twice(false) {
             return Err(Fault::TwoWays);
         }
         Ok(Some(Note {
@@ -133,11 +143,11 @@ impl Note {
         &self.line
     }
 
-    pub fn way(&self, installed: Installed) -> Option<String> {
-        self.ways.iter().find(|way| way.fits(installed)).map(|way| format!("{}: {}", way.does, way.says))
+    pub fn way(&self, installed: &Installed) -> Option<String> {
+        self.ways.iter().find(|way| way.fits(installed.is_with_nix())).map(|way| format!("{}: {}", way.does, way.says))
     }
 
-    fn told(&self, installed: Installed) -> String {
+    fn told(&self, installed: &Installed) -> String {
         let way = self.way(installed).map(|way| format!("  {way}\n")).unwrap_or_default();
         format!("- {}\n{way}", self.line)
     }
@@ -171,7 +181,7 @@ pub fn untold(files: &dyn StoreFiles) -> Vec<&'static Note> {
     untold_of(&NOTES, told_by_that_synced(files).as_ref(), &Build::running().version)
 }
 
-pub fn news(untold: &[&Note], installed: Installed) -> String {
+pub fn news(untold: &[&Note], installed: &Installed) -> String {
     if untold.is_empty() {
         return String::new();
     }
@@ -232,9 +242,9 @@ mod tests {
         let notes = read(HELD.into_iter());
         let first: Vec<&Note> = notes.iter().take(2).collect();
         let told = |way: &str| format!("{HEADING}- A hundred, new.\n  {way}\n- A hundred, changed.\n");
-        assert_eq!(news(&first, Installed::WithNix), told("Get it: c."));
-        assert_eq!(news(&first, Installed::WithoutNix), told("Try it: d."));
-        assert_eq!(news(&[], Installed::WithNix), "");
+        assert_eq!(news(&first, &Installed::WithNix), told("Get it: c."));
+        assert_eq!(news(&first, &Installed::ByNeither), told("Try it: d."));
+        assert_eq!(news(&[], &Installed::WithNix), "");
     }
 
     #[test]

@@ -90,7 +90,7 @@ impl Prepared {
         for path in &self.to_check {
             writeln!(out, "  {path}")?;
         }
-        write!(out, "{}", news(&self.untold, cx.installed))
+        write!(out, "{}", news(&self.untold, &(cx.installed)()))
     }
 
     pub fn carried_out(

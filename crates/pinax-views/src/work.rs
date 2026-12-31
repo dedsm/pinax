@@ -217,7 +217,16 @@ impl PageKind {
     }
 }
 
-/// The side bar: today, the lists with their counts, then the open work as a tree. There is no Inbox, and no list of what
+/// A newer Pinax than this one: what is `new` in it, and whether its message was closed, `told`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NewerTold {
+    pub version: String,
+    pub new: Option<String>,
+    pub told: bool,
+}
+
+/// The side bar: today, the lists with their counts, then the open work as a tree, and the `newer` Pinax the bar
+/// over it tells of. There is no Inbox, and no list of what
 /// is private or empty, while what is private is hidden.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SideWords {
@@ -227,6 +236,7 @@ pub struct SideWords {
     pub lists: Vec<Entry>,
     pub heading: String,
     pub work: Vec<Branch>,
+    pub newer: Option<NewerTold>,
 }
 
 /// A row of a list: what is said under its title, and at its right. One with no page opens nothing. `change` is what its
@@ -703,6 +713,7 @@ impl SideWords {
                 .collect(),
             heading: "Your work".to_owned(),
             work: Vec::new(),
+            newer: None,
         }
     }
 

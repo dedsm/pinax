@@ -3,35 +3,29 @@ use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
-use pinax_exec::run::Command;
 use pinax_exec::tool::Tool;
 use pinax_lifecycle::ports::Electron;
 use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
-const ARCHIVE: &str = "electron.zip";
+use crate::curl::Curl;
 
-const BY_HTTPS_ALONE: [&str; 7] =
-    ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2"];
+const ARCHIVE: &str = "electron.zip";
 
 const UNLESS_IT_STALLS: [&str; 6] = ["--connect-timeout", "30", "--speed-limit", "1000", "--speed-time", "60"];
 
 pub struct Release {
-    curl: Tool,
-    path: Option<OsString>,
+    curl: Curl,
 }
 
 impl Release {
     pub fn new(curl: Tool, path: Option<OsString>) -> Release {
-        Release { curl, path }
+        Release { curl: Curl::new(curl, path) }
     }
 
     fn download(&self, url: &str, to: &Path) -> Result<(), String> {
-        if let Some(missing) = self.curl.missing(self.path.as_deref()) {
-            return Err(missing.to_string());
-        }
-        let curl = Command::new(self.curl.program()).args(BY_HTTPS_ALONE).args(UNLESS_IT_STALLS);
-        let ran = curl.args(["--output".as_ref(), to.as_os_str(), url.as_ref()]).run();
+        let output = ["--output".as_ref(), to.as_os_str(), url.as_ref()];
+        let ran = self.curl.asks(UNLESS_IT_STALLS.into_iter().map(str::as_ref).chain(output))?;
         ran.detail().map_or(Ok(()), |why| Err(format!("Electron could not be fetched ({why})")))
     }
 }

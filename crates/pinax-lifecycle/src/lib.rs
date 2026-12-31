@@ -8,6 +8,7 @@ pub mod first_start;
 pub mod init;
 pub mod manual;
 pub mod needs;
+pub mod newest;
 pub mod notes;
 pub mod ports;
 pub mod reminders;

@@ -906,14 +906,24 @@ fn ac225b_no_other_command_of_pinax_fetches_it() {
         for (args, codes) in commands {
             let run = s.pinax(args);
             assert!(codes.contains(&run.code), "{args:?}: {}: {}{}", run.code, run.stdout, run.stderr);
-            assert_eq!(s.curl().asked().len(), fetched, "{args:?}: {:?}", s.curl().asked());
+            assert_eq!(
+                s.curl().asked_but_for_the_newest().len(),
+                fetched,
+                "{args:?}: {:?}",
+                s.curl().asked_but_for_the_newest()
+            );
         }
         s.serve(&[]).interrupt().ok();
-        assert_eq!(s.curl().asked().len(), fetched, "pinax web: {:?}", s.curl().asked());
+        assert_eq!(
+            s.curl().asked_but_for_the_newest().len(),
+            fetched,
+            "pinax web: {:?}",
+            s.curl().asked_but_for_the_newest()
+        );
     };
     ask_nothing(&commands, 0);
     s.pinax_at_a_terminal(&["setup"], &["yes"]).ok();
-    assert_eq!(s.curl().asked().len(), 1, "setup does, once it is told to");
+    assert_eq!(s.curl().asked_but_for_the_newest().len(), 1, "setup does, once it is told to");
     s.has_the_app_of_another_electron();
     let but_setup: Vec<_> = commands.into_iter().filter(|(args, _)| !["setup", "init"].contains(&args[0])).collect();
     ask_nothing(&but_setup, 1);

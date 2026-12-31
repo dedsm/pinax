@@ -1,14 +1,16 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::computer::{GATE_SAID, HALL};
 use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
+use pinax_spec::newest::{NEW, NEWER, REST, page_of};
 use pinax_spec::noted::news;
-use pinax_spec::reading::{SHAPES, headings, reads_well};
+use pinax_spec::reading::{SHAPES, headings, never_says, reads_well};
 use pinax_spec::store::VERSION;
-use pinax_spec::waiting::{named, script, the_box};
+use pinax_spec::waiting::{Reading, named, script, the_box};
 use pinax_spec::walking::step;
 use pinax_spec::{Client, Sandbox, reminders_files};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const COMPUTER: &str = "Pinax on this computer";
 
@@ -286,5 +288,131 @@ fn ac268f_beside_what_home_manager_and_somebody_else_wrote_what_is_left_is_offer
         client.shows("Antigravity knows your brain.");
         client.shows("Pinax leaves what is there for the reminders as it is");
         client.has_so_many(&named("button", "Connect…"), 0);
+    });
+}
+
+const IS_OUT: &str = "Pinax 99.0.0 is out";
+
+const DAILY: &str = "Look for a newer Pinax once a day, while Pinax is open";
+
+const SAYS_WHAT_IS_ASKED: &str = "It asks GitHub for the number of the latest one, and sends nothing about your brain.";
+
+const NO_ANSWER: &str = "GitHub gave no answer. Try again later.";
+
+const GUIDE: &str = "https://dedsm.github.io/pinax/guides/look-after-the-store/#after-you-install-a-newer-pinax";
+
+const INSTALL_LINE: &str = "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh";
+
+const MESSAGE: &str =
+    "[...document.querySelectorAll('section')].filter((at) => at.textContent.includes('Pinax 99.0.0 is out')).length";
+
+fn leads_to(link: &str) -> Reading<Value> {
+    script(&format!("[...document.querySelectorAll('main a')].find((at) => at.textContent === '{link}')?.href ?? ''"))
+}
+
+#[test]
+fn ac269b_ac269c_ac269d_a_newer_pinax_is_told_on_the_day_and_in_the_bar_and_its_page_says_how_it_is_had() {
+    let s = Sandbox::new().with_pinax_installed().with_curl();
+    s.committed_store();
+    s.newest_is(NEWER);
+    let web = s.serve_by(&s.installed());
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+
+    step(client, "the day has a message, and the bar a button", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("button", IS_OUT);
+        client.has(MESSAGE, 1);
+        client.shows(&NEW[0].replace('`', ""));
+        client.has_so_many(&named("button", "Update"), 0);
+        reads_well(client, "a day with a message of a newer one", shape);
+    });
+    step(client, "What is new opens the page, with what is new and how it is had", |client| {
+        client.choose("button", "What is new");
+        client.is_at(&format!("{}/computer", web.origin()));
+        client.offers("heading", IS_OUT);
+        client.shows(&format!("You have {VERSION}."));
+        NEW.iter().for_each(|line| client.shows(&line.replace('`', "")));
+        client.shows(REST);
+        client.has(leads_to("All that changed"), page_of(NEWER));
+        client.shows("run in a terminal the line you installed it with");
+        client.shows(INSTALL_LINE);
+        client.has(leads_to("the guide"), GUIDE);
+        client.offers("button", IS_OUT);
+        reads_well(client, "how a newer one is had", shape);
+    });
+    step(client, "the message is closed once, and the button stays, on a page too", |client| {
+        client.goto(&format!("{}/", web.origin()));
+        client.has(MESSAGE, 1);
+        client.choose("button", "Dismiss banner");
+        client.has(MESSAGE, 0);
+        client.reload();
+        client.offers("button", IS_OUT);
+        client.offers("button", "Capture");
+        client.has(MESSAGE, 0);
+        client.goto(&format!("{}/lists/projects", web.origin()));
+        client.choose("button", IS_OUT);
+        client.offers("heading", IS_OUT);
+    });
+    step(client, "once this one is the newest, neither is there", |client| {
+        s.newest_is(VERSION);
+        client.choose("button", "Look again");
+        client.shows("The newest");
+        client.shows("Looked today at 09:00.");
+        client.has_so_many(&named("button", IS_OUT), 0);
+        reads_well(client, "the newest", shape);
+    });
+}
+
+#[test]
+fn ac269b_ac269d_ac269e_before_any_answer_it_says_so_and_the_switch_turns_the_daily_look_off() {
+    let s = Sandbox::new().with_curl();
+    s.committed_store();
+    s.curl().is_offline();
+    let heard = s.hears_curl();
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+    let switch = named("button", DAILY);
+    let is_on = || {
+        script(&format!(
+            "document.querySelector('main button[aria-pressed]')?.getAttribute('aria-pressed') ?? '{DAILY}'"
+        ))
+    };
+
+    step(client, "not looked yet, with the button to look, and what is asked of whom", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.choose("link", COMPUTER);
+        client.shows("Not looked yet.");
+        client.has("document.body.textContent.includes('The newest')", false);
+        client.shows(SAYS_WHAT_IS_ASKED);
+        client.has(is_on(), "true");
+        heard.was_asked();
+        client.reload();
+        never_says(client, "Not looked yet.", &[NO_ANSWER]);
+        reads_well(client, "before any answer", shape);
+    });
+    step(client, "a look a person asks for says that it got no answer", |client| {
+        client.choose("button", "Look for a newer one");
+        client.shows(NO_ANSWER);
+        client.shows("Not looked yet.");
+        reads_well(client, "no answer", shape);
+    });
+    step(client, "the switch writes the setting", |client| {
+        client.has_so_many(&switch, 1);
+        client.choose("button", DAILY);
+        client.has(is_on(), "false");
+        let held = fs::read_to_string(s.local_toml()).expect("the settings");
+        assert!(held.starts_with("look_for_updates = false\n[stores."), "{held}");
+        client.reload();
+        client.has(is_on(), "false");
+    });
+    step(client, "where the settings cannot be written it cannot be moved, and says where they are", |client| {
+        fs::set_permissions(s.local_toml(), fs::Permissions::from_mode(0o444)).expect("settings nobody writes");
+        client.reload();
+        client.shows("look_for_updates");
+        client.shows("local.toml");
+        client.has(script("document.querySelector('main button[aria-pressed]')?.ariaDisabled ?? null"), "true");
+        reads_well(client, "a switch that cannot be moved", shape);
     });
 }
