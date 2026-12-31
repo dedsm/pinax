@@ -823,6 +823,17 @@ impl Client {
     ) -> Result<Heard, String> {
         self.ask("request", async { Ok::<_, Infallible>(request(method, url, headers, body).await) })
     }
+
+    #[track_caller]
+    pub(crate) fn request_within(
+        &mut self,
+        limit: Duration,
+        (method, url): (&str, &str),
+        headers: &[(String, String)],
+    ) -> Option<Heard> {
+        let asked = async { Ok::<_, Infallible>(timeout(limit, request(method, url, headers, "")).await) };
+        self.ask("request", asked).ok()?.ok()
+    }
 }
 
 fn items_of(wanted: &[&[&str]]) -> Vec<Vec<String>> {

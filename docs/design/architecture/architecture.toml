@@ -876,7 +876,7 @@ paths = ["crates/pinax-gpg/**"]
 surface = ["cli"]
 implements = ["encryption::Keyring"]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["gpg", "processes"]
+uses = ["gpg", "processes", "system clock"]
 
 [[context]]
 id = "age"

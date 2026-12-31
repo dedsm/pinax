@@ -46,6 +46,11 @@ pub(crate) fn recipients(repo: &dyn RepoProbe) -> Vec<(RelPath, String)> {
     found
 }
 
+// D-102
+pub fn keys_to_lock_with(keyring: &dyn Keyring) -> Vec<KeyHere> {
+    keyring.keys_here().into_iter().filter(|key| key.opens_what_it_locks).collect()
+}
+
 pub(crate) fn key_that_opens(repo: &dyn RepoProbe, keyring: &dyn Keyring) -> Option<KeyHere> {
     let recipients = recipients(repo);
     if recipients.is_empty() {
@@ -171,6 +176,22 @@ mod tests {
     }
 
     #[test]
+    fn a_key_that_could_not_open_what_it_locks_locks_no_store_and_opens_the_one_it_has_locked() {
+        let key = |fingerprint: &str, opens_what_it_locks| KeyHere {
+            fingerprint: fingerprint.to_owned(),
+            name: "Robin".to_owned(),
+            address: String::new(),
+            opens_what_it_locks,
+        };
+        let [away, here] = [key("AAAA", false), key("BBBB", true)];
+        let keyring = MemoryKeyring { here: vec![away.clone(), here.clone()], ..MemoryKeyring::default() };
+        assert_eq!(keys_to_lock_with(&keyring), [here]);
+        let recipient = RelPath::new(".git-crypt/keys/default/0/AAAA.gpg").expect("a path");
+        let repo = MemoryRepo::new(Checkout::Repository { has_key: false }).tracking(recipient);
+        assert_eq!(key_that_opens(&repo, &keyring), Some(away));
+    }
+
+    #[test]
     fn recipients_are_the_gpg_files_directly_under_their_directory_in_order() {
         let mut repo = MemoryRepo::new(Checkout::Repository { has_key: false });
         for path in [
@@ -192,7 +213,8 @@ mod tests {
         let path = RelPath::new(".git-crypt/keys/default/0/AAAA.gpg").expect("a path");
         let repo = MemoryRepo::new(Checkout::Repository { has_key: false }).tracking(path.clone());
         let big = vec![b'x'; RECIPIENT_MAX + 1];
-        let keyring = MemoryKeyring { opens: [(big.clone(), b"\0GITCRYPTKEY".to_vec())].into() };
+        let keyring =
+            MemoryKeyring { opens: [(big.clone(), b"\0GITCRYPTKEY".to_vec())].into(), ..MemoryKeyring::default() };
         let files = pinax_kernel::store::MemoryStore::new().with(path, big);
         let refused = recipient_key(&repo, &files, &keyring).expect_err("refused");
         assert!(!refused.is_the_key, "gpg was never asked");

@@ -142,6 +142,7 @@ pub struct KeyHere {
     pub fingerprint: String,
     pub name: String,
     pub address: String,
+    pub opens_what_it_locks: bool,
 }
 
 pub trait Keyring {
@@ -380,6 +381,7 @@ mod memory {
     #[derive(Clone, Debug, Default)]
     pub struct MemoryKeyring {
         pub opens: BTreeMap<Vec<u8>, Vec<u8>>,
+        pub here: Vec<KeyHere>,
     }
 
     impl Keyring for MemoryKeyring {
@@ -389,7 +391,7 @@ mod memory {
         }
 
         fn keys_here(&self) -> Vec<KeyHere> {
-            Vec::new()
+            self.here.clone()
         }
     }
 

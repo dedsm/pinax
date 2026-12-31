@@ -76,7 +76,7 @@ pub use crypt::{
 pub use desktop::{Desktop, Notified};
 pub use electron::{APP, Curl, ENTRY, PROGRAM, RESOURCES, WINDOW};
 pub use figures::is_as_much_as;
-pub use gpg::RECIPIENTS;
+pub use gpg::{Does, First, Part, RECIPIENTS, Stands};
 pub use herdr::{HERDR_ON_PATH, Herdr};
 pub use hooks::HOOKS;
 pub use opened::{Opened, SEARCH_DATABASE, Stopped, is_as_git_ignores_or_filters};

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::changing::state;
@@ -73,6 +75,13 @@ impl Asking {
     pub fn answer(&mut self, method: &str, at: &str, body: &str) -> Heard {
         let url = format!("{}{at}", self.origin);
         self.client.request_with(method, &url, &self.let_in, body).set_up(at)
+    }
+
+    #[track_caller]
+    pub fn is_answered_within(&mut self, limit: Duration, method: &str, at: &str) -> Option<Value> {
+        let url = format!("{}{at}", self.origin);
+        let answer = self.client.request_within(limit, (method, &url), &self.let_in)?;
+        (answer.status < 300).then(|| serde_json::from_str(&answer.body).unwrap_or_default())
     }
 
     #[track_caller]

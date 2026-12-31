@@ -5,6 +5,7 @@ use pinax_spec::computer::{GATE_SAID, HALL};
 use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
 use pinax_spec::newest::{NEW, NEWER, REST, page_of};
 use pinax_spec::noted::news;
+use pinax_spec::page_read::said;
 use pinax_spec::reading::{SHAPES, headings, never_says, reads_well};
 use pinax_spec::store::VERSION;
 use pinax_spec::updating::NEXT;
@@ -65,6 +66,10 @@ fn ac268a_ac268c_ac268d_ac268e_ac268g_the_store_is_synced_from_the_page_of_this_
     step(client, "the gear is the last of the bar, and what the day says of the manual opens its page", |client| {
         client.open_as(web.address(), shape.0, (shape.1, 900));
         client.offers("link", ASKED_ON_THE_DAY);
+        client.waits_for(said("a"), "what the day says of the manual, and no gear", |links| {
+            let links: Vec<&str> = links.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            links.contains(&ASKED_ON_THE_DAY) && !links.contains(&"")
+        });
         has_the_gear_last(client, false);
         client.choose("link", ASKED_ON_THE_DAY);
         client.offers("heading", COMPUTER);
@@ -211,6 +216,27 @@ fn ac268a_ac268f_what_is_left_is_connected_from_the_page_also_while_what_is_priv
         client.has_so_many(&named("button", "Connect…"), 0);
         reads_well(client, "by Home Manager", shape);
     });
+}
+
+#[test]
+fn ac268e_a_sync_that_cannot_put_back_what_it_wrote_is_said_to_have_stopped_half_way() {
+    let s = behind();
+    let git = s.git_that_refuses_a_commit_and_shuts_the_store();
+    let web = s.serve_with(&[("PINAX_GIT", &git)]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+
+    step(client, "it is told apart from one that changed nothing", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.choose("link", COMPUTER);
+        client.choose("button", "Sync…");
+        client.choose("button", "Sync");
+        client.shows("The sync stopped half way");
+        client.shows("putting the store back failed too");
+        client.gone("Nothing was synced");
+        reads_well(client, "a sync that stopped half way", shape);
+    });
+    fs::set_permissions(s.store(), fs::Permissions::from_mode(0o755)).expect("the store can be written again");
 }
 
 const BY_A_NEWER: &str =

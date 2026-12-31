@@ -19,7 +19,7 @@ use pinax_spec::typed::{ASKED, LOCKED_KEY, OFFERED, PASSWORD};
 use pinax_spec::waiting::{at, field, named, page_text, script};
 use pinax_spec::walking::{interrupted, step};
 use pinax_spec::workload::project;
-use pinax_spec::{Client, RECIPIENTS, Sandbox, Serving, on_path, reminders_files};
+use pinax_spec::{Client, Does, First, Part, RECIPIENTS, Sandbox, Serving, Stands, on_path, reminders_files};
 
 const EASY: &str = "password1";
 
@@ -95,6 +95,11 @@ fn made(s: &Sandbox) -> Made {
     }
 }
 
+fn has_a_key_whose_newest_part_is_elsewhere(s: &Sandbox) {
+    let part = |made, is_here| Part { does: Does::Encrypts, made, stands: Stands::Usable, is_here };
+    s.gpg_key_of("robin", First::Signs, &[part("20200102", true), part("20200103", false)]);
+}
+
 fn has_the_key_of_another(s: &Sandbox) {
     let another = Sandbox::new();
     another.gpg_key("away");
@@ -112,10 +117,12 @@ fn as_a_terminal_makes_it() -> Made {
 }
 
 #[test]
-fn ac238a_ac238d_ac238h_ac271a_ac271b_ac271c_ac271f_a_store_is_made_on_one_screen_with_six_words_and_the_day_opens() {
+fn ac238a_ac238d_ac238h_ac271a_ac271b_ac271c_ac271f_ac274a_a_store_is_made_on_one_screen_with_six_words_and_the_day_opens()
+ {
     let s = Sandbox::with_nothing_yet().with_timers();
     s.home_dir(".gemini");
     has_the_key_of_another(&s);
+    has_a_key_whose_newest_part_is_elsewhere(&s);
     let settings = fs::read_to_string(s.local_toml()).expect("the settings");
     let place = path(&s.store()).to_owned();
     let web = s.serve(&[]);

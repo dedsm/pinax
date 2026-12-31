@@ -3,6 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use crate::noted::news;
+use crate::work_changed::is_a_program;
 use crate::{Sandbox, SetUp, fm};
 
 pub const OLDER: &str = "# An older manual\n";
@@ -26,6 +27,17 @@ impl Refusing {
 }
 
 impl Sandbox {
+    #[track_caller]
+    pub fn git_that_refuses_a_commit_and_shuts_the_store(&self) -> String {
+        let git = self.root().join("shutting-git");
+        let does = format!(
+            "case \" $* \" in *' commit '*) echo '{GATE_SAID}' >&2; chmod a-w '{}'; exit 1 ;; esac\nexec git \"$@\"",
+            self.store().display()
+        );
+        is_a_program(&git, &does);
+        git.to_string_lossy().into_owned()
+    }
+
     #[track_caller]
     pub fn git_that_refuses_a_commit(&self) -> Refusing {
         let (program, refuses) = (self.root().join("refusing-git"), self.root().join("refuses"));

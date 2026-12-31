@@ -289,7 +289,7 @@ Two gaps in the tests that ST268's closing read noted ride along: no test would 
 - **Design**: none: no screen changes
 - **Size**: S: two small repairs of one path, a store made or brought on this computer that opens and can be stopped; each alone would pay for a build of its own.
 - **Risk**: high: which key a store is locked to.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST271
 - **Open decisions**: none

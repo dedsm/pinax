@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::closed::locked_with_a_password;
 use pinax_spec::coded::without_codes;
@@ -448,6 +449,21 @@ fn ac268e_what_a_person_is_to_mend_by_git_or_the_gate_is_told_as_the_command_tel
     let hidden = app.post(SYNC, &Value::Null);
     let told = "Nothing was changed. What is private is hidden here: show it again to be told what stopped it.";
     assert_eq!(hidden, json!({"refused": {"said": told, "detail": null}}));
+}
+
+#[test]
+fn ac268e_a_sync_that_cannot_put_back_what_it_wrote_is_told_as_stopped_half_way_and_never_as_one_that_changed_nothing()
+{
+    let s = behind();
+    let git = s.git_that_refuses_a_commit_and_shuts_the_store();
+    let manual = s.read("AGENTS.md");
+    let web = s.serve_with(&[("PINAX_GIT", &git)]);
+    let said = web.asked_by(&s).post(SYNC, &Value::Null);
+    fs::set_permissions(s.store(), Permissions::from_mode(0o755)).expect("the store can be written again");
+    let part = |name: &str| said["halfway"][name].as_str().unwrap_or_else(|| panic!("no {name}: {said}"));
+    assert!(part("said").contains("putting the store back failed too"), "{said}");
+    assert!(part("detail").contains(GATE_SAID), "{said}");
+    assert_ne!(s.read("AGENTS.md"), manual, "what it wrote is there still");
 }
 
 fn on_a_computer() -> Sandbox {

@@ -90,7 +90,7 @@ gpg --list-secret-keys --keyid-format long
 ```
 
 Each key begins with a line such as `sec   ed25519/6F35B71C3829459C`. The ID is what stands after the slash. A line with `[E]` under it says that the key can encrypt, which the store needs. A `#` after `sec` or `ssb` says that this part
-of the key is not here.
+of the key is not here. When more than one line has `[E]`, the store is locked to the newest of them that has neither expired nor been revoked, so that is the one to have here.
 
 See that a copy of it exists. On another computer that has it, the same command lists it. In a file you put away once, this shows what is in it, and brings nothing in:
 
