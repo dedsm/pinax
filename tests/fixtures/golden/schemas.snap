@@ -1157,7 +1157,7 @@ expression: actual
     "title": "pinax.evidence/1",
     "type": "object"
   },
-  "pinax.find/1": {
+  "pinax.find/2": {
     "$defs": {
       "FoundPage": {
         "description": "A page listed. `next` and `check`, what its Tracker names, are of one that is active or blocked.",
@@ -1211,7 +1211,7 @@ expression: actual
         "type": "object"
       },
       "FoundPassage": {
-        "description": "A passage near the words asked, and the line of the page's file it begins on.",
+        "description": "A passage near the words asked, and the line of the file it begins on.",
         "properties": {
           "line": {
             "format": "uint",
@@ -1225,6 +1225,25 @@ expression: actual
         "required": [
           "line",
           "text"
+        ],
+        "type": "object"
+      },
+      "FoundSource": {
+        "description": "A file of the log or of raw/ that speaks of the words asked.",
+        "properties": {
+          "passages": {
+            "items": {
+              "$ref": "#/$defs/FoundPassage"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "passages"
         ],
         "type": "object"
       },
@@ -1316,7 +1335,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.find/1: the pages the words asked find, or with `changed` those a change of that page may have left out of\ndate. `left_out` counts the review and evidence pages about a person that would have been listed. Every key is\nalways present; consumers ignore unknown keys.",
+    "description": "pinax.find/2: the pages the words asked find, or with `changed` those a change of that page may have left out of\ndate. `sources` are the files of the log and of raw/ that speak of the words. `left_out` counts the review and\nevidence pages about a person, and the files of raw/ they are about, that would have been listed. Every key is\nalways present; consumers ignore unknown keys.",
     "properties": {
       "changed": {
         "anyOf": [
@@ -1353,9 +1372,15 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.find/1"
+          "pinax.find/2"
         ],
         "type": "string"
+      },
+      "sources": {
+        "items": {
+          "$ref": "#/$defs/FoundSource"
+        },
+        "type": "array"
       },
       "store": {
         "$ref": "#/$defs/StoreHead"
@@ -1372,10 +1397,11 @@ expression: actual
       "words",
       "current",
       "records",
+      "sources",
       "left_out",
       "changed"
     ],
-    "title": "pinax.find/1",
+    "title": "pinax.find/2",
     "type": "object"
   },
   "pinax.health/2": {

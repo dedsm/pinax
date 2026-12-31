@@ -932,7 +932,7 @@ fn ac207e_the_refusal_names_the_search_that_finds_what_still_says_the_old_thing(
     let run = asks(&s, ROUTE, &["`pinax find --changed <page> \"<the new fact, and what it replaces>\"`"]);
     assert!(!run.stderr.contains("pinax links --to"), "in place of the search by hand: {}", run.stderr);
     let found = s.pinax(&["find", "--changed", "route", "Ask the port, not the harbour"]).ok().stdout;
-    assert!(found.contains("[[pat]] Pat") && found.contains(" · linked\n"), "{found}");
+    assert!(found.contains("resources/pat.md · Pat") && found.contains(" · linked\n"), "{found}");
 }
 
 const OLDEST: &str = "- 2025-12-29 — the oldest of all";

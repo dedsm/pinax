@@ -48,8 +48,8 @@ are the same in every store, but for the keys of those who may open it, and Pina
 What you want to say goes in the history, which is encrypted.
 
 **What is on your computer.** While the store is unlocked, any program you start can read it, and so can someone who takes
-the computer. Encrypt your disk. To search your pages, Pinax keeps their words in one more file, inside the store's git
-folder, which git never sends. Locking the store makes the files unreadable, and takes that file and the key away from it.
+the computer. Encrypt your disk. To search your store, Pinax keeps the words of your pages, of the history and of
+what you kept as it came (`raw/`) in one more file, inside the store's git folder, which git never sends. Locking the store makes the files unreadable, and takes that file and the key away from it.
 
 **What your agent reads.** An agent sends what it reads to the company that runs its model. The encryption has no say
 in that. What that company keeps is in its terms, not in Pinax.

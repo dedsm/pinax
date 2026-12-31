@@ -45,17 +45,20 @@ For "what's going on" as a whole, run **`pinax review`** — that's the question
 
 1. **Search it in two or three wordings**, each a few words: the subject, the words its people use, and what is being done
    about it (`pinax find "CI runners queue"`, `pinax find "merge train capacity"`). One wording misses pages.
-2. **Open whole the first ten pages of `Current` and the first five of `Records`**, of all your searches together, whatever
-   their excerpts say: an excerpt does not show what else the page holds. Pages are short, and one command prints several.
-   Open too what a page links to for a fact you need, and search again when something new comes up.
+   Several subjects are a search each, with `--limit 5`.
+2. **Put the pages of all your searches together, then open whole each that could matter, once**: an excerpt does not show
+   what else the page holds. Pages are short, and one command prints several. A file of `Sources` (the log, `raw/`) is not
+   one to open whole: read around the lines shown. Open too what a page links to for a fact you need, and search again when
+   something new comes up. `grep` is for a line inside a page you found, and for each place of a phrase that is about to
+   change.
 3. **Tell each fact that would change what the person does**, what is missing among them: no owner, no decision, no answer.
    When you tell how something stands, tell what is being done about it, and the date. Where pages disagree, give both.
 4. **Say how old it is** (`verified`, the dates in the text); when it may have moved, look first at the source the page's
-   `## Tracker` names, or say you could not. **Name the pages you were shown and did not open** when one may matter.
+   `## Tracker` names, or say you could not. **Name the pages you passed over that may matter.**
 
 `index.md` is the full catalog. Use **`pinax q …`** for structured cuts
 (`--status`, `--kind`, `--tag`, `--overdue`, `--due-before`, `--due-within DAYS`, `--stale DAYS`) and
-**`pinax find`** for free text: the pages that stand now (`Current`), then the `Records` (events, digests, what is over). Pull open tasks (`pinax task list`) and referenced external issues when relevant. Answer with
+**`pinax find`** for free text: the pages that stand now (`Current`), the `Records` (events, digests, what is over), then the `Sources`. Pull open tasks (`pinax task list`) and referenced external issues when relevant. Answer with
 current status. Never invent — if a field is stale, say so and offer to refresh.
 
 **Time-range queries** ("what did I work on in the past 3 months", "what shipped in Q1", "what's

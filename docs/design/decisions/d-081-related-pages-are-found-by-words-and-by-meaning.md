@@ -1,5 +1,5 @@
 ---
-status: accepted, amended on 2026-12-28 (the search is by words alone: decisions 4 and 9 do not stand, nor what decisions 5 and 7 say of the numbers and the model; the database of decision 5 stands), and on 2026-12-29 (when the database is opened, and who makes it)
+status: accepted, amended on 2026-12-28 (the search is by words alone: decisions 4 and 9 do not stand, nor what decisions 5 and 7 say of the numbers and the model; the database of decision 5 stands), and on 2026-12-29 (when the database is opened, and who makes it), and on 2026-12-31 (the log and `raw/` are searched too)
 date: 2026-12-28
 ---
 
@@ -109,3 +109,12 @@ Each figure is one run of six questions, and two runs of the same thing differ b
 **`pinax find` stays beside `grep`.** Over twelve pairs of answers they told as much, 161 and 160 facts of 220, and the search cost about 15% less.
 
 **What would bring it back**: questions in use whose page is found by no wording an agent tries.
+
+## Amended on 2026-12-31: the log and what was kept as it came
+
+**A search looks in the log and in the Markdown files of `raw/` too**, a third group, and lists less of each page: decided on 2026-12-31 with the trial D-084 has. The contract is `pinax.find/2`. How it is built was chosen with ST272:
+
+- **They are kept in tables of their own in the same database, and weighed among themselves.** `bm25` divides by the mean length of what is searched and counts how many hold a word, so a log of thousands of lines in the pages' tables would change the order of the pages, and what `--changed` lists.
+- **What is about a person's review is not shown.** An entry of the log that names such a page is blanked before the log is cut, its lines left empty so that the others keep their numbers; what is blanked depends on the pages, and the digest is of the text without it, so a page that comes to be about a person takes its entries out at the next search. A file of `raw/` that such a page names, or that names one, is left out as the page is, its words in the database and its place in the list taken by the next, and an entry that names that file goes with it: the words of a review are as private in what was received as on the page made of it.
+- **Views says what goes with such a page**, as it says already whether words name one (D-054), by the same rule, to which the path written out and a capture's `about` are added; Search is told which files to leave out, as of pages. Capture says which files of the log a search reads (log.md and the archives directly in their folder, as `pinax log --for` does), where an entry begins and ends, and what page a capture is about, and gives the log's text without the entries that tell of one. Search owns how the files are cut, found, ordered and kept. A name a page had before `pinax mv --neutral` is not known: only git's history has it, and reading that at each search was not taken on.
+- **A file that is not UTF-8 is passed over.** `raw/` is what was received and is never edited, so one old file would stop every search for good.

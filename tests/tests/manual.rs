@@ -577,16 +577,35 @@ fn ac211e_the_manual_says_how_a_subject_is_searched_how_much_is_opened_and_what_
     for words in [
         "Anything about a subject starts with `pinax find`",
         "two or three wordings",
-        "Open whole the first ten pages of `Current` and the first five of `Records`",
-        "of all your searches together, whatever their excerpts say",
         "each fact that would change what the person does",
         "no owner, no decision, no answer",
         "what is being done about it, and the date",
         "Where pages disagree, give both",
-        "Name the pages you were shown and did not open",
+        "Name the pages you passed over that may matter",
     ] {
         assert!(query.contains(words), "it says {words:?}: {query}");
     }
+}
+
+#[test]
+fn ac272f_the_manual_says_what_is_opened_of_a_search_and_what_grep_is_for() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let rules = joined(&read(&s, ".agents/rules/capture-and-query.md"));
+    let query = rules.split("### 2. QUERY").nth(1).and_then(|rest| rest.split("### 3.").next()).expect("its part");
+    in_this_order(
+        query,
+        &[
+            "Search it in two or three wordings",
+            "Several subjects are a search each, with `--limit 5`",
+            "Put the pages of all your searches together",
+            "open whole each that could matter, once",
+            "`Sources`",
+            "`grep` is for a line inside a page you found",
+            "each place of a phrase that is about to change",
+        ],
+    );
+    assert!(!query.contains("the first ten") && !query.contains("the first five"), "no number of pages: {query}");
 }
 
 #[test]

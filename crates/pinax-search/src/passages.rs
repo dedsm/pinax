@@ -25,11 +25,17 @@ pub struct Cut {
 
 pub fn cut(entry: &Entry) -> Cut {
     let said = |key: &str| entry.value(key).unwrap_or_default();
-    let summary = entry.page.as_ref().and_then(|page| page.key_line(SUMMARY)).map(|line| pieces(line, &said(SUMMARY)));
+    let summary =
+        entry.page.as_ref().and_then(|page| page.key_line(SUMMARY)).map(|line| pieces(line, &said(SUMMARY), LONGEST));
     let title = said("title");
     let mut passages = of_body(entry.body(), body_start(entry.text()));
     passages.retain(|passage| passage.text.strip_prefix("# ").is_none_or(|heading| heading != title));
     Cut { title, passages: summary.into_iter().flatten().chain(passages).collect() }
+}
+
+pub fn shortened(text: &str, longest: usize) -> String {
+    let whole = text.strip_suffix(CUT).filter(|_| letters(text) > longest).unwrap_or(text);
+    pieces(0, whole, longest).into_iter().next().map(|first| first.text).unwrap_or_default()
 }
 
 const SUMMARY: &str = "summary";
@@ -54,7 +60,7 @@ pub fn of_body(body: &str, first: usize) -> Vec<Passage> {
                 last.text.push(' ');
                 last.text.push_str(&text);
             }
-            None => found.extend(pieces(first + number, &text)),
+            None => found.extend(pieces(first + number, &text, LONGEST)),
         }
         open = true;
     }
@@ -82,11 +88,11 @@ fn letters(text: &str) -> usize {
     text.chars().count()
 }
 
-fn pieces(line: usize, text: &str) -> Vec<Passage> {
+fn pieces(line: usize, text: &str, longest: usize) -> Vec<Passage> {
     let mut rest = text.trim();
     let mut found = Vec::new();
-    while letters(rest) > LONGEST {
-        let last = rest.char_indices().nth(LONGEST - 1).map_or(rest.len(), |(at, _)| at);
+    while letters(rest) > longest {
+        let last = rest.char_indices().nth(longest - 1).map_or(rest.len(), |(at, _)| at);
         let whole = rest[..last].rfind(char::is_whitespace).filter(|&at| at > last / 2).unwrap_or(last);
         found.push(Passage { line, text: format!("{}{CUT}", rest[..whole].trim_end()) });
         rest = rest[whole..].trim_start();
@@ -135,6 +141,16 @@ mod tests {
         assert_eq!(long.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [1, 1, 1]);
         assert_eq!(long.iter().map(|(_, text)| text.ends_with(CUT)).collect::<Vec<_>>(), [true, true, false]);
         assert!(told(&"é".repeat(1000)).iter().all(|(_, text)| letters(text) <= LONGEST));
+    }
+
+    #[test]
+    fn a_passage_is_shortened_at_a_word_and_says_once_that_it_is_cut() {
+        let short = |text: &str| shortened(text, 10);
+        assert_eq!(short("one two"), "one two");
+        assert_eq!(short("one two th"), "one two th");
+        assert_eq!(short("one two t…"), "one two t…");
+        assert_eq!(short("one two three"), "one two…");
+        assert_eq!(short("one two three …"), "one two…");
     }
 
     #[test]

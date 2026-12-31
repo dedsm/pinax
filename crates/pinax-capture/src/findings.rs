@@ -9,6 +9,7 @@ use pinax_pages::page::{Page, Value, strip};
 use pinax_pages::resolve::{RefIndex, store_pages};
 
 use crate::capture::{EntryId, KEYS};
+use crate::inbox::about;
 use crate::inbox::captures;
 
 const MALFORMED: Rule = Rule::new("capture.malformed");
@@ -55,9 +56,9 @@ fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>,
     for (path, text) in texts {
         let page = parse(text);
         let found = wrong(path, text, page.as_ref());
-        let about = page.as_ref().and_then(|page| page.text("about")).filter(|about| !about.is_empty());
+        let named = page.as_ref().and_then(about);
         let index = || index.get_or_init(|| RefIndex::of(read.get_or_init(pages)));
-        let soft = about
+        let soft = named
             .filter(|about| index().resolve(about).is_none())
             .map(|about| format!("`about` {about} names no single page"));
         findings.extend(found.into_iter().map(|m| Finding::warning(MALFORMED, path, m).as_severity(malformed)));

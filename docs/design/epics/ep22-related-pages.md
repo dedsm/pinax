@@ -164,7 +164,7 @@ Today a search lists up to twenty pages with up to three excerpts each, and name
 - **Design**: none: no screen changes
 - **Size**: M: one search. The list gets shorter so that the third group has room, and the manual's text is of use only with both.
 - **Risk**: medium: what is about a person's review must stay out of a group that reads two more places; nothing is written but the search's own database.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST211
 - **Open decisions**: none

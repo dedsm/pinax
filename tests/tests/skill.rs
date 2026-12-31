@@ -160,16 +160,32 @@ fn ac211e_the_skill_says_of_a_search_what_the_manual_says() {
     for words in [
         "anything about a subject starts with `pinax find`",
         "two or three wordings",
-        "open whole the first ten pages of `Current` and the first five of `Records`",
-        "of all the searches together, whatever their excerpts say",
         "each fact that would change what the person does",
         "no owner, no decision, no answer",
         "what is being done about it, and the date",
         "where pages disagree, give both",
-        "name a page that may matter and that you did not open",
+        "name a page you passed over that may matter",
     ] {
         assert!(query.contains(words), "it says {words:?}: {query}");
     }
+}
+
+#[test]
+fn ac272f_the_skill_says_what_is_opened_of_a_search_and_what_grep_is_for_as_the_manual_does() {
+    let text = skill();
+    let query = text.split("- **Query**").nth(1).and_then(|rest| rest.split("- **Update status**").next());
+    let query = query.expect("its part");
+    for words in [
+        "several subjects are a search each, with `--limit 5`",
+        "put the pages of all the searches together",
+        "open whole each that could matter, once",
+        "`Sources`",
+        "`grep` is for a line inside a page that was found",
+        "each place of a phrase that is about to change",
+    ] {
+        assert!(query.contains(words), "it says {words:?}: {query}");
+    }
+    assert!(!query.contains("the first ten") && !query.contains("the first five"), "no number of pages: {query}");
 }
 
 #[test]

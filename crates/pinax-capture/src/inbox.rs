@@ -3,7 +3,7 @@ use pinax_kernel::relpath::RelPath;
 
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::frontmatter::parse;
-use pinax_pages::page::strip;
+use pinax_pages::page::{Page, strip};
 use unicode_general_category::{GeneralCategory, get_general_category};
 
 use crate::capture::INBOX_DIR;
@@ -34,7 +34,7 @@ impl Note {
                 let (on, at) = stamp.split_once(' ')?;
                 Some((on.parse().ok()?, at.to_owned()))
             }),
-            about: field("about"),
+            about: page.as_ref().and_then(about).map(str::to_owned),
             item: field("item"),
             path,
             content,
@@ -68,6 +68,10 @@ impl Note {
     pub fn starts(&self, page: &str) -> String {
         format!("[[{page}]]: started from: {}", self.on_a_line())
     }
+}
+
+pub fn about(kept: &Page) -> Option<&str> {
+    kept.text("about").filter(|about| !about.is_empty())
 }
 
 pub fn notes(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Result<Note, (RelPath, ReadError)>> {

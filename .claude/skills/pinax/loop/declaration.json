@@ -140,7 +140,8 @@
             "crates/pinax-pages/src/fields.rs",
             "crates/pinax-pages/src/change.rs",
             "crates/pinax-pages/src/resolve.rs",
-            "crates/pinax-pages/src/milestones.rs"
+            "crates/pinax-pages/src/milestones.rs",
+            "crates/pinax-pages/src/discover.rs"
           ]
         },
         {

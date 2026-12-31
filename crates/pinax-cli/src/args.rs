@@ -88,7 +88,7 @@ pub enum Command {
     /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
     /// due), as text rows or --json.
     Q(QueryArgs),
-    /// The pages that speak of some words; with --changed, those a change of a page may have left out of date.
+    /// What speaks of some words, log and raw/ too; with --changed, the pages a change of a page may have left out of date.
     Find(FindArgs),
     /// Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead.
     Capture(CaptureArgs),
