@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Banner, Button, CopyIcon, LockIcon, SegmentedControl, SyncIcon } from '../../ui'
-import { isEasy, words as sixWords } from './asks'
-import { Card, Muted, Says, Wrong } from './card'
+import { Banner, Button, CopyIcon, SyncIcon } from '../../ui'
+import { isEasy } from './asks'
+import { Muted } from './card'
 import styles from './start.module.css'
-import type { Doing, During, Typing } from './steps'
+import type { Typing } from './steps'
 import { Typed } from './typed'
 
 const NOT_THE_SAME = 'This is not the same as the first.'
@@ -11,16 +11,7 @@ const NOT_THE_SAME = 'This is not the same as the first.'
 const EASY =
   'Whoever gets the online copy of your brain can try passwords on their own computer, without end, and you would not know. A better password later does not protect a copy they already have. Six words from Pinax are much safer.'
 
-interface ChooseProps extends Doing {
-  typing: Typing
-  type: (typed: Partial<Typing>) => void
-  during: During
-  back: () => void
-  make: (password: string) => void
-}
-
-export function ChooseThePassword({ typing, type, during, back, make, isBusy, failed }: ChooseProps) {
-  const { isOwn, words, first, again } = typing
+export function useWeighed({ isOwn, words, first, again }: Typing) {
   const [left, setLeft] = useState('')
   const [isAsked, setAsked] = useState(false)
   const [weighed, setWeighed] = useState<{ password: string; isEasy: boolean } | null>(null)
@@ -29,103 +20,100 @@ export function ChooseThePassword({ typing, type, during, back, make, isBusy, fa
   const verdict = isWhole && weighed?.password === first ? weighed : null
   useEffect(() => {
     if (!isWhole) return
-    let isLeft = false
+    let isGone = false
     void isEasy(first)
-      .then((easy) => isLeft || setWeighed({ password: first, isEasy: easy }))
+      .then((easy) => isGone || setWeighed({ password: first, isEasy: easy }))
       .catch(() => {})
     return () => {
-      isLeft = true
+      isGone = true
     }
   }, [isWhole, first])
-  const others = () => during(async () => type({ words: await sixWords() }))
-  const go = async () => {
-    if (!isOwn) return make(words)
+  const taken = async () => {
+    if (!isOwn) return words
     setAsked(true)
-    if (!isTwice) return
-    if (verdict) return make(first)
-    await during(async () => setWeighed({ password: first, isEasy: await isEasy(first) }))
+    if (!isTwice) return null
+    if (verdict) return first
+    const easy = await isEasy(first)
+    setWeighed({ password: first, isEasy: easy })
+    return easy ? null : first
   }
+  return { isAsked, verdict, leaves: () => setLeft(first), taken }
+}
+
+interface PasswordProps {
+  typing: Typing
+  type: (typed: Partial<Typing>) => void
+  weighed: ReturnType<typeof useWeighed>
+  others: () => void
+  isBusy: boolean
+}
+
+const SixWords = ({ words }: { words: string }) => (
+  <ol aria-label="Six words" className={styles.Words}>
+    {words
+      .split(' ')
+      .filter(Boolean)
+      .map((word, at) => (
+        <li key={at}>{word}</li>
+      ))}
+  </ol>
+)
+
+function OwnPassword({ typing: { first, again }, type, weighed }: Omit<PasswordProps, 'others' | 'isBusy'>) {
+  const { isAsked, verdict, leaves } = weighed
   return (
-    <Card
-      icon={<LockIcon size={24} />}
-      title="Choose the password of your brain"
-      back={back}
-      aside="Next: your brain is ready."
-      then={{ name: 'Make my brain', go: () => void go() }}
-      isBusy={isBusy}
-    >
-      <Says>
-        You are asked for it on a new computer, and after you lock your brain. <strong>Nobody can reset it:</strong>{' '}
-        without it your brain stays shut there, for you too.
-      </Says>
-      {failed !== null && <Wrong title="Your brain could not be made" says={failed} />}
-      <SegmentedControl
-        aria-label="Whose password"
-        className={styles.Which}
-        onChange={(at) => type({ isOwn: at === 1 })}
-      >
-        <SegmentedControl.Button selected={!isOwn}>Six words from Pinax</SegmentedControl.Button>
-        <SegmentedControl.Button selected={isOwn}>One of my own</SegmentedControl.Button>
-      </SegmentedControl>
-      {!isOwn && (
-        <>
-          <ol aria-label="Six words" className={styles.Words}>
-            {words
-              .split(' ')
-              .filter(Boolean)
-              .map((word, at) => (
-                <li key={at}>{word}</li>
-              ))}
-          </ol>
-          <div className={styles.Buttons}>
-            <Button leadingVisual={CopyIcon} onClick={() => void navigator.clipboard.writeText(words)}>
-              Copy
-            </Button>
-            <Button leadingVisual={SyncIcon} onClick={() => void others()} disabled={isBusy}>
-              Other words
-            </Button>
-          </div>
-        </>
-      )}
-      {isOwn && (
-        <>
-          <div className={styles.Pair}>
-            <Typed
-              isNew
-              label="Password"
-              shows="Show the password"
-              hides="Hide the password"
-              value={first}
-              wrong={isAsked && first === '' ? 'Type a password.' : null}
-              change={(value) => type({ first: value })}
-              isLeft={() => setLeft(first)}
-            />
-            <Typed
-              isNew
-              label="The same again"
-              shows="Show what you typed again"
-              hides="Hide what you typed again"
-              value={again}
-              wrong={isAsked && first !== '' && again !== first ? NOT_THE_SAME : null}
-              change={(value) => type({ again: value })}
-            />
-          </div>
-          <div aria-live="polite" className={styles.Told}>
-            {verdict?.isEasy === true && (
-              <Banner variant="warning" title="This password is easy to guess" description={EASY} />
-            )}
-            {verdict?.isEasy === false && (
-              <Muted size="large">This one is hard to guess. Use it for nothing else.</Muted>
-            )}
-          </div>
-        </>
-      )}
-      <div className={styles.After}>
-        <Says>
-          <strong>Put it away now,</strong> where you can reach it without this computer: in a password manager (a Mac
-          has one, Passwords), with the passwords of your browser, or on paper that you keep somewhere else.
-        </Says>
+    <>
+      <div className={styles.Pair}>
+        <Typed
+          isNew
+          label="Password"
+          shows="Show the password"
+          hides="Hide the password"
+          value={first}
+          wrong={isAsked && first === '' ? 'Type a password.' : null}
+          change={(value) => type({ first: value })}
+          isLeft={leaves}
+        />
+        <Typed
+          isNew
+          label="The same again"
+          shows="Show what you typed again"
+          hides="Hide what you typed again"
+          value={again}
+          wrong={isAsked && first !== '' && again !== first ? NOT_THE_SAME : null}
+          change={(value) => type({ again: value })}
+        />
       </div>
-    </Card>
+      <div aria-live="polite" className={styles.Told}>
+        {verdict?.isEasy === true && (
+          <Banner variant="warning" title="This password is easy to guess" description={EASY} />
+        )}
+        {verdict?.isEasy === false && <Muted size="large">This one is hard to guess. Use it for nothing else.</Muted>}
+      </div>
+    </>
+  )
+}
+
+export function Password({ typing, type, weighed, others, isBusy }: PasswordProps) {
+  const { isOwn, words } = typing
+  return (
+    <>
+      {isOwn ? <OwnPassword typing={typing} type={type} weighed={weighed} /> : <SixWords words={words} />}
+      <div className={styles.Buttons}>
+        {!isOwn && (
+          <Button leadingVisual={CopyIcon} onClick={() => void navigator.clipboard.writeText(words)}>
+            Copy
+          </Button>
+        )}
+        {!isOwn && (
+          <Button leadingVisual={SyncIcon} onClick={others} disabled={isBusy}>
+            Other words
+          </Button>
+        )}
+        <Button variant="invisible" className={styles.Turns} onClick={() => type({ isOwn: !isOwn })}>
+          {isOwn ? 'Use six words from Pinax' : 'Use one of my own'}
+        </Button>
+      </div>
+    </>
   )
 }

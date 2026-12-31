@@ -9,7 +9,7 @@ on something else, and it knows which of your projects a folder belongs to.
 
 ## Connect it
 
-When you make your store in [the app or your browser](/pinax/tutorials/your-first-store/#make-the-store), or [bring one there](/pinax/guides/use-a-second-machine/#in-pinax), the screen `Connect it to this computer` offers this before the last one. If you pressed `Connect`, it is done, and the last screen names what is connected.
+When you make your store in [the app or your browser](/pinax/tutorials/your-first-store/#make-the-store), or [bring one there](/pinax/guides/use-a-second-machine/#in-pinax), the last screen has a box for this, `Let Claude Code use your brain`. If you left it ticked, it is done.
 
 At any other time, in the app or your browser:
 

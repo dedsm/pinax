@@ -47,14 +47,20 @@ export function usePlace({ place, change, chooses, during }: PlaceProps) {
   return { place, wrong, isThere: chosen === place, choose: chooses && choose, takes, type }
 }
 
-function captionOf({ place, wrong, isThere, choose }: ReturnType<typeof usePlace>) {
-  if (wrong === null) return named(place, isThere)
+function captionOf({ place, wrong, isThere, choose }: ReturnType<typeof usePlace>, usual: string | null) {
+  if (wrong === null) return place === usual ? null : named(place, isThere)
   return wrong === TAKEN ? `${ANOTHER}${choose ? ', or choose an empty folder.' : '.'}` : null
 }
 
-export function PlaceField({ label, at }: { label: string; at: ReturnType<typeof usePlace> }) {
+interface PlaceFieldProps {
+  label: string
+  at: ReturnType<typeof usePlace>
+  usual?: string | null
+}
+
+export function PlaceField({ label, at, usual = null }: PlaceFieldProps) {
   const { place, wrong, choose, type } = at
-  const caption = captionOf(at)
+  const caption = captionOf(at, usual)
   return (
     <div className={`${styles.Folder} ${styles.Apart}`}>
       <FormControl>

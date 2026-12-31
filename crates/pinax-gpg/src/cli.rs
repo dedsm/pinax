@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 
 use pinax_encryption::ports::{GpgError, KeyHere, Keyring};
-use pinax_exec::run::{Command, RunOutcome};
+use pinax_exec::run::{Command, Failure, RunOutcome};
 use pinax_exec::tool::Tool;
 
 pub struct GpgCli {
@@ -17,7 +17,7 @@ impl GpgCli {
 
 impl Keyring for GpgCli {
     fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, GpgError> {
-        let mut args: Vec<OsString> = vec!["--quiet".into()];
+        let mut args: Vec<OsString> = vec!["--quiet".into(), "--status-fd=2".into()];
         if batch {
             args.push("--batch".into());
         }
@@ -26,7 +26,7 @@ impl Keyring for GpgCli {
             RunOutcome::Ok(out) => Ok(out.stdout),
             other => Err(match self.tool.missing(self.path.as_deref()) {
                 Some(missing) if other.did_not_run() => GpgError::NotHere(missing.to_string()),
-                _ => GpgError::Failed(other.detail().unwrap_or("gpg failed").to_owned()),
+                _ => why_not(&other),
             }),
         }
     }
@@ -39,6 +39,25 @@ impl Keyring for GpgCli {
             _ => Vec::new(),
         }
     }
+}
+
+const STATUS: &str = "[GNUPG:] ";
+
+const NOT_DECRYPTED: &str = "ERROR pkdecrypt_failed ";
+
+const OF_THE_KEY: [u32; 3] = [7, 17, 54];
+
+// D-042
+fn why_not(ran: &RunOutcome) -> GpgError {
+    let RunOutcome::Unavailable(Failure { exit: Some(_), stderr, detail, .. }) = ran else {
+        return GpgError::Stopped(ran.detail().unwrap_or("gpg failed").to_owned());
+    };
+    let said = stderr.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with(STATUS));
+    let why = said.unwrap_or(if detail.starts_with(STATUS) { "gpg failed" } else { detail }).to_owned();
+    let codes = stderr.lines().filter_map(|line| line.strip_prefix(STATUS)?.strip_prefix(NOT_DECRYPTED));
+    let mut codes = codes.filter_map(|code| code.split(' ').next()?.parse::<u32>().ok());
+    let is_the_key = codes.all(|code| OF_THE_KEY.contains(&(code & 0xffff)));
+    if is_the_key { GpgError::Failed(why) } else { GpgError::Stopped(why) }
 }
 
 const CANNOT_BE_USED: [&str; 4] = ["r", "e", "d", "i"];
@@ -128,6 +147,32 @@ mod tests {
     fn a_gpg_that_is_not_there_is_named() {
         let tool = Tool::find("gpg", "PINAX_GPG", Some(std::ffi::OsStr::new("/nonexistent/gpg")), None);
         let why = GpgCli::new(tool, None).decrypt(b"x", true).expect_err("no gpg");
-        assert_eq!(why, GpgError::Failed("/nonexistent/gpg: not found".to_owned()));
+        assert_eq!(why, GpgError::Stopped("/nonexistent/gpg: not found".to_owned()));
+    }
+
+    #[test]
+    fn only_what_gpg_says_of_the_key_is_the_key() {
+        let of = |stderr: &str| {
+            why_not(&RunOutcome::Unavailable(Failure {
+                detail: stderr.lines().next().unwrap_or("gpg: exit 2").to_owned(),
+                exit: Some(2),
+                stdout: Vec::new(),
+                stderr: stderr.to_owned(),
+            }))
+        };
+        let said = |code: u32, why: &str| {
+            of(&format!(
+                "[GNUPG:] NO_SECKEY 41771C4621626639\ngpg: public key decryption failed: {why}\n\
+                 [GNUPG:] ERROR pkdecrypt_failed {code}\n[GNUPG:] DECRYPTION_FAILED\n"
+            ))
+        };
+        let why = |why: &str| format!("gpg: public key decryption failed: {why}");
+        assert_eq!(said(33_554_449, "No secret key"), GpgError::Failed(why("No secret key")));
+        assert_eq!(said(83_886_179, "Operation cancelled"), GpgError::Stopped(why("Operation cancelled")));
+        assert_eq!(said(67_108_949, "No pinentry"), GpgError::Stopped(why("No pinentry")));
+        let no_message = "gpg: no valid OpenPGP data found.";
+        assert_eq!(of(&format!("{no_message}\n[GNUPG:] NODATA 1\n")), GpgError::Failed(no_message.to_owned()));
+        assert_eq!(of("[GNUPG:] NODATA 1\n"), GpgError::Failed("gpg failed".to_owned()));
+        assert_eq!(of(""), GpgError::Failed("gpg: exit 2".to_owned()));
     }
 }

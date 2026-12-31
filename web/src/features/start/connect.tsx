@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Checkbox, Dialog, FormControl, PlugIcon } from '../../ui'
+import { Dialog } from '../../ui'
 import { NO_ANSWER, connects } from './asks'
-import { Card, Says, Wrong } from './card'
+import { Box } from './box'
+import { Says, Wrong } from './card'
 import styles from './start.module.css'
 import { type Connections, namesOf } from './steps'
 
@@ -15,7 +16,10 @@ const saysOf = (agents: string[]) =>
 const sentence = (why: string) => `${why.charAt(0).toUpperCase()}${why.slice(1)}`.replace(/\.?(\)?)\.?$/, '$1.')
 
 const IN_THE_WAY =
-  'Put right what is in the way there and try again, or go on, and do it later from the gear at the top right of any page.'
+  'Something is in the way. Put it right and try again, or go on, and do it later from the gear at the top right of any page.'
+
+const NOT_TAKEN =
+  'The timer the reminders run by is not there yet. Put right what is in the way and try again, or go on, and start them later from the gear at the top right of any page.'
 
 function done(now: Connections) {
   const agents = namesOf(now, 'connected')
@@ -32,137 +36,113 @@ function failuresOf(now: Connections) {
       ? [
           {
             title: `${namesOf(now, 'failed').join(' and ')} could not be connected`,
-            says: [...whys, IN_THE_WAY].join(' '),
+            says: IN_THE_WAY,
+            detail: whys.join('\n'),
           },
         ]
       : []
   const reminders =
     typeof now.reminders === 'object'
-      ? [{ title: 'The reminders could not be started', says: sentence(now.reminders.failed) }]
+      ? [{ title: 'The reminders could not be started', says: NOT_TAKEN, detail: sentence(now.reminders.failed) }]
       : []
   return [...agents, ...reminders]
 }
 
-interface BoxProps {
-  name: string
-  says: string
-  isTicked: boolean
-  tick: (isTicked: boolean) => void
-  isBusy: boolean
-}
+type Then = () => void
 
-const Box = ({ name, says, isTicked, tick, isBusy }: BoxProps) => (
-  <FormControl disabled={isBusy}>
-    <Checkbox checked={isTicked} onChange={({ target }) => tick(target.checked)} />
-    <FormControl.Label className={styles.Way}>{name}</FormControl.Label>
-    <FormControl.Caption className={styles.Explains}>{says}</FormControl.Caption>
-  </FormControl>
-)
-
-const TITLE = 'Connect it to this computer'
-
-type Then = (now: Connections) => void
-
-function useConnecting(first: Connections, then: Then) {
+export function useConnecting(first: Connections | null, then: Then) {
   const [now, setNow] = useState(first)
   const [wantsAgents, setWantsAgents] = useState(true)
   const [wantsReminders, setWantsReminders] = useState(true)
   const [isBusy, setBusy] = useState(false)
   const [isUnanswered, setUnanswered] = useState(false)
-  const failures = failuresOf(now)
+  const failures = now ? failuresOf(now) : []
   const hasFailed = failures.length > 0
-  const agents = namesOf(now, hasFailed ? 'failed' : 'offered')
-  const hasReminders = hasFailed ? typeof now.reminders === 'object' : now.reminders === 'offered'
-  const isOne = agents.length === 0 || !hasReminders
+  const agents = now ? namesOf(now, hasFailed ? 'failed' : 'offered') : []
+  const reminders = now && (hasFailed ? typeof now.reminders === 'object' : now.reminders === 'offered') ? now : null
+  const asked = { agents: agents.length > 0 && wantsAgents, reminders: reminders !== null && wantsReminders }
 
   const connect = async () => {
     setBusy(true)
     setUnanswered(false)
     try {
-      const became = await connects({
-        agents: agents.length > 0 && wantsAgents,
-        reminders: hasReminders && wantsReminders,
-      })
-      if (failuresOf(became).length === 0) return then(became)
+      const became = await connects(asked)
+      if (failuresOf(became).length === 0) return then()
       setNow(became)
     } catch {
       setUnanswered(true)
     }
     setBusy(false)
   }
-  const says = (
-    <>
+  return {
+    isBusy,
+    hasFailed,
+    isUnanswered,
+    isAnyWanted: asked.agents || asked.reminders,
+    without: `Go on without ${agents.length === 1 && !reminders ? 'it' : 'them'}`,
+    connect: () => void connect(),
+    agents: { names: agents, isTicked: wantsAgents, tick: setWantsAgents },
+    reminders: reminders && {
+      of: reminders.reminds_of,
+      everyMinutes: reminders.every_minutes,
+      isTicked: wantsReminders,
+      tick: setWantsReminders,
+    },
+    failures: (
       <div aria-live="polite" className={styles.Told}>
         {isUnanswered && <Wrong title="Pinax could not connect it" says={NO_ANSWER} />}
         {!isUnanswered &&
-          failures.map(({ title, says }, at) => (
-            <Wrong key={title} title={title} says={`${at === 0 ? `${done(now)} ` : ''}${says}`.trim()} />
+          now &&
+          failures.map(({ title, says, detail }, at) => (
+            <Wrong
+              key={title}
+              title={title}
+              says={`${at === 0 ? `${done(now)} ` : ''}${says}`.trim()}
+              detail={detail}
+            />
           ))}
       </div>
-      {!hasFailed && (
-        <Says>
-          {isOne
-            ? 'This makes your brain more useful here. Untick it if you do not want it.'
-            : 'Two things make your brain more useful here. Untick what you do not want.'}
-        </Says>
-      )}
-      <div className={styles.Ways}>
-        {agents.length > 0 && (
-          <Box
-            name={agents.join(' and ')}
-            says={saysOf(agents)}
-            isTicked={wantsAgents}
-            tick={setWantsAgents}
-            isBusy={isBusy}
-          />
-        )}
-        {hasReminders && (
-          <Box
-            name="Reminders"
-            says={`This computer shows a notification when something in ${now.reminds_of === null ? 'your brain is due' : `the brain in ${now.reminds_of} is due, and none for this one, which PINAX_DIR or --store names for this run alone`}. It looks every ${now.every_minutes} minutes, also while Pinax is closed, and tells nobody else.`}
-            isTicked={wantsReminders}
-            tick={setWantsReminders}
-            isBusy={isBusy}
-          />
-        )}
-      </div>
-    </>
-  )
-  return {
-    isBusy,
-    says,
-    beside: {
-      name: hasFailed ? `Go on without ${agents.length === 1 && !hasReminders ? 'it' : 'them'}` : 'Not now',
-      go: () => then(now),
-    },
-    then: { name: hasFailed ? 'Try again' : 'Connect', go: () => void connect() },
+    ),
   }
 }
 
-export function Connect({ first, then }: { first: Connections; then: Then }) {
-  const { says, ...goes } = useConnecting(first, then)
-  return (
-    <Card {...goes} icon={<PlugIcon size={24} />} title={TITLE} aside="Next: your brain is ready.">
-      {says}
-    </Card>
-  )
-}
-
 export function ConnectDialog({ first, close }: { first: Connections; close: () => void }) {
-  const { says, isBusy, beside, then } = useConnecting(first, close)
+  const { isBusy, hasFailed, without, connect, agents, reminders, failures } = useConnecting(first, close)
   return (
     <Dialog
-      title={TITLE}
+      title="Connect it to this computer"
       width="large"
       onClose={() => {
         if (!isBusy) close()
       }}
       footerButtons={[
-        { content: beside.name, disabled: isBusy, onClick: beside.go },
-        { content: then.name, buttonType: 'primary', loading: isBusy, onClick: then.go },
+        { content: hasFailed ? without : 'Not now', disabled: isBusy, onClick: close },
+        { content: hasFailed ? 'Try again' : 'Connect', buttonType: 'primary', loading: isBusy, onClick: connect },
       ]}
     >
-      <div className={styles.Parts}>{says}</div>
+      <div className={styles.Parts}>
+        {failures}
+        {!hasFailed && (
+          <Says>
+            {agents.names.length === 0 || !reminders
+              ? 'This makes your brain more useful here. Untick it if you do not want it.'
+              : 'Two things make your brain more useful here. Untick what you do not want.'}
+          </Says>
+        )}
+        <div className={styles.Ways}>
+          {agents.names.length > 0 && (
+            <Box {...agents} name={agents.names.join(' and ')} says={saysOf(agents.names)} isBusy={isBusy} />
+          )}
+          {reminders && (
+            <Box
+              {...reminders}
+              name="Reminders"
+              says={`This computer shows a notification when something in ${reminders.of === null ? 'your brain is due' : `the brain in ${reminders.of} is due, and none for this one, which PINAX_DIR or --store names for this run alone`}. It looks every ${reminders.everyMinutes} minutes, also while Pinax is closed, and tells nobody else.`}
+              isBusy={isBusy}
+            />
+          )}
+        </div>
+      </div>
     </Dialog>
   )
 }

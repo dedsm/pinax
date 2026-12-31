@@ -16,6 +16,7 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-tasks = { path = "../pinax-tasks" }
 pinax-workspaces = { path = "../pinax-workspaces" }
+nix.workspace = true
 shlex.workspace = true
 tempfile.workspace = true
 walkdir.workspace = true

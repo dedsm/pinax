@@ -163,6 +163,18 @@ pub struct Before {
     pub missing_above: Vec<PathBuf>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Known {
+    pub name: Option<String>,
+    pub address: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account {
+    pub login: String,
+    pub name: Option<String>,
+}
+
 pub trait Fetch: Send {
     fn came(&self) -> Option<Result<(), String>>;
 
@@ -186,9 +198,11 @@ pub trait RepoSetup {
 
     fn gpg_signing_key(&self) -> Option<String>;
 
-    fn knows_who_commits(&self) -> bool;
+    fn who_commits(&self) -> Known;
 
-    fn keep_who_commits(&self, name: &str, address: &str) -> Result<(), String>;
+    fn account(&self) -> Result<Account, String>;
+
+    fn keep_who_commits(&self, given: &Known) -> Result<(), String>;
 
     fn remove(&self, before: &Before);
 }

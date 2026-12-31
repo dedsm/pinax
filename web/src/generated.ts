@@ -498,7 +498,7 @@ export type State = "Running" | "Working" | "Waiting for you" | "Ended";
  */
 export type Made =
   | {
-      made: At;
+      made: Ready;
     }
   | {
       refused: string;
@@ -574,13 +574,17 @@ export type OpenAsked =
       file: number[];
     };
 /**
- * The store was `opened`, and where it is, what was given is `wrong`, it was `refused`, why, and nothing was changed, or
- * what gave its key opened it and it was `halted` before each page was, why.
+ * The store was `opened`, and where it is, what was given is `wrong`, the GPG key left it `unopened`, why, it was `refused`
+ * for another reason, and which, and nothing was changed, or what gave its key opened it and it was `halted` before each
+ * page was, why.
  */
 export type Opened =
   | "wrong"
   | {
-      opened: At;
+      opened: Ready;
+    }
+  | {
+      unopened: string;
     }
   | {
       refused: string;
@@ -1610,13 +1614,12 @@ export interface Closed {
 }
 /**
  * What opens a locked store from the page that says it is locked: its place, whether it was just brought here, and each way
- * there is, its password, the GPG key that is here and whose it is, or a file of its key; and whether this is a Mac.
+ * there is, its password, the GPG key that is here and whose it is, or a file of its key.
  */
 export interface Opening {
   file: boolean;
   gpg: string | null;
   is_just_brought: boolean;
-  is_mac: boolean;
   password: boolean;
   place: string;
 }
@@ -1630,8 +1633,7 @@ export interface OwnStep {
 }
 /**
  * What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
- * how this system installs those that are missing (none for a system Pinax does not know), whether git knows whose the
- * commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
+ * how this system installs those that are missing (none for a system Pinax does not know), the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
  * this is a Mac, and the store that is on its way here, when one is.
  */
 export interface Begins {
@@ -1639,7 +1641,6 @@ export interface Begins {
   copy: string;
   install: Install | null;
   is_mac: boolean;
-  is_named: boolean;
   keys: Key[];
   place: string;
   programs: Program[];
@@ -1674,7 +1675,7 @@ export interface Program {
   name: string;
 }
 /**
- * Where a store was made.
+ * Where a store is.
  */
 export interface At {
   place: string;
@@ -1823,19 +1824,26 @@ export interface LookTold {
   answered: boolean;
 }
 /**
- * The store to be made: its place, whose its commits are when git does not know, and what opens it.
+ * Where a store that is open is, and the name and the address its commits carry when git lacked one of them and Pinax gave
+ * it, told once.
  */
-export interface MakeAsked {
-  opens: Opens;
+export interface Ready {
+  named: Who | null;
   place: string;
-  who: Who | null;
 }
 /**
- * Whose the commits are.
+ * The name and the address the commits of a store carry.
  */
 export interface Who {
   address: string;
   name: string;
+}
+/**
+ * The store to be made: its place, and what opens it.
+ */
+export interface MakeAsked {
+  opens: Opens;
+  place: string;
 }
 /**
  * A change the browser asks of a meeting: its page, or a regular meeting's when the next one has none yet.

@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-103 (the first start brings a store too, and a page is given the bytes of a file) and D-104 (it connects the agents and the reminders once there is a store)
+status: accepted, amended by D-103 (the first start brings a store too, and a page is given the bytes of a file) D-104 (it connects the agents and the reminders once there is a store) and D-107 (one screen asks it all, and nobody is asked for a name)
 date: 2026-12-31
 ---
 

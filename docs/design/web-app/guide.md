@@ -148,18 +148,19 @@ The gear opens it. It says what is installed here and what that is connected to,
 
 ## The first start (`start-…`)
 
-While there is no store, every address shows it, in the app and in a browser. A locked store that something here opens is drawn the same way (`start-locked-here`), at every address. A store is called a brain there, as people call it. The pictures are the app's; in a browser the folder and the copy of the key are typed, so a field stands where the app has a button that opens a window of the system.
+Three screens make a store: the welcome, one that asks what opens it, and the last one. `start-short-…` and `start-found…` show it as it is. Of the older pictures these hold still: the welcome, what is missing, the copy of a key, and a store that is brought or locked. `start-password-wrong` is the locked one's. The others (`start-name`, `start-new-…`, `start-folder-there`, `start-password-six`, `start-password-own`, `start-password-weak`, `start-password-differ`, `start-ready…`, `start-setup…`, `start-open-done`) show screens that are gone. While there is no store, every address shows it, in the app and in a browser. A locked store that something here opens is drawn the same way (`start-locked-here`), at every address. A store is called a brain there, as people call it. The pictures are the app's; in a browser the folder and the copy of the key are typed, so a field stands where the app has a button that opens a window of the system.
 
 - No top bar and no side bar. One sheet, 720 px wide, 72 px from the top: an icon in a tile of 40 px, a title of 24 px, text of 16 px.
-- One question a screen. Its foot has `Back`, what comes next in grey, and one main button at the right that says what it does: `Make my brain`, not `Next`. No count of steps: how many there are depends on the answers.
-- What is asked has an answer filled in or marked, so who does not care presses the main button. What was typed stays when a person goes back.
-- A choice says what it asks of the person later, on another computer, under its name.
+- What most people take is on one screen, with its answer there already, so who does not care presses the main button. What was typed or chosen stays when a person goes back.
+- The rest is under `Advanced`, shut at first: a link with a chevron, and under it a line that says what it holds. What is wrong in it opens it.
+- The foot has `Back` and one main button at the right that says what it does: `Make my brain`, not `Next`. Nothing says what comes next, and there is no count of steps.
+- Two ways to the same end that most people choose between are a `SegmentedControl` over what each needs. A choice says what it asks of the person later, on another computer.
 - What is wrong is said at its field, in red, once the main button was pressed. A warning (`Banner`, yellow) stands under the field and stops nothing. What failed stands over the text, in red, with what to do.
 - What is a fact of the brain is a row: its name in grey at the left, what it is, and in small what that means.
 - Another way to the same end is a row under the foot, with its icon, what it needs in small and a chevron.
-- What it can do besides is a box each, ticked, with what it does and what leaves the computer in small (`start-setup`). `Not now` stands beside the main button. A box is there only for what is not done yet.
+- What it can do besides is a box each on the last screen, ticked, with what leaves the computer in small (`start-short-ready`). Its way to say no is to untick it: there is no `Not now`. A box is there only for what is not done yet. When one fails, the screen stays, with that box alone, `Try again` and `Go on without it` (`start-short-failed`).
 - What takes minutes says so in a line, with a small spinner, and its main button is `Stop`, in no colour.
-- The last screen warns of what the person can still lose, each with its icon, a line between them, and leads to the guide that helps.
+- The last screen warns of what the person can still lose, each with its icon, a line between them, and leads to the guide that helps. What was done without asking, as a name given to the history, is told there once, in grey.
 
 ## States
 

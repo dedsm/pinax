@@ -9,7 +9,7 @@ use pinax_encryption::copy::{Became, Place as CopyPlace, copy_the_key};
 use pinax_encryption::fixed::KEY_COPY;
 use pinax_encryption::password::is_easy;
 use pinax_encryption::ports::{KeyHere, NotWritten};
-use pinax_encryption::unlock::{NotOpenedHere, Opener};
+use pinax_encryption::unlock::{NotOpenedHere, Opener, Stopped};
 use pinax_exec::tool::on_path;
 use pinax_fs::home::DiskHome;
 use pinax_fs::store::store_key;
@@ -17,7 +17,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::agents;
 use pinax_lifecycle::bringing::Arrival;
 use pinax_lifecycle::clone::NotCloned;
-use pinax_lifecycle::first_start::{Steps, Unfit, Wanted, keep_what_came, make_to_its_end};
+use pinax_lifecycle::first_start::{Steps, Unfit, Wanted, Who, keep_what_came, make_to_its_end};
 use pinax_lifecycle::init::Key;
 use pinax_lifecycle::needs::{GIT, GIT_CRYPT, install};
 use pinax_lifecycle::ports::RepoSetup;
@@ -26,7 +26,8 @@ use pinax_lifecycle::setup::{Act, Connection};
 use pinax_web::shared::ports::Tell;
 use pinax_web::start::{
     AgentStands, Asks, At, Begins, BringAsked, Brought, ConnectAsked, Connections, Copied, CopyAsked, Install, Kept,
-    Key as KeyShown, Made, MakeAsked, OpenAsked, Opened, Opens, PlaceAsked, Program, Settled, Stands,
+    Key as KeyShown, Made, MakeAsked, Names, OpenAsked, Opened, Opens, PlaceAsked, Program, Ready, Settled, Stands,
+    Who as WhoShown,
 };
 
 use super::shared::bringing::bringing;
@@ -66,10 +67,10 @@ pub fn asks<'a>(cx: &'a Context<'a>, came: Came, made: &'a RefCell<Option<NewSto
         is_easy: Box::new(|password| is_easy(cx.passwords, password)),
         places: Box::new(|PlaceAsked { place }| told(cx, settled(cx, &place))),
         makes: Box::new(|asked| match makes(cx, &asked) {
-            Ok(at) => {
-                let place = in_the_home(cx, &at);
+            Ok((at, who)) => {
+                let ready = ready(cx, &at, who);
                 *made.borrow_mut() = Some(NewStore { at, came: Came::Made { copies: asked.opens == Opens::File } });
-                Made::Made(At { place })
+                Made::Made(ready)
             }
             Err(why) => Made::Refused(why),
         }),
@@ -90,7 +91,7 @@ pub fn asks<'a>(cx: &'a Context<'a>, came: Came, made: &'a RefCell<Option<NewSto
             bringing().stops();
             tells();
         }),
-        opens: Box::new(|asked| opens(cx, asked)),
+        opens: Box::new(|asked, names| opens(cx, asked, names)),
         connections: Box::new(|| (!is_shut(cx)).then(|| stands_now(cx))),
         connects: Box::new(|asked| (!is_shut(cx)).then(|| connected(cx, &asked))),
     }
@@ -157,7 +158,7 @@ fn noted(cx: &Context<'_>, at: &Path) -> Result<(), Refusal> {
 
 pub fn kept_what_came(cx: &Context<'_>) -> Option<PathBuf> {
     bringing().keeps_what_came(|at, before| {
-        let mut kept = Ok(());
+        let mut kept = Ok(None);
         (cx.elsewhere)(at, &mut |there| {
             kept = keep_what_came(wanted(cx, at), before, there.git, &|| install_hooks(there), &|| noted(cx, at));
         });
@@ -165,7 +166,12 @@ pub fn kept_what_came(cx: &Context<'_>) -> Option<PathBuf> {
     })
 }
 
-fn opens(cx: &Context<'_>, asked: OpenAsked) -> Option<Opened> {
+fn ready(cx: &Context<'_>, at: &Path, who: Option<Who>) -> Ready {
+    let named = who.map(|Who { name, address }| WhoShown { name, address });
+    Ready { place: in_the_home(cx, at), named }
+}
+
+fn opens(cx: &Context<'_>, asked: OpenAsked, names: Names) -> Option<Opened> {
     let unlock = cx.unlock();
     if !is_there(cx) || unlock.opens_here().is_none() {
         return None;
@@ -182,19 +188,22 @@ fn opens(cx: &Context<'_>, asked: OpenAsked) -> Option<Opened> {
             install_hooks(cx)
         }) {
             Ok(()) => {
-                bringing().is_opened();
-                Opened::Opened(At { place: in_the_home(cx, cx.store) })
+                let named = bringing().is_opened();
+                Opened::Opened(ready(cx, cx.store, named))
             }
             Err(NotOpenedHere::Wrong) => Opened::Wrong,
+            Err(NotOpenedHere::NotByItsGpgKey(why)) => Opened::Unopened(why.message().to_owned()),
             Err(NotOpenedHere::Refused(why)) => Opened::Refused(why.message().to_owned()),
-            Err(NotOpenedHere::Halted(why)) => Opened::Halted(why.message().to_owned()),
+            Err(NotOpenedHere::Halted(Stopped { why, naming_no_page })) => Opened::Halted(match names {
+                Names::Pages => why.message().to_owned(),
+                Names::NoPage => naming_no_page,
+            }),
         },
     )
 }
 
 fn begins(cx: &Context<'_>) -> Begins {
-    let has_git = cx.git.without_git().is_none();
-    let programs = [(GIT, has_git), (GIT_CRYPT, cx.gitcrypt.program().is_ok())];
+    let programs = [(GIT, cx.git.without_git().is_none()), (GIT_CRYPT, cx.gitcrypt.program().is_ok())];
     let missing: Vec<&str> = programs.iter().filter(|(_, is_here)| !is_here).map(|(need, _)| need.name).collect();
     let is_mac = cfg!(target_os = "macos");
     let installs = install(&missing, is_mac, &|name| on_path(Path::new(name), cx.path).is_some());
@@ -204,7 +213,6 @@ fn begins(cx: &Context<'_>) -> Begins {
             .map(|(need, is_here)| Program { name: need.name.to_owned(), does: need.does.to_owned(), is_here })
             .to_vec(),
         install: installs.map(|installs| Install { line: installs.line, needs_homebrew: installs.needs_homebrew }),
-        is_named: has_git && git_knows_who_commits(cx),
         keys: cx.keyring.keys_here().into_iter().map(shown).collect(),
         copy: format!("~/{KEY_COPY}"),
         is_mac,
@@ -212,13 +220,6 @@ fn begins(cx: &Context<'_>) -> Begins {
             .on_its_way()
             .map(|(address, at)| BringAsked { address: address.to_owned(), place: in_the_home(cx, at) }),
     }
-}
-
-// D-042
-fn git_knows_who_commits(cx: &Context<'_>) -> bool {
-    let mut knows = false;
-    (cx.elsewhere)(Path::new("/"), &mut |cx| knows = cx.git.knows_who_commits());
-    knows
 }
 
 fn shown(key: KeyHere) -> KeyShown {
@@ -264,7 +265,7 @@ fn not_noted(why: &str) -> String {
     )
 }
 
-fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<PathBuf, String> {
+fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<(PathBuf, Option<Who>), String> {
     if let Some((_, at)) = bringing().on_its_way() {
         return Err(format!("A brain is on its way to {} already. Stop that one first.", in_the_home(cx, at)));
     }
@@ -285,18 +286,18 @@ fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<PathBuf, String> {
         done
     };
     let _whole = no_change_half_written();
-    there(&|new| {
+    let mut named = Ok(None);
+    (cx.elsewhere)(&path, &mut |new| {
         let steps = Steps {
             make: &|| made(new, key, &|_| Ok(password.to_owned()), &mut io::sink()).map(drop),
-            who: asked.who.as_ref().map(|who| (who.name.as_str(), who.address.as_str())),
             first_commit: &|| there(&first_commit),
             note_the_place: &|| noted(cx, &path),
         };
-        make_to_its_end(wanted(cx, &path), new.git, &steps)
-    })
-    .map_err(|why| why.to_string())?;
+        named = make_to_its_end(wanted(cx, &path), new.git, &steps);
+    });
+    let named = named.map_err(|why| why.to_string())?;
     (cx.elsewhere)(&path, &mut |new| after_a_commit(new, &mut io::sink()));
-    Ok(path)
+    Ok((path, named))
 }
 
 fn copied(cx: &Context<'_>, asked: &CopyAsked) -> Copied {

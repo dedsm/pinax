@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use pinax_kernel::refusal::Refusal;
 
 use crate::clone::{NotCloned, room};
+use crate::first_start::Who;
 use crate::ports::{Before, Fetch, RepoSetup};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,11 +26,12 @@ pub struct Bringing {
     on_its_way: Option<OnItsWay>,
     became: Arrival,
     is_opened: bool,
+    named: Option<Who>,
 }
 
 impl Bringing {
     pub const fn none() -> Bringing {
-        Bringing { on_its_way: None, became: Arrival::Stopped, is_opened: false }
+        Bringing { on_its_way: None, became: Arrival::Stopped, is_opened: false, named: None }
     }
 
     pub fn on_its_way(&self) -> Option<(&str, &Path)> {
@@ -44,8 +46,9 @@ impl Bringing {
         matches!(self.became(), Some(Arrival::Here(_))) && !self.is_opened
     }
 
-    pub fn is_opened(&mut self) {
+    pub fn is_opened(&mut self) -> Option<Who> {
         self.is_opened = true;
+        self.named.take()
     }
 
     pub fn starts(
@@ -72,11 +75,18 @@ impl Bringing {
         }
     }
 
-    pub fn keeps_what_came(&mut self, keep: impl FnOnce(&Path, &Before) -> Result<(), Refusal>) -> Option<PathBuf> {
+    pub fn keeps_what_came(
+        &mut self,
+        keep: impl FnOnce(&Path, &Before) -> Result<Option<Who>, Refusal>,
+    ) -> Option<PathBuf> {
         let came = self.on_its_way.as_ref()?.fetch.came()?;
         let OnItsWay { at, before, .. } = self.on_its_way.take()?;
+        self.named = None;
         self.became = match came.map(|()| keep(&at, &before)) {
-            Ok(Ok(())) => Arrival::Here(at.clone()),
+            Ok(Ok(named)) => {
+                self.named = named;
+                Arrival::Here(at.clone())
+            }
             Ok(Err(why)) => Arrival::NotKept(why.to_string()),
             Err(says) => Arrival::NotFetched(says.trim().to_owned()),
         };
@@ -92,7 +102,7 @@ mod tests {
     use pinax_kernel::refusal::RefusalCode;
 
     use super::*;
-    use crate::ports::Place;
+    use crate::ports::{Account, Known, Place};
 
     type Came = Arc<Mutex<Option<Result<(), String>>>>;
 
@@ -154,11 +164,14 @@ mod tests {
         fn gpg_signing_key(&self) -> Option<String> {
             None
         }
-        fn knows_who_commits(&self) -> bool {
-            true
+        fn who_commits(&self) -> Known {
+            unreachable!("what keeps it asks")
         }
-        fn keep_who_commits(&self, _: &str, _: &str) -> Result<(), String> {
-            unreachable!("nobody is asked")
+        fn account(&self) -> Result<Account, String> {
+            unreachable!("what keeps it asks")
+        }
+        fn keep_who_commits(&self, _: &Known) -> Result<(), String> {
+            unreachable!("what keeps it asks")
         }
         fn remove(&self, before: &Before) {
             self.did(format!("remove {before:?}"));
@@ -180,16 +193,18 @@ mod tests {
     #[test]
     fn one_on_its_way_is_not_here_until_it_came_and_was_kept() {
         let ground = Ground::of(Place::Free);
+        let who = Who { name: "Robin Vale".to_owned(), address: "robin@localhost".to_owned() };
         let mut bringing = begun(&ground);
         assert_eq!(bringing.on_its_way(), Some(("r:store", Path::new(AT))));
         assert_eq!(bringing.became(), None);
         assert_eq!(bringing.keeps_what_came(|_, _| unreachable!("it has not come")), None);
         ground.comes(Ok(()));
-        assert_eq!(bringing.keeps_what_came(|_, _| Ok(())), Some(PathBuf::from(AT)));
+        assert_eq!(bringing.keeps_what_came(|_, _| Ok(Some(who.clone()))), Some(PathBuf::from(AT)));
         assert_eq!((bringing.on_its_way(), bringing.became()), (None, Some(&Arrival::Here(PathBuf::from(AT)))));
         assert!(bringing.is_still_shut());
-        bringing.is_opened();
+        assert_eq!(bringing.is_opened(), Some(who), "told once");
         assert!(!bringing.is_still_shut());
+        assert_eq!(bringing.is_opened(), None);
         assert_eq!(ground.done(), ["fetch r:store"]);
     }
 

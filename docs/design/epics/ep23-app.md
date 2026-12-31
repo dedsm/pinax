@@ -267,7 +267,7 @@ After the approval five pictures were drawn again and two added. The password sc
 - **Design**: start-short-light-wide.png, start-short-dark-wide.png, start-short-own-light-wide.png, start-short-change-light-wide.png, start-short-file-light-wide.png, start-found-light-wide.png, start-found-pass-light-wide.png, start-short-ready-light-wide.png, start-short-named-light-wide.png, start-short-failed-light-wide.png, start-short-opened-light-wide.png, approved 2026-12-31
 - **Size**: M: one capability, the first start, whose screens are of use only together; the two messages are small, and one of them is on those screens.
 - **Risk**: high: the screens where a store's key is chosen, and the code that unlocks one says which of its failures it was.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST268
 - **Open decisions**: none

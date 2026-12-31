@@ -37,6 +37,16 @@ Each of them risks something else:
 
 A copy is one that is still there when this computer is not. A keychain that stays on this computer is no copy, and neither is a file in another folder of the same disk.
 
+## What only an encrypted disk protects
+
+The key, the password and the lock all protect your store somewhere else: at its remote, in a copy, on a computer where it is locked. While it is open on this computer, its pages are plain files on the disk, and the key is there too. Whoever takes the computer can read them from
+the disk, without the password of your account. Only an encrypted disk stops that. See whether yours is:
+
+- On a Mac, open System Settings, then Privacy & Security, then FileVault. It says whether it is on, and turns it on.
+- On Linux, open the program Disks and pick the disk of your computer. When its largest part says `LUKS`, it is encrypted. Most systems offer that only as they are installed.
+
+An encrypted disk protects a computer that is turned off. Where yours is not encrypted, [lock the store](/pinax/guides/look-after-the-store/#lock-it-and-open-it-again) before you leave the computer where others can take it.
+
 ## With a password
 
 You choose this as you make the store, on [the screens of the first start](/pinax/tutorials/your-first-store/#make-the-store) or in a terminal:

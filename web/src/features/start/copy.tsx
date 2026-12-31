@@ -36,7 +36,6 @@ export function SaveACopy({ usual, chooses, during, isMac, without, saved, isBus
     <Card
       icon={<KeyIcon size={24} />}
       title="Save a copy of your key"
-      aside="Pinax then checks that it is good."
       beside={{ name: 'Go on without a copy', go: without }}
       then={{ name: `${told ? 'Save it again' : 'Save the copy'}${chooses ? '…' : ''}`, go: () => void save() }}
       isBusy={isBusy}
@@ -81,7 +80,6 @@ export function Saved({ copy, another, then }: { copy: Kept; another: () => void
       icon={isAway ? <CheckCircleIcon size={24} /> : <AlertIcon size={24} />}
       tone={isAway ? 'good' : 'plain'}
       title={isAway ? 'The copy is good' : 'The copy is good, but it is still on this computer'}
-      aside="Next: your brain is ready."
       beside={{ name: 'Save another copy', go: another }}
       then={{ name: 'Go on', go: then }}
     >

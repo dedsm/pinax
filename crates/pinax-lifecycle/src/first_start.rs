@@ -2,7 +2,7 @@ use std::path::Path;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use crate::ports::{Before, Place, RepoSetup};
+use crate::ports::{Account, Before, Known, Place, RepoSetup};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unfit {
@@ -36,20 +36,41 @@ impl Wanted<'_> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Who {
+    pub name: String,
+    pub address: String,
+}
+
+// D-107
+fn named(setup: &dyn RepoSetup) -> Result<Option<Who>, Refusal> {
+    let Known { name, address } = setup.who_commits();
+    if name.is_some() && address.is_some() {
+        return Ok(None);
+    }
+    let refused = |why| Refusal::new(RefusalCode::BadValue, why);
+    let account = setup.account().map_err(refused)?;
+    let Account { login, name: of_the_account } = account;
+    let given = Known {
+        name: name.is_none().then(|| of_the_account.unwrap_or_else(|| login.clone())),
+        address: address.is_none().then(|| format!("{login}@localhost")),
+    };
+    setup.keep_who_commits(&given).map_err(refused)?;
+    Ok(name.or(given.name).zip(address.or(given.address)).map(|(name, address)| Who { name, address }))
+}
+
 type Does<'a> = &'a dyn Fn() -> Result<(), Refusal>;
 
 pub struct Steps<'a> {
     pub make: Does<'a>,
-    pub who: Option<(&'a str, &'a str)>,
     pub first_commit: Does<'a>,
     pub note_the_place: Does<'a>,
 }
 
-pub fn make_to_its_end(wanted: Wanted<'_>, setup: &dyn RepoSetup, steps: &Steps<'_>) -> Result<(), Refusal> {
+pub fn make_to_its_end(wanted: Wanted<'_>, setup: &dyn RepoSetup, steps: &Steps<'_>) -> Result<Option<Who>, Refusal> {
     let before = setup.before();
     (steps.make)()?;
-    let named = steps.who.map_or(Ok(()), |(name, address)| setup.keep_who_commits(name, address));
-    let ended = named.map_err(|why| Refusal::new(RefusalCode::BadValue, why)).and_then(|()| (steps.first_commit)());
+    let ended = named(setup).and_then(|who| (steps.first_commit)().map(|()| who));
     noted_or_removed(ended, wanted, &before, setup, steps.note_the_place)
 }
 
@@ -59,18 +80,19 @@ pub fn keep_what_came(
     setup: &dyn RepoSetup,
     install_hooks: Does<'_>,
     note_the_place: Does<'_>,
-) -> Result<(), Refusal> {
-    noted_or_removed(install_hooks(), wanted, before, setup, note_the_place)
+) -> Result<Option<Who>, Refusal> {
+    let ended = named(setup).and_then(|who| install_hooks().map(|()| who));
+    noted_or_removed(ended, wanted, before, setup, note_the_place)
 }
 
 fn noted_or_removed(
-    ended: Result<(), Refusal>,
+    ended: Result<Option<Who>, Refusal>,
     wanted: Wanted<'_>,
     before: &Before,
     setup: &dyn RepoSetup,
     note_the_place: Does<'_>,
-) -> Result<(), Refusal> {
-    let ended = ended.and_then(|()| if wanted.is_noted() { note_the_place() } else { Ok(()) });
+) -> Result<Option<Who>, Refusal> {
+    let ended = ended.and_then(|who| if wanted.is_noted() { note_the_place().map(|()| who) } else { Ok(who) });
     if ended.is_err() {
         setup.remove(before);
     }
@@ -87,12 +109,22 @@ mod tests {
     struct Ground {
         place: Place,
         failing: &'static str,
+        known: Known,
+        account: Option<&'static str>,
         done: RefCell<Vec<String>>,
+    }
+
+    fn who(name: &str, address: &str) -> Who {
+        Who { name: name.to_owned(), address: address.to_owned() }
+    }
+
+    fn known(name: Option<&str>, address: Option<&str>) -> Known {
+        Known { name: name.map(str::to_owned), address: address.map(str::to_owned) }
     }
 
     impl Ground {
         fn of(place: Place, failing: &'static str) -> Ground {
-            Ground { place, failing, done: RefCell::default() }
+            Ground { place, failing, known: Known::default(), account: Some("Robin Vale"), done: RefCell::default() }
         }
 
         fn does(&self, what: &str) -> Result<(), String> {
@@ -123,11 +155,18 @@ mod tests {
         fn gpg_signing_key(&self) -> Option<String> {
             None
         }
-        fn knows_who_commits(&self) -> bool {
-            false
+        fn who_commits(&self) -> Known {
+            self.known.clone()
         }
-        fn keep_who_commits(&self, name: &str, _: &str) -> Result<(), String> {
-            self.does(&format!("keep {name}"))
+        fn account(&self) -> Result<Account, String> {
+            if self.failing == "account" {
+                return Err("account failed".to_owned());
+            }
+            Ok(Account { login: "robin".to_owned(), name: self.account.map(str::to_owned) })
+        }
+        fn keep_who_commits(&self, given: &Known) -> Result<(), String> {
+            let given: Vec<&str> = [&given.name, &given.address].into_iter().flatten().map(String::as_str).collect();
+            self.does(&format!("keep {}", given.join(", ")))
         }
         fn remove(&self, before: &Before) {
             self.done.borrow_mut().push(format!("remove existed={}", before.is_there));
@@ -138,14 +177,10 @@ mod tests {
         Wanted { at: Path::new(at), usual: Path::new("/home/pinax"), is_named_by_the_run }
     }
 
-    fn made(ground: &Ground, at: &'static str) -> Result<(), Refusal> {
+    fn made(ground: &Ground, at: &'static str) -> Result<Option<Who>, Refusal> {
         let does = |what: &str| ground.does(what).map_err(|why| Refusal::new(RefusalCode::BadValue, why));
-        let steps = Steps {
-            make: &|| does("make"),
-            who: Some(("Robin", "robin@example.org")),
-            first_commit: &|| does("commit"),
-            note_the_place: &|| does("note"),
-        };
+        let steps =
+            Steps { make: &|| does("make"), first_commit: &|| does("commit"), note_the_place: &|| does("note") };
         make_to_its_end(wanted(at, false), ground, &steps)
     }
 
@@ -164,23 +199,54 @@ mod tests {
         );
     }
 
+    const KEEP: &str = "keep Robin Vale, robin@localhost";
+
+    #[test]
+    fn what_git_lacks_is_kept_and_told_and_what_it_has_is_left() {
+        let named = |known: Known, account| {
+            let ground = Ground { known, account, ..Ground::of(Place::Free, "") };
+            let told = super::named(&ground).expect("an account");
+            (told, ground.done.take())
+        };
+        let kept = |what: &str| vec![format!("keep {what}")];
+        let robin = Some("Robin Vale");
+        assert_eq!(
+            named(known(None, None), robin),
+            (Some(who("Robin Vale", "robin@localhost")), vec![KEEP.to_owned()])
+        );
+        assert_eq!(
+            named(known(None, None), None),
+            (Some(who("robin", "robin@localhost")), kept("robin, robin@localhost"))
+        );
+        assert_eq!(
+            named(known(Some("Ines"), None), robin),
+            (Some(who("Ines", "robin@localhost")), kept("robin@localhost"))
+        );
+        assert_eq!(
+            named(known(None, Some("i@example.org")), robin),
+            (Some(who("Robin Vale", "i@example.org")), kept("Robin Vale"))
+        );
+        assert_eq!(named(known(Some("Ines"), Some("i@example.org")), robin), (None, vec![]));
+    }
+
     #[test]
     fn a_store_is_made_named_committed_and_then_noted_where_it_is_not_the_usual_one() {
         let ground = Ground::of(Place::Free, "");
-        assert_eq!(made(&ground, "/home/brain"), Ok(()));
-        assert_eq!(*ground.done.borrow(), ["make", "keep Robin", "commit", "note"]);
+        assert_eq!(made(&ground, "/home/brain"), Ok(Some(who("Robin Vale", "robin@localhost"))));
+        assert_eq!(*ground.done.borrow(), ["make", KEEP, "commit", "note"]);
         let ground = Ground::of(Place::Free, "");
-        assert_eq!(made(&ground, "/home/pinax"), Ok(()));
-        assert_eq!(*ground.done.borrow(), ["make", "keep Robin", "commit"]);
+        assert!(made(&ground, "/home/pinax").is_ok());
+        assert_eq!(*ground.done.borrow(), ["make", KEEP, "commit"]);
     }
 
     #[test]
     fn what_was_made_is_taken_away_once_when_a_later_step_fails() {
         for (failing, done) in [
             ("make", vec!["make"]),
-            ("keep Robin", vec!["make", "keep Robin", "remove existed=true"]),
-            ("commit", vec!["make", "keep Robin", "commit", "remove existed=true"]),
-            ("note", vec!["make", "keep Robin", "commit", "note", "remove existed=true"]),
+            ("account", vec!["make", "remove existed=true"]),
+            (KEEP, vec!["make", KEEP, "remove existed=true"]),
+            ("commit", vec!["make", KEEP, "commit", "remove existed=true"]),
+            ("note", vec!["make", KEEP, "commit", "note", "remove existed=true"]),
         ] {
             let ground = Ground::of(Place::Empty, failing);
             assert!(made(&ground, "/home/brain").is_err(), "{failing}");
@@ -189,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn what_was_brought_gets_its_hooks_and_is_noted_and_goes_when_either_fails() {
+    fn what_was_brought_is_named_gets_its_hooks_and_is_noted_and_goes_when_either_fails() {
         let ends = |at: &'static str, failing| {
             let ground = Ground::of(Place::Empty, failing);
             let does = |what: &str| ground.does(what).map_err(|why| Refusal::new(RefusalCode::BadValue, why));
@@ -198,9 +264,9 @@ mod tests {
             (kept.is_ok(), ground.done.take())
         };
         let done = |steps: &[&str]| steps.iter().map(|step| (*step).to_owned()).collect::<Vec<_>>();
-        assert_eq!(ends("/home/pinax", ""), (true, done(&["hooks"])));
-        assert_eq!(ends("/home/brain", ""), (true, done(&["hooks", "note"])));
-        assert_eq!(ends("/home/brain", "hooks"), (false, done(&["hooks", "remove existed=true"])));
-        assert_eq!(ends("/home/brain", "note"), (false, done(&["hooks", "note", "remove existed=true"])));
+        assert_eq!(ends("/home/pinax", ""), (true, done(&[KEEP, "hooks"])));
+        assert_eq!(ends("/home/brain", ""), (true, done(&[KEEP, "hooks", "note"])));
+        assert_eq!(ends("/home/brain", "hooks"), (false, done(&[KEEP, "hooks", "remove existed=true"])));
+        assert_eq!(ends("/home/brain", "note"), (false, done(&[KEEP, "hooks", "note", "remove existed=true"])));
     }
 }

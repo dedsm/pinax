@@ -18,9 +18,16 @@ pub struct Asks<'a> {
     pub brings: Answers<'a, BringAsked, Settled>,
     pub brought: Box<dyn Fn() -> Option<Brought> + 'a>,
     pub stops: Box<dyn Fn() + 'a>,
-    pub opens: Box<dyn Fn(OpenAsked) -> Option<Opened> + 'a>,
+    pub opens: Box<dyn Fn(OpenAsked, Names) -> Option<Opened> + 'a>,
     pub connections: Box<dyn Fn() -> Option<Connections> + 'a>,
     pub connects: Answers<'a, ConnectAsked, Option<Connections>>,
+}
+
+// D-076
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Names {
+    Pages,
+    NoPage,
 }
 
 shareable! {
@@ -77,8 +84,8 @@ impl Asks<'_> {
             })
             .with_no_body(),
             "/api/start/open" => Offer::takes(|run, asked| {
-                let opened = (self.opens)(asked.body()?).ok_or(Status::NotFound)?;
-                Ok(run.says(&if run.curtain.is_drawn() { opened.naming_no_page() } else { opened }))
+                let names = if run.curtain.is_drawn() { Names::NoPage } else { Names::Pages };
+                Ok(run.says(&(self.opens)(asked.body()?, names).ok_or(Status::NotFound)?))
             }),
             "/api/start/connections" => {
                 Offer::reads(|run, _| Ok(run.says(&(self.connections)().ok_or(Status::NotFound)?)))
@@ -96,15 +103,13 @@ impl Asks<'_> {
 }
 
 /// What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
-/// how this system installs those that are missing (none for a system Pinax does not know), whether git knows whose the
-/// commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
+/// how this system installs those that are missing (none for a system Pinax does not know), the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
 /// this is a Mac, and the store that is on its way here, when one is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Begins {
     pub place: String,
     pub programs: Vec<Program>,
     pub install: Option<Install>,
-    pub is_named: bool,
     pub keys: Vec<Key>,
     pub copy: String,
     pub is_mac: bool,
@@ -168,18 +173,16 @@ pub enum Settled {
     Refused(String),
 }
 
-/// The store to be made: its place, whose its commits are when git does not know, and what opens it.
+/// The store to be made: its place, and what opens it.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MakeAsked {
     pub place: String,
-    pub who: Option<Who>,
     pub opens: Opens,
 }
 
-/// Whose the commits are.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+/// The name and the address the commits of a store carry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Who {
     pub name: String,
     pub address: String,
@@ -198,11 +201,19 @@ pub enum Opens {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Made {
-    Made(At),
+    Made(Ready),
     Refused(String),
 }
 
-/// Where a store was made.
+/// Where a store that is open is, and the name and the address its commits carry when git lacked one of them and Pinax gave
+/// it, told once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Ready {
+    pub place: String,
+    pub named: Option<Who>,
+}
+
+/// Where a store is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct At {
     pub place: String,
@@ -261,13 +272,15 @@ pub enum OpenAsked {
     File(Vec<u8>),
 }
 
-/// The store was `opened`, and where it is, what was given is `wrong`, it was `refused`, why, and nothing was changed, or
-/// what gave its key opened it and it was `halted` before each page was, why.
+/// The store was `opened`, and where it is, what was given is `wrong`, the GPG key left it `unopened`, why, it was `refused`
+/// for another reason, and which, and nothing was changed, or what gave its key opened it and it was `halted` before each
+/// page was, why.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Opened {
-    Opened(At),
+    Opened(Ready),
     Wrong,
+    Unopened(String),
     Refused(String),
     Halted(String),
 }
@@ -307,16 +320,4 @@ pub enum Stands {
     Configured,
     Failed(String),
     Left,
-}
-
-const HIDDEN: &str = "What is private is hidden here. Show it again to be told which page stopped it, and why.";
-
-impl Opened {
-    // D-076
-    fn naming_no_page(self) -> Opened {
-        match self {
-            Opened::Halted(_) => Opened::Halted(HIDDEN.to_owned()),
-            opened => opened,
-        }
-    }
 }

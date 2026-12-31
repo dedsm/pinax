@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use pinax_encryption::ports::{Checkout, Entry, FileMode, NoGit, ObjectId, RepoProbe};
+use nix::errno::Errno;
+use pinax_encryption::ports::{Checkout, Entry, FileMode, NoGit, NotCheckedOut, ObjectId, RepoProbe};
 use pinax_exec::run::{RunOutcome, Stopper};
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
@@ -10,7 +11,7 @@ use pinax_kernel::store::{Revision, RevisionError, Revisions, WorkingCopies};
 
 use pinax_gate::ports::StagedTreeError;
 
-use crate::cmd::{Git, LAYOUT};
+use crate::cmd::{Git, LAYOUT, Refused};
 use crate::draft::Draft;
 use crate::listing::{entries, staged_paths, store_paths};
 use crate::staged::Snapshot;
@@ -351,9 +352,9 @@ impl RepoProbe for Repo {
         ids.filter(|ids| ids.len() == paths.len())
     }
 
-    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), String> {
+    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), NotCheckedOut> {
         let input: Vec<u8> = paths.iter().flat_map(|p| p.as_str().bytes().chain([0])).collect();
-        changed(self.git.run_with_input(&["checkout-index", "-f", "-u", "-z", "--stdin"], input))
+        self.wrote_the_files(&["checkout-index", "-f", "-u", "-z", "--stdin"], input)
     }
 
     fn blob(&self, id: &ObjectId) -> Option<Vec<u8>> {
@@ -377,8 +378,8 @@ impl RepoProbe for Repo {
         self.git.run(["config", "--type=bool", "--get", key]).ok().is_some_and(|out| out.trim_ascii() == b"true")
     }
 
-    fn check_out_head(&self) -> Result<(), String> {
-        changed(self.git.run(["checkout", "-q", "-f", "HEAD", "--", "."]))
+    fn check_out_head(&self) -> Result<(), NotCheckedOut> {
+        self.wrote_the_files(&["checkout", "-q", "-f", "HEAD", "--", "."], Vec::new())
     }
 
     fn began_with(&self, path: &RelPath) -> bool {
@@ -394,6 +395,49 @@ impl Repo {
     pub(crate) fn config_read(&self) -> RunOutcome {
         self.git.run(CONFIG_READ)
     }
+
+    // D-042
+    fn wrote_the_files(&self, args: &[&str], input: Vec<u8>) -> Result<(), NotCheckedOut> {
+        let ran = match self.git.command(args) {
+            Ok(command) => changed(command.env("LC_ALL", "C").stdin(input).run()),
+            Err(Refused(why)) => Err(why),
+        };
+        ran.map_err(|says| NotCheckedOut { reason: reason_in(&says), says })
+    }
+}
+
+const REASONS: [Errno; 12] = [
+    Errno::EACCES,
+    Errno::EPERM,
+    Errno::EEXIST,
+    Errno::ENOSPC,
+    Errno::EDQUOT,
+    Errno::EROFS,
+    Errno::EIO,
+    Errno::ENOTDIR,
+    Errno::EISDIR,
+    Errno::ENAMETOOLONG,
+    Errno::EMFILE,
+    Errno::ENFILE,
+];
+
+const ITS_LOCK: &str = "index.lock";
+
+const NOT_FILTERED: &str = "smudge filter git-crypt failed";
+
+fn reason_in(says: &str) -> Option<String> {
+    let known = REASONS.map(|reason| {
+        let said = std::io::Error::from(reason).to_string();
+        said.split(" (os error").next().unwrap_or_default().to_owned()
+    });
+    says.lines().find_map(|line| {
+        let (what, why) = line.trim_end().trim_end_matches('.').rsplit_once(": ")?;
+        let is_its_lock = what.ends_with(&format!("{ITS_LOCK}'"));
+        (why == NOT_FILTERED || known.iter().any(|known| known == why)).then(|| match is_its_lock {
+            true => format!("{ITS_LOCK}: {why}"),
+            false => why.to_owned(),
+        })
+    })
 }
 
 pub(crate) fn records(said: &[u8]) -> Vec<(String, String, Option<String>)> {
@@ -428,6 +472,21 @@ pub(crate) mod tests {
     use std::process::Command;
 
     use super::*;
+
+    #[test]
+    fn why_git_wrote_no_file_is_the_system_s_reason_and_never_a_path() {
+        let of = |says: &str| reason_in(says);
+        let denied = Some("Permission denied".to_owned());
+        assert_eq!(of("error: unable to create file projects/ferry.md: Permission denied"), denied);
+        assert_eq!(of("fatal: cannot create directory at 'tasks/open': Permission denied"), denied);
+        assert_eq!(of("warning: unable to access 'projects/a.old/.gitattributes': Permission denied"), denied);
+        let taken =
+            "fatal: Unable to create '/s/.git/index.lock': File exists.\n\nAnother git process seems to be running";
+        assert_eq!(of(taken), Some("index.lock: File exists".to_owned()));
+        assert_eq!(of("fatal: projects/ferry.md: smudge filter git-crypt failed"), Some(NOT_FILTERED.to_owned()));
+        assert_eq!(of("fatal: projects/ferry.md: a reason of git's own"), None);
+        assert_eq!(of("git: not found"), None);
+    }
 
     pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut c = Command::new("git");

@@ -13,7 +13,7 @@ export const standOf = (stands: Connections['reminders']): Stand => (typeof stan
 export const namesOf = ({ agents }: Connections, ...stand: Stand[]) =>
   agents.filter(({ stands }) => stand.includes(standOf(stands))).map(({ name }) => name)
 
-export const hasReminders = ({ reminders }: Connections) => ['connected', 'configured'].includes(standOf(reminders))
+const hasReminders = ({ reminders }: Connections) => ['connected', 'configured'].includes(standOf(reminders))
 
 export function connectedIn(now: Connections) {
   const agents = namesOf(now, 'connected', 'configured')
@@ -23,7 +23,15 @@ export function connectedIn(now: Connections) {
 
 export const isOffered = (now: Connections) => now.reminders === 'offered' || namesOf(now, 'offered').length > 0
 
-export type Way = { is: 'password' } | { is: 'gpg'; id: string; whose: string } | { is: 'file' }
+export interface OpenedBy {
+  isPassword: boolean
+  gpg: string | null
+  isFile: boolean
+}
+
+export const NOTHING_CHOSEN: OpenedBy = { isPassword: false, gpg: null, isFile: false }
+
+export type ReadyStore = Extract<Answers['made'], { made: unknown }>['made']
 
 export interface Typing {
   isOwn: boolean

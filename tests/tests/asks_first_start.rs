@@ -1,5 +1,5 @@
-use pinax_spec::closed::{an_origin_with_a_password, locked_with_a_password};
-use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, is_marked_by, manifest};
+use pinax_spec::closed::{an_origin_with_a_key_file, an_origin_with_a_password, locked_with_a_password};
+use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, ROBIN, is_marked_by, manifest};
 use pinax_spec::typed::PASSWORD;
 use pinax_spec::{Asking, Sandbox, Serving, reminders_files};
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ fn ac238e_a_copy_of_the_key_is_never_saved_inside_the_store_it_opens() {
     let s = Sandbox::with_nothing_yet();
     let web = s.serve(&[]);
     let mut asking = web.asked_by(&s);
-    let made = asking.post("/api/start/make", &json!({"place": s.store(), "who": null, "opens": "file"}));
+    let made = asking.post("/api/start/make", &json!({"place": s.store(), "opens": "file"}));
     assert!(made["made"]["place"].is_string(), "{made}");
     fs::create_dir(s.store().join(".git-crypt")).expect("the folder a GPG key would make");
     let mut copied = |to| asking.post("/api/start/copy", &json!({"to": to, "replaces": false}));
@@ -39,7 +39,7 @@ fn with_both_agents() -> Sandbox {
 #[track_caller]
 fn makes_it(s: &Sandbox, web: &Serving<'_>) -> Asking {
     let mut asking = web.asked_by(s);
-    let made = asking.post("/api/start/make", &json!({"place": s.store(), "who": null, "opens": "file"}));
+    let made = asking.post("/api/start/make", &json!({"place": s.store(), "opens": "file"}));
     assert!(made["made"]["place"].is_string(), "{made}");
     asking
 }
@@ -327,4 +327,133 @@ fn ac267f_ac268f_it_is_answered_in_any_run_with_a_store_that_is_there_and_open_a
     let opened = asking.post("/api/start/open", &json!({"password": PASSWORD}));
     assert!(opened["opened"]["place"].is_string(), "{opened}");
     stands(&asking.post(CONNECT, &ticks(true, true)), &[("Claude Code", "connected")], "connected");
+}
+
+const NAME: &str = "user.name";
+
+const ADDRESS: &str = "user.email";
+
+#[track_caller]
+fn holds_what_was_missing(s: &Sandbox, said: &Value, given: &[(&str, &str)], who: (&str, &str)) {
+    let named = if given.is_empty() { Value::Null } else { json!({"name": who.0, "address": who.1}) };
+    assert_eq!(said["named"], named, "{given:?}: {said}");
+    for key in [NAME, ADDRESS] {
+        let kept = s.git(&["config", "--local", "--get", key]);
+        let wanted = given.iter().find(|(of, _)| *of == key).map(|(_, value)| *value).unwrap_or_default();
+        assert_eq!(kept.stdout.trim(), wanted, "{key}, in the store's own settings");
+    }
+    let carries = s.git(&["var", "GIT_COMMITTER_IDENT"]).ok().stdout;
+    assert!(carries.starts_with(&format!("{} <{}> ", who.0, who.1)), "{given:?}: {carries}");
+}
+
+type Has = (Option<&'static str>, Option<&'static str>);
+
+const HAS: [Has; 4] = [
+    (None, None),
+    (Some("Ines Carvalho"), None),
+    (None, Some("ines@example.org")),
+    (Some("Ines Carvalho"), Some("ines@example.org")),
+];
+
+#[track_caller]
+fn has(s: &Sandbox, (name, address): Has) -> (String, String, Vec<(&'static str, String)>) {
+    s.forgets_who_commits(&[NAME, ADDRESS]);
+    let given_address = format!("{}@localhost", s.login());
+    for (key, value) in [(NAME, name), (ADDRESS, address)] {
+        if let Some(value) = value {
+            s.git_in(s.root(), &["config", "--global", key, value]).ok();
+        }
+    }
+    let mut given = Vec::new();
+    if name.is_none() {
+        given.push((NAME, ROBIN.to_owned()));
+    }
+    if address.is_none() {
+        given.push((ADDRESS, given_address.clone()));
+    }
+    let or = |had: Option<&str>, made: String| had.map_or(made, str::to_owned);
+    (or(name, ROBIN.to_owned()), or(address, given_address), given)
+}
+
+#[test]
+fn ac271e_a_store_made_or_brought_here_gets_the_name_and_the_address_git_lacks_and_what_git_has_stays() {
+    for had in HAS {
+        for is_brought in [false, true] {
+            let s = if is_brought { an_origin_with_a_password() } else { Sandbox::with_nothing_yet() };
+            let (name, address, given) = has(&s, had);
+            let given: Vec<(&str, &str)> = given.iter().map(|(key, value)| (*key, value.as_str())).collect();
+            let of_git = fs::read(s.root().join("gitconfig")).expect("git's settings");
+            let web = s.serve_with(&[("PATH", &s.path_with_an_account(true))]);
+            let said = if is_brought {
+                brings_it(&s, &web).post("/api/start/open", &json!({"password": PASSWORD}))["opened"].clone()
+            } else {
+                let made = json!({"place": s.store(), "opens": "file"});
+                web.asked_by(&s).post("/api/start/make", &made)["made"].clone()
+            };
+            assert!(said["place"].is_string(), "{had:?}, brought {is_brought}: {said}");
+            holds_what_was_missing(&s, &said, &given, (&name, &address));
+            assert_eq!(fs::read(s.root().join("gitconfig")).expect("git's settings"), of_git, "git's own stay");
+            if !is_brought {
+                let who = s.git(&["log", "--format=%an <%ae>, %cn <%ce>"]).ok().stdout;
+                assert_eq!(who.trim(), format!("{name} <{address}>, {name} <{address}>"), "its first commit");
+            }
+        }
+    }
+}
+
+#[test]
+fn ac271e_an_account_with_no_name_gives_its_login() {
+    let s = Sandbox::with_nothing_yet();
+    s.forgets_who_commits(&[NAME, ADDRESS]);
+    let path = s.path_with_an_account(false);
+    let web = s.serve_with(&[("PATH", &path)]);
+    let made = web.asked_by(&s).post("/api/start/make", &json!({"place": s.store(), "opens": "file"}));
+    let (login, address) = (s.login(), format!("{}@localhost", s.login()));
+    let given = [(NAME, login.as_str()), (ADDRESS, address.as_str())];
+    holds_what_was_missing(&s, &made["made"], &given, (&login, &address));
+}
+
+#[test]
+fn ac271e_the_name_is_told_once_and_a_store_opened_again_says_nothing_of_it() {
+    let s = an_origin_with_a_password();
+    s.forgets_who_commits(&[NAME, ADDRESS]);
+    let web = s.serve(&[]);
+    let mut asking = brings_it(&s, &web);
+    let opens = |asking: &mut Asking| asking.post("/api/start/open", &json!({"password": PASSWORD}))["opened"].clone();
+    let first = opens(&mut asking);
+    assert!(first["named"]["name"].is_string(), "{first}");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let again = opens(&mut asking);
+    assert!(again["place"].is_string() && again["named"].is_null(), "{again}");
+}
+
+#[test]
+fn ac271e_a_store_brought_here_has_its_name_before_it_is_opened_and_a_key_file_s_opening_tells_it() {
+    let (s, key) = an_origin_with_a_key_file();
+    let (name, address, given) = has(&s, (None, None));
+    let given: Vec<(&str, &str)> = given.iter().map(|(key, value)| (*key, value.as_str())).collect();
+    let web = s.serve_with(&[("PATH", &s.path_with_an_account(true)), ("GIT_AUTHOR_NAME", "Of This Shell")]);
+    let mut asking = brings_it(&s, &web);
+    let kept = s.git(&["config", "--local", "--get", NAME]).ok().stdout;
+    assert_eq!(kept.trim(), ROBIN, "one that is unlocked in a terminal has it too");
+    let bytes = fs::read(&key).expect("the key file");
+    let opened = asking.post("/api/start/open", &json!({"file": bytes}))["opened"].clone();
+    assert!(opened["place"].is_string(), "{opened}");
+    holds_what_was_missing(&s, &opened, &given, (&name, &address));
+}
+
+#[test]
+fn ac271e_a_name_git_has_for_the_folder_of_the_store_alone_is_one_it_has() {
+    let s = Sandbox::with_nothing_yet();
+    s.forgets_who_commits(&[NAME, ADDRESS]);
+    let of_it = s.root().join("of-the-store");
+    fs::write(&of_it, "[user]\n\tname = Ines Carvalho\n\temail = ines@example.org\n").expect("settings");
+    let above = fs::canonicalize(s.store().parent().expect("a folder above it")).expect("its folder");
+    let folder = above.join(s.store().file_name().expect("its name"));
+    let condition = format!("includeIf.gitdir:{}/.path", folder.display());
+    s.git_in(s.root(), &["config", "--global", &condition, &of_it.display().to_string()]).ok();
+    let web = s.serve_with(&[("PATH", &s.path_with_an_account(true))]);
+    let made = web.asked_by(&s).post("/api/start/make", &json!({"place": s.store(), "opens": "file"}));
+    assert!(made["made"]["place"].is_string(), "{made}");
+    holds_what_was_missing(&s, &made["made"], &[], ("Ines Carvalho", "ines@example.org"));
 }

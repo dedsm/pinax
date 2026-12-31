@@ -136,9 +136,7 @@ When Nix is new here, your own terminal finds neither it nor what it installs: p
 
 Then `pinax --version` prints a version.
 
-Git writes a name and an address on each change. When step 1 showed none, look again with its line, now that git is here. When there is none still, ask the person for theirs, and set them with `git config --global user.name` and `git config --global user.email`.
-
-**When a store is there already,** say so, make none, and look at how it is: `pinax encrypt --status`. When it says `locked`, it says why in brackets.
+**When a store is there already,** say so and make none. When step 1 showed no name for git, see to that first, as step 4 has it: without one, nothing can be committed. Then look at how the store is: `pinax encrypt --status`. When it says `locked`, it says why in brackets.
 
 - When it says `unlocked`, or `locked (the git-crypt filter cannot run …)`, whatever remedy it names, the key is in the store. Point the store at the Pinax and the git-crypt that are here now, which changes no page:
 
@@ -156,6 +154,8 @@ Git writes a name and an address on each change. When step 1 showed none, look a
 Ask which it is. For a new one, go on with step 5.
 
 **For one that is on another computer already,** ask for the address of its git remote, and what opens it. The person needs a way to reach that remote from here, as for any repository.
+
+Git writes a name and an address on each change, and a store brought in a terminal gets none by itself. Look again with the line of step 1, now that git is here. When there is none still, ask the person for theirs, and set them with `git config --global user.name` and `git config --global user.email`.
 
 With a key file, make a folder that they alone can open, `mkdir -m 700 ~/pinax-key`, and have the person put a copy of the file in it, as `pinax.key`, from where they keep it. When that folder is there already, stop and ask: it may hold the only key of another store. Then:
 
@@ -189,9 +189,12 @@ A password is the simplest, and is not asked for day to day. They write it down 
 Run `pinax web` in the background, and keep it running. It prints one line, an address that opens once: whoever opens it first has it. So open it for the person and nowhere else, and never fetch it yourself: `xdg-open '<address>'` on Linux, `open '<address>'` on a Mac.
 When nothing opened, give them the address to open in a browser on this computer. When the address was used up, stop that `pinax web`, run it again, and open the new one.
 
-Then tell them: press `Make a new brain`, and follow the screens to `Your brain is ready`. The last but one, `Connect it to this computer`, connects their agents to the store and starts the reminders, which show on the desktop what is due. Both are ticked, and they choose there: they untick what they do not want, or press `Not now`. Do not ask about either again. The password is chosen there, by them alone: six words that Pinax offers, or one of their own. Never ask for it, never have it typed in the chat, and never read what the screen shows, in a picture or in any other way.
+Then tell them: press `Make a new brain`, and follow the screens to `Your brain is ready`. That last screen has a box that connects their agents to the store and one that starts the reminders, which show on the desktop what is due. Both are ticked, and they choose there: they untick what they do not want, and press `Go to your day`. Do not ask about either again. The password is chosen there, by them alone: six words that Pinax offers, or one of their own. Never ask for it, never have it typed in the chat, and never read what the screen shows, in a picture or in any other way.
 
 - **When a program is missing,** the screen says which and has the line that installs it. Install it as step 3 has it, and have them press `Look again`.
+- **When there is a GPG key on this computer,** the screen starts with it chosen, and has `A password` beside it. Tell them to take the key only when a copy of it is kept off this computer.
+- **When they want another folder, or a key file,** both are under `Advanced`, on the same screen.
+- **When git has no name,** nobody asks for one: the store takes the name of their account on this computer, and the last screen says so. When they want another, set it afterwards in the store's own git settings. The changes already made keep theirs.
 - **When the person says they have a GPG key, and the screen offers none,** it is not on this computer, or it cannot encrypt. Look once with `gpg --list-secret-keys --keyid-format long`. When it lists none, make none: they take a password or a key file. If they would rather use that key, they bring it
   to this computer themselves, in a terminal of their own, and then load the page again.
 - **When they choose a key file,** the screen saves a copy where they say and reads it back. It says what to do with the copy. When a copy is still on this computer, remind them to put it away and then to delete it.
@@ -204,7 +207,9 @@ When they chose another folder than `~/pinax`, put that one in the place of `~/p
 
 ### When no window can open
 
-That is so on a computer without a desktop, or one you reach from another. Then the store is made in a terminal of the person's own, since it asks them for the password. It shows six words and asks whether to take them: Enter takes them, or they type a password of their own, twice. In your terminal it is refused:
+That is so on a computer without a desktop, or one you reach from another. Then the store is made in a terminal of the person's own, since it asks them for the password. It shows six words and asks whether to take them: Enter takes them, or they type a password of their own, twice. In your terminal it is refused.
+
+Git writes a name and an address on each change, and here nothing gives it one. Look again with the line of step 1, now that git is here. When there is none still, ask the person for theirs, and set them with `git config --global user.name` and `git config --global user.email`. Then the person runs:
 
 ```sh
 pinax init ~/pinax --password
@@ -242,9 +247,9 @@ left out, and the rest is done. Do not run it when Home Manager installed Pinax:
 its module, which `programs.pinax.enable` turns on, does both. When the person does not want a part of it, say which line of their configuration leaves it out:
 `programs.pinax.claudeCode.enable = false` for Claude Code, `programs.pinax.antigravity.enable = false` for Antigravity, `programs.pinax.notify.enable = false` for the reminders.
 
-**When the person followed the screens of step 5,** they chose on `Connect it to this computer` whether to connect the agents and start the reminders. Ask about neither. Run `pinax setup` as below, which writes nothing, and read what is left. Ask about the app alone, with what "The app" below says of it, and
+**When the person followed the screens of step 5,** they chose on the last one, `Your brain is ready`, whether to connect the agents and start the reminders. Ask about neither. Run `pinax setup` as below, which writes nothing, and read what is left. Ask about the app alone, with what "The app" below says of it, and
 when they want it run `pinax setup --yes --app --no-reminders`: it leaves the reminders as they are, started or not, so it starts none that the person left out. When the look says that it would write an agent's folder, the person left the agents out, or one could not be connected, which the screen told them. Then
-run nothing, since `--yes` writes those folders, and do not offer the app: `pinax web` shows the same screens in a browser, where the gear at the top right connects them on another day, as `pinax setup` does in a terminal. Go on with step 8. When that screen did not come, there was nothing left that it could offer (both were there, somebody else wrote what is there, or systemd or launchd does not answer), or this Pinax is older than the screen: then ask as below about what the look says is left.
+run nothing, since `--yes` writes those folders, and do not offer the app: `pinax web` shows the same screens in a browser, where the gear at the top right connects them on another day, as `pinax setup` does in a terminal. Go on with step 8. When that screen had no boxes, there was nothing left that it could offer (both were there, somebody else wrote what is there, or systemd or launchd does not answer), or this Pinax is older than the boxes: then ask as below about what the look says is left.
 
 Look at what it would do. Without a terminal to ask on, this writes nothing, whatever it says at its end:
 

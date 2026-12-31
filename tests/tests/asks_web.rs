@@ -8,7 +8,8 @@ use pinax_spec::closed::{
 };
 use pinax_spec::first_start::a_place_that_wants_a_name;
 use pinax_spec::typed::{ASKED, OWN, PASSWORD};
-use pinax_spec::{Asking, Heard, Sandbox};
+use pinax_spec::work_changed::is_a_program;
+use pinax_spec::{Asking, Heard, RECIPIENTS, Sandbox, on_path};
 use serde_json::{Value, json};
 
 #[test]
@@ -284,7 +285,7 @@ fn ac263c_ac263e_what_opens_a_store_is_taken_only_while_it_is_locked_and_never_t
 }
 
 #[test]
-fn ac263c_what_kept_a_store_shut_with_nothing_changed_is_told_apart_from_what_stopped_midway() {
+fn ac263c_ac271h_what_kept_a_store_shut_with_nothing_changed_is_told_apart_from_what_stopped_midway() {
     let by_its_password = json!({ "password": PASSWORD }).to_string();
     let is_refused = |app: &mut Asking, why: &str| {
         let said: Value =
@@ -316,12 +317,108 @@ fn ac263c_what_kept_a_store_shut_with_nothing_changed_is_told_apart_from_what_st
     };
     app.post("/api/privacy", &json!({"hidden": true}));
     let hidden = halted(&mut app);
-    assert!(!hidden.contains("projects/"), "what is private is hidden: {hidden}");
+    assert!(hidden.to_lowercase().contains("permission denied"), "why, there and then: {hidden}");
+    for name in ["projects", "archive-move"] {
+        assert!(!hidden.contains(name), "what is private is hidden: {hidden}");
+    }
     let _ = fs::remove_file(s.installed_key(&s.store()));
     app.post("/api/privacy", &json!({"hidden": false}));
     let told = halted(&mut app);
     may_be_written(0o755);
     assert!(told.contains("projects/"), "which page it was: {told}");
+}
+
+#[test]
+fn ac271h_what_git_says_of_an_unlock_that_stopped_is_told_with_no_page_s_name_while_what_is_private_is_hidden() {
+    let s = locked_with_a_password();
+    let page = s.store().join(PAGE);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    fs::write(s.store().join(".git/index.lock"), "").expect("another git at work");
+    app.post("/api/privacy", &json!({"hidden": true}));
+    let said = app.post("/api/start/open", &json!({ "password": PASSWORD }));
+    let why = said["halted"].as_str().unwrap_or_else(|| panic!("git's index is taken: {said}"));
+    assert!(why.contains("index.lock"), "git's own words: {why}");
+    assert!(!why.contains("archive-move"), "{why}");
+    assert!(page.exists());
+}
+
+#[test]
+fn ac271h_where_git_s_reason_is_not_known_a_person_is_told_what_says_it() {
+    let filter = "smudge filter git-crypt failed";
+    for (reason, tells) in [(filter, filter), ("it is Thursday", UNLOCK)] {
+        let s = locked_with_a_password();
+        let git = s.root().join("git-that-stops");
+        let does = format!(
+            "case \" $* \" in *\" checkout-index \"*) echo \"fatal: {PAGE}: {reason}\" >&2; exit 128 ;; esac\nexec \"{}\" \"$@\"",
+            on_path("git").display()
+        );
+        is_a_program(&git, &does);
+        let s = s.with_env("PINAX_GIT", &git.display().to_string());
+        let web = s.serve(&[]);
+        let mut app = web.asked_by(&s);
+        app.post("/api/privacy", &json!({"hidden": true}));
+        let said = app.post("/api/start/open", &json!({ "password": PASSWORD }));
+        let why = said["halted"].as_str().unwrap_or_else(|| panic!("git stopped: {said}"));
+        assert!(why.contains(tells) && !why.contains("archive-move"), "{why}");
+        let again = s.pinax(&["encrypt", "--unlock"]).code(1);
+        assert!(again.stderr.contains(&format!("{PAGE}: {reason}")), "it goes on, and says it: {}", again.stderr);
+    }
+}
+
+const CANCELLED: &str = r#"case " $* " in
+    *" --decrypt "*)
+        echo "gpg: public key decryption failed: Operation cancelled" >&2
+        case " $* " in *" --status-fd=2 "*) echo "[GNUPG:] ERROR pkdecrypt_failed 83886179" >&2 ;; esac
+        exit 2 ;;
+esac
+exec "$GPG_OF_THE_TEST" "$@""#;
+
+#[test]
+fn ac271g_a_gpg_key_that_did_not_open_a_store_is_told_apart_from_all_else_that_kept_it_shut() {
+    let locked = || {
+        let s = Sandbox::new().at(NOW);
+        let fpr = s.gpg_locked_clone();
+        (s, fpr)
+    };
+    let said = |s: &Sandbox, path: &str| {
+        let web = s.serve_with(&[("PATH", path)]);
+        web.asked_by(s).post("/api/start/open", &json!("gpg"))
+    };
+    let path = std::env::var("PATH").expect("PATH");
+    let nothing_changed = |s: &Sandbox| assert!(!s.installed_key(&s.store()).exists(), "no key is left");
+
+    let (s, _) = locked();
+    let why = said(&s, &s.path_without("git-crypt"));
+    assert!(why["refused"].as_str().is_some_and(|why| why.contains("git-crypt")), "git-crypt is not here: {why}");
+    nothing_changed(&s);
+
+    let hooks = s.store().join(".git/hooks");
+    fs::remove_dir_all(&hooks).expect("no hooks");
+    fs::write(&hooks, "a file where the hooks go").expect("a file");
+    let why = said(&s, &path);
+    assert!(why["refused"].as_str().is_some_and(|why| why.contains("hooks")), "a hook cannot be installed: {why}");
+    nothing_changed(&s);
+
+    let (s, _) = locked();
+    let gpg = s.root().join("gpg-cancelled");
+    is_a_program(&gpg, &CANCELLED.replace("$GPG_OF_THE_TEST", &on_path("gpg").display().to_string()));
+    let s = s.with_env("PINAX_GPG", &gpg.display().to_string());
+    let why = said(&s, &path);
+    assert!(why["refused"].as_str().is_some_and(|why| why.contains("Operation cancelled")), "nobody typed it: {why}");
+    nothing_changed(&s);
+
+    let (s, fpr) = locked();
+    let its_key = s.store().join(RECIPIENTS).join(format!("{fpr}.gpg"));
+    fs::write(&its_key, "no message of gpg's").expect("a file gpg cannot open");
+    let why = said(&s, &path);
+    assert!(why["unopened"].as_str().is_some_and(|why| why.contains("gpg could not decrypt")), "the key: {why}");
+    nothing_changed(&s);
+
+    fs::write(&its_key, s.foreign_recipient(&fpr)).expect("the key of another store, for the same person");
+    let why = said(&s, &path);
+    assert!(why["unopened"].as_str().is_some_and(|why| why.contains("another store")), "another's key: {why}");
+    nothing_changed(&s);
 }
 
 fn brought_from(app: &mut Asking, address: &str, place: &str) -> Value {

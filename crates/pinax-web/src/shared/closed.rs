@@ -14,7 +14,7 @@ pub struct Closed {
 }
 
 /// What opens a locked store from the page that says it is locked: its place, whether it was just brought here, and each way
-/// there is, its password, the GPG key that is here and whose it is, or a file of its key; and whether this is a Mac.
+/// there is, its password, the GPG key that is here and whose it is, or a file of its key.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Opening {
     pub place: String,
@@ -22,7 +22,6 @@ pub struct Opening {
     pub password: bool,
     pub gpg: Option<String>,
     pub file: bool,
-    pub is_mac: bool,
 }
 
 /// What a sentence takes for granted: that the run goes on, or that it follows the store too.

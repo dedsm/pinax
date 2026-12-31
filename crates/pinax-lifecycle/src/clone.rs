@@ -44,7 +44,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::ports::{Before, Fetch};
+    use crate::ports::{Account, Before, Fetch, Known};
 
     struct Ground {
         place: Place,
@@ -75,11 +75,14 @@ mod tests {
         fn gpg_signing_key(&self) -> Option<String> {
             None
         }
-        fn knows_who_commits(&self) -> bool {
-            true
+        fn who_commits(&self) -> Known {
+            unreachable!("a terminal is not told who commits")
         }
-        fn keep_who_commits(&self, _name: &str, _address: &str) -> Result<(), String> {
-            Ok(())
+        fn account(&self) -> Result<Account, String> {
+            unreachable!("a terminal is not told who commits")
+        }
+        fn keep_who_commits(&self, _: &Known) -> Result<(), String> {
+            unreachable!("a terminal is not told who commits")
         }
         fn remove(&self, _before: &Before) {}
     }
