@@ -103,4 +103,5 @@ change.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The words Pinax offers as a password are of the [long word list](crates/pinax-age/data/README.md) of the Electronic Frontier
+Foundation, under the Creative Commons Attribution licence.

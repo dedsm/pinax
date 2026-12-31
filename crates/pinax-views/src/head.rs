@@ -95,7 +95,7 @@ impl Made {
 
 #[cfg(test)]
 mod tests {
-    use pinax_encryption::state::{Cause, Locked};
+    use pinax_encryption::state::{Cause, Locked, Ways};
     use pinax_kernel::date::Date;
     use pinax_lifecycle::version::Stamp;
 
@@ -111,7 +111,8 @@ mod tests {
         let off = head(Store::Absent);
         assert_eq!((off.state, off.version, off.readable()), (HeadState::Off, None, false));
         assert_eq!(off.remedy.as_deref(), Some("no pinax store at /s: `pinax init` or `pinax clone <url>`"));
-        let locked = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: true });
+        let locked =
+            CryptState::Locked(Locked { cause: Cause::NoKey(Ways { gpg: true, password: false }), hooks: true });
         let h = head(Store::Present { state: &locked, version: &StoreVersion::Locked });
         assert_eq!((h.state, h.version, h.readable()), (HeadState::Locked, None, false));
         assert_eq!(h.remedy.as_deref(), Some("pinax encrypt --unlock (needs your GPG key)"));

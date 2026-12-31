@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 
+use pinax_spec::typed::{ASKED, NOT_IT, PASSWORD};
 use pinax_spec::{PAGE, Run, Sandbox, fm, not_here};
 
 const Q: &str = "projects/q.md";
 
-const UNLOCKING: &str = "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)";
+const UNLOCKING: &str = "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`)";
+
+const ASKING_GPG: &str = "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)";
 
 const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 
@@ -124,7 +127,7 @@ fn an_unlock_that_does_not_work_refuses_as_before() {
         [
             UNLOCKING,
             "pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty): unlock with --key-file",
-            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)",
+            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)",
         ]
     );
     assert_eq!(s.tree(), before);
@@ -182,7 +185,7 @@ fn a_store_encrypted_to_a_gpg_key_unlocks_with_gpg_first() {
     s.gpg_locked_clone();
     s.install_hooks();
     let run = s.pinax(&["q"]).ok();
-    assert_eq!(run.said(), [UNLOCKING, "pinax: unlocked (2 files decrypted); carrying on"]);
+    assert_eq!(run.said(), [ASKING_GPG, "pinax: unlocked (2 files decrypted); carrying on"]);
     assert_eq!(state(&s, &s.store()), "unlocked");
     assert_eq!(s.read(PAGE), "# p\n");
 }
@@ -191,8 +194,49 @@ fn a_store_encrypted_to_a_gpg_key_unlocks_with_gpg_first() {
 fn ac193a_an_unlock_a_reader_starts_names_the_package_of_the_program_that_is_missing() {
     let s = at_the_desk();
     s.gpg_locked_clone();
+    s.install_hooks();
     for (program, package) in [("gpg", "gnupg"), ("git-crypt", "git-crypt")] {
         let run = s.pinax_env(&[("PATH", &s.path_without(program))], &["q"]).code(1);
-        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![UNLOCKING, &not_here(program, package), LOCKED]));
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![ASKING_GPG, &not_here(program, package), LOCKED]));
     }
+}
+
+#[test]
+fn ac262c_a_command_that_unlocks_by_itself_asks_for_the_password_and_carries_on() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let run = s.typing(&["q"], &[(ASKED, "nine herons"), (ASKED, PASSWORD)]).ok();
+    assert_eq!(run.run.stdout, s.pinax(&["q"]).ok().stdout, "the command's own output alone");
+    let said = run.run.said();
+    assert_eq!(said[..2], [UNLOCKING, NOT_IT], "{said:?}");
+    assert!(said.last().is_some_and(|line| line.ends_with("decrypted); carrying on")), "{said:?}");
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn ac262c_a_command_that_unlocks_by_itself_asks_three_times_in_all_and_is_then_refused() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let before = s.tree();
+    let run = s.typing(&["q"], &[(ASKED, "ten herons"), (ASKED, "six herons"), (ASKED, "two herons")]).code(1).run;
+    let given_up = "pinax: the password typed is not this store's, three times over: nothing was changed";
+    let refused = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` in a terminal (needs its password)";
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![UNLOCKING, NOT_IT, NOT_IT, NOT_IT, given_up, refused]));
+    assert_eq!((s.tree(), state(&s, &s.store())), (before, "locked".to_owned()));
+}
+
+#[test]
+fn ac262e_a_command_with_no_terminal_to_ask_at_is_refused_and_says_to_unlock_in_one() {
+    let refused = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` in a terminal (needs its password)";
+    let s = Sandbox::new();
+    s.password_clone();
+    assert_eq!(s.pinax(&["q"]).code(1).said(), [refused]);
+    let s = at_the_desk();
+    s.password_clone();
+    let before = s.tree();
+    for run in [s.pinax(&["q"]), s.pinax_with_input(&["log", "an entry"], &format!("{PASSWORD}\n"))] {
+        let run = run.code(1);
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![refused]), "no unlock is said that cannot be");
+    }
+    assert_eq!(s.tree(), before);
 }

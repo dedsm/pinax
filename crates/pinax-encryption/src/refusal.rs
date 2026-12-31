@@ -2,7 +2,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 
 use crate::ports::{Checkout, RepoProbe};
-use crate::state::{Cause, CryptState, Locked, Remedy};
+use crate::state::{Cause, CryptState, Locked, UNLOCK_COMMAND};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandClass {
@@ -31,9 +31,7 @@ pub fn without_git(repo: &dyn RepoProbe) -> Option<Refusal> {
 }
 
 pub fn still_ciphertext(path: &RelPath) -> Refusal {
-    let unlock = Remedy::Unlock { hooks_first: false };
-    let (command, note) = unlock.command().map_or(("pinax encrypt --unlock", ""), |(c, n, _)| (c, n));
-    Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{command}`{note}"))
+    Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{UNLOCK_COMMAND}`"))
 }
 
 fn state_refusal(state: &CryptState) -> Option<Refusal> {
@@ -51,7 +49,7 @@ mod tests {
 
     use super::*;
     use crate::ports::{MemoryRepo, NoGit};
-    use crate::state::FilterProblem;
+    use crate::state::{FilterProblem, Ways};
 
     fn locked(cause: Cause, hooks: bool) -> CryptState {
         CryptState::Locked(Locked { cause, hooks })
@@ -64,7 +62,7 @@ mod tests {
     #[test]
     fn the_table() {
         use CommandClass::*;
-        let no_key = locked(Cause::NoKey, true);
+        let no_key = locked(Cause::NoKey(Ways::default()), true);
         let states = [CryptState::Off, CryptState::Plain, no_key, CryptState::Unlocked];
         let table = [
             (Writer, [false, true, true, false]),
@@ -91,7 +89,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            said(w, &locked(Cause::NoKey, true)),
+            said(w, &locked(Cause::NoKey(Ways { gpg: true, password: false }), true)),
             Some((
                 RefusalCode::StoreLocked,
                 "store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)".into()
@@ -102,7 +100,7 @@ mod tests {
             Some((RefusalCode::StoreLocked, "store is locked (git-crypt): run `pinax encrypt --repoint`".into()))
         );
         assert_eq!(
-            said(w, &locked(Cause::NoKey, false)).map(|(_, m)| m),
+            said(w, &locked(Cause::NoKey(Ways { gpg: true, password: false }), false)).map(|(_, m)| m),
             Some(
                 "store is locked (git-crypt): run `pinax hooks --install` first, then `pinax encrypt --unlock` (needs \
                  your GPG key)"
@@ -142,9 +140,6 @@ mod tests {
     fn a_file_still_ciphertext_names_the_unlock() {
         let refused = still_ciphertext(&RelPath::from_static("projects/x.md"));
         assert_eq!(refused.code(), RefusalCode::StoreLocked);
-        assert_eq!(
-            refused.message(),
-            "projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"
-        );
+        assert_eq!(refused.message(), "projects/x.md is still ciphertext — run `pinax encrypt --unlock`");
     }
 }

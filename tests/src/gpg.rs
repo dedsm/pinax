@@ -38,7 +38,10 @@ impl Sandbox {
     #[track_caller]
     pub fn add_recipient_at(&self, dir: &Path, fpr: &str) -> String {
         self.gpg_used.set(true);
-        self.crypt(dir, &["add-gpg-user", "--trusted", fpr]);
+        self.crypt(dir, &["add-gpg-user", "--no-commit", "--trusted", fpr]);
+        self.git_in(dir, &["add", ".git-crypt"]).set_up();
+        self.git_in(dir, &["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "store: 2 files", ".git-crypt"])
+            .set_up();
         format!("{RECIPIENTS}/{fpr}.gpg")
     }
 

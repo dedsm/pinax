@@ -16,6 +16,7 @@ enum Reach {
     Network,
     Runtime,
     Random,
+    Terminal,
     Environment,
     Clock,
 }
@@ -41,6 +42,7 @@ const GRANTS: &[(&str, &[Reach])] = &[
     ("loopback socket", &[Reach::Network]),
     ("asynchronous runtime", &[Reach::Runtime]),
     ("random source", &[Reach::Random]),
+    ("the terminal itself", &[Reach::Terminal]),
 ];
 
 struct Bans {
@@ -161,6 +163,7 @@ struct ThirdParty {
 const NETWORK_REASON: &str =
     "the product's only socket is the loopback one `pinax web` serves at, the web server adapter's";
 
+const RANDOM_REASON: &str = "what cannot be guessed is a port's: Secrets (the web server adapter), or Passwords for a store's (the age adapter)";
 const RUNTIME_REASON: &str = "of the product's crates, the web server adapter alone runs the asynchronous runtime";
 
 const CLOCK_REASON: &str = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW";
@@ -233,8 +236,56 @@ const THIRD_PARTY: &[ThirdParty] = &[
     ThirdParty {
         reach: Reach::Random,
         krate: "getrandom",
-        reason: "an unguessable value is the Secrets port's (the web server adapter)",
+        reason: RANDOM_REASON,
         methods: &["getrandom::fill", "getrandom::fill_uninit", "getrandom::u32", "getrandom::u64"],
+        types: &[],
+    },
+    ThirdParty {
+        reach: Reach::Random,
+        krate: "rand",
+        reason: RANDOM_REASON,
+        methods: &[
+            "rand::fill",
+            "rand::make_rng",
+            "rand::random",
+            "rand::random_bool",
+            "rand::random_iter",
+            "rand::random_range",
+            "rand::random_ratio",
+            "rand::rng",
+        ],
+        types: &["rand::rngs::SysRng", "rand::rngs::ThreadRng"],
+    },
+    ThirdParty {
+        reach: Reach::Random,
+        krate: "age",
+        reason: "a key is locked with a password, and opened with one, through the Passwords port (the age adapter)",
+        methods: &["age::encrypt", "age::encrypt_and_armor"],
+        types: &[
+            "age::Encryptor",
+            "age::pq::Identity",
+            "age::scrypt::Identity",
+            "age::scrypt::Recipient",
+            "age::x25519::Identity",
+        ],
+    },
+    ThirdParty {
+        reach: Reach::Terminal,
+        krate: "rpassword",
+        reason: "a password is asked for by the command line alone, which hands the question on as a value",
+        methods: &[
+            "rpassword::prompt_password",
+            "rpassword::prompt_password_with_config",
+            "rpassword::read_password",
+            "rpassword::read_password_with_config",
+        ],
+        types: &[],
+    },
+    ThirdParty {
+        reach: Reach::Clock,
+        krate: "zxcvbn",
+        reason: "it weighs a year against today's: how strong a password is, the Passwords port tells (the age adapter)",
+        methods: &["zxcvbn::zxcvbn"],
         types: &[],
     },
     ThirdParty {

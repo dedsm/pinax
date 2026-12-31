@@ -5,6 +5,7 @@ pub mod filters;
 pub mod fixed;
 pub mod keys;
 pub mod lock;
+pub mod password;
 pub mod ports;
 pub mod refusal;
 pub mod repoint;

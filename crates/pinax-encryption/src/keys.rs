@@ -33,7 +33,7 @@ pub fn sample(repo: &dyn RepoProbe) -> Option<Vec<u8>> {
     ids.iter().filter_map(|id| repo.blob(id)).find(|bytes| is_ciphertext(bytes))
 }
 
-fn recipients(repo: &dyn RepoProbe) -> Vec<(RelPath, String)> {
+pub(crate) fn recipients(repo: &dyn RepoProbe) -> Vec<(RelPath, String)> {
     let mut found: Vec<(RelPath, String)> = repo
         .tracked_files()
         .into_iter()
@@ -100,7 +100,7 @@ pub fn verify_key(
     let recipients = recipients(repo);
     if recipients.is_empty() {
         return Err(key_unavailable(format!(
-            "no GPG recipient in this store ({RECIPIENTS} is empty) — it was made with --no-gpg"
+            "no GPG recipient in this store ({RECIPIENTS} is empty): no GPG key opens it"
         )));
     }
     let local = repo.git_dir().map(|dir| key_path(&dir)).filter(|key| gitcrypt.has_key(key));

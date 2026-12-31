@@ -348,8 +348,7 @@ fn a_bad_ledger_under_change_is_healths_internal_error() {
 fn a_locked_store_is_sent_once_per_change() {
     let s = Sandbox::new().at("2026-12-09T09:00:00Z");
     s.locked_store();
-    let locked =
-        "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
+    let locked = "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
     assert_eq!(sent(&s, "2026-12-09T09:30"), (1, vec![format!("new: {locked}")]));
     assert_eq!(sent(&s, "2026-12-09T09:31"), (0, vec![]));
 }
@@ -507,8 +506,7 @@ fn ac239a_show_looks_for_no_git_crypt_and_no_gpg_on_path_and_misses_neither() {
 fn ac196a_show_tells_of_a_locked_store_once() {
     let s = Sandbox::new().at("2026-12-07T10:05:00Z");
     s.locked_store();
-    let locked =
-        "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
+    let locked = "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
     shows(&s, DUE, Some(&format!("new: {locked}")));
     shows(&s, "2026-12-14T10:05", None);
 }

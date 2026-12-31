@@ -90,7 +90,8 @@ $ git config --global user.email "ana@example.com"
 A store is encrypted with a key of its own. Before you make one, choose how that key is kept:
 
 - **You use a GPG key already, and keep a copy of it somewhere else.** Then `pinax init --gpg-key` and its ID encrypts the store's key to it, and there is no file to keep.
-- **You do not, or you are not sure.** Then `pinax init --no-gpg` makes a key that you write to a file and put away.
+- **You would rather keep a password than a file.** Then `pinax init --password` offers six words chosen at random, or takes a password of your own. You type it to open the store on another computer, and nobody can set it again if you forget it.
+- **Neither, or you are not sure.** Then `pinax init --no-gpg` makes a key that you write to a file and put away.
 
 This lists the GPG keys you have, each with its ID after the slash:
 
@@ -98,7 +99,7 @@ This lists the GPG keys you have, each with its ID after the slash:
 gpg --list-secret-keys --keyid-format long
 ```
 
-This page goes on with the second way:
+This page goes on with the last way. The others print the same, but for what opens the store, and have no file to write:
 
 ```console
 $ pinax init --no-gpg
@@ -109,7 +110,7 @@ The key is in this store alone: without a copy of it, nobody can open the store 
 Put that file where you keep your secrets, off this computer, then delete it here.
 ```
 
-With `--gpg-key`, one line stands in place of the last three, and says which GPG key opens the store.
+With `--gpg-key` or `--password`, what opens the store stands in place of the last three lines.
 
 The store is the folder `pinax` in your home. It has pages for your agent, which say how a store is kept, and none of
 yours yet. Commit them with the first command it printed:
@@ -122,7 +123,7 @@ $ git -C ~/pinax ls-files -z --cached --others --exclude-standard | pinax commit
 ```
 
 What is committed is encrypted, and the key is in this folder alone. You need a copy of it to open the store on another computer, or if this one is
-lost. Write one to a file, with the second command it printed. With a GPG key there is none to write: go on with the next part.
+lost. Write one to a file, with the second command it printed. With a GPG key or a password there is none to write: go on with the next part.
 
 ```console
 $ git -C ~/pinax crypt export-key ~/pinax.key
@@ -211,7 +212,7 @@ It finds the project, writes what happened, sets the next step and commits.
 - [Work with an agent on a page or a task](/pinax/guides/work-with-an-agent/), beside the page itself.
 - [Hold a 1:1](/pinax/guides/hold-a-one-to-one/), if you meet someone regularly.
 - [Why plain files](/pinax/explanation/why-plain-files/): what you gain from a store like this, and what it costs.
-- [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with the key you put away.
+- [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with the key you put away or your password.
 - [Keep the store's key](/pinax/guides/keep-the-stores-key/), if you have not put it away yet.
 - To keep the store in another folder, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
   For one run, [`--store`](/pinax/reference/commands/#pinax) or `PINAX_DIR` names another.

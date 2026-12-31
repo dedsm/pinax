@@ -487,7 +487,7 @@ fn a_locked_store_refuses_each_writer() {
     for args in WRITERS {
         assert_eq!(
             refused(&s, args),
-            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)",
+            "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)",
             "{args:?}"
         );
     }

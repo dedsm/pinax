@@ -5,7 +5,8 @@ use pinax_kernel::py::repr;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{CRYPT_HEADER, Revision, Revisions, StoreFiles, is_ciphertext};
 
-use crate::fixed::{CRYPT_DIR, is_plaintext_path};
+use crate::fixed::{CRYPT_DIR, PASSWORD_FILE, is_plaintext_path};
+use crate::keys::recipients;
 use crate::ports::{Checkout, NoGit, RepoProbe};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,11 +25,45 @@ pub struct Locked {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cause {
-    NoKey,
+    NoKey(Ways),
     Filter(FilterProblem),
     NoGitDir { store: PathBuf },
     GitDoesNotRun { detail: String, remedy: String },
     NoGit(NoGit),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ways {
+    pub gpg: bool,
+    pub password: bool,
+}
+
+impl Ways {
+    pub fn of(probe: &dyn RepoProbe, files: &dyn StoreFiles) -> Ways {
+        Ways { gpg: !recipients(probe).is_empty(), password: files.read_prefix(&PASSWORD_FILE, 0).is_ok() }
+    }
+
+    pub fn names(self) -> Vec<&'static str> {
+        self.told([(self.gpg, "gpg"), (self.password, "password")], "key-file")
+    }
+
+    pub fn words(self) -> Vec<&'static str> {
+        self.told([(self.gpg, "a GPG key"), (self.password, "a password")], "a key file alone")
+    }
+
+    fn told(self, ways: [(bool, &'static str); 2], neither: &'static str) -> Vec<&'static str> {
+        let found: Vec<&str> = ways.into_iter().filter_map(|(is, way)| is.then_some(way)).collect();
+        if found.is_empty() { vec![neither] } else { found }
+    }
+
+    pub fn note(self) -> &'static str {
+        match (self.gpg, self.password) {
+            (true, false) => " (needs your GPG key)",
+            (false, true) => " in a terminal (needs its password)",
+            (true, true) => " in a terminal (needs your GPG key or its password)",
+            (false, false) => " (needs its key file: --key-file <file>)",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,7 +78,7 @@ pub enum FilterProblem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Remedy {
     Init,
-    Unlock { hooks_first: bool },
+    Unlock { hooks_first: bool, ways: Ways },
     Repoint { hooks_first: bool },
     CheckRepository { store: PathBuf },
     Git(String),
@@ -73,7 +108,7 @@ pub fn crypt_state(
     match problem {
         None if has_key => CryptState::Unlocked,
         Some(problem) => locked(Cause::Filter(problem)),
-        None if signs_of_encryption(probe, revisions, files) => locked(Cause::NoKey),
+        None if signs_of_encryption(probe, revisions, files) => locked(Cause::NoKey(Ways::of(probe, files))),
         None => CryptState::Plain,
     }
 }
@@ -144,7 +179,7 @@ impl CryptState {
             CryptState::Off => "not a git repository".to_owned(),
             CryptState::Plain | CryptState::Unlocked => self.name().to_owned(),
             CryptState::Locked(l) => match &l.cause {
-                Cause::NoKey => "no key on this checkout".to_owned(),
+                Cause::NoKey(_) => "no key on this checkout".to_owned(),
                 Cause::Filter(problem) => format!("the git-crypt filter cannot run ({problem})"),
                 Cause::NoGitDir { .. } => "git cannot say where the repository is".to_owned(),
                 Cause::GitDoesNotRun { detail, .. } => format!("git does not run ({detail})"),
@@ -158,7 +193,7 @@ impl CryptState {
             CryptState::Off | CryptState::Unlocked => None,
             CryptState::Plain => Some(Remedy::Init),
             CryptState::Locked(l) => Some(match &l.cause {
-                Cause::NoKey => Remedy::Unlock { hooks_first: !l.hooks },
+                Cause::NoKey(ways) => Remedy::Unlock { hooks_first: !l.hooks, ways: *ways },
                 Cause::Filter(_) => Remedy::Repoint { hooks_first: !l.hooks },
                 Cause::NoGitDir { store } => Remedy::CheckRepository { store: store.clone() },
                 Cause::GitDoesNotRun { remedy, .. } | Cause::NoGit(NoGit { remedy, .. }) => Remedy::Git(remedy.clone()),
@@ -198,8 +233,18 @@ impl CryptState {
         }
     }
 
+    pub fn opens_with(&self, probe: &dyn RepoProbe, files: &dyn StoreFiles) -> Option<Ways> {
+        match self {
+            CryptState::Locked(Locked { cause: Cause::NoKey(ways), .. }) => Some(*ways),
+            CryptState::Unlocked | CryptState::Locked(Locked { cause: Cause::Filter(_), .. }) => {
+                Some(Ways::of(probe, files))
+            }
+            CryptState::Off | CryptState::Plain | CryptState::Locked(_) => None,
+        }
+    }
+
     pub fn needs_key(&self) -> bool {
-        matches!(self, CryptState::Locked(Locked { cause: Cause::NoKey, .. }))
+        matches!(self, CryptState::Locked(Locked { cause: Cause::NoKey(_), .. }))
     }
 
     pub fn with_hooks(self, hooks: bool) -> CryptState {
@@ -223,9 +268,9 @@ impl Remedy {
         hooks.into_iter().chain(command.map(|(command, ..)| command)).collect()
     }
 
-    pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
+    fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
-            Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),
+            Remedy::Unlock { hooks_first, ways } => Some((UNLOCK_COMMAND, ways.note(), *hooks_first)),
             Remedy::Repoint { hooks_first } => Some((REPOINT_COMMAND, "", *hooks_first)),
             _ => None,
         }
@@ -357,7 +402,7 @@ mod tests {
         for (why, repo, revs, files) in cases {
             let st = state(&repo, &revs, &files);
             assert_eq!(st.detail(), "no key on this checkout", "{why}");
-            assert_eq!(st.remedy(), Some(Remedy::Unlock { hooks_first: false }), "{why}");
+            assert_eq!(st.remedy(), Some(Remedy::Unlock { hooks_first: false, ways: Ways::default() }), "{why}");
             assert!(st.needs_key(), "{why}");
         }
     }
@@ -434,7 +479,7 @@ mod tests {
         assert!(!st.hooks());
         assert_eq!(
             st.remedy().map(|r| r.to_string()).as_deref(),
-            Some("pinax hooks --install first, then pinax encrypt --unlock (needs your GPG key)")
+            Some("pinax hooks --install first, then pinax encrypt --unlock (needs its key file: --key-file <file>)")
         );
         assert!(CryptState::Unlocked.with_hooks(false).hooks(), "only a locked store judges its hooks");
     }

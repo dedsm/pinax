@@ -259,12 +259,15 @@ fn a_locked_store_answers_with_an_empty_document_and_the_text_form_refuses() {
     assert_eq!(
         doc["store"],
         json!({"path": store_path(&s), "version": null, "cli_version": 24, "state": "locked", "interrupted": false,
-               "remedy": "pinax encrypt --unlock (needs your GPG key)"})
+               "remedy": "pinax encrypt --unlock (needs its key file: --key-file <file>)"})
     );
     assert_eq!((&doc["to"], &doc["from"]), (&Value::Null, &json!([])));
     let run = to(&s, "p", &[]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(
+        run.said(),
+        ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"]
+    );
 }
 
 #[test]

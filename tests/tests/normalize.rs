@@ -330,7 +330,10 @@ fn a_locked_store_refuses_it() {
     s.locked_store();
     let before = std::fs::read(s.store().join("projects/p.md")).expect("the page");
     let run = s.pinax(&["normalize"]).code(1);
-    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(
+        run.said(),
+        ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"]
+    );
     assert_eq!(run.stdout, "");
     assert_eq!(std::fs::read(s.store().join("projects/p.md")).expect("the page"), before);
 }
@@ -359,10 +362,7 @@ fn a_page_still_ciphertext_stops_it_before_anything_is_written() {
     cipher.extend_from_slice(b"\x01\x02\x03");
     s.write_bytes("projects/x.md", &cipher);
     let run = s.pinax(&["normalize"]).code(1);
-    assert_eq!(
-        run.said(),
-        ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"]
-    );
+    assert_eq!(run.said(), ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock`"]);
     assert_eq!(run.stdout, "");
     assert_eq!(s.read("projects/a.md"), drift);
 }
@@ -381,4 +381,20 @@ fn a_link_out_of_the_store_is_never_written_through() {
     assert_eq!(normalize(&s, &[]), lines(&["projects/in.md"]));
     assert_eq!(std::fs::read_to_string(outside.join("empty")).expect("read"), "");
     assert_eq!(std::fs::read_to_string(outside.join("x.md")).expect("read"), drift);
+}
+
+#[test]
+fn ac262d_a_page_still_ciphertext_where_the_key_is_here_asks_for_no_key() {
+    let s = Sandbox::new();
+    let mut cipher = CRYPT_HEADER.to_vec();
+    cipher.extend_from_slice(b"\x01\x02\x03");
+    s.write_bytes("projects/x.md", &cipher);
+    s.write_bytes("log.md", &cipher);
+    for (args, page) in
+        [(&["mv", "projects/x.md", "archive/x"][..], "projects/x.md"), (&["rotate-log", "--force"], "log.md")]
+    {
+        let run = s.pinax(args).code(1);
+        let want = format!("pinax: {page} is still ciphertext — run `pinax encrypt --unlock`");
+        assert_eq!(run.said(), [want.as_str()], "{args:?}");
+    }
 }

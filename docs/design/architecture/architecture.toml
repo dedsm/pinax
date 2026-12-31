@@ -192,25 +192,28 @@ kind = "core"
 pattern = "hexagon + state machine (CryptState)"
 crate = "crates/pinax-encryption"
 paths = ["crates/pinax-encryption/**"]
-surface = ["state", "fixed", "refusal", "unlock", "lock", "repoint", "keys", "filters", "auto_unlock", "ports"]
+surface = ["state", "fixed", "refusal", "unlock", "lock", "password", "repoint", "keys", "filters", "auto_unlock", "ports"]
 owns = [
   "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
   "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (those an adopted history holds included)",
   "command-class refusal table (writers, page readers, contract reads) by crypt state",
   "that a lock leaves no word of a page readable in the repository's own folder: what a search keeps there goes first (D-081); and that it is refused while a task's file is not committed, which it would leave readable (D-098)",
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
+  "the store's key locked with a password: its file and name, when a password is asked for and how often, and from how few guesses on one is told to be easy (D-099)",
+  "what opens a store: its GPG keys, a password, or a key file alone",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
   { part = "output", paths = ["crates/pinax-encryption/src/state.rs", "crates/pinax-encryption/src/unlock.rs",
                               "crates/pinax-encryption/src/auto_unlock.rs", "crates/pinax-encryption/src/lock.rs",
+                              "crates/pinax-encryption/src/password.rs",
                               "crates/pinax-encryption/src/repoint.rs", "crates/pinax-encryption/src/keys.rs",
                               "crates/pinax-encryption/src/filters.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal", "py"] }]
 uses = []
-ports = ["RepoProbe", "GitCrypt", "Keyring", "WordsBeside"]
+ports = ["RepoProbe", "GitCrypt", "Keyring", "Passwords", "WordsBeside"]
 
 [[context]]
 id = "commits"
@@ -818,7 +821,7 @@ published = [
 ]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["git-crypt", "processes", "flock (.git/pinax/unlock.lock)",
-        "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017)"]
+        "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017; the copy of the key a lock looks for in the home, ~/pinax.key, D-099)"]
 
 [[context]]
 id = "gpg"
@@ -831,6 +834,19 @@ surface = ["cli"]
 implements = ["encryption::Keyring"]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["gpg", "processes"]
+
+[[context]]
+id = "age"
+name = "age adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-age"
+paths = ["crates/pinax-age/**"]
+surface = ["passwords"]
+implements = ["encryption::Passwords"]
+published = [{ part = "files", paths = ["crates/pinax-age/src/passwords.rs"] }]
+reads = [{ context = "encryption", surface = ["ports"] }]
+uses = ["age's format, by the crate age (D-099)", "the system's source of randomness (the six words, and age's own salts)", "the clock (zxcvbn weighs a year in a password against this one, D-099)"]
 
 [[context]]
 id = "clock"
@@ -971,7 +987,7 @@ published = [
                               "crates/pinax-cli/src/cmd/web/shared/writing.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]
@@ -1059,6 +1075,10 @@ adapters = ["gitcrypt"]
 name = "Keyring"
 defined_in = "encryption"
 adapters = ["gpg"]
+[[port]]
+name = "Passwords"
+defined_in = "encryption"
+adapters = ["age (the crate, with zxcvbn and the EFF's long list, D-099)", "encryption (in-memory)"]
 [[port]]
 name = "WordsBeside"
 defined_in = "encryption"

@@ -1074,7 +1074,8 @@ fn ac214c_the_limit_lifts_no_ban_of_a_crate() {
             continue;
         }
         let given: Vec<&str> = bans(&kernel).into_iter().filter(|ban| !bans(&text).contains(ban)).collect();
-        assert!(given.iter().all(|ban| ban.contains("\"std::env::")), "{} lifts more: {given:#?}", file.display());
+        let is_the_command_line_s = |ban: &&str| ban.contains("\"std::env::") || ban.contains("\"rpassword::");
+        assert!(given.iter().all(is_the_command_line_s), "{} lifts more: {given:#?}", file.display());
     }
     assert!(others > 10, "expected the crates' files read: {others}");
 }

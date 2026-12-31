@@ -36,7 +36,7 @@ fn a_clean_history_with_a_stash_passes() {
     s.git(&["add", "projects/p1.md"]).set_up();
     s.git(&["stash", "-q"]).set_up();
     let run = deep(&s).ok();
-    assert_eq!(run.stdout, format!("state: unlocked\n{CLEAN}"));
+    assert_eq!(run.stdout, format!("state: unlocked\nopens with: a key file alone\n{CLEAN}"));
     assert_eq!(run.said(), Vec::<&str>::new());
 }
 
@@ -50,7 +50,7 @@ fn each_finding_names_the_ref_it_came_from() {
     plumb(&s, &[(".gitattributes", BRAIN_GITATTRIBUTES.as_bytes())], "projects: 1 file", "refs/heads/released");
     let side = plumb(&s, &[(".gitattributes", b"* -filter\n")], "projects: 1 file", "refs/heads/side");
     let run = deep(&s).code(1);
-    assert_eq!(run.stdout, "state: unlocked\n", "no clean line beside findings");
+    assert_eq!(run.stdout, "state: unlocked\nopens with: a key file alone\n", "no clean line beside findings");
     let said = run.said();
     assert_eq!(said.len(), 3, "{said:?}");
     assert_eq!(said[0], format!("pinax-gate: refs/heads/leak: {leak} projects/leak.md: not ciphertext"));
@@ -76,7 +76,7 @@ fn a_stash_that_holds_plaintext_is_named() {
 fn a_history_git_cannot_read_is_never_a_clean_check() {
     let s = pushed().with_failing_git("for-each-ref");
     let run = deep(&s).code(1);
-    assert_eq!(run.stdout, "state: unlocked\n");
+    assert_eq!(run.stdout, "state: unlocked\nopens with: a key file alone\n");
     assert_eq!(
         run.said(),
         ["pinax-gate: cannot list the refs: git for-each-ref: fatal: simulated for-each-ref failure"]
@@ -84,7 +84,7 @@ fn a_history_git_cannot_read_is_never_a_clean_check() {
     let s = pushed().with_failing_git("zz-unreadable");
     s.git(&["update-ref", "refs/tags/zz-unreadable", "HEAD"]).set_up();
     let run = deep(&s).code(1);
-    assert_eq!(run.stdout, "state: unlocked\n");
+    assert_eq!(run.stdout, "state: unlocked\nopens with: a key file alone\n");
     let said = run.said();
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("pinax-gate: refs/tags/zz-unreadable: cannot be read: "), "{said:?}");
@@ -214,7 +214,7 @@ fn the_json_holds_the_state_and_every_finding() {
 fn deep_is_a_mode_of_its_own() {
     let s = Sandbox::new();
     s.crypt_store();
-    for other in ["--status", "--unlock", "--lock", "--verify-key", "--repoint"] {
+    for other in ["--status", "--unlock", "--lock", "--password", "--verify-key", "--repoint"] {
         s.pinax(&["encrypt", "--deep", other]).code(2);
     }
     let run = s.pinax(&["encrypt", "--deep", "--key-file", "k"]).code(1);

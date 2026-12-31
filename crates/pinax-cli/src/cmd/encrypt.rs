@@ -6,7 +6,7 @@ use pinax_encryption::keys::verify_key;
 use pinax_encryption::lock::lock;
 use pinax_encryption::refusal::without_git;
 use pinax_encryption::repoint::repoint;
-use pinax_encryption::state::CryptState;
+use pinax_encryption::state::{CryptState, Ways};
 use pinax_fs::universe::under;
 use pinax_gate::deep::deep;
 use pinax_gate::ports::StagedTree;
@@ -21,19 +21,22 @@ use crate::root::expand_user;
 
 #[derive(Debug, clap::Args)]
 #[command(group(
-    ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint", "deep"])
+    ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "password", "verify_key", "repoint", "deep"])
 ))]
 pub struct EncryptArgs {
     /// Unlocked, locked or plain, why, and the remedy.
     #[arg(long)]
     pub status: bool,
-    /// Install the key (from --key-file, the one here, a linked worktree's main checkout, or the store's GPG
-    /// recipients through gpg) and decrypt the working files.
+    /// Install the key (from --key-file, the one here, a linked worktree's main checkout, the store's GPG
+    /// recipients through gpg, or its password, asked for at the terminal) and decrypt the working files.
     #[arg(long)]
     pub unlock: bool,
     /// Make the working tree ciphertext again and remove the key from this checkout.
     #[arg(long)]
     pub lock: bool,
+    /// Give the store a password that opens it, or another in its place, asked for at the terminal; its GPG keys stay.
+    #[arg(long)]
+    pub password: bool,
     /// Check that each GPG recipient of the store decrypts to this checkout's key.
     #[arg(long)]
     pub verify_key: bool,
@@ -64,6 +67,8 @@ struct Status {
     remedy: Option<String>,
     hooks: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    opens_with: Option<Vec<&'static str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     findings: Option<Vec<String>>,
 }
 
@@ -72,7 +77,7 @@ const UNLOCKED: &str = "unlocked";
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
-    let reports = !(args.unlock || args.lock || args.verify_key || args.repoint);
+    let reports = !(args.unlock || args.lock || args.password || args.verify_key || args.repoint);
     if !reports && let Some(refusal) = without_git(cx.repo) {
         return Err(refusal.into());
     }
@@ -80,6 +85,7 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
         unlocked(args.key_file.as_deref(), cx, out, err)?;
         return Ok(0);
     }
+    let ways = |state: &CryptState| state.opens_with(cx.repo, cx.files);
     let modifier = if args.key_file.is_some() {
         Some("--key-file goes with --unlock")
     } else if args.json && !args.status && !args.deep {
@@ -93,9 +99,13 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
             let words = WordsFile::of(cx.repo.git_dir().as_deref());
             let state = cx.crypt_state_without_hooks();
             let locks = |goes: &dyn Fn() -> Result<(), Refusal>| {
-                lock(&state, cx.repo, cx.gitcrypt, &words, &under(cx.store, TASKS), goes)
+                lock(&state, cx.home, cx.repo, cx.gitcrypt, &words, &under(cx.store, TASKS), goes)
             };
             writeln!(out, "{}", locked(&state, cx.old_tasks, locks)?)?
+        }
+        None if args.password => {
+            let given = cx.password().give(&cx.crypt_state(), "pinax encrypt --password", err)?;
+            writeln!(out, "{given}")?;
         }
         None if args.verify_key => {
             let mut written = Ok(());
@@ -114,10 +124,20 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
         None if args.deep => {
             let state = cx.crypt_state();
             let store = cx.store.display().to_string();
-            let found = deep(&state, &store, cx.git, || StagedTree::attribute_sources(cx.git), cx.attr_source_set);
-            return Ok(status(args, &state, Some(found), out, err)?);
+            let found = deep(
+                &state,
+                &store,
+                cx.git,
+                &|data| cx.passwords.is_locked(data),
+                || StagedTree::attribute_sources(cx.git),
+                cx.attr_source_set,
+            );
+            return Ok(status(args, &state, ways(&state), Some(found), out, err)?);
         }
-        None => return Ok(status(args, &cx.crypt_state(), None, out, err)?),
+        None => {
+            let state = cx.crypt_state();
+            return Ok(status(args, &state, ways(&state), None, out, err)?);
+        }
     }
     Ok(0)
 }
@@ -160,6 +180,7 @@ pub(super) fn unlock(
 fn status(
     args: &EncryptArgs,
     state: &CryptState,
+    ways: Option<Ways>,
     findings: Option<Vec<String>>,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -170,6 +191,7 @@ fn status(
         detail: state.detail(),
         remedy: state.remedy().map(|r| r.to_string()),
         hooks: state.hooks(),
+        opens_with: ways.map(Ways::names),
         findings,
     };
     if args.json {
@@ -179,6 +201,9 @@ fn status(
     match status.detail.as_str() {
         detail if detail == status.state => writeln!(out, "state: {}", status.state)?,
         detail => writeln!(out, "state: {} ({detail})", status.state)?,
+    }
+    if let Some(ways) = ways {
+        writeln!(out, "opens with: {}", ways.words().join(", "))?;
     }
     if let Some(remedy) = &status.remedy {
         writeln!(out, "remedy: {remedy}")?;
@@ -193,7 +218,7 @@ fn status(
 
 #[cfg(test)]
 mod tests {
-    use pinax_encryption::state::{Cause, Locked};
+    use pinax_encryption::state::{Cause, Locked, Ways};
 
     use super::*;
 
@@ -203,13 +228,14 @@ mod tests {
             status: true,
             unlock: false,
             lock: false,
+            password: false,
             verify_key: false,
             repoint: false,
             deep: false,
             json,
             key_file: None,
         };
-        let code = super::status(&args, state, None, &mut out, &mut Vec::new()).expect("written");
+        let code = super::status(&args, state, None, None, &mut out, &mut Vec::new()).expect("written");
         assert_eq!(code, 0);
         String::from_utf8(out).expect("text")
     }
@@ -218,11 +244,11 @@ mod tests {
     fn the_text_names_the_state_its_detail_when_it_says_more_and_the_remedy() {
         assert_eq!(status(&CryptState::Unlocked, false), "state: unlocked\n");
         assert_eq!(status(&CryptState::Off, false), "state: off (not a git repository)\n");
-        let locked = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: false });
+        let locked = CryptState::Locked(Locked { cause: Cause::NoKey(Ways::default()), hooks: false });
         assert_eq!(
             status(&locked, false),
             "state: locked (no key on this checkout)\nremedy: pinax hooks --install first, then pinax encrypt \
-             --unlock (needs your GPG key)\n"
+             --unlock (needs its key file: --key-file <file>)\n"
         );
     }
 
@@ -233,7 +259,7 @@ mod tests {
             "{\n  \"state\": \"off\",\n  \"detail\": \"not a git repository\",\n  \"remedy\": null,\n  \"hooks\": \
              true\n}\n"
         );
-        let locked = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: false });
+        let locked = CryptState::Locked(Locked { cause: Cause::NoKey(Ways::default()), hooks: false });
         assert!(status(&locked, true).contains("\"hooks\": false"));
     }
 }

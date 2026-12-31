@@ -412,7 +412,7 @@ fn ac5e_a_locked_store_answers_with_the_head_alone_and_the_text_refuses() {
     let doc = reviews(&s);
     assert_eq!(doc["schema"], "pinax.reviews/2");
     assert_eq!((&doc["store"]["state"], &doc["store"]["version"]), (&json!("locked"), &Value::Null));
-    assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs your GPG key)");
+    assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs its key file: --key-file <file>)");
     assert_eq!(doc["subjects"], json!([]));
     let run = list(&s, &[]).code(1);
     assert_eq!(run.stdout, "");

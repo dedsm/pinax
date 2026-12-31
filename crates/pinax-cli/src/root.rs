@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use path_clean::PathClean;
+use pinax_age::passwords::Age;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
@@ -310,6 +311,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         old_tasks: &old_tasks,
         gitcrypt: &gitcrypt,
         keyring: &gpg,
+        passwords: &Age,
         sessions: &sessions,
         spaces: &spaces,
         terminal: env.terminal.as_deref(),

@@ -99,7 +99,7 @@ fn a_locked_store_answers_with_the_head_alone_and_the_text_forms_refuse() {
         };
         assert_eq!(doc["schema"], format!("pinax.{name}/{version}"));
         assert_eq!((&doc["store"]["state"], &doc["store"]["version"]), (&json!("locked"), &Value::Null), "{name}");
-        assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs your GPG key)");
+        assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs its key file: --key-file <file>)");
         for (key, value) in doc.as_object().expect("an object") {
             if let Value::Array(items) = value {
                 assert!(items.is_empty(), "{name}: {key}");

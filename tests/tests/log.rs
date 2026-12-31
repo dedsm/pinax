@@ -8,7 +8,8 @@ fn archive_header(year: &str) -> String {
     format!("# Log archive {year}\n\nRotated out of log.md by `pinax rotate-log`. Newest first.\n\n")
 }
 
-const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+const LOCKED: &str =
+    "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
 
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);

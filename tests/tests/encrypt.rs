@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use pinax_spec::typed::{AGAIN, APART, ASKED, LOCKED_KEY, NOT_IT, OFFERED, OWN, PASSWORD, TAKEN};
 use pinax_spec::{CRYPT_HEADER, PAGE, SEARCH_DATABASE, Sandbox, git_crypt, not_here, task};
 use serde_json::json;
 
@@ -46,7 +47,7 @@ fn a_store_locks_and_unlocks_again_leaving_git_clean() {
             (
                 "locked".to_owned(),
                 "no key on this checkout".to_owned(),
-                Some("pinax encrypt --unlock (needs your GPG key)".to_owned())
+                Some("pinax encrypt --unlock (needs its key file: --key-file <file>)".to_owned())
             ),
             "lock {n}"
         );
@@ -241,7 +242,10 @@ fn ac193a_without_git_crypt_what_needs_it_names_the_package_to_install() {
     assert_eq!(state(&s).0, "unlocked", "nothing was locked");
     assert_eq!(config(&s, "filter.git-crypt.clean"), filter);
     let run = s.pinax_env(&[("PATH", &path_var)], &["encrypt", "--status"]).ok();
-    assert_eq!(run.stdout, "state: unlocked\n", "what does not need git-crypt runs without it");
+    assert_eq!(
+        run.stdout, "state: unlocked\nopens with: a key file alone\n",
+        "what does not need git-crypt runs without it"
+    );
 }
 
 #[test]
@@ -254,12 +258,19 @@ fn encrypt_takes_one_mode_and_each_modifier_goes_with_its_own() {
         &["encrypt", "--lock", "--verify-key"],
         &["encrypt", "--repoint", "--verify-key"],
         &["encrypt", "--status", "--verify-key"],
+        &["encrypt", "--password", "--lock"],
+        &["encrypt", "--password", "--unlock"],
+        &["encrypt", "--password", "--status"],
+        &["encrypt", "--password", "--repoint"],
+        &["encrypt", "--password", "--verify-key"],
     ] {
         s.pinax(args).code(2);
     }
-    let run = s.pinax(&["encrypt", "--lock", "--key-file", "k"]).code(1);
-    assert_eq!(run.said(), ["pinax: --key-file goes with --unlock"]);
-    for mode in ["--lock", "--repoint", "--verify-key"] {
+    for mode in ["--lock", "--password"] {
+        let run = s.pinax(&["encrypt", mode, "--key-file", "k"]).code(1);
+        assert_eq!(run.said(), ["pinax: --key-file goes with --unlock"], "{mode}");
+    }
+    for mode in ["--lock", "--password", "--repoint", "--verify-key"] {
         let run = s.pinax(&["encrypt", mode, "--json"]).code(1);
         assert_eq!(run.said(), ["pinax: --json goes with --status or --deep"], "{mode}");
     }
@@ -511,4 +522,129 @@ fn ac216b_a_search_that_a_lock_falls_beside_is_refused_or_answers_and_leaves_no_
         }
         assert!(run.code == 0 || is_refused || is_stopped && at != first, "{as_it_said}");
     }
+}
+
+const GIVEN: &str = "the store has a password now, and its key locked with it is in .git-crypt/password.age: commit that file\n  \
+                     pinax commit .git-crypt/password.age\n";
+
+const NOT_THE_COPIES: &str =
+    "A copy of the store from before, its history here among them, still opens with the old password.\n";
+
+const ANOTHER: &str = "eleven otters mended a brass kettle";
+
+fn typed_twice(password: &str) -> [(&str, &str); 2] {
+    [(OFFERED, password), (AGAIN, password)]
+}
+
+#[test]
+fn ac262b_an_unlocked_store_is_given_a_password_beside_its_gpg_key_and_then_another() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let fpr = s.gpg_key("main");
+    let recipient = s.add_recipient_at(&s.store(), &fpr);
+    let gpg_s = std::fs::read(s.store().join(&recipient)).expect("the file");
+    assert_eq!(s.typing(&["encrypt", "--password"], &OWN).ok().run.stdout, GIVEN);
+    s.pinax(&["commit", LOCKED_KEY]).ok();
+    let first = s.read(LOCKED_KEY);
+    let made = s.typing(&["encrypt", "--password"], &typed_twice(ANOTHER)).ok();
+    assert_eq!(made.run.stdout, format!("{GIVEN}{NOT_THE_COPIES}"));
+    assert_ne!(s.read(LOCKED_KEY), first);
+    s.pinax(&["commit", LOCKED_KEY]).ok();
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+    assert_eq!(std::fs::read(s.store().join(&recipient)).expect("the file"), gpg_s, "the GPG key's file is as it was");
+    s.pinax(&["encrypt", "--verify-key"]).ok();
+
+    s.write_bytes(&recipient, b"not an OpenPGP message\n");
+    s.commit_all("store: 1 file");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let opened = s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD), (ASKED, ANOTHER)]).ok().run;
+    assert_eq!(opened.stderr.matches(NOT_IT).count(), 1, "the old one opens it no more: {}", opened.stderr);
+    assert_eq!(state(&s).0, "unlocked");
+}
+
+#[test]
+fn ac262b_two_that_differ_three_times_over_leave_the_password_there_was() {
+    let s = Sandbox::new();
+    s.password_store();
+    let before = s.tree();
+    let apart = [(OFFERED, ANOTHER), (AGAIN, "ten otters")];
+    let run = s.typing(&["encrypt", "--password"], &[apart, apart, apart].concat()).code(1).run;
+    assert_eq!((run.stdout.as_str(), run.stderr.matches(APART).count()), ("", 3), "{}", run.stderr);
+    assert_eq!(s.tree(), before);
+}
+
+#[test]
+fn ac262b_six_words_are_offered_to_a_store_that_is_given_a_password() {
+    let s = Sandbox::new();
+    s.password_store();
+    let made = s.typing(&["encrypt", "--password"], &TAKEN).ok();
+    let words = made.six_words();
+    assert!(!made.run.stdout.contains(&words) && !made.run.stderr.contains(&words), "{:?}", made.run);
+    s.commit_all("store: 1 file");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    s.typing(&["encrypt", "--unlock"], &[(ASKED, &words)]).ok();
+}
+
+#[test]
+fn ac262b_only_an_unlocked_store_is_given_a_password_and_nothing_is_asked_first() {
+    let s = Sandbox::new();
+    s.password_clone();
+    let before = s.tree();
+    let run = s.typing(&["encrypt", "--password"], &[]).code(1);
+    let refused = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` in a terminal (needs its password)";
+    assert_eq!((run.shown.as_str(), run.run.said()), ("", vec![refused]));
+    assert_eq!(s.tree(), before);
+    let s = Sandbox::new();
+    s.git_init();
+    let run = s.typing(&["encrypt", "--password"], &[]).code(1);
+    assert!(run.shown.is_empty() && run.run.stderr.contains("this store is not encrypted"), "{}", run.run.stderr);
+    assert!(!s.store().join(LOCKED_KEY).exists());
+}
+
+#[test]
+fn ac262e_a_password_is_given_at_a_terminal_alone() {
+    let s = Sandbox::new();
+    s.password_store();
+    let before = s.tree();
+    let refused = "pinax: a password is typed by a person, at a terminal, and there is none here: run `pinax encrypt \
+                   --password` in one";
+    let typed = format!("{ANOTHER}\n{ANOTHER}\n");
+    for run in [s.pinax(&["encrypt", "--password"]), s.pinax_with_input(&["encrypt", "--password"], &typed)] {
+        assert_eq!(run.code(1).said(), [refused]);
+    }
+    s.pinax(&["encrypt", "--password", ANOTHER]).code(2);
+    assert_eq!(s.tree(), before);
+}
+
+#[test]
+fn ac262h_a_lock_says_that_the_copy_of_the_key_in_the_home_opens_the_store_and_locks() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let copy = s.home().join("pinax.key");
+    std::fs::copy(s.other_key(), &copy).expect("another store's key");
+    assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "another store's key opens nothing here");
+    let s = Sandbox::new();
+    s.crypt_store();
+    let key = s.export_key_at(&s.store(), "store");
+    let elsewhere = s.home().join("elsewhere.key");
+    std::fs::copy(&key, &elsewhere).expect("a copy elsewhere");
+    assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "it looks nowhere else");
+    s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
+    let copy = s.home().join("pinax.key");
+    std::fs::copy(&key, &copy).expect("the copy init proposes");
+    let said = s.pinax(&["encrypt", "--lock"]).ok().stdout;
+    let told = "~/pinax.key is this store's key, and whoever has it opens the store: put it where you keep your \
+                secrets, off this computer, then delete it here\n";
+    assert_eq!(said, format!("{LOCKED}{told}"));
+    assert!(is_ciphertext(&s, PAGE) && copy.is_file());
+
+    let relocks = || {
+        s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
+        assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "what is no key there stops no lock");
+    };
+    std::fs::write(&copy, "no key\n").expect("written over");
+    relocks();
+    std::fs::remove_file(&copy).expect("taken away");
+    std::fs::create_dir(&copy).expect("a folder of that name");
+    relocks();
 }

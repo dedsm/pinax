@@ -135,7 +135,7 @@ The six words are of the English long list of the Electronic Frontier Foundation
 - **Design**: none: a terminal's questions. The screens are ST238's
 - **Size**: M: one capability, a password, set and asked for. Setting one that nothing asks for, or asking for one that nothing sets, serves nobody.
 - **Risk**: high: it is what keeps a store shut.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-30
 - **Depends on**: ST261
 - **Open decisions**: none

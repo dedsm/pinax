@@ -190,9 +190,9 @@ pinax version [--stamp]            # CLI vs store template version; --stamp writ
 pinax today                        # today's date from the system clock — never infer it
 pinax commit [--log "<entry>"] <paths…>
                                    # commit ONLY these paths (+ your log entry): no -m, see Committing
-pinax init [dir] [--gpg-key K | --no-gpg]   # a new encrypted store (never commits; Committing)
+pinax init [dir] [--gpg-key K | --password | --no-gpg]   # a new store (never commits; Committing)
 pinax clone <url> [dir]            # copy a store and install its hooks (never plain git clone)
-pinax encrypt --status | --unlock | --lock   # the store's state; unlock needs your GPG key
+pinax encrypt --status | --unlock | --lock | --password   # the user alone types a password
 pinax hooks [--install | --check]  # the two git hooks (after an update: `maintaining.md`)
 pinax where [--dir D] [--json | --all]   # which page this directory's project belongs to
 pinax track <page> [--dir D] [--subdir]  # claim this repo (or its subfolder) for <page>

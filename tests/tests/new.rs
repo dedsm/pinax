@@ -717,7 +717,7 @@ fn a_locked_store_refuses_it() {
     s.locked_store();
     assert_eq!(
         refused(&s, &["project", "q"], 1),
-        "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"
+        "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"
     );
 }
 

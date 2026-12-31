@@ -14,7 +14,9 @@ When you bring the store to another computer and unlock it, git-crypt turns the 
 Your tasks are kept the same way, in the folder `tasks`.
 
 The key is one file, made with the store. It lives inside the store's git folder, which git never sends. A store can also
-hold that key encrypted to your GPG key. Then whoever has your GPG key can open the store, and nobody else.
+hold that key encrypted to your GPG key, or locked with a password. Then the store carries its key with it, and whoever has your GPG key, or knows the password, can open it, and nobody else.
+
+The key is locked with the password in [age's format](https://age-encryption.org), which other programs read. Trying a password is slow by design, but nothing stops who has a copy of the store from trying for years. Six words chosen at random are too many to try. A name and a year are not.
 
 ## What makes sure of it
 
@@ -54,7 +56,7 @@ in that. What that company keeps is in its terms, not in Pinax.
 
 ## If you lose the key
 
-Then the remote is of no use to anyone, you included. There is no second way in, and nobody to ask. Whoever has an
+Then the remote is of no use to anyone, you included, and the same goes for a password you forgot. There is no way in but those the store has, and nobody to ask. Whoever has an
 unlocked copy can still write the key out of it. That is why the first tutorial has you put a copy away before
 anything else. [Keep the store's key](/pinax/guides/keep-the-stores-key/) has the ways to do it.
 

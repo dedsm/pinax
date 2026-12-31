@@ -39,10 +39,11 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
 
 0. **Is the store usable?** The store is encrypted (git-crypt), and the CLI says when it is not.
    - **Locked** (every file is ciphertext, the manual too, or a command says "store is
-     locked"): **`pinax encrypt --unlock`**, which needs the user's GPG key, comes before anything
-     else. A writer or page read you run (`q`, `review`, `new`, `commit`...) runs it first by
-     itself when the PIN prompt can reach the user (a terminal or their display): gpg asks them,
-     and the command carries on. If it still refuses (no prompt could appear, or they cancelled),
+     locked"): **`pinax encrypt --unlock`**, which needs what the message names (the user's GPG key, the
+     store's password or its key file), comes before anything else. A writer or page read you run (`q`, `review`, `new`, `commit`...) runs it first by
+     itself when the question can reach the user (a terminal; for a GPG key, their display too): gpg or
+     Pinax asks them, and the command carries on. The user alone types a password, in a terminal of
+     their own: never ask for it, and never put it in a command. If it still refuses (no prompt could appear, or they cancelled),
      ask the user to run `pinax encrypt --unlock`; do not retry. `day`, `health` and `--json` reads
      never unlock. Do not edit a file or `git add` in a locked store: it would be
      committed in plaintext.
@@ -313,7 +314,7 @@ and the tasks and questions that follow.
 - **The store is encrypted**: commit with `pinax commit` and no `-m`; never name a sensitive
   page in a task's text or notes, nor any page outside the store; paths are not hidden, so a file name says nothing
   confidential; a locked store is read-only until `pinax encrypt --unlock` (which a writer or
-  page read runs first by itself when the user's PIN prompt can appear).
+  page read runs first by itself when the user can be asked for the PIN or the password).
 - **Dates come from the system clock, never inferred from the corpus.** The writers and
   `pinax log` stamp dates automatically; use `pinax today` (or `date +%F`) for any date you must
   supply by hand. A date seen in `log.md`/a page is a recorded fact, not today.

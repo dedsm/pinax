@@ -2,7 +2,8 @@ use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm};
 
 const DAY: &str = "2026-12-09T09:00:00Z";
 
-const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+const LOCKED: &str =
+    "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)";
 
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
@@ -320,10 +321,7 @@ fn a_page_still_ciphertext_stops_it() {
     cipher.extend_from_slice(b"\x01\x02\x03");
     s.write_bytes("projects/x.md", &cipher);
     let run = q(&s, &[]).code(1);
-    assert_eq!(
-        run.said(),
-        ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"]
-    );
+    assert_eq!(run.said(), ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock`"]);
     assert_eq!(run.stdout, "");
 }
 

@@ -143,8 +143,8 @@ config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --
 --waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags,
 --text TEXT, --untag T] · task show ID [--json] ·
 today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] [--checked|--same-facts] · hooks [--install|--check] · hook NAME
-[args] · setup [--remove|--app --no-reminders] [--yes] · uninstall [--yes] · session-start claude-code|antigravity · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
-[--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
+[args] · setup [--remove|--app --no-reminders] [--yes] · uninstall [--yes] · session-start claude-code|antigravity · web [--port N] · init [DIR] [--gpg-key K|--password|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
+[--status|--unlock|--lock|--password|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
 [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
 --store PATH.
 A flag is given whole: an abbreviation of one is not accepted.
@@ -178,6 +178,7 @@ holds:
 | `AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md` | the manual, the CLI's to write |
 | `PERSONAL.md`, `README.md` | the owner's standing instructions and the store's introduction, once made the owner's |
 | `.gitattributes`, `.gitignore`, `.git-crypt/.gitattributes` | the fixed files, plaintext, whose bytes the CLI dictates |
+| `.git-crypt/password.age` | the store's key locked with a password, where it has one (Passwords): plaintext to git-crypt, an age file |
 | `.gitkeep` | keeps an empty folder in git, holding `# keeps this directory in git (an empty file cannot be stored encrypted)` |
 
 **A page** is UTF-8 text that starts with `---` on a line of its own, ends its frontmatter at the next line that starts
@@ -275,16 +276,16 @@ maps, `index.md`, `workspaces.md`, PERSONAL.md, README.md, a log.md whose first 
 `pinax.toml` as `config --defaults` prints it, and the fixed files.
 
 ### Init
-`pinax init [DIR] [--gpg-key K|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
+`pinax init [DIR] [--gpg-key K|--password|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
 without DIR, the store the run names: `--store`, PINAX_DIR, local.toml's, `~/pinax`). Refused before anything is made, exit 1: a place
 that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
-new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
+new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain); and, with `--password`, a password that was not chosen (Passwords, below; KeyUnavailable), asked for once the rest was looked at. Then, in order: the directory and `git
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
-as the new repository reads it when git signs with OpenPGP (`gpg.format` not set, or `openpgp`), none with `--no-gpg` (none, or a `gpg.format` of another kind: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
-symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage
+as the new repository reads it when git signs with OpenPGP (`gpg.format` not set, or `openpgp`), none with `--password` or `--no-gpg` (none, or a `gpg.format` of another kind: `pinax: no GPG key: pass --gpg-key, --password to open the store with a password, or --no-gpg for a
+symmetric key you export yourself (git-crypt export-key)`, MissingArgument; two of `--gpg-key`, `--password` and `--no-gpg` are a usage
 error, exit 2); the scaffold, the manual and `.pinax-synced` written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
 `git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt
-add-gpg-user failed: <what git-crypt said>`, and where git-crypt itself finds no gpg on PATH and no variable or build names one, the refusal of a missing gpg (Tools); KeyUnavailable both); the filter as the unlock sets it (absolute, required);
+add-gpg-user failed: <what git-crypt said>`, and where git-crypt itself finds no gpg on PATH and no variable or build names one, the refusal of a missing gpg (Tools); KeyUnavailable both); with `--password`, the key locked with it (Passwords); the filter as the unlock sets it (absolute, required);
 normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`,
 GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), not unlocked`, StoreLocked). A step that
 fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be
@@ -295,7 +296,7 @@ main, v24, encrypted, hooks installed); nothing is committed yet. First commit:`
 shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else local.toml's, else `~/pinax`),
 else `PINAX_DIR=<dest> pinax`. Then what opens the store: with `--no-gpg`, `The key is in this store alone: without a copy of it, nobody can
 open the store on another computer. Write it to a file:`, `  git -C <dest> crypt export-key ~/pinax.key` and `Put that file where you keep your secrets, off this
-computer, then delete it here.`; with a GPG key, `The GPG key <K> opens this store: if you lose that key, you lose the store.` Its class is none the table refuses, and it waits on no unlock.
+computer, then delete it here.`; with a GPG key, `The GPG key <K> opens this store: if you lose that key, you lose the store.`; with a password, `The password opens this store on any computer.` and `Nobody can set it again for who forgets it: keep it in a password manager, or on paper.` Its class is none the table refuses, and it waits on no unlock.
 `pinax clone URL [DIR] [--key-file F]` brings a store to a new machine at DIR (read as init reads it; without DIR, the
 store the run names). URL is git's: a URL or an scp-like address as given, a path (no `:`, or a `/` before the first
 one) read from the working directory. Refused before anything is made, exit 1: a place that holds anything but an empty
@@ -304,7 +305,7 @@ refuses is `pinax: git clone failed: <what git said>` (NotARepository; git that 
 Then the hooks, installed (as `pinax hooks --install`). With `--key-file F`, the unlock, as `pinax encrypt --unlock
 --key-file F` runs it under the unlock lock, its lines and refusals its own (a key that does not decrypt the store is
 never installed; the clone stays, locked, its hooks installed). Without it, on stdout, exit 0: `cloned <dest> (hooks
-installed; locked). Next: run `<pinax> encrypt --unlock` (needs your GPG key)`, `<pinax>` as init's first commit names
+installed; locked). Next: run `<pinax> encrypt --unlock`<note>`, the note saying what opens it (Encryption state), `<pinax>` as init's first commit names
 it. Its class is none the table refuses, and it waits on no unlock before the clone.
 
 ### Version
@@ -392,26 +393,28 @@ made is left with its branch, and said: `That folder is left, and `pinax-tasks` 
 
 ### Encryption state
 `pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name)
-and `remedy: <remedy>` when there is one; `--json` prints `{"state", "detail", "remedy", "hooks"}` (remedy null for off
-and unlocked). It exits 0 whatever the state. States: `off` (`not a git repository`), `plain` (remedy: create an
+then, for a store that is unlocked or that a key would open, `opens with: ` and what opens it, by commas: `a GPG key` (it tracks a recipient's file), `a password` (`.git-crypt/password.age` is there), or `a key file alone` when it has neither;
+and `remedy: <remedy>` when there is one; `--json` prints `{"state", "detail", "remedy", "hooks", "opens_with"}` (remedy null for off
+and unlocked; `opens_with` a list of `gpg` and `password`, or `["key-file"]`, left out where the text has no such line: off, plain, and a git that cannot tell). It exits 0 whatever the state. States: `off` (`not a git repository`), `plain` (remedy: create an
 encrypted store with `pinax init` and copy its content in), `locked` (`no key on this checkout` → `pinax encrypt
---unlock (needs your GPG key)`; `the git-crypt filter cannot run (<problem>)` → `pinax encrypt --repoint`; `git cannot
+--unlock<note>`; `the git-crypt filter cannot run (<problem>)` → `pinax encrypt --repoint`; `git cannot
 say where the repository is` → `check the repository: git -C <store> status`; `git is not on this machine` → `install the
 package git` (Tools); `git does not run (<why>)` → how to get a git that runs), `unlocked`. A locked store whose hooks check fails (the hook protocol's) says `pinax hooks --install
 first, then …` in its remedy and `run `pinax hooks --install` first, then …` in every refusal, and `hooks` is false in
-its `--json` (true in every other state). `encrypt` with no mode is a usage error (exit 2). `pinax encrypt --unlock
+its `--json` (true in every other state). The note after an unlock says what it needs, in this remedy and in every other line that has it: ` (needs your GPG key)`, ` in a terminal (needs its password)`,
+` in a terminal (needs your GPG key or its password)`, or, with neither, ` (needs its key file: --key-file <file>)`. `encrypt` with no mode is a usage error (exit 2). `pinax encrypt --unlock
 [--key-file F]` takes the unlock lock, then refuses a plain store (`pinax: this store is not encrypted: nothing to
 unlock`, StorePlain) and a directory that is no repository (`pinax: <store> is not a git repository`, NotARepository),
 finds git-crypt (PINAX_GITCRYPT > baked > PATH, named by its absolute path: `pinax: git-crypt not found (<program>) —
-<its remedy>` for one a variable names or the build baked in, else the refusal of a missing one, Tools; StoreLocked), installs the hooks silently (git that cannot name the repository's directory: `pinax: git cannot say
-where the repository is`, StoreLocked), and installs the key: F's (`~` expanded, read from the working directory;
+<its remedy>` for one a variable names or the build baked in, else the refusal of a missing one, Tools; StoreLocked), finds the key (git that cannot name the repository's directory: `pinax: git cannot say
+where the repository is`, StoreLocked), installs the hooks silently once it has one, so that an unlock that found none changed nothing, and installs the key: F's (`~` expanded, read from the working directory;
 `pinax: <F>: cannot be read (<why>)`, BadValue; `pinax: that is not a git-crypt key file`), else the one in the
 checkout's git directory (`git-crypt/keys/default`), else a linked worktree's main checkout's (`using the key of <main
 checkout>` on stdout), else the store's key decrypted by gpg (`gpg --quiet --batch --decrypt`, the file on its stdin; a
 PIN asked by the person's pinentry) from the first of its GPG recipients that opens, the tracked
 `.git-crypt/keys/default/0/*.gpg` in name order (none: `pinax: no GPG recipient in this store
 (.git-crypt/keys/default/0/ is empty): unlock with --key-file`; none opens: `pinax: gpg could not decrypt the store key
-with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; gpg missing: its refusal, Tools; KeyUnavailable). Each key is tried on one
+with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; gpg missing: its refusal, Tools; KeyUnavailable), else, when the store has one, the key its password opens (Passwords). Each key is tried on one
 of the store's encrypted blobs before it is installed (staged beside it, 0600, renamed over it): `pinax: that key does
 not decrypt this store (it belongs to another store, or the file is damaged) — nothing was installed; the checkout stays
 locked`, `pinax: <key> holds a key that does not decrypt this store — remove it (`rm <key>`) and run `pinax encrypt
@@ -429,23 +432,23 @@ encrypt --unlock` again` (StoreLocked), the files before it refreshed first; a r
 decrypted, but git's index could not be refreshed: <why>` (StoreLocked). Nothing is re-added, so no index entry moves.
 `unlocked` on stdout, exit 0; `--key-file` without `--unlock` is `pinax: --key-file goes with --unlock` (BadValue), exit
 1. The unlock lock is `pinax/unlock.lock` in the checkout's git directory (`.git` when it is a directory), held alone by
-an unlock (`pinax: another command is unlocking the store: waiting for it`; past 120 s `pinax: another command's PIN
-prompt for this store is open (waited 120 s): answer or cancel it, then run `pinax encrypt --unlock``,
+an unlock (`pinax: another command is unlocking the store: waiting for it`; past 120 s `pinax: another command is asking for
+this store's PIN or password (waited 120 s): answer or cancel it, then run `pinax encrypt --unlock``,
 UnlockInProgress). Every command, before anything else the root does with the store, waits on it while another command's
 unlock is past its key (`pinax: another command is unlocking the store: waiting for it to finish`; past 120 s `pinax:
 another command is still unlocking this store (waited 120 s): let it finish, then run this again`, UnlockInProgress),
 never while that unlock is still locked for want of the key, and never when git runs it (GIT_EXEC_PATH set). The
 auto-unlock: a writer or page reader the table would refuse in a store locked for want of its key (`no key on this
-checkout`) runs the unlock first when a pinentry can ask (a terminal on stdin or GPG_TTY; else DISPLAY or
+checkout`) runs the unlock first when it can be asked for (a password that no GPG key stands beside, at a terminal on stdin alone; else, by a pinentry, a terminal on stdin or GPG_TTY; else DISPLAY or
 WAYLAND_DISPLAY, or any session on macOS, when none of SSH_CONNECTION, SSH_CLIENT, SSH_TTY is set), unless it is a
 `--json` read, `activity --warm`, or run by git: under the lock (a second command waits, `… waiting for it`, then
 carries on from the state the first left, or says `pinax: the other command's unlock did not finish` and is refused as
-the table refuses it), `pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)`
+the table refuses it), `pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)`, without `; gpg asks for your PIN` in a store with no GPG key,
 then `pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout
 counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused
 as the table refuses it. `pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its
 git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find) is gone, and after it takes away the folder and the key of the branch the tasks were on, where a store of before still has them (Sync), and the database once more, for what a search beside it wrote until then (none is left with words of the pages: see Find), and prints `locked: the working tree is
-ciphertext and the key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax:
+ciphertext and the key is gone from this checkout`, exit 0; and, when `~/pinax.key`, the file init names for a copy, is this store's key, `~/pinax.key is this store's key, and whoever has it opens the store: put it where you keep your secrets, off this computer, then delete it here` (it is left there, and no other place is looked at). Refused, exit 1: a store that is not unlocked (`pinax:
 nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a database or that folder left there taken away all the same), a repository where git
 reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs
 under refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset
@@ -460,14 +463,14 @@ it does nothing and prints nothing; exit 0 (git-crypt not found, or a key git wi
 <why>`, StoreLocked, exit 1). `pinax encrypt --verify-key` decrypts each GPG recipient file of the store in name order
 with gpg (`gpg --quiet --decrypt`) and compares it with the key the checkout holds, printing `<file>: decrypts to this
 checkout's key` for each, exit 0; refused, exit 1, KeyUnavailable: `pinax: no GPG recipient in this store
-(.git-crypt/keys/default/0/ is empty) — it was made with --no-gpg`, `pinax: no local key to compare with: run `pinax
+(.git-crypt/keys/default/0/ is empty): no GPG key opens it`, `pinax: no local key to compare with: run `pinax
 encrypt --unlock` first`, `pinax: <file>: gpg could not decrypt it: <gpg's reason>`, a missing gpg's refusal (Tools), `pinax: <file>: decrypts to a
 different key than this checkout's`, each stopping it at the first. `pinax encrypt --deep [--json]` prints the state as
 `--status` does, then the gate's deep findings over history, each a line `pinax-gate: <ref>: <finding>` on stderr, or
 `deep: every blob is ciphertext that decrypts or a fixed file, every message is generated` on stdout when there is none;
 exit 1 with any finding, else 0. The refs are every local ref `for-each-ref` lists, in its order (refs/stash and
 refs/notes/* included), each walked once past what the refs before it reach: P1's blob check over each (`<commit>
-<path>: not ciphertext|not a released form of this fixed file|does not decrypt|encrypted twice|empty`, the commit the
+<path>: not ciphertext|not a released form of this fixed file|does not decrypt|encrypted twice|empty`, or for `.git-crypt/password.age` `not a key locked with a password`, the commit the
 one that brought the blob, else the ref), its message check over the branches and remote-tracking refs (`<commit>:
 commit message is not generated`); a ref that cannot be read is `pinax-gate: <ref>: cannot be read: <why>` (a blob a ref
 names directly, which no tree holds, among them: it cannot be judged), refs that cannot be listed `pinax-gate: cannot
@@ -484,12 +487,21 @@ nothing else (D-018). Command classes (each verb states its own): a writer refus
 `links`, but `links --to P --json`; `find`, but `find --json`; `milestone list`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a
 contract read (`links --to P --json`; `find --json`; `milestone list --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb
 (`today`, `version` without `--stamp`, `encrypt`, `config --defaults`, `day`) run whatever the state; the refusal comes
-from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs
-your GPG key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax
+from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock`<note>` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax
 init` and copy its content in` (StorePlain), `pinax: cannot tell whether the store is locked (<detail>): <remedy>` when
 git cannot place the repository or does not run, and the refusal of a missing git (Tools) when it is not on this machine
-(StoreLocked); exit 1. `encrypt --unlock`, `--lock`, `--repoint` and `--verify-key`, and `hooks`, are refused so too in a
+(StoreLocked); exit 1. `encrypt --unlock`, `--lock`, `--password`, `--repoint` and `--verify-key`, and `hooks`, are refused so too in a
 store with a repository.
+
+Passwords (D-099). `.git-crypt/password.age` is the store's key locked with a password: an age file with a passphrase, in age's armor (text), which any program that reads age opens with the password. A password is typed by a person at a terminal, never shown, and
+taken from no argument, variable or pipe: `init --password`, `encrypt --password` and an unlock that needs it are refused where stdin is no terminal, `pinax: a password is typed by a person, at a terminal, and there is none here: run `<command>` in one` (KeyUnavailable, exit 1). What is asked and the six words are
+written to the terminal itself (`/dev/tty`), never to stdout or stderr. One is chosen so: six words of the long list of the Electronic Frontier Foundation, picked by the system's source of randomness, are offered, and Enter takes them; or one of the person's own is typed, and typed again. Two that differ are
+said on stderr, `The two are not the same.`, and asked for again, three times in all, then `pinax: the two passwords typed differ, three times over: nothing was changed` (KeyUnavailable). One of their own that takes fewer than ten thousand million guesses, as zxcvbn counts them, is taken, and told once on stderr:
+`That password is easy to guess, and who gets a copy of the store can try passwords for as long as they like.` The key locked with it is opened again with it before it is kept.
+`pinax encrypt --password` gives an unlocked store a password, or another in its place; its GPG keys stay. On stdout, exit 0: `the store has a password now, and its key locked with it is in .git-crypt/password.age: commit that file`, `  pinax commit .git-crypt/password.age`
+and, in place of another, `A copy of the store from before, its history here among them, still opens with the old password.` A store that is not unlocked is refused as a writer is, before anything is asked (off: NotARepository). An unlock asks for the password only when no key file is named, no key is here or in the main checkout
+and no GPG key here opens the store; what gpg failed with is said first, on stderr. A wrong one is said on stderr, `That is not the store's password.`, and asked for again, three times in all, then `pinax: the password typed is not this store's, three times over: nothing was changed`. Where gpg failed and there is no terminal, gpg's refusal has a second line, `Its password opens this store
+too: run `pinax encrypt --unlock` in a terminal`. A file of that name that is no such key is `pinax: .git-crypt/password.age is not a key locked with a password: nothing was changed`, and one that cannot be read otherwise `pinax: .git-crypt/password.age cannot be opened (<why>): nothing was changed` (KeyUnavailable all).
 
 ### Normalize
 `pinax normalize [paths]` (a writer) rewrites each page's frontmatter as the store format writes one (comments and
@@ -503,7 +515,7 @@ leads (D-082). Paths are read from the working
 directory, in the order given, a missing one skipped. Prints `normalized <path>` per file changed, else `nothing to
 normalize`; exit 0. A path outside the store is refused (`pinax: <path> is not in the store
 <store>`, BadValue, exit 1), and a file that cannot be read stops the run before anything is written
-(`pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`, StoreLocked; `pinax: <path>:
+(`pinax: <path> is still ciphertext — run `pinax encrypt --unlock``, StoreLocked; `pinax: <path>:
 cannot be read (<why>)`, BadValue).
 
 ### New
@@ -591,7 +603,7 @@ each parent loop through the page (as `check` words it); for `set` or `unset` of
 horizon nesting error the write would add (one already in the store blocks nothing). `tag` removing `person` from a page
 another page's `with` or `subject` names: `pinax: refusing: other pages name this one as a person — repoint or clear
 their field first:` then each new finding, indented (InvalidPage). A page that cannot be read: `pinax: <path> is still
-ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`.
+ciphertext — run `pinax encrypt --unlock`` or `pinax: <path>: cannot be read (<why>)`.
 
 ### Move
 `pinax mv P DEST [--event] [--parent P]` (a writer) moves the page P resolves (as every command resolves a page) to
@@ -617,7 +629,7 @@ resources/<slug>` (BadValue); `pinax: destination already exists: <path>` (PageE
 `pinax: renaming to '<new>' would make bare [[<new>]] links ambiguous with <paths, sorted> — pick another slug` and
 `pinax: bare [[<old>]] links are ambiguous with <paths, sorted> — fix them to the path form first (pinax links shows
 them)` (StemClash: any other markdown file of the store, as `new`'s StemClash counts them); a file it must read that is
-still ciphertext, `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`. The rewrite
+still ciphertext, `pinax: <path> is still ciphertext — run `pinax encrypt --unlock``. The rewrite
 is textual, in every markdown file of the store after the move (the moved page included) but raw/ and the root's
 AGENTS.md, CLAUDE.md and README.md, frontmatter and body alike, outside the verbatim spans (`links`'): `[[`, optional
 spaces or tabs, the old path without `.md` (always) or the old stem (on a rename), optional spaces or tabs, then `]`,
@@ -985,7 +997,7 @@ alone. Output: `reindexed index.md` (always), then `refreshed 'Where they appear
 text changed, then `refreshed mocs/meetings.md` when its text changed, on stdout; then `note: <n> page(s) have no
 'summary' (used title as fallback): <slugs, sorted, once each>` on stderr, `<n>` counting a page once per section that
 lists it. Exit 0. A page or index.md that cannot be read stops it before any write: `pinax: <path> is still ciphertext —
-run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1. `pinax reindex
+run `pinax encrypt --unlock`` or `pinax: <path>: cannot be read (<why>)`, exit 1. `pinax reindex
 --check` (a page reader) writes nothing: `index.md is up to date` on stdout, exit 0, or `pinax reindex --check: <stale
 files, index.md first, then the directories and mocs/meetings.md, `, `-joined> stale (run `pinax reindex`)` on stderr,
 exit 1. A missing index.md is stale. `pinax reindex --staged` (a writer; every commit of Pinax's does it) regenerates index.md and
@@ -1055,7 +1067,7 @@ its stem directly under a bucket, its path without `.md` deeper), or `(no matche
 list of `{"ref", "slug", "title", "kind", "status", "attention", "progress", "next", "due", "updated", "verified",
 "summary"}`, each field as the page writes it (a string, or a list for a list) or null, `summary` falling back to
 `title` when it is empty or missing. A page that cannot be read stops it: `pinax: <path> is still ciphertext — run
-`pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1. `--stale DAYS` (a
+`pinax encrypt --unlock`` or `pinax: <path>: cannot be read (<why>)`, exit 1. `--stale DAYS` (a
 whole number, 0 or more, else a usage error) keeps the pages the activity clock finds quiet for more than DAYS, the flag
 standing in for every threshold (a page's `quiet_days`, a blocked page's included): live work by its activity (an area
 by the newest of its own and every descendant's), a live goal when it and every live child (live work whose `parent`
@@ -1115,7 +1127,7 @@ due_soon: workload, plan it: pinax day · meetings: workload, hold or re-plan it
 workload, create the page: pinax perf --new [<person>] · limit: workload, park one: pinax set <page> status planned ·
 tasks: store, the command that puts the file back (`pinax task list` when there is none) · tasks_unmatched: store,
 pinax task set <id> --untag <old> --tag <new> · clock: store, run `pinax activity --warm` (a shallow clone: git fetch --unshallow) · hooks: store, run `pinax
-hooks --install` · locked: store, pinax encrypt --unlock (needs your GPG key) · encryption: store, pinax encrypt
+hooks --install` · locked: store, pinax encrypt --unlock<note> (Encryption state) · encryption: store, pinax encrypt
 --status. The day raises the workload tokens overdue (`<n> overdue`), quiet (`<n> gone quiet`), goals (`<n> goal(s)
 stalled`, `, <n> orphaned`), due_soon (`<n> due soon`, the items inside their lead) and limit (`<group> <n>><max>`,
 joined by `, `); tasks raise owed (`<n> owed, oldest <age>d`, its line `<n> owed past <threshold>d`); meetings raise
@@ -1981,8 +1993,7 @@ and below its head (a new archive: `# Log archive <YYYY>\n\nRotated out of log.m
 first.\n\n`), each file written ending in one newline, the archives then log.md. It prints `rotated <n> entries →
 <archives, by year, comma-separated>; log.md now <lines> lines (<kept> entries)` and `commit with: pinax commit -m
 'pinax rotate-log: <n> entries' log.md <archives>`, and commits nothing. A log file that is still ciphertext or cannot
-be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG
-key)` (StoreLocked) or `pinax: <path>: cannot be read (<why>)` (BadValue), exit 1; `log MSG` refuses a log.md that
+be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock`` (StoreLocked) or `pinax: <path>: cannot be read (<why>)` (BadValue), exit 1; `log MSG` refuses a log.md that
 cannot be read the same way.
 
 Nobody has to run `rotate-log`: a commit that adds an entry (`pinax commit --log`, or a change in the web app) and leaves log.md past
@@ -2146,8 +2157,8 @@ from it`, and no line is judged. A line of other than four words is passed over;
 nothing; a remote ref outside `refs/heads/` gives `pinax-gate: <remote ref>: only branches are pushed`. Otherwise the
 range is `<local id> --not [<remote id>, when not zeros and the repository holds it] --remotes=<REMOTE>`: each blob it
 brings must be a released form of a fixed file, an OpenPGP key file under
-`.git-crypt/keys/default/0/`, or ciphertext that decrypts to text, else `pinax-gate: <commit> <path>: not a released
-form of this fixed file|not ciphertext|does not decrypt|encrypted twice|empty`, the commit the oldest of the range to
+`.git-crypt/keys/default/0/`, for `.git-crypt/password.age` a whole age file locked with a passphrase and nothing after it (Passwords), or ciphertext that decrypts to text, else `pinax-gate: <commit> <path>: not a released
+form of this fixed file|not ciphertext|not a key locked with a password|does not decrypt|encrypted twice|empty`, the commit the oldest of the range to
 add the blob (one `git log --reverse --raw` over the range; the local id when git cannot say); then each commit whose
 message is not generated, `pinax-gate: <commit>: commit message is not generated`. A range that cannot be read is
 `pinax-gate: <remote ref>: cannot check what would be pushed: <why>`. URL is not read.
@@ -2306,11 +2317,11 @@ remedy) and `pinax commit`'s. `pinax hook pre-push [args]` runs on the repositor
 directory when that holds `.git`, else the top level `git rev-parse --show-toplevel` names from it, whatever --store or
 PINAX_DIR say (the store they name when git finds none; no variable is set); another name, `pinax: unknown hook '<name>'
 (hooks: pre-push)`, exit 1. It is P1 over the pushed range for the remote named (`origin` when none), the one look at
-whether what is stored is encrypted, whoever pushes. A page in the clear among it (P1's `not ciphertext`) adds
+whether what is stored is encrypted, whoever pushes. A page or a key in the clear among it (P1's `not ciphertext` and `not a key locked with a password`) adds
 `pinax-gate: nothing was sent: from <commit> on, this computer alone keeps it, readable` and `pinax-gate: put the
 encryption right (`pinax encrypt --status` says what is wrong), take the commits back with `git -C <store> reset
 <commit>~1`, then make them again with `pinax commit <paths>`` (`update-ref -d HEAD` for `reset …` when `<commit>`, the
-first that holds one, is the store's first). What is sent of another branch than the one checked out, whatever name it is sent to, names no command that would move this one: ``pinax-gate: these commits of <local ref> were for <remote ref>, and the branch checked out here is `<branch>`: send that one alone, with `git -C <store> push origin <branch>` ``, or `no branch is checked out here`; `pinax check --pre-push` gives P1's lines alone.
+first that holds one, is the store's first), and, when a key in the clear is among it, `pinax-gate: .git-crypt/password.age is no locked key: once they are taken back, lock it with `pinax encrypt --password`, or delete that file, before you make them again`. What is sent of another branch than the one checked out, whatever name it is sent to, names no command that would move this one: ``pinax-gate: these commits of <local ref> were for <remote ref>, and the branch checked out here is `<branch>`: send that one alone, with `git -C <store> push origin <branch>` ``, or `no branch is checked out here`; `pinax check --pre-push` gives P1's lines alone.
 What follows a commit of Pinax's (`pinax commit`, a change of a task, a change in the app, `pinax sync`), by Pinax itself and never in a hook,
 never fails the commit and never forces. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor
 without `origin`) with `git push --quiet origin <branch>`; its git runs see GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless

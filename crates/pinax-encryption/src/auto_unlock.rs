@@ -2,7 +2,7 @@ use std::io::Write;
 
 use pinax_kernel::refusal::Refusal;
 
-use crate::state::{CryptState, UNLOCK_COMMAND};
+use crate::state::{Cause, CryptState, Locked, UNLOCK_COMMAND, Ways};
 use crate::unlock::{Said, Unlock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -15,13 +15,16 @@ pub struct Pinentry {
 }
 
 impl Pinentry {
-    pub fn can_ask(&self) -> bool {
-        self.stdin_tty || self.gpg_tty || (!self.ssh && (self.macos || self.display))
+    fn can_ask(&self, ways: Ways) -> bool {
+        let for_a_password_alone = ways.password && !ways.gpg;
+        self.stdin_tty || !for_a_password_alone && (self.gpg_tty || (!self.ssh && (self.macos || self.display)))
     }
 }
 
 pub fn wanted(state: &CryptState, never_asks: bool, under_git: bool, pinentry: &Pinentry) -> bool {
-    state.needs_key() && !never_asks && !under_git && pinentry.can_ask()
+    matches!(state, CryptState::Locked(Locked { cause: Cause::NoKey(ways), .. }) if pinentry.can_ask(*ways))
+        && !never_asks
+        && !under_git
 }
 
 pub fn auto_unlock(
@@ -31,14 +34,15 @@ pub fn auto_unlock(
 ) -> Result<CryptState, Refusal> {
     let held = unlock.take_turn(notes)?;
     let state = unlock.state();
-    if !state.needs_key() {
+    let CryptState::Locked(Locked { cause: Cause::NoKey(ways), .. }) = &state else {
         return Ok(state);
-    }
+    };
     if held.waited {
         let _ = writeln!(notes, "pinax: the other command's unlock did not finish");
         return Ok(state);
     }
-    let _ = writeln!(notes, "pinax: store is locked: unlocking it first (`{UNLOCK_COMMAND}`; gpg asks for your PIN)");
+    let asks = if ways.gpg { "; gpg asks for your PIN" } else { "" };
+    let _ = writeln!(notes, "pinax: store is locked: unlocking it first (`{UNLOCK_COMMAND}`{asks})");
     let mut decrypted = 0usize;
     let ran = unlock.run(None, install_hooks, &mut |said| match said {
         Said::Decrypted(_) => decrypted += 1,
@@ -74,16 +78,18 @@ mod tests {
     use pinax_kernel::store::{MemoryRevisions, MemoryStore};
 
     use super::*;
+    use crate::password::StorePassword;
+    use crate::ports::MemoryPasswords;
     use crate::ports::{Checkout, MemoryGitCrypt, MemoryKeyring, MemoryRepo};
-    use crate::state::{Cause, Locked};
     use crate::unlock::UNLOCK_WAIT;
 
     const PAST_THE_BOUND: Duration = Duration::from_secs(121);
 
     #[test]
     fn a_terminal_or_a_display_not_over_ssh_can_ask() {
-        let at =
-            |stdin_tty, gpg_tty, ssh, display, macos| Pinentry { stdin_tty, gpg_tty, ssh, display, macos }.can_ask();
+        let at = |stdin_tty, gpg_tty, ssh, display, macos| {
+            Pinentry { stdin_tty, gpg_tty, ssh, display, macos }.can_ask(Ways { gpg: true, password: true })
+        };
         assert!(!at(false, false, false, false, false), "nothing");
         assert!(at(false, false, false, true, false), "a display");
         assert!(at(true, false, false, false, false), "a terminal");
@@ -95,9 +101,17 @@ mod tests {
     }
 
     #[test]
+    fn a_password_alone_is_asked_for_at_a_terminal_alone() {
+        let password = Ways { gpg: false, password: true };
+        let everywhere_else = Pinentry { stdin_tty: false, gpg_tty: true, ssh: false, display: true, macos: true };
+        assert!(!everywhere_else.can_ask(password));
+        assert!(Pinentry { stdin_tty: true, ..Pinentry::default() }.can_ask(password));
+    }
+
+    #[test]
     fn only_a_store_locked_for_want_of_its_key_is_unlocked_first() {
         let can = Pinentry { display: true, ..Pinentry::default() };
-        let no_key = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: true });
+        let no_key = CryptState::Locked(Locked { cause: Cause::NoKey(Ways::default()), hooks: true });
         assert!(wanted(&no_key, false, false, &can));
         assert!(!wanted(&no_key, true, false, &can), "a --json read");
         assert!(!wanted(&no_key, false, true, &can), "run by git");
@@ -114,6 +128,10 @@ mod tests {
         (repo, MemoryStore::new().with(page, b"\0GITCRYPT\0rest".to_vec()))
     }
 
+    fn password<'a>(repo: &'a MemoryRepo, files: &'a MemoryStore, gitcrypt: &'a MemoryGitCrypt) -> StorePassword<'a> {
+        StorePassword { repo, files, writer: files, gitcrypt, passwords: &MemoryPasswords, ask: None }
+    }
+
     fn run(gitcrypt: &MemoryGitCrypt) -> (Result<CryptState, Refusal>, String) {
         let (repo, files) = locked_store();
         let revisions = MemoryRevisions::without_head();
@@ -125,6 +143,7 @@ mod tests {
             writer: &files,
             gitcrypt,
             keyring: &MemoryKeyring::default(),
+            password: password(&repo, &files, gitcrypt),
         };
         let mut notes = Vec::new();
         let state = auto_unlock(&unlock, &mut || Ok(()), &mut notes);
@@ -137,8 +156,8 @@ mod tests {
         assert!(state.is_ok_and(|s| s.needs_key()));
         assert_eq!(
             notes,
-            "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)\npinax: \
-             git-crypt not found\n"
+            "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`)\npinax: git-crypt not \
+             found\n"
         );
     }
 
@@ -156,8 +175,8 @@ mod tests {
         assert_eq!(refused.code(), RefusalCode::UnlockInProgress);
         assert_eq!(
             refused.message(),
-            "another command's PIN prompt for this store is open (waited 120 s): answer or cancel it, then run `pinax \
-             encrypt --unlock`"
+            "another command is asking for this store's PIN or password (waited 120 s): answer or cancel it, then run \
+             `pinax encrypt --unlock`"
         );
     }
 
@@ -174,6 +193,7 @@ mod tests {
             writer: &files,
             gitcrypt: &gitcrypt,
             keyring: &MemoryKeyring::default(),
+            password: password(&repo, &files, &gitcrypt),
         };
         assert!(unlock.in_progress().is_none(), "still asking for the key: no wait");
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true });

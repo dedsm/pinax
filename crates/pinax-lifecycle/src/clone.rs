@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use pinax_encryption::state::Ways;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::init::pinax_for;
@@ -18,11 +19,12 @@ pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Resu
         .map_err(|why| Refusal::new(RefusalCode::NotARepository, format!("git clone failed: {}", why.trim())))
 }
 
-pub fn cloned(dest: &Path, bare: Option<&Path>) -> String {
+pub fn cloned(dest: &Path, bare: Option<&Path>, ways: Ways) -> String {
     format!(
-        "cloned {} (hooks installed; locked). Next: run `{} encrypt --unlock` (needs your GPG key)",
+        "cloned {} (hooks installed; locked). Next: run `{} encrypt --unlock`{}",
         dest.display(),
-        pinax_for(dest, bare)
+        pinax_for(dest, bare),
+        ways.note()
     )
 }
 
@@ -91,14 +93,14 @@ mod tests {
     fn the_next_step_names_the_clone_unless_a_bare_pinax_reaches_it() {
         let dest = Path::new("/home/me/my store");
         assert_eq!(
-            cloned(dest, Some(Path::new("/home/me/pinax"))),
+            cloned(dest, Some(Path::new("/home/me/pinax")), Ways { gpg: true, password: false }),
             "cloned /home/me/my store (hooks installed; locked). Next: run `PINAX_DIR='/home/me/my store' pinax \
              encrypt --unlock` (needs your GPG key)"
         );
         assert_eq!(
-            cloned(dest, Some(dest)),
-            "cloned /home/me/my store (hooks installed; locked). Next: run `pinax encrypt --unlock` (needs your GPG \
-             key)"
+            cloned(dest, Some(dest), Ways { gpg: false, password: true }),
+            "cloned /home/me/my store (hooks installed; locked). Next: run `pinax encrypt --unlock` in a terminal \
+             (needs its password)"
         );
     }
 }

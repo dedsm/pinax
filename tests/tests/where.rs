@@ -455,14 +455,16 @@ fn the_hook_on_a_locked_store_says_it_is_locked() {
     assert_eq!(
         run.stdout,
         format!(
-            "{}\nstore is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG \
-             key)\n",
+            "{}\nstore is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs its key file: --key-file <file>)\n",
             store_line(&s)
         )
     );
     assert!(!run.stderr.contains("unlocking it first"), "{}", run.stderr);
     let run = s.pinax(&["where", "--dir", dir.to_str().expect("UTF-8")]).code(1);
-    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(
+        run.said(),
+        ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs its key file: --key-file <file>)"]
+    );
 }
 
 #[test]

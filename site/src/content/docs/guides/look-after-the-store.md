@@ -230,21 +230,25 @@ $ pinax commit pinax.toml
 ## Lock it, and open it again
 
 While the store is unlocked, its files can be read by whoever can open them. If you lend the computer, or stop using
-the store on it, lock it. That makes every file unreadable and takes the key away from this computer, so first be sure that you have what opens it: the
-key file you put away, or your GPG key.
+the store on it, lock it. That makes every file unreadable and takes the key away from this computer, so first be sure that you have what opens it, which `pinax encrypt --status` names: the
+password, the key file you put away, or your GPG key.
 
 ```console
 $ pinax encrypt --status
 state: unlocked
+opens with: a key file alone
 $ git -C ~/pinax crypt export-key ~/pinax.key
 $ pinax encrypt --lock
 locked: the working tree is ciphertext and the key is gone from this checkout
+~/pinax.key is this store's key, and whoever has it opens the store: put it where you keep your secrets, off this computer, then delete it here
 $ pinax encrypt --unlock --key-file ~/pinax.key
 ...
 unlocked
 ```
 
-With a GPG key, leave out `--key-file`. The second line writes a copy of the key: do not leave it on a computer you lock.
+The line with `export-key` writes a copy of the key: do not leave it on a computer you lock, as the lock itself says here.
+
+With a password or a GPG key, leave that line out, and `--key-file` too. Then `pinax encrypt --unlock` asks for the password, in your terminal, or gpg asks for the PIN of your key.
 
 ## Take Pinax off
 
