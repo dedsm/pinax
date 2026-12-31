@@ -1,0 +1,109 @@
+{
+  "landed": 236,
+  "crossed": [
+    "M high dollars",
+    "M high minutes"
+  ],
+  "proposals": [
+    "P134",
+    "P135",
+    "P136",
+    "P137",
+    "P138"
+  ],
+  "test_speed": {
+    "proposal": "P135"
+  },
+  "dollars": {
+    "none": "The builder costs most: $209.27 of about $336 over 20 builds (62%), of which $102 is writing its cache. Its tool results cost $93.80 to carry, about half of that for files it asked to read (`cat` $26.56, `sed` $21.28). What would cut this was priced before and dropped: a limit on what a command prints (P130), an earlier compaction (P42) and a separate fixer (P50, P62). I found no new figure that changes those answers.\n\nWhat made M high rise, $28.96 against $17.08:\n- **The stories are larger.** The seven builds have a median of about 2,870 lines (ST262 counted without its list of 7,776 words), against 2,329 in the five builds of the baseline. That is 23% more, and health still finds them 59% dearer than their lines predict.\n- **They outgrow the context.** All seven were compacted, 21 times in all, and each time the builder went on from 100,000 to 138,000 tokens. Written again at the hour's rate, that is at most about $1 each time, before what it reads again.\n- **Reviewers are a large part.** In ST271 the builder alone cost $17.01, as much as a whole build of the baseline, and seven kinds of reviewer cost $11.52.\n\nI did not split the baseline builds by role, so how much each of these adds is not known.\n\nAmong the reviewers, the least is found for the money by the security one ($12.01 for 1 high and 3 medium findings) and by the architecture one's later reads ($10.06 for 13 reads, 3 medium and 11 low). The tests reviewer found 13 high and 85 medium for $20.19. Changes to those two were proposed and dropped (P68, P76, P82, P93, P107), so I propose none again. One figure has moved since: P107 was dropped when the later architecture reads cost $0.10 a build, and they now cost $0.50. A person may want to look at that again."
+  },
+  "minutes": {
+    "none": "No new proposal here cuts a build's own minutes. The one that would is P131, still open: the gate runs no test twice. The gates' checks take 223.7 of 1,354.1 build minutes (16.5%), and P131 works on what comes on top of them. It waits for the pause to end.\n\nWhere an M build's minutes go, by median: the builder's own work 50.8, its gates 18.8, the reviews 13.1, red 2, and 5.4 in which only CI runs, which is counted apart. No check waited for a turn of the machine.\n\nWhat made M high rise, 95.6 against 41.3 minutes: as far as the figures show, mostly the builder's own work. The 50.8 minutes of an M build's builder are already more than a whole build of the baseline. The stories have about 23% more lines, each of the seven builds was compacted two to four times, and the ten M builds answered 321 findings, about 32 each. I have no split by step for the baseline's five builds, so the rise cannot be divided further.\n\nCI's last run, ST271's, took 730 s against 440.5 s. Its shares found only part of their compile cache and compiled dependencies again, 172 in share 1 and 46 in each other. ST269's shares compiled none, so I take it for a single case and no trend. The first proposal shortens CI's longest share, by about 18 s a run on average by my estimate, and is counted in no build's own minutes."
+  },
+  "product": {
+    "proposal": "P135"
+  },
+  "long_files": [
+    {
+      "path": "crates/pinax-age/data/eff-long.txt",
+      "lines": 7776,
+      "whole": "It is data, not code: the long word list of the Electronic Frontier Foundation, 7,776 words in their own order, which `passwords.rs` builds into the binary as it is. Split, it would no longer be that list, and no build changes a part of it apart. It is asked about only because the config's `long_files.skip` names no text file of data."
+    },
+    {
+      "path": "tests/tests/sync.rs",
+      "lines": 1829,
+      "proposal": "P136"
+    },
+    {
+      "path": "tests/tests/web_live.rs",
+      "lines": 1697,
+      "proposal": "P136"
+    },
+    {
+      "path": ".claude/skills/pinax/loop/lib.mjs",
+      "lines": 1505,
+      "proposal": "P124"
+    }
+  ],
+  "driver": {
+    "cost": {
+      "sessions": 1,
+      "requests": 324,
+      "dollars": 29.41,
+      "unpriced": 0,
+      "by_kind": {
+        "builds": {
+          "requests": 21,
+          "dollars": 2.54
+        },
+        "looks": {
+          "requests": 113,
+          "dollars": 8.17
+        },
+        "specs": {
+          "requests": 48,
+          "dollars": 4.59
+        },
+        "retros": {
+          "requests": 4,
+          "dollars": 0.34
+        },
+        "main": {
+          "requests": 75,
+          "dollars": 5.6
+        },
+        "other": {
+          "requests": 53,
+          "dollars": 6.79
+        },
+        "agents": {
+          "requests": 10,
+          "dollars": 1.38
+        }
+      }
+    },
+    "waits": {
+      "started": 10,
+      "median_minutes": 5,
+      "longest_minutes": 13,
+      "waiting": 0,
+      "not_known": 0
+    },
+    "builds": {
+      "builds": 13,
+      "stopped": 0,
+      "still": 0,
+      "longest_minutes": null,
+      "not_known": 0
+    },
+    "spec_rounds": {
+      "read": 10,
+      "rounds": 14,
+      "most": 3,
+      "not_known": 0
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-31T10:39:53.004Z",
+  "run": "run-f0bf74b916ba7600"
+}
