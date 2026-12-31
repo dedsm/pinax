@@ -276,6 +276,52 @@ in
     touch $out
   '';
 
+  # That Nix built this Pinax is compiled into it, so what its page says of having a newer one is asked of the package itself. A
+  # program that stands in for curl gives the newest release.
+  newest-with-nix =
+    let
+      release = pkgs.writeText "newest.json" (
+        builtins.toJSON {
+          tag_name = "v99.0.0";
+          body = "### New\n\n- A thing.\n";
+          draft = false;
+          prerelease = false;
+        }
+      );
+      answers = pkgs.writeShellScript "curl" "cat ${release}";
+    in
+    pkgs.runCommand "pinax-newest-with-nix"
+      {
+        nativeBuildInputs = [
+          pinax
+          pkgs.curl
+          pkgs.jq
+        ];
+      }
+      ''
+        fail() { echo "the newest, with Nix: $*" >&2; exit 1; }
+        export HOME=$PWD/home
+        mkdir home
+        export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.com GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@example.com
+        pinax init --no-gpg "$PWD/store" > made 2>&1 || fail "no store: $(cat made)"
+        PINAX_CURL=${answers} pinax --store "$PWD/store" web > address &
+        served=$!
+        for _ in $(seq 100); do [ ! -s address ] || break; sleep 0.1; done
+        origin=$(sed 's|/#.*||' address)
+        let_in=$(sed 's|.*/#||' address)
+        asks() { curl -fsS -H "Authorization: Bearer $let_in" -H "Origin: $origin" "$@"; }
+        let_in=$(asks -X POST "$origin/api/token" | jq -r .token)
+        asks -X POST -H 'Content-Type: application/json' -d '{}' "$origin/api/computer/newest" > looked || fail "it does not look: $(cat looked)"
+        asks "$origin/api/computer" > said || fail "no page of this computer"
+        [ "$(jq -r '.computer.newest.newer.by' said)" = "Installed by Nix" ] || fail "it does not say Nix installed it: $(cat said)"
+        jq -r '.computer.newest.newer.ways[] | .said, .run' said > ways
+        grep -qi rebuild ways || fail "no rebuild is told: $(cat ways)"
+        grep -q 'profile upgrade' ways || fail "no command of nix profile is told: $(cat ways)"
+        kill -INT $served
+        wait $served || fail "it exited $? when interrupted"
+        touch $out
+      '';
+
   # The folders Home Manager installs are the ones this pinax's own `setup` writes, but for the mark of who wrote them and setup's list of its files;
   # and `setup` leaves them as they are, naming Home Manager, the reminders' timer among them. The person's systemd or launchd
   # is stood in for by a program that says yes to all it is asked.

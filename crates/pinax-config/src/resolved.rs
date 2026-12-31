@@ -13,7 +13,7 @@ use crate::validate::{
 use crate::value::Value;
 
 pub use crate::layer::Layer;
-pub use crate::local::{Leftover, NoTable, Said, can_name_the_store, name_the_store, said_of_the_machine};
+pub use crate::local::{Leftover, NoTable, Said, can_be_edited, look_for_updates, name_the_store, said_of_the_machine};
 pub use crate::registry::{DAYS, REPEATS};
 
 #[derive(Clone, Debug)]
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(
             problems,
             [
-                "local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store` and `fetch_timeout` before them"
+                "local.toml: stuff: unknown table — local.toml holds [stores.\"<absolute store path>\"] tables, and `store`, `fetch_timeout` and `look_for_updates` before them"
             ]
         );
     }

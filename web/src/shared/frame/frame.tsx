@@ -203,6 +203,11 @@ export function Frame({
           )}
           <div className={styles.Last}>
             {sessions}
+            {words?.newer && (
+              <Button variant="primary" onClick={followTo(COMPUTER)}>
+                {`Pinax ${words.newer.version} is out`}
+              </Button>
+            )}
             {words && (
               <Button leadingVisual={PlusIcon} aria-keyshortcuts={toldOf('capture')} onClick={() => capture('')}>
                 Capture

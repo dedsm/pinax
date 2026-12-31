@@ -149,7 +149,7 @@ pub enum Command {
     /// Nix: it downloads Electron. Says what it would write and asks, for each of the three; with --remove, takes away
     /// what it wrote. Run it again after an update.
     Setup(SetupArgs),
-    /// Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown, what its installer wrote
+    /// Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown and of the newest Pinax it saw, what its installer wrote
     /// in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes
     /// off only a Pinax the installer put there; no store is changed, and your local.toml stays.
     Uninstall(UninstallArgs),

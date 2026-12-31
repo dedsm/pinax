@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use pinax_kernel::relpath::RelPath;
 
+use crate::newest::{Looked, Release};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Unchanged,
@@ -189,6 +191,22 @@ pub trait RepoSetup {
     fn keep_who_commits(&self, name: &str, address: &str) -> Result<(), String>;
 
     fn remove(&self, before: &Before);
+}
+
+pub trait Newest: Send + Sync {
+    fn asked(&self) -> Option<Release>;
+}
+
+pub trait Looks: Send + Sync {
+    fn path(&self) -> PathBuf;
+
+    fn read(&self) -> Looked;
+
+    fn update(&self, change: &mut dyn FnMut(&mut Looked) -> bool) -> Result<(), String>;
+
+    fn is_there(&self) -> bool;
+
+    fn forget(&self) -> Result<(), String>;
 }
 
 pub trait PersonHome {

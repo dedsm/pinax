@@ -11,13 +11,13 @@ const theSide = (token: string) => ask<Answers['side']>('GET', '/api/side', toke
 
 let seen: Seen | null = null
 let asks = 0
-let changed = () => {}
+const followers = new Set<() => void>()
 
 const current = () => (seen ??= { words: null, kept: keptSide() })
 
 function see(next: Partial<Seen>) {
   seen = { ...current(), ...next }
-  changed()
+  followers.forEach((tell) => tell())
 }
 
 export async function readSide() {
@@ -38,6 +38,7 @@ export function emptySide() {
         work: [],
         lists: words.lists.map((list) => ({ ...list, count: null })),
         changed: words.changed && { ...words.changed, count: null },
+        newer: null,
       },
     })
   else void readSide()
@@ -63,8 +64,6 @@ export function keepUnfolded(id: string, unfolded: boolean) {
 export const sideSeen = current
 
 export const onSide = (tell: () => void) => {
-  changed = tell
-  return () => {
-    changed = () => {}
-  }
+  followers.add(tell)
+  return () => void followers.delete(tell)
 }

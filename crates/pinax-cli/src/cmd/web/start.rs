@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use path_clean::PathClean;
-use pinax_config::resolved::{can_name_the_store, name_the_store};
+use pinax_config::resolved::{can_be_edited, name_the_store};
 use pinax_encryption::copy::{Became, Place as CopyPlace, copy_the_key};
 use pinax_encryption::fixed::KEY_COPY;
 use pinax_encryption::password::is_easy;
@@ -244,7 +244,7 @@ fn settled(cx: &Context<'_>, typed: &str) -> Result<PathBuf, NotThere> {
     let Some(path) = named(cx, typed) else { return Err(NotThere::Refused(BEGINS_WRONG.to_owned())) };
     let mut fit = Ok(());
     (cx.elsewhere)(&path, &mut |there| {
-        fit = wanted(cx, &path).is_fit(there.git, &|| can_name_the_store(cx.machine));
+        fit = wanted(cx, &path).is_fit(there.git, &|| can_be_edited(cx.machine));
     });
     match fit {
         Ok(()) => Ok(path),

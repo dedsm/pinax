@@ -1,33 +1,32 @@
-use std::fs::{self, File};
-use std::io::{ErrorKind, Write};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use pinax_attention::ports::{Entry, Ledger, LedgerError, LedgerErrorKind, NotifyLedger, date_time, slot_text};
 use serde_json::{Map, Value, json};
 
-use crate::machine::DIR;
+use crate::kept::Kept;
 
 const FILE: &str = "notify.json";
-const LOCK: &str = "notify.lock";
 
 const SCHEMA: i64 = 1;
 
 #[derive(Clone, Debug)]
 pub struct DiskLedger {
-    path: PathBuf,
+    kept: Kept,
 }
 
 impl DiskLedger {
     pub fn new(state_home: Option<&Path>, home: Option<&Path>) -> DiskLedger {
-        DiskLedger { path: notify_json(state_home, home) }
+        DiskLedger { kept: Kept::named(FILE, state_home, home) }
     }
 
     fn error(&self, kind: LedgerErrorKind) -> LedgerError {
-        LedgerError { path: self.path.clone(), kind }
+        LedgerError { path: self.kept.path.clone(), kind }
     }
 
     fn read_raw(&self) -> Result<(Value, Ledger), LedgerError> {
-        let text = match fs::read_to_string(&self.path) {
+        let text = match fs::read_to_string(&self.kept.path) {
             Ok(text) => text,
             Err(e) if e.kind() == ErrorKind::NotFound => {
                 return Ok((json!({"schema": SCHEMA, "stores": {}}), Ledger::default()));
@@ -41,14 +40,13 @@ impl DiskLedger {
     }
 
     fn write_raw(&self, raw: &Value) -> Result<(), LedgerError> {
-        let failed = |e: std::io::Error| self.error(LedgerErrorKind::Unwritable(e.to_string()));
-        let dir = self.path.parent().unwrap_or(Path::new("."));
-        let mut file = tempfile::Builder::new().prefix("notify.").suffix(".tmp").tempfile_in(dir).map_err(failed)?;
         let text =
             serde_json::to_string_pretty(raw).map_err(|e| self.error(LedgerErrorKind::Unwritable(e.to_string())))?;
-        file.write_all(format!("{text}\n").as_bytes()).map_err(failed)?;
-        file.persist(&self.path).map_err(|e| failed(e.error))?;
-        Ok(())
+        self.kept.write(&text).map_err(|e| self.unwritable(&e))
+    }
+
+    fn unwritable(&self, why: &std::io::Error) -> LedgerError {
+        self.error(LedgerErrorKind::Unwritable(why.to_string()))
     }
 }
 
@@ -93,7 +91,7 @@ fn merge(raw: &mut Value, ledger: &Ledger) {
 
 impl NotifyLedger for DiskLedger {
     fn path(&self) -> PathBuf {
-        self.path.clone()
+        self.kept.path.clone()
     }
 
     fn read(&self) -> Result<Ledger, LedgerError> {
@@ -101,11 +99,7 @@ impl NotifyLedger for DiskLedger {
     }
 
     fn update(&self, change: &mut dyn FnMut(&mut Ledger) -> bool) -> Result<(), LedgerError> {
-        let failed = |e: std::io::Error| self.error(LedgerErrorKind::Unwritable(e.to_string()));
-        let dir = self.path.parent().unwrap_or(Path::new("."));
-        fs::create_dir_all(dir).map_err(failed)?;
-        let lock = File::options().create(true).append(true).open(dir.join(LOCK)).map_err(failed)?;
-        lock.lock().map_err(failed)?;
+        let lock = self.kept.locked().map_err(|e| self.unwritable(&e))?;
         let (mut raw, mut ledger) = self.read_raw()?;
         if change(&mut ledger) {
             merge(&mut raw, &ledger);
@@ -116,30 +110,12 @@ impl NotifyLedger for DiskLedger {
     }
 
     fn is_there(&self) -> bool {
-        [FILE, LOCK].iter().any(|file| self.path.with_file_name(file).exists())
+        self.kept.is_there()
     }
 
     fn forget(&self) -> Result<(), LedgerError> {
-        let failed = |e: std::io::Error| self.error(LedgerErrorKind::Unwritable(e.to_string()));
-        for file in [FILE, LOCK] {
-            match fs::remove_file(self.path.with_file_name(file)) {
-                Err(e) if e.kind() != ErrorKind::NotFound => return Err(failed(e)),
-                _ => {}
-            }
-        }
-        match fs::remove_dir(self.path.parent().unwrap_or(Path::new("."))) {
-            Err(e) if !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::DirectoryNotEmpty) => Err(failed(e)),
-            _ => Ok(()),
-        }
+        self.kept.forget().map_err(|e| self.unwritable(&e))
     }
-}
-
-fn notify_json(state_home: Option<&Path>, home: Option<&Path>) -> PathBuf {
-    let base = state_home
-        .filter(|p| !p.as_os_str().is_empty())
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| home.unwrap_or(Path::new("")).join(".local").join("state"));
-    base.join(DIR).join(FILE)
 }
 
 #[cfg(test)]

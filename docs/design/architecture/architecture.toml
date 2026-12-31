@@ -343,7 +343,7 @@ owns = [
   "the config key registry (declared once: type, default, bounds, local-only, machine), and the names a store or machine file is cleared of",
   "validation, cross-key rules, near-miss (0.6), TOML error positions",
   "layers: default < pinax.toml < local.toml [stores.\"<abs path>\"] (< page fields < flags, applied by readers)",
-  "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`; and writing `store` there, the rest of the file as it was, when a person chooses another place on the first start (D-100)",
+  "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`, `look_for_updates` (D-106); and writing `store` there, the rest of the file as it was, when a person chooses another place on the first start, and `look_for_updates` when they press its switch (D-100)",
   "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
   "context switches contexts.meetings / contexts.workspaces (auto|on|off)",
 ]
@@ -423,7 +423,7 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "notes", "needs", "first_start", "bringing", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
+surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "newest", "notes", "needs", "first_start", "bringing", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
 owns = [
   "store format version (24), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
@@ -432,7 +432,8 @@ owns = [
   "the agents Pinax is connected to; what each one's folder holds and where, and the mark of who wrote it (skills/, which Home Manager reads too); when `pinax setup` writes one, leaves it or takes it away (D-078)",
   "what the reminders' timer holds, under systemd and under launchd, what it is called and when it runs (skills/reminders.json, which Home Manager reads too); when `pinax setup` starts it, leaves it or takes it away (D-078)",
   "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
-  "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080)",
+  "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080); how the Pinax that runs was installed (D-106)",
+  "which release of Pinax is the newest that was seen, what its notes say is new, when it is asked for again, and whose message was closed (D-106)",
   "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
   "the first start's making of a store: which place is fit, the order of its steps and what a failure takes away (D-102); the same of a store brought there from where it is kept online: that one is on its way at a time, what became of it, and what a stop or a failure takes away (D-103)",
   "which programs a store cannot be made without, what each is for, and the line that installs what is missing on each system (D-102)",
@@ -441,7 +442,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
+  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/newest.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs", "crates/pinax-lifecycle/src/bringing.rs", "crates/pinax-lifecycle/src/needs.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs", "crates/pinax-lifecycle/src/tasks_move.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
@@ -449,7 +450,7 @@ published = [
   { part = "environment", paths = ["crates/pinax-lifecycle/src/version.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
+  { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock", "date"] },
   { context = "config", surface = ["scaffold"] },
   { context = "pages", surface = ["schema", "fields"] },
   { context = "encryption", surface = ["state", "fixed"] },
@@ -459,7 +460,7 @@ reads = [
   { context = "tasks", surface = ["ports"] },
 ]
 uses = []
-ports = ["RepoSetup", "Fetch", "SyncRepo", "TasksBranch", "PersonHome", "Timer", "Electron"]
+ports = ["RepoSetup", "Fetch", "SyncRepo", "TasksBranch", "PersonHome", "Timer", "Electron", "Newest", "Looks"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -652,6 +653,7 @@ published = [
   { part = "output", paths = ["crates/pinax-web/src/app.rs",
                               "crates/pinax-web/src/changed/mod.rs",
                               "crates/pinax-web/src/computer/mod.rs",
+                              "crates/pinax-web/src/computer/newest.rs",
                               "crates/pinax-web/src/day/mod.rs",
                               "crates/pinax-web/src/find/mod.rs",
                               "crates/pinax-web/src/inbox/asked.rs",
@@ -740,6 +742,8 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/computer/computer.tsx",
                                                     "web/src/features/computer/connected.ts",
                                                     "web/src/features/computer/offers.tsx",
+                                                    "web/src/features/computer/message.tsx",
+                                                    "web/src/features/computer/newest.tsx",
                                                     "web/src/features/computer/sync.tsx",
                                                     "web/src/features/start/welcome.tsx",
                                                     "web/src/features/start/programs.tsx",
@@ -807,15 +811,15 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
-surface = ["store", "universe", "machine", "ledger", "watch", "home"]
+surface = ["store", "universe", "machine", "ledger", "looks", "watch", "home"]
 implements = ["kernel::StoreFiles", "kernel::StoreWriter", "kernel::WorkingCopies", "pages::PageUniverse", "config::MachineConfig", "attention::NotifyLedger",
-              "web::StoreChanges", "lifecycle::PersonHome"]
-published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
-reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pages", surface = ["ports"] },
+              "web::StoreChanges", "lifecycle::PersonHome", "lifecycle::Looks"]
+published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/kept.rs", "crates/pinax-fs/src/ledger.rs", "crates/pinax-fs/src/looks.rs"] }]
+reads = [{ context = "kernel", surface = ["store", "relpath", "date"] }, { context = "pages", surface = ["ports"] },
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
-         { context = "lifecycle", surface = ["ports"] },
+         { context = "lifecycle", surface = ["newest", "ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, D-100)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, and `look_for_updates`, when they press its switch, D-100; the newest Pinax that was seen, D-106)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -972,11 +976,11 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-electron"
 paths = ["crates/pinax-electron/**"]
-surface = ["release"]
-implements = ["lifecycle::Electron"]
+surface = ["newest", "release"]
+implements = ["lifecycle::Electron", "lifecycle::Newest"]
 published = [{ part = "output", paths = ["crates/pinax-electron/src/release.rs"] }]
-reads = [{ context = "lifecycle", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["Electron's makers' release, through curl (D-089, D-094)", "processes", "file system (the folder it is told to unpack into)"]
+reads = [{ context = "lifecycle", surface = ["newest", "ports"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["Electron's makers' release, through curl (D-089, D-094)", "GitHub's list of Pinax's own releases, through curl (D-106)", "processes", "file system (the folder it is told to unpack into)"]
 
 [[context]]
 id = "sqlite"
@@ -1209,6 +1213,14 @@ adapters = ["fs"]
 name = "Timer"
 defined_in = "lifecycle"
 adapters = ["timer (systemd or launchd)"]
+[[port]]
+name = "Newest"
+defined_in = "lifecycle"
+adapters = ["electron (curl)"]
+[[port]]
+name = "Looks"
+defined_in = "lifecycle"
+adapters = ["fs"]
 [[port]]
 name = "Electron"
 defined_in = "lifecycle"

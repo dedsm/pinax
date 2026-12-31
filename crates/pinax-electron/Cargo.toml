@@ -1,6 +1,6 @@
 [package]
 name = "pinax-electron"
-description = "Pinax's Electron adapter: its makers' release fetched by curl, checked against the sum it is given and unpacked, behind the lifecycle context's Electron port"
+description = "Pinax's curl adapter: Electron's release, checked against the sum it is given and unpacked, and the number and notes of Pinax's newest one, behind the lifecycle context's Electron and Newest ports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 pinax-exec = { path = "../pinax-exec" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
+serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 zip.workspace = true
 

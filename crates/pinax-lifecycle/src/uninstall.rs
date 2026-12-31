@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use pinax_kernel::relpath::RelPath;
 use serde::Deserialize;
 
+use crate::notes::Installed;
 use crate::ports::PersonHome;
 use crate::setup::Said;
 
@@ -65,9 +66,18 @@ struct Receipt {
     install_prefix: PathBuf,
 }
 
-pub fn installed_in(config: &dyn PersonHome) -> Option<PathBuf> {
+fn installed_in(config: &dyn PersonHome) -> Option<PathBuf> {
     let receipt = config.read(&RECEIPT).ok()??;
     Some(serde_json::from_slice::<Receipt>(&receipt).ok()?.install_prefix)
+}
+
+// D-106
+pub fn installed(is_with_nix: bool, config: Option<&dyn PersonHome>, runs: &dyn Fn(&Path) -> bool) -> Installed {
+    if is_with_nix {
+        return Installed::WithNix;
+    }
+    let folder = config.and_then(installed_in).filter(|folder| runs(&folder.join(PROGRAM.as_str())));
+    folder.map_or(Installed::ByNeither, |folder| Installed::ByTheScript { folder })
 }
 
 #[derive(Clone, Copy)]

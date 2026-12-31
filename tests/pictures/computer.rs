@@ -2,6 +2,7 @@ use std::fs;
 
 use pinax_spec::computer::HALL;
 use pinax_spec::first_start::{CLAUDE, is_marked_by, manifest};
+use pinax_spec::newest::NEWER;
 use pinax_spec::{Client, Sandbox, Serving, reminders_files};
 
 use crate::Draw;
@@ -99,4 +100,49 @@ pub fn by_home_manager(draw: Draw<'_>) {
     is_marked_by(&manifest(&s, CLAUDE), "Home Manager");
     reminders_files(&s).iter().for_each(|file| is_marked_by(file, "Home Manager"));
     drawn(&s, draw, |client| client.shows("By Home Manager"));
+}
+
+fn with_a_store() -> Sandbox {
+    let s = Sandbox::new().with_curl();
+    s.committed_store();
+    s
+}
+
+pub fn never_looked(draw: Draw<'_>) {
+    let s = with_a_store();
+    s.curl().is_offline();
+    drawn(&s, draw, |client| {
+        client.shows("Not looked yet.");
+        client.choose("button", "Look for a newer one");
+        client.shows("GitHub gave no answer.");
+    });
+}
+
+pub fn the_newest(draw: Draw<'_>) {
+    let s = with_a_store();
+    s.newest_is("0.0.9");
+    drawn(&s, draw, |client| {
+        client.offers("heading", TITLE);
+        client.shows("Looked today at");
+    });
+}
+
+pub fn a_newer_one_is_out(draw: Draw<'_>) {
+    let s = Sandbox::new().with_pinax_installed().with_curl();
+    s.committed_store();
+    s.newest_is(NEWER);
+    let web = s.serve_by(&s.installed());
+    let mut client = on_the_page(&s, &web);
+    client.shows("the line you installed it with");
+    draw(&mut client);
+}
+
+pub fn a_newer_one_is_told_on_the_day(draw: Draw<'_>) {
+    let s = with_a_store();
+    s.newest_is(NEWER);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.offers("button", "What is new");
+    draw(&mut client);
 }

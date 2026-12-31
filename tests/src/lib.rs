@@ -32,6 +32,7 @@ pub mod long_log;
 mod machine;
 pub mod meeting_open;
 pub mod milestones_shown;
+pub mod newest;
 pub mod news;
 pub mod noted;
 mod opened;

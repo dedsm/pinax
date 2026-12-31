@@ -54,7 +54,7 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed(cx));
     let of_the_app = AppHomes::new(cx, root);
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
-    let is_nix_s = app::is_nix_s_to_add(cx.installed, &parts);
+    let is_nix_s = app::is_nix_s_to_add(&(cx.installed)(), &parts);
     let app = of_the_app.as_ref().map(|homes| homes.plan(act, cx, pinax)).filter(|_| args.remove || !is_nix_s);
     if args.no_reminders {
         parts.pop();

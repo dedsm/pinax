@@ -637,6 +637,14 @@
         {
           "name": "Electron",
           "defined_in": "lifecycle"
+        },
+        {
+          "name": "Newest",
+          "defined_in": "lifecycle"
+        },
+        {
+          "name": "Looks",
+          "defined_in": "lifecycle"
         }
       ],
       "published": [
@@ -669,6 +677,7 @@
             "crates/pinax-lifecycle/src/setup.rs",
             "crates/pinax-lifecycle/src/uninstall.rs",
             "crates/pinax-lifecycle/src/version.rs",
+            "crates/pinax-lifecycle/src/newest.rs",
             "crates/pinax-lifecycle/src/notes.rs",
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
@@ -890,6 +899,7 @@
             "crates/pinax-web/src/app.rs",
             "crates/pinax-web/src/changed/mod.rs",
             "crates/pinax-web/src/computer/mod.rs",
+            "crates/pinax-web/src/computer/newest.rs",
             "crates/pinax-web/src/day/mod.rs",
             "crates/pinax-web/src/find/mod.rs",
             "crates/pinax-web/src/inbox/asked.rs",
@@ -978,6 +988,8 @@
             "web/src/features/computer/computer.tsx",
             "web/src/features/computer/connected.ts",
             "web/src/features/computer/offers.tsx",
+            "web/src/features/computer/message.tsx",
+            "web/src/features/computer/newest.tsx",
             "web/src/features/computer/sync.tsx",
             "web/src/features/start/welcome.tsx",
             "web/src/features/start/programs.tsx",
@@ -1072,7 +1084,9 @@
           "what": "store and machine files and their format",
           "paths": [
             "crates/pinax-fs/src/machine.rs",
-            "crates/pinax-fs/src/ledger.rs"
+            "crates/pinax-fs/src/kept.rs",
+            "crates/pinax-fs/src/ledger.rs",
+            "crates/pinax-fs/src/looks.rs"
           ]
         }
       ]

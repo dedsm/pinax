@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -11,12 +12,14 @@ use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_config::resolved::{Said, said_of_the_machine};
+use pinax_electron::newest::OnGitHub;
 use pinax_electron::release::Release;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::{Tool, folders_of};
 use pinax_fs::ledger::DiskLedger;
-use pinax_fs::machine::DiskMachine;
+use pinax_fs::looks::DiskLooks;
+use pinax_fs::machine::{DiskMachine, config_folder};
 use pinax_fs::store::{DiskStore, is_dir, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_git::tasks::StoreTasks;
@@ -28,7 +31,7 @@ use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::app::System;
-use pinax_lifecycle::notes::Installed;
+use pinax_lifecycle::ports::{Looks, Newest};
 use pinax_lifecycle::reminders::Service;
 use pinax_pages::ports::PageUniverse;
 use pinax_web::sessions::{On, Sessions, Spaces};
@@ -80,10 +83,11 @@ const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
 
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
+const BAKED_CURL: Option<&str> = option_env!("PINAX_BAKED_CURL");
 const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
 
 fn nothing_said() -> Said {
-    Said { store: Ok(None), fetch_timeout: None }
+    Said { store: Ok(None), fetch_timeout: None, look_for_updates: true }
 }
 
 #[derive(Clone, Debug)]
@@ -304,8 +308,15 @@ fn in_context(
     let spaces: Arc<dyn Spaces> = Arc::new(Herdr::new(herdr, env.path_var.clone(), env.cwd.clone()));
     let (service, timers) = timers(env);
     let tools_in = || folders_of(&[git_tool(env), gitcrypt_tool(env), gpg_tool(env)], env.path_var.as_deref());
-    let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), None);
+    let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), BAKED_CURL);
+    let newest: Arc<dyn Newest> = Arc::new(OnGitHub::new(curl.clone(), env.path_var.clone()));
     let electron = Release::new(curl, env.path_var.clone());
+    let looks: Arc<dyn Looks> = Arc::new(DiskLooks::new(env.state_home.as_deref(), env.home.as_deref()));
+    let known = OnceCell::new();
+    let how_installed = || {
+        let config = config_folder(env.config_home.as_deref(), env.home.as_deref());
+        cmd::installed(BAKED_GIT.is_some(), config, env.exe.as_deref().ok())
+    };
     let elsewhere = |path: &Path, then: &mut dyn FnMut(&Context<'_>)| {
         let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
         let env = Environment { said: said_of_the_machine(&machine), ..env.clone() };
@@ -346,7 +357,9 @@ fn in_context(
         tools_in: &tools_in,
         electron: &electron,
         system: System::of(std::env::consts::OS, std::env::consts::ARCH),
-        installed: BAKED_GIT.map_or(Installed::WithoutNix, |_| Installed::WithNix),
+        newest: &newest,
+        looks: &looks,
+        installed: &|| known.get_or_init(how_installed).clone(),
         stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,

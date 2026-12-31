@@ -48,7 +48,9 @@ function configured(now: Connections) {
 
 function left(now: Connections) {
   const names = allOf(now, 'left')
-  return names.length > 0 ? `Pinax leaves what is there for ${inWords(names)} as it is, and pinax setup says why.` : ''
+  return names.length > 0
+    ? `Pinax leaves what is there for ${inWords(names)} as it is, and \`pinax setup\` says why.`
+    : ''
 }
 
 const ofAnother = (now: Connections) =>

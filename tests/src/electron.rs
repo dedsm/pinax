@@ -29,6 +29,7 @@ const IN_THE_ARCHIVE: &str = if cfg!(target_os = "macos") { "Electron.app/" } el
 const CURL: &str = r#"#!/bin/sh
 at=${0%/*}/../curl
 echo "$*" >> "$at/asked"
+[ ! -p "$at/heard" ] || echo asked > "$at/heard"
 if [ -e "$at/once" ] && [ "$(wc -l < "$at/asked")" -gt 1 ]; then : > "$at/offline"; fi
 if [ -e "$at/offline" ]; then echo 'curl: (6) Could not resolve host: github.com' >&2; exit 6; fi
 follows= fails= from= to=
@@ -41,6 +42,12 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+case $from in
+    https://api.github.com/*)
+        if [ ! -e "$at/newest" ]; then echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22; fi
+        if [ "$to" ]; then cat "$at/newest" > "$to"; else cat "$at/newest"; fi
+        exit ;;
+esac
 serves=$(cat "$at/serves")
 case $from in
     $serves) ;;

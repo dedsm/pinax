@@ -10,7 +10,7 @@ pub(crate) fn on_a_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub(crate) fn capital(said: &str) -> String {
+pub fn capital(said: &str) -> String {
     let mut letters = said.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
@@ -50,6 +50,14 @@ pub(crate) fn ago(days: i64) -> String {
         ..=0 => "today".to_owned(),
         1 => "yesterday".to_owned(),
         days => format!("{} ago", counted(days)),
+    }
+}
+
+pub fn day(on: Date, today: Date) -> String {
+    match today.days_since(on) {
+        0 => "today".to_owned(),
+        1 => "yesterday".to_owned(),
+        _ => dated(on, Some(today.year())),
     }
 }
 

@@ -26,6 +26,16 @@ $ pinax check
 
 ## After you install a newer Pinax
 
+While Pinax is open, in the app or in your browser, it asks GitHub once a day whether there is a newer one, and sends nothing about your store. When there is one, `Today` says so with what is new in it, and every page has a button, **Pinax**, its version and **is out**, at the top. Both open **Pinax on this computer**, which says how you get it. No command but `pinax web` asks, and neither do the reminders.
+
+To turn that off, press the gear at the top right of any page, then the switch **Look for a newer Pinax once a day, while Pinax is open**. Or write it at the top of `~/.config/pinax/local.toml`, which is where you turn it off when Home Manager makes that file:
+
+```toml
+look_for_updates = false
+```
+
+**Look again**, on that page, asks at once, whether the switch is on or off.
+
 If you installed Pinax with the line that begins with `curl`, the same line brings the newer one, and the store finds it where
 the old one was:
 
@@ -46,6 +56,8 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 ...
 hooks: installed
 ```
+
+If you took the archive from the [page of releases](https://github.com/dedsm/pinax/releases), take the newer one from there, and put its `pinax` where the old one is.
 
 If you connected your agents with `pinax setup`, or in the app or your browser, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
 
@@ -215,7 +227,7 @@ With `repeat = "change"` it comes only when something is new. If the computer wa
 meetings and reviews, and names none.
 
 These settings, and the few others that [the reference](/pinax/reference/settings/) marks `local.toml`, can be set for one computer alone, in
-`~/.config/pinax/local.toml`, which is not in the store. Any other one there is an error, and then nothing you set there for the store counts. At its top, before any table, it may say where your store is (`store = "~/notes"`) and how many seconds a fetch may take (`fetch_timeout = 9`). This turns the notifications off
+`~/.config/pinax/local.toml`, which is not in the store. Any other one there is an error, and then nothing you set there for the store counts. At its top, before any table, it may say where your store is (`store = "~/notes"`) and how many seconds a fetch may take (`fetch_timeout = 9`), and whether an open Pinax looks for a newer one once a day (`look_for_updates = false`). This turns the notifications off
 there, with the full path of your store in place of this one:
 
 ```toml

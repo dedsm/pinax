@@ -15,6 +15,7 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-tasks = { path = "../pinax-tasks" }
 plist.workspace = true
+pulldown-cmark.workspace = true
 # The stamp's grammar (a whole number in base 10), one pattern.
 regex.workspace = true
 semver.workspace = true

@@ -61,6 +61,7 @@ use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
 use pinax_exec::tool::Tool;
+use pinax_fs::home::DiskHome;
 use pinax_fs::store::store_key;
 use pinax_git::repo::Repo;
 use pinax_kernel::clock::Clock;
@@ -70,9 +71,10 @@ use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteEr
 use pinax_lifecycle::app::System;
 use pinax_lifecycle::init::files;
 use pinax_lifecycle::notes::Installed;
-use pinax_lifecycle::ports::{Electron, TasksBranch};
+use pinax_lifecycle::ports::{Electron, Looks, Newest, PersonHome, TasksBranch};
 use pinax_lifecycle::reminders::Service;
 use pinax_lifecycle::tasks_move;
+use pinax_lifecycle::uninstall::{PROGRAM, installed as how_installed};
 use pinax_lifecycle::version::{Behind, Build, behind, store_version};
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
@@ -114,6 +116,12 @@ pub fn in_the_home(cx: &Context<'_>, path: &Path) -> String {
     }
 }
 
+pub fn installed(is_with_nix: bool, config: Option<PathBuf>, exe: Option<&Path>) -> Installed {
+    let config = config.map(|config| DiskHome::new(&config));
+    let runs = |put: &Path| put.parent().map(|at| store_key(at).join(PROGRAM.as_str())) == exe.map(store_key);
+    how_installed(is_with_nix, config.as_ref().map(|config| config as &dyn PersonHome), &runs)
+}
+
 pub type Elsewhere<'a> = dyn Fn(&Path, &mut dyn FnMut(&Context<'_>)) + 'a;
 
 pub struct Context<'a> {
@@ -151,7 +159,9 @@ pub struct Context<'a> {
     pub tools_in: &'a dyn Fn() -> Vec<PathBuf>,
     pub electron: &'a dyn Electron,
     pub system: Option<System>,
-    pub installed: Installed,
+    pub newest: &'a Arc<dyn Newest>,
+    pub looks: &'a Arc<dyn Looks>,
+    pub installed: &'a dyn Fn() -> Installed,
     pub stdin_tty: bool,
     pub fixed_clock: bool,
     pub attr_source_set: bool,

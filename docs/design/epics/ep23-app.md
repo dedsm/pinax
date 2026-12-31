@@ -203,7 +203,7 @@ The pictures with `Update` and `Update to 0.8.0` are of ST270, for who installed
 - **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-fine-light-wide.png, computer-newer-light-wide.png, computer-newer-dark-wide.png, computer-nix-light-wide.png, approved 2026-12-31
 - **Size**: M: one capability, hearing of a newer Pinax. The setting and the ways to have it are parts of it, of no use alone.
 - **Risk**: medium: the first request Pinax makes by itself to a server that is not the store's.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST268
 - **Open decisions**: none

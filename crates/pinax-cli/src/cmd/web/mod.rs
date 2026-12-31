@@ -5,6 +5,7 @@ mod find;
 mod inbox;
 mod lists;
 mod meetings;
+mod newest;
 mod page;
 mod reviews;
 mod sessions;
@@ -17,6 +18,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use pinax_activity::ports::{History, Repository};
 use pinax_commits::ports::SeenNote;
@@ -36,7 +38,7 @@ use pinax_web::shared::changes::{News, Reading, Wrote};
 use pinax_web::shared::closed::Shut;
 use pinax_web::shared::curtain::Curtain;
 use pinax_web::shared::door::{Door, port_taken};
-use pinax_web::shared::ports::StoreChanges;
+use pinax_web::shared::ports::{StoreChanges, Tell};
 use pinax_web::shared::run::{Run, UnlockEnds};
 use pinax_web::shared::saving::Undos;
 use pinax_web_server::files;
@@ -44,6 +46,8 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::{Serving, listen};
 
 use self::changed::first_seen;
+use self::computer::tells_by;
+use self::newest::Daily;
 use self::shared::eyes::Shown;
 use self::shared::writing::no_change_half_written;
 use self::shared::{Served, bringing, is_shut, read_unless_unlocking};
@@ -71,11 +75,12 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     writeln!(out, "{}", door.address())?;
     out.flush()?;
     let mut serving = listening.starts(interrupted);
-    let mut next = serves(cx, Began { door, eyes, before: None, came: Came::BeforeTheRun }, &mut serving);
+    let daily = Daily::begins(cx, serving.told_of_the_hour());
+    let mut next = serves(cx, &daily, Began { door, eyes, before: None, came: Came::BeforeTheRun }, &mut serving);
     while let Some((store, went)) = next.take() {
         (cx.elsewhere)(&store, &mut |cx| {
             next = went.take().and_then(|(door, before, came)| {
-                serves(cx, Began { door, eyes: seen_first(cx), before: Some(before), came }, &mut serving)
+                serves(cx, &daily, Began { door, eyes: seen_first(cx), before: Some(before), came }, &mut serving)
             });
         });
     }
@@ -97,7 +102,7 @@ struct Began {
 
 type Went = (PathBuf, Cell<Option<(Door, News, Came)>>);
 
-fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went> {
+fn serves(cx: &Context<'_>, daily: &Daily, began: Began, serving: &mut Serving) -> Option<Went> {
     let Began { door, eyes, before, came } = began;
     let mut changes = DiskChanges::new(cx.store);
     let followed = has_store(cx.store).then(|| changes.follow(serving.told_of_changes()));
@@ -112,6 +117,8 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
     std::thread::spawn(move || tidied.tidy());
     let served = Served { cx, eyes: &eyes, names: &NamesKept::default() };
     let made = RefCell::default();
+    let tells = Arc::new(serving.told_of_changes());
+    daily.looks_when_due(cx, tells_by(&tells));
     let mut run = running(served, &noting, door, matches!(followed, Some(Ok(()))));
     if let Some(before) = &before {
         run.news = run.news.after(before);
@@ -120,7 +127,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
         run,
         features: Features {
             changed: changed::asks(served),
-            computer: computer::asks(served),
+            computer: computer::asks(served, &tells),
             day: day::asks(served),
             find: find::asks(served),
             inbox: inbox::asks(served),
@@ -136,7 +143,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
         },
         file: Box::new(files::file),
     };
-    let mut asked = AskedAnew { site, cx, made: &made };
+    let mut asked = AskedAnew { site, cx, made: &made, daily, tells };
     serving.serve(&mut asked);
     let Run { door, news, .. } = asked.site.run;
     let NewStore { at, came } = made.take()?;
@@ -147,6 +154,8 @@ struct AskedAnew<'c> {
     site: Site<'c>,
     cx: &'c Context<'c>,
     made: &'c RefCell<Option<NewStore>>,
+    daily: &'c Daily,
+    tells: Arc<Tell>,
 }
 
 // D-082
@@ -165,6 +174,14 @@ impl App for AskedAnew<'_> {
             *self.made.borrow_mut() = Some(NewStore { at, came: Came::Brought });
         }
         self.site.changed();
+        self.rang();
+    }
+
+    fn rang(&mut self) {
+        self.daily.looks_when_due(self.cx, tells_by(&self.tells));
+        if self.daily.is_shown_anew(self.cx) {
+            self.site.tells_anew();
+        }
     }
 
     fn is_over(&self) -> bool {

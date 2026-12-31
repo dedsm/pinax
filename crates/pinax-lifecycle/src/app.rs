@@ -147,8 +147,8 @@ pub struct Folders {
     pub settings: PathBuf,
 }
 
-pub fn is_nix_s_to_add(installed: Installed, others: &[&dyn Part]) -> bool {
-    installed == Installed::WithNix || others.iter().any(|part| part.is_home_manager_s())
+pub fn is_nix_s_to_add(installed: &Installed, others: &[&dyn Part]) -> bool {
+    *installed == Installed::WithNix || others.iter().any(|part| part.is_home_manager_s())
 }
 
 pub fn why_it_is_not_added(is_nix_s: bool) -> Said {

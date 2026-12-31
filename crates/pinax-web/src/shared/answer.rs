@@ -42,6 +42,7 @@ pub trait App {
     fn takes_a_body(&self, head: &Request) -> bool;
     fn answer(&mut self, request: &Request) -> Reply;
     fn changed(&mut self);
+    fn rang(&mut self) {}
     fn is_over(&self) -> bool {
         false
     }
