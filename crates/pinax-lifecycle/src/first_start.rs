@@ -2,7 +2,7 @@ use std::path::Path;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use crate::ports::{Place, RepoSetup};
+use crate::ports::{Before, Place, RepoSetup};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unfit {
@@ -46,15 +46,33 @@ pub struct Steps<'a> {
 }
 
 pub fn make_to_its_end(wanted: Wanted<'_>, setup: &dyn RepoSetup, steps: &Steps<'_>) -> Result<(), Refusal> {
-    let existed = setup.place() == Place::Empty;
+    let before = setup.before();
     (steps.make)()?;
     let named = steps.who.map_or(Ok(()), |(name, address)| setup.keep_who_commits(name, address));
-    let ended = named
-        .map_err(|why| Refusal::new(RefusalCode::BadValue, why))
-        .and_then(|()| (steps.first_commit)())
-        .and_then(|()| if wanted.is_noted() { (steps.note_the_place)() } else { Ok(()) });
+    let ended = named.map_err(|why| Refusal::new(RefusalCode::BadValue, why)).and_then(|()| (steps.first_commit)());
+    noted_or_removed(ended, wanted, &before, setup, steps.note_the_place)
+}
+
+pub fn keep_what_came(
+    wanted: Wanted<'_>,
+    before: &Before,
+    setup: &dyn RepoSetup,
+    install_hooks: Does<'_>,
+    note_the_place: Does<'_>,
+) -> Result<(), Refusal> {
+    noted_or_removed(install_hooks(), wanted, before, setup, note_the_place)
+}
+
+fn noted_or_removed(
+    ended: Result<(), Refusal>,
+    wanted: Wanted<'_>,
+    before: &Before,
+    setup: &dyn RepoSetup,
+    note_the_place: Does<'_>,
+) -> Result<(), Refusal> {
+    let ended = ended.and_then(|()| if wanted.is_noted() { note_the_place() } else { Ok(()) });
     if ended.is_err() {
-        setup.remove(existed);
+        setup.remove(before);
     }
     ended
 }
@@ -64,6 +82,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
+    use crate::ports::Fetch;
 
     struct Ground {
         place: Place,
@@ -86,6 +105,9 @@ mod tests {
         fn place(&self) -> Place {
             self.place
         }
+        fn before(&self) -> Before {
+            Before { is_there: self.place == Place::Empty, missing_above: Vec::new() }
+        }
         fn without_git(&self) -> Option<String> {
             None
         }
@@ -94,6 +116,9 @@ mod tests {
         }
         fn clone(&self, _: &str, _: &Path, _: Place) -> Result<(), String> {
             unreachable!("nothing is cloned")
+        }
+        fn fetch(&self, _: &str, _: &Path, _: Place, _: Box<dyn FnOnce() + Send>) -> Box<dyn Fetch> {
+            unreachable!("nothing is fetched")
         }
         fn gpg_signing_key(&self) -> Option<String> {
             None
@@ -104,8 +129,8 @@ mod tests {
         fn keep_who_commits(&self, name: &str, _: &str) -> Result<(), String> {
             self.does(&format!("keep {name}"))
         }
-        fn remove(&self, existed: bool) {
-            self.done.borrow_mut().push(format!("remove existed={existed}"));
+        fn remove(&self, before: &Before) {
+            self.done.borrow_mut().push(format!("remove existed={}", before.is_there));
         }
     }
 
@@ -161,5 +186,21 @@ mod tests {
             assert!(made(&ground, "/home/brain").is_err(), "{failing}");
             assert_eq!(*ground.done.borrow(), done, "{failing}");
         }
+    }
+
+    #[test]
+    fn what_was_brought_gets_its_hooks_and_is_noted_and_goes_when_either_fails() {
+        let ends = |at: &'static str, failing| {
+            let ground = Ground::of(Place::Empty, failing);
+            let does = |what: &str| ground.does(what).map_err(|why| Refusal::new(RefusalCode::BadValue, why));
+            let kept =
+                keep_what_came(wanted(at, false), &ground.before(), &ground, &|| does("hooks"), &|| does("note"));
+            (kept.is_ok(), ground.done.take())
+        };
+        let done = |steps: &[&str]| steps.iter().map(|step| (*step).to_owned()).collect::<Vec<_>>();
+        assert_eq!(ends("/home/pinax", ""), (true, done(&["hooks"])));
+        assert_eq!(ends("/home/brain", ""), (true, done(&["hooks", "note"])));
+        assert_eq!(ends("/home/brain", "hooks"), (false, done(&["hooks", "remove existed=true"])));
+        assert_eq!(ends("/home/brain", "note"), (false, done(&["hooks", "note", "remove existed=true"])));
     }
 }

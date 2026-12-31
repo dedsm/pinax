@@ -10,6 +10,7 @@ export interface Kind<Words> {
   entry?: (words: Words) => ListName | null
   isNarrow?: (words: Words) => boolean
   isPlain?: (words: Words) => boolean
+  isBare?: (words: Words) => boolean
   isPage?: (words: Words) => boolean
   isCompared?: boolean
   takesNotesAs?: (words: Words) => string | null

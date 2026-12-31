@@ -3,7 +3,7 @@ title: Install the programs Pinax needs
 description: Put git and git-crypt on your computer, on Linux or a Mac, and know what they are for.
 ---
 
-Pinax needs two free programs. When one is not there, Pinax says so before it makes a store, and shows the line that installs it. This page is for when that line is not enough, or when someone else looks after your computer.
+Pinax needs two free programs. When one is not there, Pinax says so before it makes a store or brings one here, and shows the line that installs it. This page is for when that line is not enough, or when someone else looks after your computer.
 
 - **git** keeps every version of your pages, so that nothing you write is lost and each change can be undone.
 - **git-crypt** encrypts what leaves your computer, so that only you can open it.
@@ -83,7 +83,7 @@ nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#g
 
 ## Go on in Pinax
 
-Go back to Pinax and press `Look again`. When both are there, it goes on with making your store.
+Go back to Pinax and press `Look again`. When both are there, it goes on with making your store, or bringing it here.
 
 If it still says that one is missing, look at the last lines in `Terminal`: they say what went wrong. If the terminal finds the program and Pinax does not, close Pinax and open it again.
 

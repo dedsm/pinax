@@ -644,7 +644,7 @@ fn ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it() {
     let locked_and_unlocked = |client: &mut Client, shows: &str| {
         client.shows(shows);
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
         let text = client.eval("document.body.textContent").to_string();
         tells_none(&text, &["Pat", "Leads", "memo", "22 December"]);

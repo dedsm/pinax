@@ -48,6 +48,8 @@ pub trait RepoProbe {
     fn is_true(&self, key: &str) -> bool;
 
     fn check_out_head(&self) -> Result<(), String>;
+
+    fn began_with(&self, path: &RelPath) -> bool;
 }
 
 pub use pinax_kernel::store::ObjectId;
@@ -294,6 +296,10 @@ mod memory {
 
         fn check_out_head(&self) -> Result<(), String> {
             Ok(())
+        }
+
+        fn began_with(&self, _path: &RelPath) -> bool {
+            true
         }
 
         fn is_true(&self, key: &str) -> bool {

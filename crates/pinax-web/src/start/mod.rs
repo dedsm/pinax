@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::shared::answer::{Request, Status};
+use crate::shared::answer::{Reply, Request, Status};
 use crate::shared::asks::Offer;
 use crate::shared::curtain::{Shareable, shareable};
 
@@ -15,6 +15,10 @@ pub struct Asks<'a> {
     pub places: Answers<'a, PlaceAsked, Settled>,
     pub makes: Answers<'a, MakeAsked, Made>,
     pub copies: Option<Answers<'a, CopyAsked, Copied>>,
+    pub brings: Answers<'a, BringAsked, Settled>,
+    pub brought: Box<dyn Fn() -> Option<Brought> + 'a>,
+    pub stops: Box<dyn Fn() + 'a>,
+    pub opens: Box<dyn Fn(OpenAsked) -> Option<Opened> + 'a>,
 }
 
 shareable! {
@@ -24,6 +28,8 @@ shareable! {
     Settled => true,
     Made => true,
     Copied => true,
+    Brought => true,
+    Opened => true,
 }
 
 impl Asks<'_> {
@@ -55,6 +61,22 @@ impl Asks<'_> {
                 let copies = self.copies.as_ref().ok_or(Status::NotFound)?;
                 Ok(run.says(&copies(asked.body()?)))
             }),
+            "/api/start/bring" => Offer::takes(|run, asked| {
+                self.has_no_store()?;
+                Ok(run.says(&(self.brings)(asked.body()?)))
+            }),
+            "/api/start/brought" => {
+                Offer::reads(|run, _| Ok((self.brought)().map_or(Reply::Held, |became| run.says(&became))))
+            }
+            "/api/start/stop" => Offer::takes(|run, _| {
+                (self.stops)();
+                Ok(run.says(&Brought::Stopped))
+            })
+            .with_no_body(),
+            "/api/start/open" => Offer::takes(|run, asked| {
+                let opened = (self.opens)(asked.body()?).ok_or(Status::NotFound)?;
+                Ok(run.says(&if run.curtain.is_drawn() { opened.naming_no_page() } else { opened }))
+            }),
             _ => return None,
         })
     }
@@ -66,8 +88,8 @@ impl Asks<'_> {
 
 /// What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
 /// how this system installs those that are missing (none for a system Pinax does not know), whether git knows whose the
-/// commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, and whether
-/// this is a Mac.
+/// commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
+/// this is a Mac, and the store that is on its way here, when one is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Begins {
     pub place: String,
@@ -77,6 +99,7 @@ pub struct Begins {
     pub keys: Vec<Key>,
     pub copy: String,
     pub is_mac: bool,
+    pub bringing: Option<BringAsked>,
 }
 
 /// A program Pinax needs, and what for.
@@ -199,4 +222,55 @@ pub struct Kept {
     pub file: String,
     pub at: String,
     pub stick: Option<String>,
+}
+
+/// The store to be brought here: its address, as `git clone` takes it, and the folder it is to be kept in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BringAsked {
+    pub address: String,
+    pub place: String,
+}
+
+/// What became of the store that was on its way: it is `here`, and where, it was `unfetched`, in git's own words, or
+/// `refused`, why, and nothing is left of it, or it was `stopped`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Brought {
+    Here(At),
+    Unfetched(String),
+    Refused(String),
+    Stopped,
+}
+
+/// What is to open a locked store: its password, the GPG key that is here, or the bytes of a file of its key.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum OpenAsked {
+    Password(String),
+    Gpg,
+    File(Vec<u8>),
+}
+
+/// The store was `opened`, and where it is, what was given is `wrong`, it was `refused`, why, and nothing was changed, or
+/// what gave its key opened it and it was `halted` before each page was, why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Opened {
+    Opened(At),
+    Wrong,
+    Refused(String),
+    Halted(String),
+}
+
+const HIDDEN: &str = "What is private is hidden here. Show it again to be told which page stopped it, and why.";
+
+impl Opened {
+    // D-076
+    fn naming_no_page(self) -> Opened {
+        match self {
+            Opened::Halted(_) => Opened::Halted(HIDDEN.to_owned()),
+            opened => opened,
+        }
+    }
 }

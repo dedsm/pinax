@@ -2,7 +2,7 @@ pub trait Secrets {
     fn unguessable(&self) -> Result<[u8; 32], String>;
 }
 
-pub type Tell = Box<dyn Fn() + Send>;
+pub type Tell = Box<dyn Fn() + Send + Sync>;
 
 pub trait StoreChanges {
     fn follow(&mut self, changed: Tell) -> Result<(), String>;

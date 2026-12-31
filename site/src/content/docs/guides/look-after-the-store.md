@@ -250,6 +250,8 @@ The line with `export-key` writes a copy of the key: do not leave it on a comput
 
 With a password or a GPG key, leave that line out, and `--key-file` too. Then `pinax encrypt --unlock` asks for the password, in your terminal, or gpg asks for the PIN of your key.
 
+You can open it in Pinax too. While the store is locked, each page there says `Your brain is locked` and asks for what opens it: the password, `Use the key file…`, or `Use your GPG key` when that key is on this computer. When none of them is there, it says what to type in a terminal. Once it is open, the page you were on is there, and so is every other window of Pinax that is open.
+
 ## Take Pinax off
 
 If you installed Pinax with the line that begins with `curl`, this takes it off:

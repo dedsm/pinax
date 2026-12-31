@@ -1,3 +1,4 @@
+use pinax_spec::closed::is_opened_elsewhere;
 use pinax_spec::found::{CREATED, NONE, NOW, OF_PAT, of_pat, store, with_a_secret};
 use pinax_spec::reading::SHAPES;
 use pinax_spec::waiting::{Part, at, field, named, script, the_page, the_session};
@@ -444,6 +445,8 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
 #[test]
 fn ac135i_a_store_locked_while_the_box_is_open_takes_what_was_found_away_and_finds_nothing_after() {
     let s = with_a_secret();
+    is_opened_elsewhere(&s.store());
+    s.commit_on("2026-12-08", "who opens it");
     let web = s.serve(&[]);
     let client = &mut s.client();
 

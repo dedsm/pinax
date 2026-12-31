@@ -27,7 +27,8 @@ use crate::shared::following::{Followed, Follows, Since};
 use crate::shared::run::Run;
 use crate::shared::saving::{Answered, UndoAsked};
 use crate::start::{
-    self, Begins, Copied, CopyAsked, Made, MakeAsked, PlaceAsked, Settled as Placed, WeighAsked, Weighed, Words,
+    self, Begins, BringAsked, Brought, Copied, CopyAsked, Made, MakeAsked, OpenAsked, Opened, PlaceAsked,
+    Settled as Placed, WeighAsked, Weighed, Words,
 };
 use crate::tasks::{self, TaskAsked, TaskScreen};
 use crate::work::{self, ChangeAsked, MilestoneAsked};
@@ -200,7 +201,7 @@ pub enum Marked {
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
 /// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
-/// make a store.
+/// make a store, to bring one here and to open it.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -240,6 +241,10 @@ pub struct Answers<'a> {
     pub made: Made,
     pub copy: CopyAsked,
     pub copied: Copied,
+    pub bring: BringAsked,
+    pub brought: Brought,
+    pub open: OpenAsked,
+    pub opened: Opened,
 }
 
 impl From<Shut> for Screen {
@@ -511,6 +516,10 @@ mod tests {
                     places: Box::new(|_| unreachable!("there is a store")),
                     makes: Box::new(|_| unreachable!("there is a store")),
                     copies: None,
+                    brings: Box::new(|_| unreachable!("there is a store")),
+                    brought: Box::new(|| None),
+                    stops: Box::new(|| {}),
+                    opens: Box::new(|_| None),
                 },
                 tasks: tasks::Asks {
                     tasks: Box::new(absent),

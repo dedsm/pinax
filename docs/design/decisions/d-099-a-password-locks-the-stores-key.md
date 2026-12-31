@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-103 (a password is typed on the page of a locked store too)
 date: 2026-12-30
 ---
 

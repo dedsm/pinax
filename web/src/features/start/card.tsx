@@ -1,6 +1,6 @@
-import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
 import { toTheTitle } from '../../shared/opening/place'
-import { Banner, Button, Heading, Link, Stack, Text } from '../../ui'
+import { Banner, Button, ChevronRightIcon, Heading, Link, Stack, Text } from '../../ui'
 import styles from './start.module.css'
 
 const SITE = 'https://dedsm.github.io/pinax/guides/'
@@ -9,6 +9,7 @@ export const GUIDES = {
   programs: 'install-the-programs-pinax-needs/',
   second: 'use-a-second-machine/',
   key: 'keep-the-stores-key/',
+  signIn: 'sign-in-to-a-private-address/',
 }
 
 export const Outside = ({ to, children }: { to: string; children: ReactNode }) => (
@@ -33,13 +34,55 @@ export const Muted = ({ size = 'medium', children }: { size?: 'medium' | 'large'
   </Text>
 )
 
-export const Wrong = ({ title, says }: { title: string; says: string }) => (
-  <Banner variant="critical" title={title} description={says} />
+interface WrongProps {
+  title: string
+  says: ReactNode
+  detail?: string | null
+}
+
+export const Wrong = ({ title, says, detail = null }: WrongProps) => (
+  <Banner
+    variant="critical"
+    title={title}
+    description={
+      <>
+        {says}
+        {detail !== null && <pre className={styles.Detail}>{detail}</pre>}
+      </>
+    }
+  />
 )
+
+interface ChoiceProps {
+  icon: ReactNode
+  name: string
+  says: string
+  go: () => void
+  isBusy?: boolean
+}
+
+export function Choice({ icon, name, says, go, isBusy = false }: ChoiceProps) {
+  const explains = useId()
+  return (
+    <div className={styles.Choice}>
+      <div className={styles.Tile}>{icon}</div>
+      <div>
+        <Button variant="link" className={styles.Chosen} aria-describedby={explains} onClick={go} disabled={isBusy}>
+          {name}
+        </Button>
+        <div id={explains}>
+          <Muted>{says}</Muted>
+        </div>
+      </div>
+      <ChevronRightIcon />
+    </div>
+  )
+}
 
 export interface Goes {
   name: string
   go: () => void
+  isPlain?: boolean
 }
 
 const TONES = { plain: '', good: styles.Good, own: styles.Own }
@@ -54,6 +97,7 @@ interface CardProps {
   then?: Goes
   isBusy?: boolean
   rows?: ReactNode
+  others?: ReactNode
   children: ReactNode
 }
 
@@ -67,6 +111,7 @@ export function Card({
   then,
   isBusy = false,
   rows,
+  others,
   children,
 }: CardProps) {
   const isFirst = useRef(true)
@@ -104,11 +149,12 @@ export function Card({
                 {beside.name}
               </Button>
             )}
-            <Button type="submit" variant="primary" loading={isBusy}>
+            <Button type="submit" variant={then.isPlain ? 'default' : 'primary'} loading={isBusy}>
               {then.name}
             </Button>
           </div>
         )}
+        {others}
       </Stack>
     </main>
   )

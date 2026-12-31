@@ -143,6 +143,42 @@ const app = {
 
 const files = ['src/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}']
 
+const SYNTAX = [
+  {
+    selector: `JSXOpeningElement[name.name=/^(${CONTROLS})$/]`,
+    message: 'A plain control: use the design system’s, from web/src/ui/.',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name=/^(role|tabIndex|contentEditable|on[A-Z].*)$/]',
+    message: 'A plain control made of another element: use the design system’s, from web/src/ui/.',
+  },
+  {
+    selector: 'JSXAttribute[name.name=/^(style|sx)$/]',
+    message: 'An inline style: use a component’s own properties, or a CSS module with the design system’s tokens.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="aria-keyshortcuts"]:not([value.expression.callee.name="toldOf"])',
+    message: 'A shortcut is told as web/src/shared/shortcuts.ts declares it.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+    message: 'A store’s text is never markup (D-043).',
+  },
+  {
+    selector: 'ImportExpression',
+    message: 'An import is written at the top of the file, where the lint reads it.',
+  },
+]
+
+const PICKER = 'src/file.ts'
+
+// The browser's own window for a file, asked for in one file of the app (D-103).
+const ASKS_FOR_A_FILE = [
+  'CallExpression[callee.property.name="createElement"][arguments.0.value="input"]',
+  'JSXAttribute[name.name="type"][value.value="file"]',
+].map((selector) => ({ selector, message: `A file is asked for in web/${PICKER} alone.` }))
+
 export default [
   { ignores: ['src/generated.ts'] },
   {
@@ -165,35 +201,7 @@ export default [
       'app/comment': 'error',
       'app/recorded': 'error',
       'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI, OUTSIDE_SHORTCUTS] }],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: `JSXOpeningElement[name.name=/^(${CONTROLS})$/]`,
-          message: 'A plain control: use the design system’s, from web/src/ui/.',
-        },
-        {
-          selector:
-            'JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name=/^(role|tabIndex|contentEditable|on[A-Z].*)$/]',
-          message: 'A plain control made of another element: use the design system’s, from web/src/ui/.',
-        },
-        {
-          selector: 'JSXAttribute[name.name=/^(style|sx)$/]',
-          message:
-            'An inline style: use a component’s own properties, or a CSS module with the design system’s tokens.',
-        },
-        {
-          selector: 'JSXAttribute[name.name="aria-keyshortcuts"]:not([value.expression.callee.name="toldOf"])',
-          message: 'A shortcut is told as web/src/shared/shortcuts.ts declares it.',
-        },
-        {
-          selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
-          message: 'A store’s text is never markup (D-043).',
-        },
-        {
-          selector: 'ImportExpression',
-          message: 'An import is written at the top of the file, where the lint reads it.',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...SYNTAX, ...ASKS_FOR_A_FILE],
     },
   },
   {
@@ -204,5 +212,6 @@ export default [
     files: [SHORTCUTS],
     rules: { 'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI] }] },
   },
+  { files: [PICKER], rules: { 'no-restricted-syntax': ['error', ...SYNTAX] } },
   ...Object.keys(REACHES).map((file) => ({ files: [file], rules: reached(file) })),
 ]

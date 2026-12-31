@@ -43,7 +43,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      store's password or its key file), comes before anything else. A writer or page read you run (`q`, `review`, `new`, `commit`...) runs it first by
      itself when the question can reach the user (a terminal; for a GPG key, their display too): gpg or
      Pinax asks them, and the command carries on. The user alone types a password, in a terminal of
-     their own: never ask for it, and never put it in a command. If it still refuses (no prompt could appear, or they cancelled),
+     their own or on the page of `pinax web`: never ask for it, and never put it in a command. If it still refuses (no prompt could appear, or they cancelled),
      ask the user to run `pinax encrypt --unlock`; do not retry. `day`, `health` and `--json` reads
      never unlock. Do not edit a file or `git add` in a locked store: it would be
      committed in plaintext.

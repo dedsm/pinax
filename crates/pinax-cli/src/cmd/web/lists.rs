@@ -7,7 +7,7 @@ use pinax_web::lists::{Asks, kept_id};
 use super::changed::{counted, uncounted};
 use super::inbox::waiting;
 use super::shared::eyes::Shown;
-use super::shared::{Served, cycles_told, read_unless_unlocking, shut_store};
+use super::shared::{Served, cycles_told, is_shut, read_unless_unlocking, shut_store};
 use super::tasks::count;
 use crate::cmd::Context;
 use crate::cmd::perf::config;
@@ -27,7 +27,7 @@ fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
         cx,
         |_| shut(),
         |cx| {
-            if shut_store(cx).is_some() {
+            if is_shut(cx) {
                 return shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);

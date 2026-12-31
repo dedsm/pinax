@@ -4,7 +4,7 @@ use pinax_pages::resolve::store_pages;
 use pinax_views::find::{self, Among, FoundWords};
 use pinax_web::find::Asks;
 
-use super::shared::{Served, read_unless_unlocking, shut_store};
+use super::shared::{Served, is_shut, read_unless_unlocking};
 use crate::cmd::Context;
 use crate::cmd::state::{activity, budget};
 
@@ -17,7 +17,7 @@ fn find(cx: &Context<'_>, words: &str, among: Among) -> FoundWords {
         cx,
         |_| FoundWords::shut(),
         |cx| {
-            if shut_store(cx).is_some() {
+            if is_shut(cx) {
                 return FoundWords::shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);

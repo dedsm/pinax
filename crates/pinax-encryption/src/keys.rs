@@ -6,7 +6,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{StoreFiles, is_ciphertext};
 
 use crate::fixed::is_plaintext_path;
-use crate::ports::{Entry, GitCrypt, GpgError, Keyring, ObjectId, RepoProbe};
+use crate::ports::{Entry, GitCrypt, GpgError, KeyHere, Keyring, ObjectId, RepoProbe};
 
 pub const KEY_MAGIC: &[u8] = b"\0GITCRYPTKEY";
 
@@ -44,6 +44,15 @@ pub(crate) fn recipients(repo: &dyn RepoProbe) -> Vec<(RelPath, String)> {
         .collect();
     found.sort_by(|a, b| a.1.cmp(&b.1));
     found
+}
+
+pub(crate) fn key_that_opens(repo: &dyn RepoProbe, keyring: &dyn Keyring) -> Option<KeyHere> {
+    let recipients = recipients(repo);
+    if recipients.is_empty() {
+        return None;
+    }
+    let opens = |key: &KeyHere| recipients.iter().any(|(_, name)| name.strip_suffix(".gpg") == Some(&key.fingerprint));
+    keyring.keys_here().into_iter().find(opens)
 }
 
 fn key_unavailable(message: String) -> Refusal {

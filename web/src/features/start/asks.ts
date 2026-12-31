@@ -22,4 +22,12 @@ export const settles = (place: string) =>
 
 export const makes = (given: Answers['make']) => asked<Answers['made']>('POST', '/api/start/make', given)
 
+export const brings = (given: Answers['bring']) => asked<Answers['placed']>('POST', '/api/start/bring', given)
+
+export const whatCame = () => asked<Answers['brought'] | null>('GET', '/api/start/brought')
+
+export const stops = () => asked<Answers['brought']>('POST', '/api/start/stop')
+
+export const opens = (given: Answers['open']) => asked<Answers['opened']>('POST', '/api/start/open', given)
+
 export const copies = (given: Answers['copy']) => asked<Answers['copied']>('POST', '/api/start/copy', given)

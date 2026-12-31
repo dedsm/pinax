@@ -155,8 +155,24 @@ pub enum Place {
     Taken,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Before {
+    pub is_there: bool,
+    pub missing_above: Vec<PathBuf>,
+}
+
+pub trait Fetch: Send {
+    fn came(&self) -> Option<Result<(), String>>;
+
+    fn stop(&self) -> Result<(), String>;
+
+    fn there(&self) -> &dyn RepoSetup;
+}
+
 pub trait RepoSetup {
     fn place(&self) -> Place;
+
+    fn before(&self) -> Before;
 
     fn without_git(&self) -> Option<String>;
 
@@ -164,13 +180,15 @@ pub trait RepoSetup {
 
     fn clone(&self, url: &str, from: &Path, place: Place) -> Result<(), String>;
 
+    fn fetch(&self, url: &str, from: &Path, place: Place, tells: Box<dyn FnOnce() + Send>) -> Box<dyn Fetch>;
+
     fn gpg_signing_key(&self) -> Option<String>;
 
     fn knows_who_commits(&self) -> bool;
 
     fn keep_who_commits(&self, name: &str, address: &str) -> Result<(), String>;
 
-    fn remove(&self, existed: bool);
+    fn remove(&self, before: &Before);
 }
 
 pub trait PersonHome {

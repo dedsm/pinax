@@ -105,7 +105,7 @@ impl Sandbox {
     }
 
     #[track_caller]
-    fn build_password_store_at(&self, dir: &Path) {
+    pub(crate) fn build_password_store_at(&self, dir: &Path) {
         self.typing_in(dir, &["init", dir.to_str().set_up("UTF-8"), "--password"], &OWN).ok();
         self.git_in(dir, &["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.commit_all_at(dir, "store: 1 file");

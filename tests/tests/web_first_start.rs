@@ -2,8 +2,13 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
+use pinax_spec::closed::{
+    LOCKED, NOT_ITS_PASSWORD, OPEN_IT, SECRET, UNLOCK, an_origin_with_a_key_file, an_origin_with_a_page,
+    an_origin_with_a_password,
+};
 use pinax_spec::first_start::{
-    CHOOSE, MAKE_ONE, NONE_YET, READY, SAVE_A_COPY, Stick, THERE_ALREADY, TODAY, WELCOME, WHAT_NAME, WHAT_OPENS, WHERE,
+    BRING_IT, CHOOSE, IS_OPEN, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY, SAVE_A_COPY, Stick, TAKEN_WHILE_OPEN,
+    THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address,
     goes_on_to, is_kept_from_every_answer, is_kept_from_every_other_answer, is_told_where_it_is_and_what_protects_it,
     leads_to, reaches_what_opens_it, six_words,
 };
@@ -95,7 +100,8 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
         client.offers("heading", WELCOME);
         client.shows("what leaves this computer is encrypted.");
         client.shows(NONE_YET);
-        client.gone("Open a brain you have");
+        client.offers("button", OPEN_ONE);
+        client.shows("If you made one on another computer, and keep it online too.");
         client.gone("pinax init");
         client.has("document.querySelectorAll('header, nav').length", 0);
         reads_well(client, WELCOME, shape);
@@ -406,8 +412,15 @@ fn ac238f_what_is_missing_is_told_with_how_to_install_it_and_looked_for_again() 
     let shape = SHAPES[0];
     let client = &mut s.client();
 
-    step(client, "both are missing, and nothing is asked before they are there", |client| {
+    step(client, "both are missing for a brain that is brought here too", |client| {
         opens(client, &web, shape);
+        client.choose("button", OPEN_ONE);
+        client.offers("heading", "Two programs are missing on this computer");
+        client.shows("sudo apt install git git-crypt");
+        client.gone(WHAT_ADDRESS);
+        client.reload();
+    });
+    step(client, "both are missing, and nothing is asked before they are there", |client| {
         client.choose("button", MAKE_ONE);
         client.offers("heading", "Two programs are missing on this computer");
         client.shows("It keeps every version of your pages.");
@@ -510,4 +523,240 @@ fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_com
     assert!(!s.home().join("notes").exists() && !s.home().join("pinax").exists(), "no other is made");
     assert_eq!(fs::read_to_string(photos.join("lisbon.jpg")).expect("the photo"), "a tram");
     assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.starts_with("state: unlocked\n"), "a bare pinax finds it");
+}
+
+const NOT_BROUGHT: &str = "Your brain could not be brought here";
+
+const WRONG: &str = "ten herons";
+
+fn names_a_store(s: &Sandbox) -> bool {
+    fs::read_to_string(s.local_toml()).is_ok_and(|settings| settings.contains("store ="))
+}
+
+#[track_caller]
+fn is_on_its_way(client: &mut Client, place: &str) {
+    client.shows(&format!("Your brain is on its way to {place}. It can take some minutes."));
+    client.offers("button", "Stop");
+}
+
+#[test]
+fn ac263a_ac263c_ac263d_ac263e_a_store_kept_online_is_brought_here_and_its_password_opens_it() {
+    let s = an_origin_with_a_password();
+    let online = Online::of(&s);
+    online.is_slow();
+    let (by, ssh) = online.reached_by();
+    let web = s.serve_with(&[(by, &ssh)]);
+    let shape = SHAPES[0];
+    let place = path(&s.store()).to_owned();
+    let client = &mut s.client();
+    let other = &mut s.client();
+
+    step(client, "its address is asked for, and where to keep it", |client| {
+        opens(client, &web, shape);
+        asks_for_an_address(client, &place);
+        client.shows("That website shows the address, often under “Clone”.");
+        client.shows("Next: Pinax brings it here, then asks for its password.");
+        client.choose("button", BRING_IT);
+        client.shows("Type the address of your brain.");
+        reads_well(client, WHAT_ADDRESS, shape);
+        assert!(!s.store().exists(), "nothing is brought before it is asked for");
+    });
+    step(client, "while it is on its way that is said", |client| {
+        client.fill("Address", Online::ADDRESS);
+        client.choose("button", BRING_IT);
+        is_on_its_way(client, &place);
+        client.gone("Keep it in");
+        client.gone(BRING_IT);
+        reads_well(client, "a brain on its way", shape);
+    });
+    step(client, "loaded again, it is still on its way", |client| {
+        client.reload();
+        client.offers("heading", WELCOME);
+        client.choose("button", OPEN_ONE);
+        is_on_its_way(client, &place);
+        client.has_value(&field("Address"), Online::ADDRESS);
+    });
+    step(client, "stopped, it leaves nothing, and what was typed is there", |client| {
+        let fetching = online.is_asked();
+        assert!(s.store().exists(), "it has begun");
+        client.choose("button", "Stop");
+        client.offers("button", BRING_IT);
+        fetching.has_ended();
+        assert!(!s.store().exists(), "nothing is left of it");
+        client.has_value(&field("Address"), Online::ADDRESS);
+        client.has_value(&field("Keep it in"), &place);
+        client.gone(NOT_BROUGHT);
+    });
+    step(client, "brought here, it is locked, and its password is asked for", |client| {
+        client.choose("button", BRING_IT);
+        is_on_its_way(client, &place);
+        online.answers_at_last();
+        client.offers("heading", WHAT_PASSWORD);
+        client.shows("Your brain is here now, and still locked.");
+        client.gone("Use the key file");
+        client.gone("Use your GPG key");
+        client.has("document.querySelectorAll('header, nav').length", 0);
+        reads_well(client, WHAT_PASSWORD, shape);
+        assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.starts_with("state: locked"));
+        online.is_asked_with_no_question_to_a_person();
+        client.reload();
+        client.offers("heading", WHAT_PASSWORD);
+    });
+    other.open_let_in_as(client, web.origin());
+    step(other, "another window has the locked store too", |other| other.offers("button", OPEN_IT));
+    step(client, "a wrong password is said to be wrong, and changes nothing", |client| {
+        let before = s.tree();
+        client.fill("Password", WRONG);
+        client.choose("button", OPEN_IT);
+        client.shows(NOT_ITS_PASSWORD);
+        client.shows("try again as often as you like. Nobody can reset it.");
+        client.has_value(&field("Password"), WRONG);
+        reads_well(client, NOT_ITS_PASSWORD, shape);
+        assert_eq!(s.tree(), before);
+    });
+    step(client, "the right one opens it, and what that means is told", |client| {
+        client.fill("Password", PASSWORD);
+        client.choose("button", OPEN_IT);
+        client.offers("heading", IS_OPEN);
+        client.shows("You are asked for the password again only after you lock it.");
+        client.shows(TAKEN_WHILE_OPEN);
+        reads_well(client, IS_OPEN, shape);
+        is_kept_from_every_answer(client, PASSWORD);
+        is_kept_from_every_answer(client, WRONG);
+    });
+    step(client, "the day opens", |client| {
+        client.choose("button", "Go to your day");
+        client.offers("heading", TODAY);
+        client.shows(SECRET);
+        client.gone("Pinax cannot follow your store");
+        client.reload();
+        client.offers("heading", TODAY);
+        is_kept_from_every_answer(client, PASSWORD);
+        is_kept_from_every_answer(client, WRONG);
+    });
+    step(other, "and the other window its own, by itself", |other| {
+        other.offers("heading", TODAY);
+        other.shows(SECRET);
+    });
+
+    let run = interrupted(client, web);
+    for typed in [PASSWORD, WRONG] {
+        assert!(!run.stdout.contains(typed) && !run.stderr.contains(typed), "it does not print it");
+        s.holds_nowhere(typed);
+    }
+    s.pinax(&["hooks", "--check"]).ok();
+    assert_eq!(s.git(&["remote", "get-url", "origin"]).ok().stdout.trim(), Online::ADDRESS);
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "git sees the opened files unchanged");
+}
+
+#[test]
+fn ac263a_ac263b_ac263c_an_address_that_lets_nobody_in_says_so_and_once_it_does_its_key_file_opens_the_store() {
+    let (s, key) = an_origin_with_a_key_file();
+    let s = s.without("PINAX_DIR").without("PINAX_NOW");
+    let brain = s.home().join("my-brain");
+    let photos = s.home().join("photos");
+    fs::create_dir(&photos).expect("a folder");
+    fs::write(photos.join("lisbon.jpg"), "a tram").expect("a photo");
+    let online = Online::of(&s);
+    online.lets_nobody_in();
+    let (by, ssh) = online.reached_by();
+    let web = s.serve_with(&[(by, &ssh)]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+
+    step(client, "a folder with files in it is not taken", |client| {
+        opens(client, &web, shape);
+        asks_for_an_address(client, "~/pinax");
+        client.shows("A new folder named pinax, in your home folder.");
+        client.gone("Choose a folder");
+        client.fill("Address", Online::ADDRESS);
+        client.fill("Keep it in", "~/photos");
+        client.choose("button", BRING_IT);
+        client.shows(THERE_ALREADY);
+        reads_well(client, WHAT_ADDRESS, shape);
+    });
+    step(client, "an address that lets nobody in is said to, in git's own words", |client| {
+        client.fill("Keep it in", "~/my-brain");
+        client.choose("button", BRING_IT);
+        client.shows(NOT_BROUGHT);
+        client.shows("robin@example.org: Permission denied (publickey).");
+        client.shows("Nothing was left on this computer.");
+        leads_to(client, "Sign in to a private address", "guides/sign-in-to-a-private-address");
+        client.has_value(&field("Address"), Online::ADDRESS);
+        client.has_value(&field("Keep it in"), "~/my-brain");
+        reads_well(client, NOT_BROUGHT, shape);
+        assert!(!brain.exists(), "nothing is left");
+        assert!(!names_a_store(&s), "and the settings name none");
+    });
+    step(client, "tried again once it lets in, it comes, and its key file is asked for alone", |client| {
+        online.lets_in();
+        client.choose("button", "Try again");
+        client.shows("Your brain is here now, and still locked.");
+        client.offers("button", "Use the key file…");
+        client.has_so_many(&field("Password"), 0);
+        client.gone("Use your GPG key");
+        reads_well(client, "a brain with a key file", shape);
+    });
+    step(client, "another file opens nothing", |client| {
+        client.picks_a_file("button", "Use the key file…", &photos.join("lisbon.jpg"));
+        client.shows("This file is not the key of your brain. Nothing was changed.");
+        reads_well(client, "a file that is no key", shape);
+    });
+    step(client, "the key opens it", |client| {
+        client.picks_a_file("button", "Use the key file…", Path::new(&key));
+        client.offers("heading", IS_OPEN);
+        client.shows("You are asked for the key file again only after you lock it.");
+        client.choose("button", "Go to your day");
+        client.shows(SECRET);
+    });
+    interrupted(client, web);
+
+    assert!(brain.join(".git/hooks/pre-commit").exists(), "its hooks are there");
+    assert!(fs::read_to_string(s.local_toml()).expect("the settings").contains("store = \"~/my-brain\"\n"));
+    assert!(!s.home().join("pinax").exists(), "no other is made");
+    assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.starts_with("state: unlocked\n"), "a bare pinax finds it");
+}
+
+#[test]
+fn ac263a_pinax_ended_while_a_store_is_on_its_way_leaves_nothing_of_it() {
+    let s = an_origin_with_a_password().without("PINAX_DIR").without("PINAX_NOW");
+    let brain = s.home().join("my-brain");
+    let online = Online::of(&s);
+    online.is_slow();
+    let (by, ssh) = online.reached_by();
+    let web = s.serve_with(&[(by, &ssh)]);
+    let client = &mut s.client();
+    let mut fetching = None;
+
+    step(client, "it is on its way", |client| {
+        opens(client, &web, SHAPES[0]);
+        asks_for_an_address(client, "~/pinax");
+        client.fill("Address", Online::ADDRESS);
+        client.fill("Keep it in", "~/my-brain");
+        client.choose("button", BRING_IT);
+        is_on_its_way(client, "~/my-brain");
+        fetching = Some(online.is_asked());
+        assert!(brain.exists(), "it has begun");
+    });
+    interrupted(client, web);
+    fetching.expect("a fetch").has_ended();
+    assert!(!brain.exists() && !names_a_store(&s), "nothing is left of it");
+}
+
+#[test]
+fn ac263c_a_store_brought_here_that_nothing_here_can_open_names_what_to_type() {
+    let (s, _) = an_origin_with_a_page();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "it is brought from a folder, as a terminal brings it", |client| {
+        opens(client, &web, SHAPES[1]);
+        asks_for_an_address(client, path(&s.store()));
+        client.fill("Address", path(&s.root().join("origin")));
+        client.choose("button", BRING_IT);
+        client.shows(LOCKED);
+        client.waits_for(page_text(), "what to type", |text| text.contains(UNLOCK));
+        client.gone(OPEN_IT);
+        client.gone("Use the key file");
+    });
 }

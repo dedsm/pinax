@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-103 (the first start brings a store too, and a page is given the bytes of a file)
 date: 2026-12-31
 ---
 

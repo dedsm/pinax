@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
 import { toTheDay } from '../../history'
-import { AlertIcon, CheckCircleIcon, DeviceDesktopIcon, KeyIcon, Text } from '../../ui'
-import { Card, Guide, Muted, Says } from './card'
+import { AlertIcon, CheckCircleIcon, KeyIcon, Text } from '../../ui'
+import { Card, Guide, Muted } from './card'
 import { folderOf } from './folder'
+import { Note, OfTheDisk } from './notes'
 import styles from './start.module.css'
 import type { Kept, Way } from './steps'
 
@@ -43,13 +43,6 @@ const Fact = ({ of, name, says }: { of: string; name: string; says: string }) =>
   </>
 )
 
-const Note = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => (
-  <li className={styles.Note}>
-    <span className={styles.Sign}>{icon}</span>
-    <Says>{children}</Says>
-  </li>
-)
-
 export function Ready({ place, way, copy, isMac }: ReadyProps) {
   const folder = folderOf(place)
   const { name, says, lost } = opened(way, copy)
@@ -82,14 +75,7 @@ export function Ready({ place, way, copy, isMac }: ReadyProps) {
             another one. The guide <Guide to="key">on keeping its key</Guide> says how to save one later.
           </Note>
         )}
-        <Note icon={<DeviceDesktopIcon />}>
-          <strong>
-            If this computer is taken while your brain is open, only an encrypted disk protects your pages.
-          </strong>{' '}
-          {isMac
-            ? 'To see whether yours is encrypted, open System Settings, then Privacy & Security: FileVault says whether it is on.'
-            : 'To see whether yours is encrypted, open the program Disks and choose the disk of this computer: its largest part says “LUKS” when it is encrypted.'}
-        </Note>
+        <OfTheDisk isMac={isMac} />
       </ul>
     </Card>
   )

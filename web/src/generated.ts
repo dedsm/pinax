@@ -372,6 +372,21 @@ export type Answered =
       };
     };
 /**
+ * What became of the store that was on its way: it is `here`, and where, it was `unfetched`, in git's own words, or
+ * `refused`, why, and nothing is left of it, or it was `stopped`.
+ */
+export type Brought =
+  | "stopped"
+  | {
+      here: At;
+    }
+  | {
+      unfetched: string;
+    }
+  | {
+      refused: string;
+    };
+/**
  * What became of a copy of the key: it is `whole`, it was `unwritten`, or it reads back `different`, and why.
  */
 export type Copied =
@@ -519,6 +534,32 @@ export type Filed =
       project: ProjectAsked;
     };
 /**
+ * What is to open a locked store: its password, the GPG key that is here, or the bytes of a file of its key.
+ */
+export type OpenAsked =
+  | "gpg"
+  | {
+      password: string;
+    }
+  | {
+      file: number[];
+    };
+/**
+ * The store was `opened`, and where it is, what was given is `wrong`, it was `refused`, why, and nothing was changed, or
+ * what gave its key opened it and it was `halted` before each page was, why.
+ */
+export type Opened =
+  | "wrong"
+  | {
+      opened: At;
+    }
+  | {
+      refused: string;
+    }
+  | {
+      halted: string;
+    };
+/**
  * Whether a store can be kept there: the place `settled`, `taken` by what is in it already, or `refused`, and why.
  */
 export type Settled2 =
@@ -582,12 +623,14 @@ export type TaskAsked =
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
  * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
- * make a store.
+ * make a store, to bring one here and to open it.
  */
 export interface Answers {
   alone: AloneShown;
   answered: Answered;
   begins: Begins;
+  bring: BringAsked;
+  brought: Brought;
   capture: CaptureAsked;
   change: ChangeAsked;
   changes: Changes;
@@ -604,6 +647,8 @@ export interface Answers {
   meeting: MeetingAsked;
   milestone: MilestoneAsked;
   note: NoteAsked;
+  open: OpenAsked;
+  opened: Opened;
   pages: TitlesAsked;
   place: PlaceAsked;
   placed: Settled2;
@@ -1426,9 +1471,22 @@ export interface WithWhom {
  */
 export interface Closed {
   needs: Needs;
+  opens: Opening | null;
   says: string;
   then: string;
   title: string;
+}
+/**
+ * What opens a locked store from the page that says it is locked: its place, whether it was just brought here, and each way
+ * there is, its password, the GPG key that is here and whose it is, or a file of its key; and whether this is a Mac.
+ */
+export interface Opening {
+  file: boolean;
+  gpg: string | null;
+  is_just_brought: boolean;
+  is_mac: boolean;
+  password: boolean;
+  place: string;
 }
 /**
  * How far the count `Changes` is told by went with what the browser itself asked for: it stood at `from`, and at `to`
@@ -1441,10 +1499,11 @@ export interface OwnStep {
 /**
  * What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
  * how this system installs those that are missing (none for a system Pinax does not know), whether git knows whose the
- * commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, and whether
- * this is a Mac.
+ * commits are, the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
+ * this is a Mac, and the store that is on its way here, when one is.
  */
 export interface Begins {
+  bringing: BringAsked | null;
   copy: string;
   install: Install | null;
   is_mac: boolean;
@@ -1452,6 +1511,13 @@ export interface Begins {
   keys: Key[];
   place: string;
   programs: Program[];
+}
+/**
+ * The store to be brought here: its address, as `git clone` takes it, and the folder it is to be kept in.
+ */
+export interface BringAsked {
+  address: string;
+  place: string;
 }
 /**
  * The line that installs what is missing, and whether Homebrew, which it asks, is to be installed first.
@@ -1474,6 +1540,12 @@ export interface Program {
   does: string;
   is_here: boolean;
   name: string;
+}
+/**
+ * Where a store was made.
+ */
+export interface At {
+  place: string;
 }
 /**
  * Words the browser asks to capture, and the page they are about, if any.
@@ -1592,12 +1664,6 @@ export interface Session {
   page: string | null;
   program: string;
   state: State;
-}
-/**
- * Where a store was made.
- */
-export interface At {
-  place: string;
 }
 /**
  * The store to be made: its place, whose its commits are when git does not know, and what opens it.

@@ -611,13 +611,13 @@ fn ac141b_ac213a_ac213b_a_locked_store_tells_no_page_s_title_in_the_menu() {
         "locked, its page cannot be read, and a review's or a regular meeting's has its neutral id",
         |client| {
             s.pinax(&["encrypt", "--lock"]).ok();
-            client.shows("Your store is locked");
+            client.shows("Your brain is locked");
             listed(client, SESSIONS, &locked);
         },
     );
     step(client, "nothing told to a window opened then holds the title", |client| {
         client.reload();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         listed(client, SESSIONS, &locked);
         let traffic = client.traffic();
         assert!(traffic.iter().any(|told| told.url.contains("/api/sessions") && told.body.contains("Tide tables")));

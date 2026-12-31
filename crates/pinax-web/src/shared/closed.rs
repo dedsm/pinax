@@ -9,6 +9,19 @@ pub struct Closed {
     pub says: String,
     pub then: String,
     pub needs: Needs,
+    pub opens: Option<Opening>,
+}
+
+/// What opens a locked store from the page that says it is locked: its place, whether it was just brought here, and each way
+/// there is, its password, the GPG key that is here and whose it is, or a file of its key; and whether this is a Mac.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Opening {
+    pub place: String,
+    pub is_just_brought: bool,
+    pub password: bool,
+    pub gpg: Option<String>,
+    pub file: bool,
+    pub is_mac: bool,
 }
 
 /// What a sentence takes for granted: that the run goes on, or that it follows the store too.
@@ -43,6 +56,13 @@ impl Shut {
 
     pub fn locked(typed: &[&str]) -> Shut {
         Shut::Locked(unlockable(LOCKED, &to_type(typed)))
+    }
+
+    pub fn opened_by(self, opens: Option<Opening>) -> Shut {
+        match self {
+            Shut::Locked(closed) => Shut::Locked(Closed { opens, ..closed }),
+            shut => shut,
+        }
     }
 
     pub fn page_locked(typed: &[&str]) -> Shut {
@@ -88,12 +108,12 @@ const UNREADABLE: &str = "This page cannot be read";
 
 fn unlockable(title: &str, says: &str) -> Closed {
     let then = "This page opens by itself once it is unlocked.".to_owned();
-    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Following }
+    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Following, opens: None }
 }
 
 fn reloaded(title: &str, says: &str) -> Closed {
     let then = "Then reload this page.".to_owned();
-    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Run }
+    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Run, opens: None }
 }
 
 fn code(text: &str) -> String {
@@ -118,7 +138,7 @@ mod tests {
 
     #[test]
     fn past_the_bound_of_an_unlock_the_store_is_locked_and_nothing_opens_by_itself() {
-        let Shut::Locked(Closed { title, says, then, needs }) = Shut::still_unlocking() else {
+        let Shut::Locked(Closed { title, says, then, needs, .. }) = Shut::still_unlocking() else {
             panic!("a locked store")
         };
         assert_eq!(title, "Your store is locked");

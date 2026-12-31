@@ -180,6 +180,12 @@ export async function readAgainAt(address: string) {
   if (current()?.address === address) await follow(null).catch(() => {})
 }
 
+export async function readUnlessFollowed() {
+  if (seen.lost === null) return
+  readAround()
+  await follow(null).catch(() => {})
+}
+
 function leave() {
   tell('left')
   const left = current()

@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use path_clean::PathClean;
 use pinax_config::resolved::{can_name_the_store, name_the_store};
@@ -8,23 +9,29 @@ use pinax_encryption::copy::{Became, Place as CopyPlace, copy_the_key};
 use pinax_encryption::fixed::KEY_COPY;
 use pinax_encryption::password::is_easy;
 use pinax_encryption::ports::{KeyHere, NotWritten};
+use pinax_encryption::unlock::{NotOpenedHere, Opener};
 use pinax_exec::tool::on_path;
-use pinax_fs::store::{has_store, store_key};
+use pinax_fs::store::store_key;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_lifecycle::first_start::{Steps, Unfit, Wanted, make_to_its_end};
+use pinax_lifecycle::bringing::Arrival;
+use pinax_lifecycle::clone::NotCloned;
+use pinax_lifecycle::first_start::{Steps, Unfit, Wanted, keep_what_came, make_to_its_end};
 use pinax_lifecycle::init::Key;
 use pinax_lifecycle::needs::{GIT, GIT_CRYPT, install};
 use pinax_lifecycle::ports::RepoSetup;
+use pinax_web::shared::ports::Tell;
 use pinax_web::start::{
-    Asks, At, Begins, Copied, CopyAsked, Install, Kept, Key as KeyShown, Made, MakeAsked, Opens, PlaceAsked, Program,
-    Settled,
+    Asks, At, Begins, BringAsked, Brought, Copied, CopyAsked, Install, Kept, Key as KeyShown, Made, MakeAsked,
+    OpenAsked, Opened, Opens, PlaceAsked, Program, Settled,
 };
 
+use super::shared::bringing::bringing;
 use super::shared::writing::no_change_half_written;
+use super::shared::{is_there, whose};
 use crate::cmd::commit::first_commit;
 use crate::cmd::hook::after_a_commit;
 use crate::cmd::init::made;
-use crate::cmd::{Context, in_the_home};
+use crate::cmd::{Context, in_the_home, install_hooks};
 use crate::root::expand_user;
 
 const BEGINS_WRONG: &str = "Type a folder that begins with / or with ~/.";
@@ -36,17 +43,15 @@ pub struct NewStore {
     pub copies: bool,
 }
 
-pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewStore>>) -> Asks<'a> {
+pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewStore>>, turned: Tell) -> Asks<'a> {
+    let turned = Arc::new(turned);
+    let tells = Arc::clone(&turned);
     Asks {
-        is_to_be_made: Box::new(|| !has_store(cx.store)),
+        is_to_be_made: Box::new(|| !is_there(cx)),
         begins: Box::new(|| begins(cx)),
         words: Box::new(|| cx.passwords.words()),
         is_easy: Box::new(|password| is_easy(cx.passwords, password)),
-        places: Box::new(|PlaceAsked { place }| match settled(cx, &place) {
-            Ok(place) => Settled::Settled(in_the_home(cx, &place)),
-            Err(NotThere::Taken(place)) => Settled::Taken(in_the_home(cx, &place)),
-            Err(NotThere::Refused(why)) => Settled::Refused(why),
-        }),
+        places: Box::new(|PlaceAsked { place }| told(cx, settled(cx, &place))),
         makes: Box::new(|asked| match makes(cx, &asked) {
             Ok(at) => {
                 let place = in_the_home(cx, &at);
@@ -56,7 +61,85 @@ pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewS
             Err(why) => Made::Refused(why),
         }),
         copies: copies.then(|| -> Box<dyn Fn(CopyAsked) -> Copied> { Box::new(|asked| copied(cx, &asked)) }),
+        brings: Box::new(move |BringAsked { address, place }| {
+            told(cx, settled(cx, &place).and_then(|at| begun(cx, address.trim(), at, &turned)))
+        }),
+        brought: Box::new(|| {
+            Some(match bringing().became()? {
+                Arrival::Here(at) => Brought::Here(At { place: in_the_home(cx, at) }),
+                Arrival::NotFetched(says) => Brought::Unfetched(says.clone()),
+                Arrival::NotKept(why) => Brought::Refused(why.clone()),
+                Arrival::Stopped => Brought::Stopped,
+            })
+        }),
+        stops: Box::new(move || {
+            bringing().stops();
+            tells();
+        }),
+        opens: Box::new(|asked| opens(cx, asked)),
     }
+}
+
+fn begun(cx: &Context<'_>, address: &str, at: PathBuf, turned: &Arc<Tell>) -> Result<PathBuf, NotThere> {
+    let mut begun = Ok(());
+    (cx.elsewhere)(&at, &mut |there| {
+        let tells = Arc::clone(turned);
+        begun = bringing().starts((address, &at), cx.cwd, there.git, Box::new(move || tells()));
+    });
+    match begun {
+        Ok(()) => Ok(at),
+        Err(NotCloned::Taken) => Err(NotThere::Taken(at)),
+        Err(NotCloned::NoGit(why)) => Err(NotThere::Refused(why)),
+    }
+}
+
+fn told(cx: &Context<'_>, settled: Result<PathBuf, NotThere>) -> Settled {
+    match settled {
+        Ok(at) => Settled::Settled(in_the_home(cx, &at)),
+        Err(NotThere::Taken(at)) => Settled::Taken(in_the_home(cx, &at)),
+        Err(NotThere::Refused(why)) => Settled::Refused(why),
+    }
+}
+
+fn noted(cx: &Context<'_>, at: &Path) -> Result<(), Refusal> {
+    name_the_store(cx.machine, &in_the_home(cx, at)).map_err(|why| Refusal::new(RefusalCode::BadValue, not_noted(&why)))
+}
+
+pub fn kept_what_came(cx: &Context<'_>) -> Option<PathBuf> {
+    bringing().keeps_what_came(|at, before| {
+        let mut kept = Ok(());
+        (cx.elsewhere)(at, &mut |there| {
+            kept = keep_what_came(wanted(cx, at), before, there.git, &|| install_hooks(there), &|| noted(cx, at));
+        });
+        kept
+    })
+}
+
+fn opens(cx: &Context<'_>, asked: OpenAsked) -> Option<Opened> {
+    let unlock = cx.unlock();
+    if !is_there(cx) || unlock.opens_here().is_none() {
+        return None;
+    }
+    let with = match &asked {
+        OpenAsked::Password(typed) => Opener::Password(typed),
+        OpenAsked::Gpg => Opener::Gpg,
+        OpenAsked::File(key) => Opener::KeyFile(key.clone()),
+    };
+    let mut whole = None;
+    Some(
+        match unlock.open_with(with, &mut || {
+            whole = Some(no_change_half_written());
+            install_hooks(cx)
+        }) {
+            Ok(()) => {
+                bringing().is_opened();
+                Opened::Opened(At { place: in_the_home(cx, cx.store) })
+            }
+            Err(NotOpenedHere::Wrong) => Opened::Wrong,
+            Err(NotOpenedHere::Refused(why)) => Opened::Refused(why.message().to_owned()),
+            Err(NotOpenedHere::Halted(why)) => Opened::Halted(why.message().to_owned()),
+        },
+    )
 }
 
 fn begins(cx: &Context<'_>) -> Begins {
@@ -75,6 +158,9 @@ fn begins(cx: &Context<'_>) -> Begins {
         keys: cx.keyring.keys_here().into_iter().map(shown).collect(),
         copy: format!("~/{KEY_COPY}"),
         is_mac,
+        bringing: bringing()
+            .on_its_way()
+            .map(|(address, at)| BringAsked { address: address.to_owned(), place: in_the_home(cx, at) }),
     }
 }
 
@@ -85,9 +171,8 @@ fn git_knows_who_commits(cx: &Context<'_>) -> bool {
     knows
 }
 
-fn shown(KeyHere { fingerprint, name, address }: KeyHere) -> KeyShown {
-    let said = [name, address].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>();
-    KeyShown { id: fingerprint, whose: said.join(", ") }
+fn shown(key: KeyHere) -> KeyShown {
+    KeyShown { whose: whose(&key), id: key.fingerprint }
 }
 
 fn named(cx: &Context<'_>, typed: &str) -> Option<PathBuf> {
@@ -130,6 +215,9 @@ fn not_noted(why: &str) -> String {
 }
 
 fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<PathBuf, String> {
+    if let Some((_, at)) = bringing().on_its_way() {
+        return Err(format!("A brain is on its way to {} already. Stop that one first.", in_the_home(cx, at)));
+    }
     let path = settled(cx, &asked.place).map_err(|why| match why {
         NotThere::Taken(at) => format!("There are files in {} already.", in_the_home(cx, &at)),
         NotThere::Refused(why) => why,
@@ -152,10 +240,7 @@ fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<PathBuf, String> {
             make: &|| made(new, key, &|_| Ok(password.to_owned()), &mut io::sink()).map(drop),
             who: asked.who.as_ref().map(|who| (who.name.as_str(), who.address.as_str())),
             first_commit: &|| there(&first_commit),
-            note_the_place: &|| {
-                name_the_store(cx.machine, &in_the_home(cx, &path))
-                    .map_err(|why| Refusal::new(RefusalCode::BadValue, not_noted(&why)))
-            },
+            note_the_place: &|| noted(cx, &path),
         };
         make_to_its_end(wanted(cx, &path), new.git, &steps)
     })

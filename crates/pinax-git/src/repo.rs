@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use pinax_encryption::ports::{Checkout, Entry, FileMode, NoGit, ObjectId, RepoProbe};
-use pinax_exec::run::RunOutcome;
+use pinax_exec::run::{RunOutcome, Stopper};
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{Revision, RevisionError, Revisions, WorkingCopies};
@@ -23,6 +23,7 @@ pub struct Repo {
     pub(crate) git_dir: OnceLock<PathBuf>,
     pub(crate) own_index: OnceLock<Option<PathBuf>>,
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+    pub(crate) stopper: Option<Stopper>,
     pub(crate) draft: Option<Draft>,
     pub(crate) path: Option<std::ffi::OsString>,
 }
@@ -70,6 +71,7 @@ impl Repo {
             git_dir: OnceLock::new(),
             own_index: OnceLock::new(),
             remote_env: Vec::new(),
+            stopper: None,
             draft: None,
             path: None,
         }
@@ -105,6 +107,7 @@ impl Repo {
             git_dir: OnceLock::new(),
             own_index: OnceLock::new(),
             remote_env: self.remote_env.clone(),
+            stopper: None,
             path: self.path.clone(),
             draft: None,
         }
@@ -376,6 +379,14 @@ impl RepoProbe for Repo {
 
     fn check_out_head(&self) -> Result<(), String> {
         changed(self.git.run(["checkout", "-q", "-f", "HEAD", "--", "."]))
+    }
+
+    fn began_with(&self, path: &RelPath) -> bool {
+        let first = self.git.run(["rev-list", "--max-parents=0", "HEAD"]).ok().unwrap_or_default();
+        String::from_utf8_lossy(&first).lines().any(|commit| {
+            let held = self.git.run(["ls-tree", "--name-only", commit, "--", path.as_str()]).ok();
+            held.is_some_and(|names| !names.is_empty())
+        })
     }
 }
 

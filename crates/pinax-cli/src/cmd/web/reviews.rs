@@ -14,7 +14,7 @@ use pinax_web::shared::reading::Reading;
 use pinax_web::shared::sheet::Titled;
 
 use super::shared::sheet::{TEMPLATES, crumbs};
-use super::shared::{Served, read_unless_unlocking, shut_store};
+use super::shared::{Served, is_shut, read_unless_unlocking};
 use crate::cmd::Context;
 use crate::cmd::perf::collected;
 
@@ -68,9 +68,5 @@ fn evidence(cx: &Context<'_>, of: &str, listed: &[RelPath]) -> Option<Lines> {
 }
 
 fn evidence_of(cx: &Context<'_>, of: &str) -> Option<Lines> {
-    read_unless_unlocking(
-        cx,
-        |_| None,
-        |cx| shut_store(cx).is_none().then(|| evidence(cx, of, &cx.universe.files())).flatten(),
-    )
+    read_unless_unlocking(cx, |_| None, |cx| (!is_shut(cx)).then(|| evidence(cx, of, &cx.universe.files())).flatten())
 }

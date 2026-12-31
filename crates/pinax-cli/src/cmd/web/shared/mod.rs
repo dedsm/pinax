@@ -1,3 +1,4 @@
+pub mod bringing;
 pub mod eyes;
 pub mod sheet;
 pub mod writing;
@@ -5,7 +6,9 @@ pub mod writing;
 use pinax_capture::inbox::{Note, notes};
 use pinax_capture::log::entries_for;
 use pinax_config::resolved::Resolved;
+use pinax_encryption::ports::KeyHere;
 use pinax_encryption::refusal::{CommandClass, refusal};
+use pinax_encryption::unlock::OpensHere;
 use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -15,11 +18,11 @@ use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::privacy::{NamesKept, Veil};
-use pinax_web::shared::closed::Shut;
+use pinax_web::shared::closed::{Opening, Shut};
 use pinax_web::shared::curtain::Sight;
 
 use self::eyes::Shown;
-use crate::cmd::Context;
+use crate::cmd::{Context, in_the_home};
 
 #[derive(Clone, Copy)]
 pub struct Served<'c> {
@@ -71,7 +74,7 @@ pub fn read_unless_unlocking<T>(cx: &Context<'_>, shut: impl Fn(Shut) -> T, read
     read(cx)
 }
 
-pub fn locked(cx: &Context<'_>) -> Option<Shut> {
+fn locked(cx: &Context<'_>) -> Option<Shut> {
     let state = cx.crypt_state();
     refusal(CommandClass::PageReader, &state)?;
     let remedy = state.remedy()?;
@@ -80,8 +83,35 @@ pub fn locked(cx: &Context<'_>) -> Option<Shut> {
     Some(if told { Shut::locked(&typed) } else { Shut::untold(&state.detail(), &remedy.to_string()) })
 }
 
+pub fn is_there(cx: &Context<'_>) -> bool {
+    has_store(cx.store) && !bringing::bringing().on_its_way().is_some_and(|(_, at)| at == cx.store)
+}
+
+pub fn is_shut(cx: &Context<'_>) -> bool {
+    !is_there(cx) || locked(cx).is_some()
+}
+
 pub fn shut_store(cx: &Context<'_>) -> Option<Shut> {
-    if has_store(cx.store) { locked(cx) } else { Some(Shut::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE)) }
+    if !is_there(cx) {
+        return Some(Shut::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE));
+    }
+    locked(cx).map(|shut| shut.opened_by(opening(cx)))
+}
+
+fn opening(cx: &Context<'_>) -> Option<Opening> {
+    let OpensHere { password, gpg, key_file } = cx.unlock().opens_here()?;
+    Some(Opening {
+        place: in_the_home(cx, cx.store),
+        is_just_brought: bringing::bringing().is_still_shut(),
+        password,
+        gpg: gpg.map(|key| whose(&key)),
+        file: key_file,
+        is_mac: cfg!(target_os = "macos"),
+    })
+}
+
+pub fn whose(KeyHere { name, address, .. }: &KeyHere) -> String {
+    [name.as_str(), address].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(", ")
 }
 
 pub fn is_linked(cx: &Context<'_>, page: &RelPath, entry: Option<&str>) -> bool {

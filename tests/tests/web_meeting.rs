@@ -542,7 +542,7 @@ fn ac148g_a_session_beside_it_leaves_it_whole_and_a_locked_store_takes_it_away()
     });
     step(client, "a lock takes every word of it away", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
         let text = client.eval("document.body.textContent").to_string();
         for word in ["Pat", "The rota", "Go by sea", "2 December", "Every week"] {

@@ -1,5 +1,6 @@
 use std::fs;
 
+use pinax_spec::closed::{LOCKED, locked_with_a_page};
 use pinax_spec::noted::news;
 use pinax_spec::waiting::{Part, field, the_page};
 use pinax_spec::workload::{clean_store, page, project};
@@ -966,10 +967,9 @@ pub fn missing(draw: Draw<'_>) {
 }
 
 pub fn locked(draw: Draw<'_>) {
-    let s = Sandbox::new().at(NOW);
-    s.locked_store();
+    let (s, _) = locked_with_a_page();
     let web = s.serve(&[]);
-    draw(&mut at(&s, web.address(), "Your store is locked"));
+    draw(&mut at(&s, web.address(), LOCKED));
 }
 
 pub fn unreadable(draw: Draw<'_>) {

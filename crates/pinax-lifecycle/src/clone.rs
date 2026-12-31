@@ -6,14 +6,25 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::init::pinax_for;
 use crate::ports::{Place, RepoSetup};
 
-pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Result<(), Refusal> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotCloned {
+    Taken,
+    NoGit(String),
+}
+
+pub fn room(setup: &dyn RepoSetup) -> Result<Place, NotCloned> {
     let place = setup.place();
     if place == Place::Taken {
-        return Err(Refusal::new(RefusalCode::BadValue, format!("{} exists and is not empty", dest.display())));
+        return Err(NotCloned::Taken);
     }
-    if let Some(why) = setup.without_git() {
-        return Err(Refusal::new(RefusalCode::NotARepository, why));
-    }
+    setup.without_git().map_or(Ok(place), |why| Err(NotCloned::NoGit(why)))
+}
+
+pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Result<(), Refusal> {
+    let place = room(setup).map_err(|why| match why {
+        NotCloned::Taken => Refusal::new(RefusalCode::BadValue, format!("{} exists and is not empty", dest.display())),
+        NotCloned::NoGit(why) => Refusal::new(RefusalCode::NotARepository, why),
+    })?;
     setup
         .clone(url, from, place)
         .map_err(|why| Refusal::new(RefusalCode::NotARepository, format!("git clone failed: {}", why.trim())))
@@ -33,6 +44,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
+    use crate::ports::{Before, Fetch};
 
     struct Ground {
         place: Place,
@@ -44,6 +56,9 @@ mod tests {
         fn place(&self) -> Place {
             self.place
         }
+        fn before(&self) -> Before {
+            Before { is_there: self.place == Place::Empty, missing_above: Vec::new() }
+        }
         fn without_git(&self) -> Option<String> {
             None
         }
@@ -54,6 +69,9 @@ mod tests {
             self.asked.borrow_mut().push((url.to_owned(), place));
             self.cloned.clone()
         }
+        fn fetch(&self, _: &str, _: &Path, _: Place, _: Box<dyn FnOnce() + Send>) -> Box<dyn Fetch> {
+            unreachable!("nothing is fetched")
+        }
         fn gpg_signing_key(&self) -> Option<String> {
             None
         }
@@ -63,7 +81,7 @@ mod tests {
         fn keep_who_commits(&self, _name: &str, _address: &str) -> Result<(), String> {
             Ok(())
         }
-        fn remove(&self, _existed: bool) {}
+        fn remove(&self, _before: &Before) {}
     }
 
     fn ground(place: Place, cloned: Result<(), String>) -> Ground {

@@ -1,12 +1,16 @@
 use std::fs;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::TcpListener;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
 use crate::site::{BASE, SITE, pages};
 use crate::waiting::{field, script};
-use crate::{Client, Sandbox, SetUp};
+use crate::{Client, SETUP, Sandbox, SetUp, on_path};
 
 pub const NOW: &str = "2026-12-09T09:00:00Z";
 
@@ -17,6 +21,16 @@ pub const WELCOME: &str = "Welcome to Pinax";
 pub const NONE_YET: &str = "There is none here yet.";
 
 pub const MAKE_ONE: &str = "Make a new brain";
+
+pub const OPEN_ONE: &str = "Open a brain you have";
+
+pub const WHAT_ADDRESS: &str = "What is the address of your brain?";
+
+pub const BRING_IT: &str = "Bring it here";
+
+pub const WHAT_PASSWORD: &str = "What is the password of your brain?";
+
+pub const IS_OPEN: &str = "Your brain is open";
 
 pub const WHAT_NAME: &str = "What name goes on your changes?";
 
@@ -68,6 +82,101 @@ impl Sandbox {
         let history = self.git(&["log", "-p", "--all", "--format=%B%an%ae"]).set_up().stdout;
         assert!(!holds(history.as_bytes()), "the store's history holds it");
     }
+}
+
+const LETS_IN: &str = r#"#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+if [ -e shut ]; then
+    echo 'robin@example.org: Permission denied (publickey).' >&2
+    exit 255
+fi
+echo "$GIT_TERMINAL_PROMPT $*" >told
+if [ -p held ]; then
+    exec 3>asked
+    echo asked >&3
+    cat held
+    exec 3>&-
+fi
+for asked; do :; done
+cd .. && exec sh -c "$asked"
+"#;
+
+pub struct Online {
+    folder: PathBuf,
+}
+
+pub struct Fetching(BufReader<fs::File>);
+
+impl Fetching {
+    #[track_caller]
+    pub fn has_ended(mut self) {
+        self.0.read_to_end(&mut Vec::new()).set_up("the pipe the fetch holds open while it runs");
+    }
+}
+
+impl Online {
+    pub const ADDRESS: &str = "robin@example.org:origin";
+
+    #[track_caller]
+    pub fn of(s: &Sandbox) -> Online {
+        let folder = s.root().join("online");
+        fs::create_dir(&folder).set_up("what stands in for the place online");
+        let ssh = folder.join("ssh");
+        fs::write(&ssh, LETS_IN).set_up("what stands in for ssh");
+        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).set_up("a program");
+        Online { folder }
+    }
+
+    pub fn reached_by(&self) -> (&'static str, String) {
+        let path = std::env::var_os("PATH").set_up("PATH");
+        let folders = [self.folder.clone()].into_iter().chain(std::env::split_paths(&path));
+        ("PATH", std::env::join_paths(folders).set_up("PATH joins").to_string_lossy().into_owned())
+    }
+
+    #[track_caller]
+    pub fn lets_nobody_in(&self) {
+        fs::write(self.folder.join("shut"), "").set_up("a place that lets nobody in");
+    }
+
+    #[track_caller]
+    pub fn lets_in(&self) {
+        fs::remove_file(self.folder.join("shut")).set_up("a place that lets who asks in");
+    }
+
+    #[track_caller]
+    pub fn is_slow(&self) {
+        let pipes = ["asked", "held"].map(|name| self.folder.join(name));
+        let made = Command::new(on_path("mkfifo")).args(pipes).status().set_up("mkfifo runs");
+        assert!(made.success(), "{SETUP}the pipes that hold the answer");
+    }
+
+    #[track_caller]
+    pub fn is_asked(&self) -> Fetching {
+        let mut asked = BufReader::new(fs::File::open(self.folder.join("asked")).set_up("the place online is asked"));
+        asked.read_line(&mut String::new()).set_up("what it is asked");
+        Fetching(asked)
+    }
+
+    #[track_caller]
+    pub fn is_asked_with_no_question_to_a_person(&self) {
+        let told = fs::read_to_string(self.folder.join("told")).set_up("how the place online was asked");
+        assert!(told.starts_with("0 "), "git asks nobody a name or a password: {told}");
+        assert!(told.contains("-oBatchMode=yes"), "ssh asks nobody a question: {told}");
+    }
+
+    #[track_caller]
+    pub fn answers_at_last(&self) {
+        drop(self.is_asked());
+        fs::write(self.folder.join("held"), "").set_up("the answer let go");
+    }
+}
+
+#[track_caller]
+pub fn asks_for_an_address(client: &mut Client, place: &str) {
+    client.offers("heading", WELCOME);
+    client.choose("button", OPEN_ONE);
+    client.offers("heading", WHAT_ADDRESS);
+    client.has_value(&field("Keep it in"), place);
 }
 
 pub struct Stick {
@@ -162,4 +271,21 @@ fn is_answered(client: &mut Client, secret: &str, times: usize) {
         }),
         false,
     );
+}
+
+const WANTS_A_NAME: &str = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"store\"\r\nContent-Length: \
+                            0\r\nConnection: close\r\n\r\n";
+
+#[track_caller]
+pub fn a_place_that_wants_a_name() -> String {
+    let listens = TcpListener::bind(("127.0.0.1", 0)).set_up("a place online");
+    let address = listens.local_addr().set_up("its address");
+    std::thread::spawn(move || {
+        for asked in listens.incoming().map_while(Result::ok) {
+            let lines = BufReader::new(&asked).lines().map_while(Result::ok);
+            let _ = lines.take_while(|line| !line.is_empty()).count();
+            let _ = (&asked).write_all(WANTS_A_NAME.as_bytes());
+        }
+    });
+    format!("http://{address}/store.git")
 }

@@ -9,13 +9,16 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_ciphertext};
 
 use crate::filters::{quoted, set_filter};
-use crate::fixed::is_plaintext_path;
-use crate::keys::{is_key, key_path, recipient_key, sample};
+use crate::fixed::{PASSWORD_FILE, is_plaintext_path};
+use crate::keys::{is_key, key_path, key_that_opens, recipient_key, sample};
 use crate::password::StorePassword;
-use crate::ports::{Entry, GitCrypt, Held, Keyring, LetGo, RepoProbe};
+use crate::ports::{Entry, GitCrypt, Held, KeyHere, Keyring, LetGo, NotOpened, RepoProbe};
 use crate::state::{CryptState, UNLOCK_COMMAND, Ways, crypt_state};
 
 pub const UNLOCK_WAIT: Duration = Duration::from_secs(120);
+
+const TAKEN_ELSEWHERE: &str =
+    "Another command on this computer is opening it, or waits for what opens it. Let that one end, or stop it.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
@@ -53,6 +56,46 @@ pub struct Unlock<'a> {
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub password: StorePassword<'a>,
+}
+
+pub enum KeyFrom<'k> {
+    Elsewhere,
+    File(&'k Path),
+    Given(Vec<u8>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpensHere {
+    pub password: bool,
+    pub gpg: Option<KeyHere>,
+    pub key_file: bool,
+}
+
+pub enum Opener<'k> {
+    Password(&'k str),
+    Gpg,
+    KeyFile(Vec<u8>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotOpenedHere {
+    Wrong,
+    Refused(Refusal),
+    Halted(Refusal),
+}
+
+enum Broke {
+    NotItsKey(Refusal),
+    Before(Refusal),
+    Midway(Refusal),
+}
+
+impl Broke {
+    fn why(self) -> Refusal {
+        match self {
+            Broke::NotItsKey(why) | Broke::Before(why) | Broke::Midway(why) => why,
+        }
+    }
 }
 
 pub struct InProgress(LetGo);
@@ -93,11 +136,8 @@ impl Unlock<'_> {
     }
 
     pub fn take_turn(&self, notes: &mut dyn Write) -> Result<Held, Refusal> {
-        let Some(dir) = self.repo.lock_dir() else {
-            return Ok(Held::new(false, None));
-        };
         let mut waiting = || note(notes, "another command is unlocking the store: waiting for it");
-        self.gitcrypt.lock(&dir, UNLOCK_WAIT, &mut waiting).map_err(|_| {
+        self.turn_within(UNLOCK_WAIT, &mut waiting).ok_or_else(|| {
             Refusal::new(
                 RefusalCode::UnlockInProgress,
                 format!(
@@ -109,17 +149,83 @@ impl Unlock<'_> {
         })
     }
 
+    fn turn_within(&self, wait: Duration, waiting: &mut dyn FnMut()) -> Option<Held> {
+        match self.repo.lock_dir() {
+            Some(dir) => self.gitcrypt.lock(&dir, wait, waiting).ok(),
+            None => Some(Held::new(false, None)),
+        }
+    }
+
     pub fn in_progress(&self) -> Option<InProgress> {
         let let_go = self.gitcrypt.held_elsewhere(&self.repo.lock_dir()?)?;
         (!self.state().needs_key()).then_some(InProgress(let_go))
     }
 
+    // D-103
+    pub fn opens_here(&self) -> Option<OpensHere> {
+        if !self.state().needs_key() {
+            return None;
+        }
+        let Ways { gpg: has_gpg, password } = Ways::of(self.repo, self.files);
+        let gpg = key_that_opens(self.repo, self.keyring);
+        let key_file = !password || !self.repo.began_with(&PASSWORD_FILE);
+        let is_here = password || gpg.is_some() || !has_gpg;
+        is_here.then_some(OpensHere { password, gpg, key_file })
+    }
+
+    // D-103
+    pub fn open_with(
+        &self,
+        with: Opener<'_>,
+        install_hooks: &mut dyn FnMut() -> Result<(), Refusal>,
+    ) -> Result<(), NotOpenedHere> {
+        let _held = self
+            .turn_within(Duration::ZERO, &mut || {})
+            .ok_or_else(|| NotOpenedHere::Refused(Refusal::new(RefusalCode::UnlockInProgress, TAKEN_ELSEWHERE)))?;
+        let is_a_file = matches!(with, Opener::KeyFile(_));
+        let key = match with {
+            Opener::KeyFile(key) => key,
+            Opener::Gpg => recipient_key(self.repo, self.files, self.keyring).map_err(NotOpenedHere::Refused)?,
+            Opener::Password(typed) => self.password.opened_with(typed).map_err(|why| match why {
+                NotOpened::WrongPassword => NotOpenedHere::Wrong,
+                NotOpened::Failed(why) => {
+                    NotOpenedHere::Refused(key_unavailable(format!("{PASSWORD_FILE} cannot be opened ({why})")))
+                }
+            })?,
+        };
+        self.unlocks(KeyFrom::Given(key), install_hooks, &mut |_| {}).map_err(|broke| match broke {
+            Broke::NotItsKey(_) if is_a_file => NotOpenedHere::Wrong,
+            Broke::NotItsKey(why) | Broke::Before(why) => NotOpenedHere::Refused(why),
+            Broke::Midway(why) => NotOpenedHere::Halted(why),
+        })
+    }
+
     pub fn run(
         &self,
-        key_file: Option<&Path>,
+        from: KeyFrom<'_>,
         install_hooks: &mut dyn FnMut() -> Result<(), Refusal>,
         said: &mut dyn FnMut(Said),
     ) -> Result<(), Refusal> {
+        self.unlocks(from, install_hooks, said).map_err(Broke::why)
+    }
+
+    fn unlocks(
+        &self,
+        from: KeyFrom<'_>,
+        install_hooks: &mut dyn FnMut() -> Result<(), Refusal>,
+        said: &mut dyn FnMut(Said),
+    ) -> Result<(), Broke> {
+        let (program, key, data) = self.what_it_needs(from, said).map_err(Broke::Before)?;
+        install_hooks().map_err(Broke::Before)?;
+        self.install(&key, data, said)?;
+        self.decrypts(&program, said).map_err(Broke::Midway)
+    }
+
+    fn what_it_needs(
+        &self,
+        from: KeyFrom<'_>,
+        said: &mut dyn FnMut(Said),
+    ) -> Result<(PathBuf, PathBuf, Option<Vec<u8>>), Refusal> {
         match self.state() {
             CryptState::Plain => {
                 return Err(Refusal::new(RefusalCode::StorePlain, "this store is not encrypted: nothing to unlock"));
@@ -135,16 +241,19 @@ impl Unlock<'_> {
         let program = self.gitcrypt.program().map_err(locked)?;
         let git_dir = self.repo.git_dir().ok_or_else(|| locked("git cannot say where the repository is".into()))?;
         let key = key_path(&git_dir);
-        let data = match key_file {
-            Some(file) => Some(self.gitcrypt.read_key(file).map_err(|why| {
+        let data = match from {
+            KeyFrom::Given(key) => Some(key),
+            KeyFrom::File(file) => Some(self.gitcrypt.read_key(file).map_err(|why| {
                 Refusal::new(RefusalCode::BadValue, format!("{}: cannot be read ({why})", file.display()))
             })?),
-            None if self.gitcrypt.has_key(&key) => None,
-            None => Some(self.key_from_elsewhere(&key, said)?),
+            KeyFrom::Elsewhere if self.gitcrypt.has_key(&key) => None,
+            KeyFrom::Elsewhere => Some(self.key_from_elsewhere(&key, said)?),
         };
-        install_hooks()?;
-        self.install(&key, data, said)?;
-        set_filter(self.repo, &program)?;
+        Ok((program, key, data))
+    }
+
+    fn decrypts(&self, program: &Path, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
+        set_filter(self.repo, program)?;
         if self.repo.has_head() && self.repo.tracked_files().is_empty() {
             self.repo.check_out_head().map_err(|why| locked(format!("checkout failed: {why}")))?;
         }
@@ -178,7 +287,7 @@ impl Unlock<'_> {
     }
 
     // D-042
-    fn install(&self, key: &Path, data: Option<Vec<u8>>, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
+    fn install(&self, key: &Path, data: Option<Vec<u8>>, said: &mut dyn FnMut(Said)) -> Result<(), Broke> {
         let sample = sample(self.repo);
         let opens = |key: &Path, sample: &[u8]| {
             self.gitcrypt.smudge(sample, Some(key)).is_ok_and(|plain| !is_ciphertext(&plain))
@@ -188,50 +297,50 @@ impl Unlock<'_> {
             if let Some(sample) = &sample
                 && !opens(key, sample)
             {
-                return Err(key_unavailable(format!(
+                return Err(Broke::Before(key_unavailable(format!(
                     "{shown} holds a key that does not decrypt this store — remove it (`rm {}`) and run \
                      `{UNLOCK_COMMAND}` again",
                     quoted(key)
-                )));
+                ))));
             }
             return Ok(());
         };
         if !is_key(&data) {
-            return Err(key_unavailable("that is not a git-crypt key file".into()));
+            return Err(Broke::NotItsKey(key_unavailable("that is not a git-crypt key file".into())));
         }
         let dir = key.parent().unwrap_or(key);
         let staged = self
             .gitcrypt
             .stage_key(dir, &data)
-            .map_err(|why| locked(format!("cannot write the key in {}: {why}", dir.display())))?;
+            .map_err(|why| Broke::Before(locked(format!("cannot write the key in {}: {why}", dir.display()))))?;
         if let Some(sample) = &sample
             && !opens(staged.path(), sample)
         {
-            return Err(key_unavailable(
+            return Err(Broke::NotItsKey(key_unavailable(
                 "that key does not decrypt this store (it belongs to another store, or the file is damaged) — \
                  nothing was installed; the checkout stays locked"
                     .into(),
-            ));
+            )));
         }
         if self.gitcrypt.has_key(key) && self.gitcrypt.read_key(key).ok().as_deref() != Some(data.as_slice()) {
             match &sample {
                 None => {
-                    return Err(key_unavailable(format!(
+                    return Err(Broke::Before(key_unavailable(format!(
                         "{shown} holds a different key, and this store has no encrypted file to tell which one is \
                          right — remove it (`rm {}`) if it is the wrong one, then run `{UNLOCK_COMMAND}` again",
                         quoted(key)
-                    )));
+                    ))));
                 }
                 Some(sample) if opens(key, sample) => {
-                    return Err(key_unavailable(format!(
+                    return Err(Broke::NotItsKey(key_unavailable(format!(
                         "{shown} already holds this store's key, and the key given is another one — run \
                          `{UNLOCK_COMMAND}` without --key-file"
-                    )));
+                    ))));
                 }
                 Some(_) => said(Said::Replacing(key.to_path_buf())),
             }
         }
-        staged.install(key).map_err(|why| locked(format!("cannot install the key at {shown}: {why}")))
+        staged.install(key).map_err(|why| Broke::Before(locked(format!("cannot install the key at {shown}: {why}"))))
     }
 
     // D-042

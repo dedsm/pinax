@@ -3,7 +3,6 @@ import type { Kinds } from './offers'
 import { ShutScreen } from './shut'
 
 export const closedKinds = {
-  locked: { draw: (closed, _visit, lost) => <ClosedScreen why="locked" closed={closed} lost={lost} /> },
   unlocking: {
     draw: (closed, _visit, lost) => <ClosedScreen why="locked" closed={closed} lost={lost} />,
     isToldByItself: (lost) => lost === 'unwatched',

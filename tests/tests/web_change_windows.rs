@@ -121,7 +121,7 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         client.choose("button", "Due 22 January");
         a_date_is_asked_for(client);
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("Put in focus");
         client.hold_answers(CHANGE);
@@ -134,7 +134,7 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         client.hold_answers(CHANGE);
         status(client, "Active", "Blocked");
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         let before = state(&s);
         client.let_answers_come();
         client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));

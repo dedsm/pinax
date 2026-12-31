@@ -1,6 +1,7 @@
 use std::fs;
 
 use pinax_spec::changing::{LISTS_WHAT_IS_ASKED, tab_to};
+use pinax_spec::closed::{LOCKED, is_opened_elsewhere};
 use pinax_spec::first_start::WELCOME;
 use pinax_spec::news::{
     BEGUN, BODY, FIELDS, HARBOUR, JUDGED, LAST_NIGHT, LOG, NONE, PAT, ROUTE, SEEN, THIS_MORNING, UNCOMMITTED, YARD,
@@ -282,6 +283,8 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
 #[test]
 fn ac146a_a_store_locked_or_lost_while_a_page_is_open_leaves_it_unseen() {
     let s = store();
+    is_opened_elsewhere(&s.store());
+    s.commit_all("store: 1 file");
     let key = s.export_key_at(&s.store(), "store").display().to_string();
     let web = s.serve(&[]);
     let client = &mut s.client();
@@ -296,9 +299,9 @@ fn ac146a_a_store_locked_or_lost_while_a_page_is_open_leaves_it_unseen() {
     });
     step(client, "the store is locked, another screen is opened, and nothing is counted", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows(LOCKED);
         client.follow("Today");
-        client.shows("Your store is locked");
+        client.shows(LOCKED);
         client.until(&format!("{ENTRY} === {NEWS:?}"));
     });
     step(client, "unlocked, it is news still", |client| {

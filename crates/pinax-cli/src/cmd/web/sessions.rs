@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_attention::health::{now_on, now_on_task, prepares};
 use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
-use pinax_fs::store::has_store;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::sensitive::{Outward, outward};
@@ -16,7 +15,7 @@ use pinax_tasks::task::reference;
 use pinax_views::page::named;
 use pinax_web::sessions::{Agent, Asks, On, StoreSessions, Titles};
 
-use super::shared::{Served, read_unless_unlocking, shut_store, store_text};
+use super::shared::{Served, is_shut, is_there, read_unless_unlocking, store_text};
 use super::tasks::known;
 use crate::cmd::Context;
 use crate::root::{PAGE_VAR, STORE_VAR, TASK_VAR};
@@ -38,7 +37,7 @@ pub fn asks(served: Served<'_>, sessions: StoreSessions) -> Asks<'_> {
 
 fn regular_meeting(cx: &Context<'_>, page: &str) -> Option<String> {
     let read = |cx: &Context<'_>| {
-        if shut_store(cx).is_some() {
+        if is_shut(cx) {
             return None;
         }
         let pages = store_pages(&cx.universe.files(), cx.files);
@@ -56,7 +55,7 @@ fn there(cx: &Context<'_>, page: &str) -> bool {
 
 fn agent(cx: &Context<'_>, on: &On) -> Option<Result<Agent, String>> {
     let is_there = match on {
-        On::Day => has_store(cx.store),
+        On::Day => is_there(cx),
         On::Page(page) => there(cx, page),
         On::Task(id) => known(cx, id).is_some(),
     };
@@ -106,7 +105,7 @@ fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
 
 fn page_titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
     let read = |cx: &Context<'_>| {
-        if shut_store(cx).is_some() {
+        if is_shut(cx) {
             return BTreeMap::new();
         }
         let listed = cx.universe.files();

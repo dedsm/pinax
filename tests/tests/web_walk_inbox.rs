@@ -772,9 +772,9 @@ fn ac147a_ac147c_ac147f_ac147g_what_is_stopped_is_said_where_it_was_asked_and_a_
     });
     step(client, "a lock leaves the dialog and its words, and no title", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         let before = state(&s);
-        never_says(client, "pinax encrypt --unlock", &[PLANNER]);
+        never_says(client, "Its key file opens it", &[PLANNER]);
         client.focuses(&field(WHAT));
         client.press_on(&field(WHAT), "Control+Enter");
         client.until(&format!("{DIALOG}.innerText.includes('pinax encrypt --unlock')"));

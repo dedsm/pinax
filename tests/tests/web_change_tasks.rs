@@ -288,7 +288,7 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         client.hold_answers(TASK);
         settle(client, "Got it", "Third");
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         client.does(TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER);
         s.write(KEEL, &work("The keel", &[]));
         client.until("daysAsked === 1");

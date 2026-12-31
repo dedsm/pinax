@@ -3,7 +3,7 @@ use std::io::Write;
 use pinax_kernel::refusal::Refusal;
 
 use crate::state::{Cause, CryptState, Locked, UNLOCK_COMMAND, Ways};
-use crate::unlock::{Said, Unlock};
+use crate::unlock::{KeyFrom, Said, Unlock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pinentry {
@@ -44,7 +44,7 @@ pub fn auto_unlock(
     let asks = if ways.gpg { "; gpg asks for your PIN" } else { "" };
     let _ = writeln!(notes, "pinax: store is locked: unlocking it first (`{UNLOCK_COMMAND}`{asks})");
     let mut decrypted = 0usize;
-    let ran = unlock.run(None, install_hooks, &mut |said| match said {
+    let ran = unlock.run(KeyFrom::Elsewhere, install_hooks, &mut |said| match said {
         Said::Decrypted(_) => decrypted += 1,
         said if said.on_stderr() => {
             let _ = writeln!(notes, "{said}");

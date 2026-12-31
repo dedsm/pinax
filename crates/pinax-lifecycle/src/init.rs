@@ -92,10 +92,11 @@ pub fn make(
     let files =
         files(contributed).map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
     let password = (key == Key::Password).then(|| (owners.choose_password)(notes)).transpose()?;
+    let before = setup.before();
     setup.create(place).map_err(|why| failed(Step::GitInit, &why))?;
     let made = steps(key, password.as_deref(), setup, writer, &files, owners, notes);
     if made.is_err() {
-        setup.remove(place == Place::Empty);
+        setup.remove(&before);
     }
     made
 }
@@ -241,6 +242,7 @@ mod tests {
     use pinax_kernel::store::StoreFiles;
 
     use super::*;
+    use crate::ports::{Before, Fetch};
 
     struct Ground {
         place: Place,
@@ -265,6 +267,9 @@ mod tests {
         fn place(&self) -> Place {
             self.place
         }
+        fn before(&self) -> Before {
+            Before { is_there: self.place == Place::Empty, missing_above: Vec::new() }
+        }
         fn without_git(&self) -> Option<String> {
             None
         }
@@ -275,6 +280,9 @@ mod tests {
         fn clone(&self, _url: &str, _from: &Path, _place: Place) -> Result<(), String> {
             unreachable!("init never clones")
         }
+        fn fetch(&self, _: &str, _: &Path, _: Place, _: Box<dyn FnOnce() + Send>) -> Box<dyn Fetch> {
+            unreachable!("nothing is fetched")
+        }
         fn gpg_signing_key(&self) -> Option<String> {
             self.signing_key.map(str::to_owned)
         }
@@ -284,8 +292,8 @@ mod tests {
         fn keep_who_commits(&self, _name: &str, _address: &str) -> Result<(), String> {
             Ok(())
         }
-        fn remove(&self, existed: bool) {
-            self.did(format!("remove existed={existed}"));
+        fn remove(&self, before: &Before) {
+            self.did(format!("remove existed={}", before.is_there));
         }
     }
 

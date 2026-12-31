@@ -4,7 +4,8 @@ use std::fs;
 use std::net::TcpListener;
 
 use pinax_spec::changing::commits;
-use pinax_spec::first_start::{MAKE_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, goes_on_to};
+use pinax_spec::closed::{BRAIN_LOCKED, SECRET, locked_with_a_key_file};
+use pinax_spec::first_start::{MAKE_ONE, OPEN_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, goes_on_to};
 use pinax_spec::meeting_open::{EMPTY, ONE, TODAY, meeting, saved_with};
 use pinax_spec::session_beside::{self, NOW, PLANNER, SHOW, START, stored};
 use pinax_spec::waiting::{at, field, named, page_text, script, text_of, the_page, the_session};
@@ -586,6 +587,15 @@ fn ac238a_ac238b_ac238e_with_no_store_it_makes_one_and_the_system_s_own_window_i
     s.write_local(&format!("[stores.\"{}\".hooks]\nwarm = \"off\"\n", brain.display()));
     let desk = s.desk();
     let mut app = desk.opens();
+    step(&mut app, "so is the place of a brain that is brought here", |app| {
+        app.offers("heading", WELCOME);
+        app.choose("button", OPEN_ONE);
+        app.has_value(&field("Keep it in"), "~/pinax");
+        app.choose("button", "Choose a folder…");
+        desk.is_shown_a_folder("Choose a folder for your brain", &brain);
+        app.has_value(&field("Keep it in"), "~/brain");
+        app.choose("button", "Back");
+    });
     step(&mut app, "a folder is chosen in the system's own window", |app| {
         app.offers("heading", WELCOME);
         app.choose("button", MAKE_ONE);
@@ -622,5 +632,26 @@ fn ac238a_ac238b_ac238e_with_no_store_it_makes_one_and_the_system_s_own_window_i
     let mut app = desk.opens();
     app.offers("link", "Pinax");
     app.gone(WELCOME);
+    app.closes();
+}
+
+#[test]
+fn ac263c_the_system_s_own_window_asks_for_the_key_file_of_a_locked_store() {
+    let (s, key) = locked_with_a_key_file();
+    let desk = s.desk();
+    let mut app = desk.opens();
+    step(&mut app, "the window shut opens nothing", |app| {
+        app.offers("heading", BRAIN_LOCKED);
+        app.choose("button", "Use the key file…");
+        desk.shuts_the_window_that_asks("Open File");
+        app.offers("button", "Use the key file…");
+        app.gone("Your brain could not be opened");
+    });
+    step(&mut app, "the key chosen there opens it, and the day is there", |app| {
+        app.choose("button", "Use the key file…");
+        desk.is_shown_a_file("Open File", std::path::Path::new(&key));
+        app.offers("heading", THE_DAY);
+        app.shows(SECRET);
+    });
     app.closes();
 }
