@@ -273,3 +273,25 @@ After the approval five pictures were drawn again and two added. The password sc
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/web_live.rs tests/tests/asks_web.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/site_videos.rs` passes, then `scripts/dev check`
 - **Contexts**: Encryption; Store lifecycle (manual and versions); Web; Web app (the browser's side); git adapter; Command line (composition root); Site
+
+### ST274: A GPG key that could not open the store again is not offered, and a fetch can always be stopped
+
+A store made with a GPG key opens again on the computer it was made on, and `Stop` ends a store's fetch whatever git left running.
+
+Two faults that the closing reads of ST238 and ST263 noted. A GPG key may have several parts that encrypt, and GnuPG encrypts to the newest one that may be used. Pinax offers a key when the secret of any of them is here. Where the newest one's secret is on another computer, the store is locked to that one, and this computer cannot open it once it is locked. And after git has ended, the wait for what a program it left behind still writes begins again at each piece, so one that goes on writing holds the fetch for ever, against D-103.
+
+- **AC274a** `test`: a GPG key whose newest usable part that encrypts has no secret here is not offered at the first start, though an older part of it has; with no other key the screen is the password's. One whose newest usable part has its secret here is offered, whatever its older, expired or revoked parts have. A store that is locked already is asked about as today: the key it is locked to is offered when its secret is here, whether or not that key has a newer part elsewhere.
+- **AC274b** `test`: when git, bringing a store, ends and leaves a program that goes on writing, the fetch ends by itself within the time D-103 gives, and `Stop`, or the end of Pinax, ends it too.
+
+Two gaps in the tests that ST268's closing read noted ride along: no test would notice if a sync that could not put back all it had written were told as one that changed nothing, and the harness's look at a page's links leaves out more than the one link of the top bar.
+
+- **Agreed**: follow-up: what the closing reads of ST238, ST263 and ST268 left
+- **Design**: none: no screen changes
+- **Size**: S: two small repairs of one path, a store made or brought on this computer that opens and can be stopped; each alone would pay for a build of its own.
+- **Risk**: high: which key a store is locked to.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST271
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/unlock.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Store lifecycle (manual and versions); gpg adapter; process toolkit

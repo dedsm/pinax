@@ -79,3 +79,25 @@ Today a milestone is a line under `## Milestones` that is typed and ticked by ha
 - **Done when**: `scripts/dev test tests/tests/milestones.rs tests/tests/milestone.rs tests/tests/commit.rs tests/tests/sync.rs tests/tests/meet.rs tests/tests/day.rs tests/tests/review.rs tests/tests/asks_page.rs tests/tests/asks_changed.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Commits; Store lifecycle (manual and versions); Views; Web; Command line (composition root); Site
 - **Commands**: `pinax milestone`, `pinax commit`, `pinax sync`, `pinax meet`
+
+### ST273: Every milestone that is not reached, in one list
+
+Who asks which milestones are reached and not ticked, or what comes next, gets them all from one command.
+
+Today `pinax milestone list` takes a page. Eight agents asked that question on 2026-12-31 each began by looking for the lines through the whole store with `grep`, and two said that such a list was missing.
+
+- **AC273a** `test`: `pinax milestone list` with no page prints each milestone that is not reached of every page that has some and is not over (done, dropped or archived), a line each, `<date>  ^m7k2f  [[<page>]] — <text>`, by date and then by page, those with no date last with `no date` in its place. One with no code has `(no code yet: a commit gives it one)` in the code's place. `no open milestones` when there is none. With a page it prints what it prints today.
+- **AC273b** `test`: `--json` is `pinax.milestones/2`: `page` is null when none was asked for, and each milestone has its own `page`, with a page and without.
+- **AC273c** `doc`: the manual and the skill say to start there when asked which milestones are reached, late or next, and the page of the site on milestones shows it.
+
+- **Agreed**: 2026-12-31, one list of every open milestone of the store, from the command there is
+- **Design**: none: no screen changes
+- **Size**: S
+- **Risk**: medium: `pinax milestone list PAGE --json`, which is there today, moves to `pinax.milestones/2`; nothing is written.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST264
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/milestone.rs tests/tests/manual.rs tests/tests/one_reading.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Store lifecycle (manual and versions); Views; Command line (composition root); Site
+- **Commands**: `pinax milestone`

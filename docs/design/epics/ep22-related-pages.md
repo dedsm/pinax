@@ -146,3 +146,28 @@ A person asks for a round over a subject, or over the whole store, and an agent 
 - **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/encrypt.rs tests/tests/one_reading.rs` passes, then `scripts/dev check`
 - **Contexts**: SQLite adapter; Command line (composition root)
 - **Commands**: `pinax find`
+
+### ST272: A search is short, says where each page is, and looks in the log and what was kept as it came
+
+An agent that looks for a subject sees in a few lines which pages to open and where they are, and what only the log or a file of `raw/` holds is found as well.
+
+Today a search lists up to twenty pages with up to three excerpts each, and names a page without its path. Agents that ran several at once had their output cut, and one that saw the start alone turned to `grep`. It looks in the pages alone, so `log.md` and `raw/` are searched by hand. On 2026-12-31 twenty-four agents were asked five questions of a store in use, half with today's search and half with a shorter one that gives each page's path (D-084). They told as much, 136 and 139 facts of 152; the output was cut for 6 of 12 and 2 of 12, and a question cost $0.90 and $0.78. Both halves used `grep` as often, much of it on the log, on `raw/` and inside pages found already.
+
+- **AC272a** `test`: for each page `pinax find <words>…` prints `<path> · <title>`, with ` · <status>` and ` · updated <date>` where it has them, and under it one excerpt, the first of those it has today, cut at a word at 160 characters. `--limit` is of each group as today; without it `Current` has ten at most and `Records` five. `next` and `check` are no longer printed: they are in the page.
+- **AC272b** `test`: a third group, `Sources`, five at most, lists in the same way the files of the log (`log.md`, `log-archive/`) and the Markdown files of `raw/` that speak of the words, by the same order. Each has its path, and up to three excerpts with their lines, since such a file is not one to open whole. A capture that waits in `raw/inbox/` is among them.
+- **AC272c** `test`: what is about a person's review stays out of `Sources`: an entry of the log that names a review or evidence page about a person is not shown, and a file of `raw/` that such a page names is left out and counted with those pages.
+- **AC272d** `test`: when it lists something, its first line says to open whole each page that could matter, once, before answering, and to name those passed over that may matter too. No number of pages is asked for.
+- **AC272e** `test`: `--json` is `pinax.find/2`: it has `sources` beside `current` and `records`, each file with its path and its excerpts, and all else as `pinax.find/1` had it; `--changed` lists what it lists today, each page by its path; and the search of the app is as it was.
+- **AC272f** `doc`: the manual and the skill say the same: search in two or three wordings, put the pages of all the searches together, then open each that could matter once; several subjects are a search each, with `--limit 5`; `grep` is for a line inside a page that was found and for each place of a phrase that is about to change. D-081 and D-084 have the trial and what it changed.
+
+- **Agreed**: 2026-12-31: one excerpt and the path, the agent chooses what to open, no option for several wordings, and the log and `raw/` searched too
+- **Design**: none: no screen changes
+- **Size**: M: one search. The list gets shorter so that the third group has room, and the manual's text is of use only with both.
+- **Risk**: medium: what is about a person's review must stay out of a group that reads two more places; nothing is written but the search's own database.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST211
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/asks_find.rs tests/tests/one_reading.rs tests/tests/manual.rs tests/tests/skill.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Search; Store lifecycle (manual and versions); Views; Command line (composition root); Site
+- **Commands**: `pinax find`

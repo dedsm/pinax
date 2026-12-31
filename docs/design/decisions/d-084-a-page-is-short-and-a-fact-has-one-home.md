@@ -59,6 +59,24 @@ One more line at the head of each search, and more pages opened: about 0.17 doll
 
 If agents open the pages listed and tell no more for it, the numbers go from the text. The limit is a setting.
 
+## Amended on 2026-12-31: a shorter search, and no number of pages to open
+
+**Decided by a person, 2026-12-31**: a search gives one excerpt and the path of each page, looks in the log and in `raw/` too, and no longer asks for the first ten and five pages to be opened: the agent searches in two or three wordings, puts the pages together, and opens each that could matter once. No option takes several wordings in one search.
+
+What was tried: twenty-four agents, five questions, a store in use with its words alone, half with the search of that day and half with a shorter one: ten and five pages, an excerpt of 160 characters each, the paths, several wordings in one search, and a text that leaves the choice of what to open to the agent. The facts were counted by a judge that did not know which was which.
+
+| | the search of that day | the shorter one |
+|---|---|---|
+| facts told, of 152 | 136 | 139 |
+| facts told wrongly | 4 | 5 |
+| searches a question | 3.42 | 1.67 |
+| uses of `grep` over the store a question | 5.08 | 5.67 |
+| pages opened a question | 20.3 | 20.1 |
+| runs whose output was cut | 6 of 12 | 2 of 12 |
+| dollars a question | 0.90 | 0.78 |
+
+So it costs less and tells as much, and no more is claimed. It did not lessen the use of `grep`, much of which was on the log, on `raw/` and inside pages found already; that the first two are searched now was not tried, nor was the shorter list without its several wordings. Meaning (D-081) stays out: about nine facts in ten were told with words alone.
+
 ## The text that was tried
 
 In the manual, where it says how a question is answered:
