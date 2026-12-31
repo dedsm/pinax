@@ -163,6 +163,21 @@ pub fn breaks_no_rule(client: &mut Client, what: &str, shape: (&str, u32)) {
 }
 
 #[track_caller]
+pub fn reads_well_but_for_its_segmented_control(client: &mut Client, what: &str, shape: (&str, u32)) {
+    let audit = client.audit();
+    let is_a_label_of_it =
+        |at: &Value| at.as_str().is_some_and(|html| html.contains(" segmentedControl-text\" data-text="));
+    let is_only_its_contrast = |rule: &&Value| {
+        rule["id"] == "color-contrast" && rule["at"].as_array().expect("its places").iter().all(is_a_label_of_it)
+    };
+    let left = undecided(&audit);
+    let left: Vec<_> = left.as_array().expect("a list").iter().filter(|rule| !is_only_its_contrast(rule)).collect();
+    assert_eq!(left, Vec::<&Value>::new(), "{what}, in {} at {}", shape.0, shape.1);
+    is_whole(client, &audit, what, shape);
+    assert_eq!(client.complaints(), Vec::<String>::new(), "{what}, in {} at {}", shape.0, shape.1);
+}
+
+#[track_caller]
 fn is_whole(client: &mut Client, audit: &Value, what: &str, (scheme, width): (&str, u32)) {
     assert_eq!(broken(audit), json!([]), "{what}, in {scheme} at {width}");
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";

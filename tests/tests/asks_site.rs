@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::panic::catch_unwind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pinax_spec::inbox::is_there;
 use pinax_spec::site::{
@@ -9,7 +9,8 @@ use pinax_spec::site::{
     SITE, WAITING, blocks, codes, followed, is_all_committed, page, pages, planted, sandbox, site_check,
     text_for_an_agent, under, yaml_edited, yaml_read,
 };
-use pinax_spec::typed::TAKEN;
+use pinax_spec::typed::{LOCKED_KEY, TAKEN};
+use pinax_spec::work_changed::is_a_program;
 use pinax_spec::{APP, RESOURCES, Sandbox, bin, checkout};
 use serde_json::{Value, json};
 
@@ -844,6 +845,58 @@ fn ac238i_the_text_opens_pinax_for_the_person_who_makes_the_store_there_and_goes
     is_all_committed(&s);
     assert_eq!(s.git(&["rev-list", "--count", "HEAD"]).ok().stdout.trim(), "1", "the first commit");
     assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.contains("unlocked"), "as the text looks for it");
+}
+
+#[test]
+fn ac266a_a_store_with_a_password_is_opened_without_pinax_and_its_key_is_left_in_no_file() {
+    let page = page(PLAIN_FILES);
+    let opens: Vec<_> = codes(&page).into_iter().filter(|code| code.contains(LOCKED_KEY)).collect();
+    assert_eq!(opens.len(), 1, "one line opens it: {opens:?}");
+
+    let s = sandbox();
+    s.password_store();
+    let (there, key, programs) = (s.root().join("there"), s.real().join("key"), s.root().join("programs"));
+    s.git(&["crypt", "export-key", &key.to_string_lossy()]).ok();
+    s.git_in(s.root(), &["clone", "-q", &s.store().to_string_lossy(), &there.to_string_lossy()]).ok();
+    assert!(fs::read_to_string(there.join("AGENTS.md")).is_err(), "it is locked");
+    fs::create_dir(&programs).expect("a folder for age's stand-in");
+    let age = programs.join("age");
+    let gives = format!(
+        "[ $# = 2 ] && [ \"$1\" = --decrypt ] && cmp \"$2\" '{}' && [ -p /dev/stdout ] && exec cat '{}'\n\
+         echo \"age is asked for the key, and to hand it to a pipe alone: $*\" >&2\nexit 1",
+        s.store().join(LOCKED_KEY).display(),
+        key.display()
+    );
+    is_a_program(&age, &gives);
+
+    let path = format!("{}:{}", programs.display(), std::env::var("PATH").expect("PATH"));
+    s.runner("bash").cwd(&there).env(&[("PATH", &path)]).run(&["-ec", &opens[0]]).ok();
+    let held = fs::read(&key).expect("the key");
+    let has_it = |at: &Path| fs::read(at).is_ok_and(|bytes| bytes == held);
+    let files = walkdir::WalkDir::new(s.real()).into_iter().map(|entry| entry.expect("a file").into_path());
+    let kept: Vec<_> = files.filter(|at| at.is_file() && has_it(at)).collect();
+    let gits_own = |at: &Path| at.ends_with(".git/git-crypt/keys/default");
+    let left: Vec<_> = kept.iter().filter(|at| !gits_own(at) && **at != key).collect();
+    assert_eq!(left, Vec::<&PathBuf>::new(), "the key is in no file but git-crypt's own");
+    let manual = fs::read(there.join("AGENTS.md")).expect("the manual");
+    assert!(String::from_utf8(manual).is_ok_and(|text| text.contains("pinax")), "and the store is open");
+}
+
+#[test]
+fn ac266b_the_note_for_who_comes_from_an_older_text_stands_in_a_paragraph_of_its_own() {
+    let text = text_for_an_agent();
+    let offer = under(&text, "6. Offer a private remote");
+    let paragraphs: Vec<_> = offer.trim().split("\n\n").map(in_a_line).collect();
+    let having = |said: &str| {
+        let found: Vec<_> = paragraphs.iter().filter(|one| one.contains(said)).collect();
+        assert_eq!(found.len(), 1, "{said:?} is said once: {paragraphs:#?}");
+        found[0]
+    };
+    let (note, remote) = (having("older note"), having("It holds only encrypted text"));
+    is_said_in_order(note, &["When an older note", "do nothing of this step", "guides/keep-the-stores-key/"]);
+    assert!(note.starts_with("When an older note") && note.ends_with("which has it now."), "it stands alone: {note}");
+    is_said_in_order(remote, &["A remote is a second copy of the store", "It holds only encrypted text"]);
+    assert!(!remote.contains("older"), "nothing stands between them: {remote}");
 }
 
 #[test]
