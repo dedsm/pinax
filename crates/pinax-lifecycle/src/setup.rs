@@ -52,6 +52,14 @@ pub enum Said {
     LeftOut(String),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Connection {
+    Offered,
+    Connected,
+    Failed(String),
+    Left,
+}
+
 pub trait Part {
     fn stands(&self) -> Vec<Said>;
 

@@ -3,19 +3,31 @@ import { desktop } from '../../desktop'
 import type { Answers } from '../../generated'
 import { toTheDay } from '../../history'
 import { type NotBrought, OnItsWay, WhatAddress } from './address'
-import { NO_ANSWER, begins, makes, words } from './asks'
+import { NO_ANSWER, begins, connections, makes, words } from './asks'
+import { Connect } from './connect'
 import { Saved, SaveACopy } from './copy'
 import { Opens } from './opens'
 import { ChooseThePassword } from './password'
 import { Programs } from './programs'
 import { Ready } from './ready'
-import { type Begins, type Kept, NOTHING_TYPED, type Typing, type Way } from './steps'
+import { type Begins, type Connections, type Kept, NOTHING_TYPED, type Typing, type Way, isOffered } from './steps'
 import { Welcome } from './welcome'
 import { Where } from './where'
 import { WhatName } from './who'
 
 type Step =
-  'welcome' | 'programs' | 'address' | 'bringing' | 'who' | 'where' | 'opens' | 'password' | 'save' | 'saved' | 'ready'
+  | 'welcome'
+  | 'programs'
+  | 'address'
+  | 'bringing'
+  | 'who'
+  | 'where'
+  | 'opens'
+  | 'password'
+  | 'save'
+  | 'saved'
+  | 'connect'
+  | 'ready'
 
 type Wants = 'make' | 'open'
 
@@ -44,6 +56,7 @@ export function FirstStartScreen() {
   const [typing, setTyping] = useState(NOTHING_TYPED)
   const [copy, setCopy] = useState<Kept | null>(null)
   const [made, setMade] = useState('')
+  const [stand, setStand] = useState<Connections | null>(null)
   const [isBusy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   useEffect(() => {
@@ -97,12 +110,18 @@ export function FirstStartScreen() {
       if (typing.words === '') type({ words: await words() })
       goes('password')
     })
+  const nearsTheEnd = async () => {
+    const now = await connections().catch(() => null)
+    setStand(now)
+    goes(now && isOffered(now) ? 'connect' : 'ready')
+  }
   const make = (opens: Answers['make']['opens']) =>
     during(async () => {
       const said = await makes({ place, who: first?.is_named ? null : who, opens })
       if ('refused' in said) return setFailed(said.refused)
       setMade(said.made.place)
-      goes(way.is === 'file' ? 'save' : 'ready')
+      if (way.is === 'file') return goes('save')
+      await nearsTheEnd()
     })
   const app = desktop()
 
@@ -186,7 +205,7 @@ export function FirstStartScreen() {
           isMac={first.is_mac}
           chooses={app?.file ?? null}
           during={during}
-          without={() => goes('ready')}
+          without={() => void during(nearsTheEnd)}
           saved={(kept) => {
             setCopy(kept)
             goes('saved')
@@ -194,8 +213,21 @@ export function FirstStartScreen() {
         />
       )
     case 'saved':
-      return copy && <Saved key={at} copy={copy} another={() => goes('save')} then={() => goes('ready')} />
+      return copy && <Saved key={at} copy={copy} another={() => goes('save')} then={() => void during(nearsTheEnd)} />
+    case 'connect':
+      return (
+        stand && (
+          <Connect
+            key={at}
+            first={stand}
+            then={(now) => {
+              setStand(now)
+              goes('ready')
+            }}
+          />
+        )
+      )
     case 'ready':
-      return <Ready key={at} place={made} way={way} copy={copy} isMac={first.is_mac} />
+      return <Ready key={at} place={made} way={way} copy={copy} connections={stand} isMac={first.is_mac} />
   }
 }

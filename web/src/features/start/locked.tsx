@@ -4,11 +4,14 @@ import type { Closed } from '../../generated'
 import { toTheDay } from '../../history'
 import { readUnlessFollowed } from '../../shared/opening/opening'
 import { CheckCircleIcon, KeyIcon, LockIcon, PersonIcon } from '../../ui'
-import { NO_ANSWER, opens as asksToOpen } from './asks'
+import { NO_ANSWER, opens as asksToOpen, connections } from './asks'
 import { Card, Choice, Says, Wrong } from './card'
+import { Connect } from './connect'
+import { Connected } from './facts'
 import { folderOf } from './folder'
 import { OfTheDisk } from './notes'
 import styles from './start.module.css'
+import { type Connections, isOffered } from './steps'
 import { Typed } from './typed'
 
 type Opens = NonNullable<Closed['opens']>
@@ -47,8 +50,27 @@ const refusedBy: Record<By, string> = {
   file: 'Nothing was changed. Try again.',
 }
 
-function IsOpen({ place, by, isMac }: { place: string; by: By; isMac: boolean }) {
+interface IsOpenProps {
+  place: string
+  by: By
+  stood: Connections | null
+  isMac: boolean
+}
+
+function IsOpen({ place, by, stood, isMac }: IsOpenProps) {
+  const [stand, setStand] = useState(stood)
+  const [isAsked, setAsked] = useState(stood !== null && isOffered(stood))
   const folder = folderOf(place)
+  if (stand && isAsked)
+    return (
+      <Connect
+        first={stand}
+        then={(now) => {
+          setStand(now)
+          setAsked(false)
+        }}
+      />
+    )
   return (
     <Card
       icon={<CheckCircleIcon size={24} />}
@@ -59,6 +81,11 @@ function IsOpen({ place, by, isMac }: { place: string; by: By; isMac: boolean })
       <Says>
         {`It is in the folder ${folder?.name}, in ${folder?.within}, and stays open on this computer. You are asked for the ${CALLED[by]} again only after you lock it.`}
       </Says>
+      {stand && (
+        <dl className={styles.Facts}>
+          <Connected connections={stand} />
+        </dl>
+      )}
       <ul className={styles.Notes}>
         <OfTheDisk isMac={isMac} />
       </ul>
@@ -99,7 +126,7 @@ export function LockedBrain({ opens }: { opens: Opens }) {
   const [wrong, setWrong] = useState<'none' | 'other' | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [isBusy, setBusy] = useState(false)
-  const [openedBy, setOpenedBy] = useState<By | null>(null)
+  const [openedBy, setOpenedBy] = useState<{ by: By; stood: Connections | null } | null>(null)
   const main: By = opens.password ? 'password' : opens.gpg === null ? 'file' : 'gpg'
 
   const open = async (by: By, given: () => Promise<Parameters<typeof asksToOpen>[0]>) => {
@@ -122,7 +149,7 @@ export function LockedBrain({ opens }: { opens: Opens }) {
       if ('refused' in said) return fails({ says: refusedBy[by], detail: said.refused })
       if ('halted' in said)
         return fails({ says: 'Pinax stopped before every page of it was open.', detail: said.halted })
-      if (opens.is_just_brought) setOpenedBy(by)
+      if (opens.is_just_brought) setOpenedBy({ by, stood: await connections().catch(() => null) })
       else await readUnlessFollowed()
     } catch {
       fails({ says: NO_ANSWER, detail: null })
@@ -138,7 +165,7 @@ export function LockedBrain({ opens }: { opens: Opens }) {
     void chosenFile().then((file) => file && open('file', async () => ({ file: await bytesOf(file) })))
   }
 
-  if (openedBy) return <IsOpen place={opens.place} by={openedBy} isMac={opens.is_mac} />
+  if (openedBy) return <IsOpen {...openedBy} place={opens.place} isMac={opens.is_mac} />
   const goes = {
     password: { name: 'Open my brain', go: byPassword },
     gpg: { name: 'Use your GPG key', go: byGpg },

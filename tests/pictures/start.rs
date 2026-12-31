@@ -6,8 +6,8 @@ use pinax_spec::closed::{
     BRAIN_LOCKED, NOT_ITS_PASSWORD, OPEN_IT, an_origin_with_a_key_file, an_origin_with_a_password,
 };
 use pinax_spec::first_start::{
-    BRING_IT, CHOOSE, IS_OPEN, MAKE_ONE, Online, READY, SAVE_A_COPY, Stick, THERE_ALREADY, WELCOME, WHAT_NAME,
-    WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address, goes_on_to, six_words,
+    BRING_IT, CHOOSE, CONNECTS, IS_OPEN, MAKE_ONE, Online, READY, SAVE_A_COPY, Stick, THERE_ALREADY, WELCOME,
+    WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address, connects_nothing, goes_on_to, six_words,
 };
 use pinax_spec::typed::{OWN, PASSWORD};
 use pinax_spec::{Client, Sandbox, Serving, on_path};
@@ -17,7 +17,13 @@ use crate::Draw;
 const OF_ONES_OWN: &str = "nine grey herons at low tide";
 
 fn a_computer() -> Sandbox {
-    Sandbox::new().without("PINAX_DIR").without("PINAX_NOW")
+    Sandbox::new().without("PINAX_DIR").without("PINAX_NOW").with_timers()
+}
+
+fn connects(client: &mut Client, then: &str) {
+    client.offers("heading", CONNECTS);
+    client.choose("button", "Connect");
+    client.offers("heading", then);
 }
 
 fn welcomed(s: &Sandbox, web: &Serving<'_>) -> Client {
@@ -228,11 +234,67 @@ pub fn not_whole(draw: Draw<'_>) {
     saved_on_a_stick(Some("/dev/null"), "The copy is not good", draw);
 }
 
+fn asked_what_to_connect(s: &Sandbox, draws: impl FnOnce(&mut Client)) {
+    let web = s.serve(&[]);
+    let mut client = asked_what_opens_it(s, &web);
+    goes_on_to(&mut client, CHOOSE);
+    six_words(&mut client);
+    client.choose("button", "Make my brain");
+    client.offers("heading", CONNECTS);
+    draws(&mut client);
+}
+
+pub fn connect(draw: Draw<'_>) {
+    asked_what_to_connect(&a_computer(), |client| draw(client));
+}
+
+pub fn connect_both(draw: Draw<'_>) {
+    let s = a_computer();
+    s.home_dir(".gemini");
+    asked_what_to_connect(&s, |client| draw(client));
+}
+
+pub fn connect_one(draw: Draw<'_>) {
+    let s = a_computer();
+    s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
+    asked_what_to_connect(&s, |client| draw(client));
+}
+
+pub fn not_started(draw: Draw<'_>) {
+    let s = a_computer();
+    s.timers().refuses();
+    asked_what_to_connect(&s, |client| {
+        client.choose("button", "Connect");
+        client.shows("The reminders could not be started");
+        draw(client);
+    });
+}
+
+pub fn none_connected(draw: Draw<'_>) {
+    let s = a_computer();
+    s.home_dir(".gemini");
+    s.home_dir(".claude");
+    fs::write(s.home().join(".claude/skills"), "not a folder").expect("a file in the way");
+    s.home_dir(".gemini/config");
+    fs::write(s.home().join(".gemini/config/plugins"), "not a folder").expect("a file in the way");
+    s.timers().refuses();
+    asked_what_to_connect(&s, |client| {
+        client.choose("button", "Connect");
+        client.shows("Claude Code and Antigravity could not be connected");
+        draw(client);
+    });
+}
+
 pub fn ready(draw: Draw<'_>) {
-    with_a_password(|client| {
-        six_words(client);
-        client.choose("button", "Make my brain");
-        client.offers("heading", READY);
+    asked_what_to_connect(&a_computer(), |client| {
+        connects(client, READY);
+        draw(client);
+    });
+}
+
+pub fn ready_with_nothing_connected(draw: Draw<'_>) {
+    asked_what_to_connect(&a_computer(), |client| {
+        connects_nothing(client, READY);
         draw(client);
     });
 }
@@ -244,7 +306,7 @@ pub fn ready_by_gpg(draw: Draw<'_>) {
     let mut client = asked_what_opens_it(&s, &web);
     client.choose("radio", "The GPG key you have here: main, main@example.invalid");
     client.choose("button", "Make my brain");
-    client.offers("heading", READY);
+    connects(&mut client, READY);
     draw(&mut client);
 }
 
@@ -254,7 +316,7 @@ pub fn ready_by_a_file(draw: Draw<'_>) {
         saves(client, &stick.at().join("pinax.key"));
         client.offers("heading", "The copy is good");
         client.choose("button", "Go on");
-        client.offers("heading", READY);
+        connects(client, READY);
         draw(client);
     });
 }
@@ -262,13 +324,13 @@ pub fn ready_by_a_file(draw: Draw<'_>) {
 pub fn ready_with_no_copy(draw: Draw<'_>) {
     with_a_key_file(|_, client| {
         client.choose("button", "Go on without a copy");
-        client.offers("heading", READY);
+        connects(client, READY);
         draw(client);
     });
 }
 
 fn elsewhere(s: Sandbox) -> Sandbox {
-    s.without("PINAX_DIR").without("PINAX_NOW")
+    s.without("PINAX_DIR").without("PINAX_NOW").with_timers()
 }
 
 fn asked_for_an_address(s: &Sandbox, web: &Serving<'_>) -> Client {
@@ -334,7 +396,7 @@ pub fn open_done(draw: Draw<'_>) {
     brought_with_a_password(|client| {
         client.fill("Password", PASSWORD);
         client.choose("button", OPEN_IT);
-        client.offers("heading", IS_OPEN);
+        connects(client, IS_OPEN);
         draw(client);
     });
 }

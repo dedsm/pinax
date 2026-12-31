@@ -145,7 +145,7 @@ The app itself is not offered: who sees this step has it, or chose a browser.
 - **Design**: start-setup-light-wide.png, start-setup-dark-wide.png, start-setup-failed-light-wide.png, start-setup-done-light-wide.png, start-setup-none-light-wide.png, approved 2026-12-31
 - **Size**: S: one step over what `pinax setup` does already.
 - **Risk**: medium: a page has files written in the person's home and a timer started, by the code that does it today.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST263
 - **Open decisions**: none

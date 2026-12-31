@@ -387,6 +387,15 @@ export type Brought =
       refused: string;
     };
 /**
+ * It is `offered`, it is `connected`, it was asked for and `failed`, why, or it is `left` as it is: another wrote it, or this
+ * computer runs no timer.
+ */
+export type Stands2 =
+  | ("offered" | "connected" | "left")
+  | {
+      failed: string;
+    };
+/**
  * What became of a copy of the key: it is `whole`, it was `unwritten`, or it reads back `different`, and why.
  */
 export type Copied =
@@ -634,6 +643,8 @@ export interface Answers {
   capture: CaptureAsked;
   change: ChangeAsked;
   changes: Changes;
+  connect: ConnectAsked;
+  connections: Connections;
   copied: Copied;
   copy: CopyAsked;
   evidence: Lines;
@@ -1579,6 +1590,30 @@ export interface PageChanged {
   at: number;
   gone: boolean;
   path: string;
+}
+/**
+ * What is to be connected to this computer: the agents, the reminders, both or neither.
+ */
+export interface ConnectAsked {
+  agents: boolean;
+  reminders: boolean;
+}
+/**
+ * How each agent and the reminders stand on this computer, how often the reminders look, in minutes, and the place
+ * of the store they are of when it is not this one, as when a variable names this one.
+ */
+export interface Connections {
+  agents: AgentStands[];
+  every_minutes: number;
+  reminders: Stands2;
+  reminds_of: string | null;
+}
+/**
+ * An agent, by its name, and how it stands.
+ */
+export interface AgentStands {
+  name: string;
+  stands: Stands2;
 }
 /**
  * A copy of the key: its file, its folder, and the stick it is on, none when it is on this computer.

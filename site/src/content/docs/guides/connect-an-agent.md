@@ -9,7 +9,9 @@ on something else, and it knows which of your projects a folder belongs to.
 
 ## Connect it
 
-This is for Claude Code and Antigravity, however you installed Pinax, unless Home Manager did:
+When you make your store in [the app or your browser](/pinax/tutorials/your-first-store/#make-the-store), or [bring one there](/pinax/guides/use-a-second-machine/#in-pinax), the screen `Connect it to this computer` offers this before the last one. If you pressed `Connect`, it is done, and the last screen names what is connected.
+
+At any other time you do it in a terminal. This is for Claude Code and Antigravity, however you installed Pinax, unless Home Manager did:
 
 ```sh unrun="it asks before it writes"
 pinax setup

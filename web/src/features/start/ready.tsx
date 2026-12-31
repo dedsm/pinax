@@ -1,19 +1,21 @@
 import { toTheDay } from '../../history'
-import { AlertIcon, CheckCircleIcon, KeyIcon, Text } from '../../ui'
-import { Card, Guide, Muted } from './card'
+import { AlertIcon, CheckCircleIcon, KeyIcon } from '../../ui'
+import { Card, Guide } from './card'
+import { Connected, Fact } from './facts'
 import { folderOf } from './folder'
 import { Note, OfTheDisk } from './notes'
 import styles from './start.module.css'
-import type { Kept, Way } from './steps'
+import type { Connections, Kept, Way } from './steps'
 
 interface ReadyProps {
   place: string
   way: Way
   copy: Kept | null
+  connections: Connections | null
   isMac: boolean
 }
 
-const NO_COPY = 'You have no copy of it yet.'
+const NO_COPY = 'You have no copy of it yet'
 
 const onAStick = ({ file, at, stick }: Kept) =>
   stick === null ? `${at}, the copy you saved on this computer` : `${file}, the copy you saved on ${stick}`
@@ -29,21 +31,7 @@ function opened(way: Way, copy: Kept | null) {
   return { name: 'Your key file', says: copy ? onAStick(copy) : NO_COPY, lost: 'the key file' }
 }
 
-const Fact = ({ of, name, says }: { of: string; name: string; says: string }) => (
-  <>
-    <Text as="dt" size="large" className={styles.Of}>
-      {of}
-    </Text>
-    <dd className={styles.Fact}>
-      <Text as="div" size="large">
-        {name}
-      </Text>
-      <Muted>{says}</Muted>
-    </dd>
-  </>
-)
-
-export function Ready({ place, way, copy, isMac }: ReadyProps) {
+export function Ready({ place, way, copy, connections, isMac }: ReadyProps) {
   const folder = folderOf(place)
   const { name, says, lost } = opened(way, copy)
   return (
@@ -56,6 +44,7 @@ export function Ready({ place, way, copy, isMac }: ReadyProps) {
       <dl className={styles.Facts}>
         <Fact of="Where it is" name={`The folder ${folder?.name}, in ${folder?.within}`} says={place} />
         <Fact of="What opens it" name={name} says={says} />
+        {connections && <Connected connections={connections} />}
       </dl>
       <ul className={styles.Notes}>
         <Note icon={<AlertIcon />}>

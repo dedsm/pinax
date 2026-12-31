@@ -11,18 +11,22 @@ use pinax_encryption::password::is_easy;
 use pinax_encryption::ports::{KeyHere, NotWritten};
 use pinax_encryption::unlock::{NotOpenedHere, Opener};
 use pinax_exec::tool::on_path;
+use pinax_fs::home::DiskHome;
 use pinax_fs::store::store_key;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_lifecycle::agents;
 use pinax_lifecycle::bringing::Arrival;
 use pinax_lifecycle::clone::NotCloned;
 use pinax_lifecycle::first_start::{Steps, Unfit, Wanted, keep_what_came, make_to_its_end};
 use pinax_lifecycle::init::Key;
 use pinax_lifecycle::needs::{GIT, GIT_CRYPT, install};
 use pinax_lifecycle::ports::RepoSetup;
+use pinax_lifecycle::reminders;
+use pinax_lifecycle::setup::{Act, Connection};
 use pinax_web::shared::ports::Tell;
 use pinax_web::start::{
-    Asks, At, Begins, BringAsked, Brought, Copied, CopyAsked, Install, Kept, Key as KeyShown, Made, MakeAsked,
-    OpenAsked, Opened, Opens, PlaceAsked, Program, Settled,
+    AgentStands, Asks, At, Begins, BringAsked, Brought, ConnectAsked, Connections, Copied, CopyAsked, Install, Kept,
+    Key as KeyShown, Made, MakeAsked, OpenAsked, Opened, Opens, PlaceAsked, Program, Settled, Stands,
 };
 
 use super::shared::bringing::bringing;
@@ -30,20 +34,39 @@ use super::shared::writing::no_change_half_written;
 use super::shared::{is_there, whose};
 use crate::cmd::commit::first_commit;
 use crate::cmd::hook::after_a_commit;
+use crate::cmd::hooks::program;
 use crate::cmd::init::made;
+use crate::cmd::setup::{timed, timer};
 use crate::cmd::{Context, in_the_home, install_hooks};
-use crate::root::expand_user;
+use crate::root::{expand_user, same_path};
 
 const BEGINS_WRONG: &str = "Type a folder that begins with / or with ~/.";
 
 const COPY_BEGINS_WRONG: &str = "Type a place that begins with / or with ~/.";
 
-pub struct NewStore {
-    pub at: PathBuf,
-    pub copies: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    BeforeTheRun,
+    Made { copies: bool },
+    Brought,
 }
 
-pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewStore>>, turned: Tell) -> Asks<'a> {
+impl Came {
+    fn may_be_connected(self) -> bool {
+        match self {
+            Came::BeforeTheRun => false,
+            Came::Made { .. } => true,
+            Came::Brought => !bringing().is_still_shut(),
+        }
+    }
+}
+
+pub struct NewStore {
+    pub at: PathBuf,
+    pub came: Came,
+}
+
+pub fn asks<'a>(cx: &'a Context<'a>, came: Came, made: &'a RefCell<Option<NewStore>>, turned: Tell) -> Asks<'a> {
     let turned = Arc::new(turned);
     let tells = Arc::clone(&turned);
     Asks {
@@ -55,12 +78,13 @@ pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewS
         makes: Box::new(|asked| match makes(cx, &asked) {
             Ok(at) => {
                 let place = in_the_home(cx, &at);
-                *made.borrow_mut() = Some(NewStore { at, copies: asked.opens == Opens::File });
+                *made.borrow_mut() = Some(NewStore { at, came: Came::Made { copies: asked.opens == Opens::File } });
                 Made::Made(At { place })
             }
             Err(why) => Made::Refused(why),
         }),
-        copies: copies.then(|| -> Box<dyn Fn(CopyAsked) -> Copied> { Box::new(|asked| copied(cx, &asked)) }),
+        copies: (came == Came::Made { copies: true })
+            .then(|| -> Box<dyn Fn(CopyAsked) -> Copied> { Box::new(|asked| copied(cx, &asked)) }),
         brings: Box::new(move |BringAsked { address, place }| {
             told(cx, settled(cx, &place).and_then(|at| begun(cx, address.trim(), at, &turned)))
         }),
@@ -77,6 +101,39 @@ pub fn asks<'a>(cx: &'a Context<'a>, copies: bool, made: &'a RefCell<Option<NewS
             tells();
         }),
         opens: Box::new(|asked| opens(cx, asked)),
+        connections: Box::new(move || {
+            came.may_be_connected().then(|| connected(cx, &ConnectAsked { agents: false, reminders: false }))
+        }),
+        connects: Box::new(move |asked| came.may_be_connected().then(|| connected(cx, &asked))),
+    }
+}
+
+fn connected(cx: &Context<'_>, asked: &ConnectAsked) -> Connections {
+    let every_minutes = reminders::every_minutes();
+    let timed = timed(cx);
+    let is_of_another = cx.store_with_no_variable.is_some_and(|other| !same_path(other, cx.store));
+    let reminds_of = is_of_another.then(|| timed.clone());
+    let (Some(root), Ok(pinax)) = (cx.home, program(cx)) else {
+        return Connections { agents: Vec::new(), reminders: Stands::Left, every_minutes, reminds_of };
+    };
+    let home = DiskHome::new(root);
+    let agents = agents::Plan::new(Act::Write, &home, pinax);
+    let agents = if asked.agents { agents.connects() } else { agents.connections() };
+    let (service, timer) = (cx.timers.0, timer(cx, &home, pinax));
+    let reminders = reminders::Plan::new(Act::Write, service, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed);
+    let reminders = if asked.reminders { reminders.connects() } else { reminders.connection() };
+    let agents = agents
+        .into_iter()
+        .map(|(agent, connection)| AgentStands { name: agent.name().to_owned(), stands: stands(connection) });
+    Connections { agents: agents.collect(), reminders: stands(reminders), every_minutes, reminds_of }
+}
+
+fn stands(connection: Connection) -> Stands {
+    match connection {
+        Connection::Offered => Stands::Offered,
+        Connection::Connected => Stands::Connected,
+        Connection::Failed(why) => Stands::Failed(why),
+        Connection::Left => Stands::Left,
     }
 }
 

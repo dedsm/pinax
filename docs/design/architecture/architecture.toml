@@ -643,7 +643,7 @@ owns = [
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
-  "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102); that a store is brought here only while there is none (D-103)",
+  "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102); that a store is brought here only while there is none (D-103); that the agents and the reminders are connected only in the run that made the store, or brought and opened it (D-104)",
   "what a locked store's page says opens it, and that what a person gives to open it is taken only while it is locked and is in no answer (D-103)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
@@ -746,6 +746,8 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/start/opens.tsx",
                                                     "web/src/features/start/password.tsx",
                                                     "web/src/features/start/copy.tsx",
+                                                    "web/src/features/start/connect.tsx",
+                                                    "web/src/features/start/facts.tsx",
                                                     "web/src/features/start/ready.tsx",
                                                     "web/src/features/start/start.tsx",
                                                     "web/src/shared/address.ts", "web/src/shared/shortcuts.ts",

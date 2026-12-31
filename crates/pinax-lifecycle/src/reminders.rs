@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::{marks, shipped};
 use crate::ports::{PersonHome, Timer};
-use crate::setup::{Act, Part, Question, Said};
+use crate::setup::{Act, Connection, Part, Question, Said};
 
 pub const LEFT_AS_THEY_ARE: &str = "reminders: left as they are: `--no-reminders`";
 
@@ -41,6 +41,10 @@ static DECLARED: LazyLock<Declared> = LazyLock::new(|| {
 
 pub fn name() -> &'static str {
     &DECLARED.name
+}
+
+pub fn every_minutes() -> u8 {
+    DECLARED.every_minutes.0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -278,6 +282,23 @@ impl<'h> Plan<'h> {
                 "taken away, and the timer stopped".to_owned(),
             )),
             _ => None,
+        }
+    }
+
+    pub fn connection(&self) -> Connection {
+        match &self.stand {
+            _ if self.change().is_some() => Connection::Offered,
+            Stand::Current => Connection::Connected,
+            Stand::Another(files) if files.iter().all(|(_, left)| *left == Left::HomeManager) => Connection::Connected,
+            _ => Connection::Left,
+        }
+    }
+
+    pub fn connects(&self) -> Connection {
+        match (&self.stand, self.connection()) {
+            (Stand::Silent(why), _) => Connection::Failed(why.clone()),
+            (_, Connection::Offered) => self.write().map_or_else(Connection::Failed, |()| Connection::Connected),
+            (_, stands) => stands,
         }
     }
 

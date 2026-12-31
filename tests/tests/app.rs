@@ -5,7 +5,9 @@ use std::net::TcpListener;
 
 use pinax_spec::changing::commits;
 use pinax_spec::closed::{BRAIN_LOCKED, SECRET, locked_with_a_key_file};
-use pinax_spec::first_start::{MAKE_ONE, OPEN_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, goes_on_to};
+use pinax_spec::first_start::{
+    MAKE_ONE, OPEN_ONE, READY, SAVE_A_COPY, Stick, WELCOME, WHAT_OPENS, WHERE, connects_nothing, goes_on_to,
+};
 use pinax_spec::meeting_open::{EMPTY, ONE, TODAY, meeting, saved_with};
 use pinax_spec::session_beside::{self, NOW, PLANNER, SHOW, START, stored};
 use pinax_spec::waiting::{at, field, named, page_text, script, text_of, the_page, the_session};
@@ -623,7 +625,7 @@ fn ac238a_ac238b_ac238e_with_no_store_it_makes_one_and_the_system_s_own_window_i
         app.offers("heading", "The copy is good");
         app.shows("On the USB stick BLUE STICK");
         app.choose("button", "Go on");
-        app.offers("heading", READY);
+        connects_nothing(app, READY);
         app.choose("button", "Go to your day");
         app.offers("link", "Pinax");
     });

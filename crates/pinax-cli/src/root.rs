@@ -528,7 +528,7 @@ fn absolute(path: &Path, cwd: &Path) -> PathBuf {
     cwd.join(path).clean()
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
     store_key(a).components().eq(store_key(b).components())
 }
 

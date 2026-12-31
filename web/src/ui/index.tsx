@@ -91,6 +91,7 @@ export {
   SidebarExpandIcon,
   StackIcon,
   BlockedIcon,
+  PlugIcon,
   SunIcon,
   SyncIcon,
   TelescopeIcon,
