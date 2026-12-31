@@ -1,0 +1,667 @@
+{
+  "story": "spec-5edac9284532",
+  "kind": "specs",
+  "epic": null,
+  "status": "landed",
+  "head": "fd5056bcfad83797d7f2ec502d603982d530c5d1",
+  "pull_request": {
+    "number": 334,
+    "url": "https://github.com/dedsm/pinax/pull/334",
+    "branch": "story/spec-5edac9284532",
+    "head": "4f1ee11663efb953140c9071bc5e222ae874f7fc",
+    "squash": "ebd23b1120149c9e17911a1c80183b4e40516579",
+    "merge": "fd5056bcfad83797d7f2ec502d603982d530c5d1",
+    "merged_by": "the loop",
+    "commits": [
+      {
+        "sha": "73879e9e727bb798600c54107201e61c6dd0145e",
+        "subject": "docs(specs): what the retro of 2026-12-31 proposes, and six faults met while driving"
+      },
+      {
+        "sha": "4f1ee11663efb953140c9071bc5e222ae874f7fc",
+        "subject": "docs(specs): the faults met while driving are apart from when a story may start"
+      }
+    ]
+  },
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 461
+  },
+  "contexts": [],
+  "models": null,
+  "risk": null,
+  "forecast": null,
+  "rounds": [
+    {
+      "causes": []
+    },
+    {
+      "causes": [
+        "a finding"
+      ]
+    }
+  ],
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "class": "loop",
+    "head": "ebd23b1120149c9e17911a1c80183b4e40516579",
+    "cold": null,
+    "runs": [
+      {
+        "name": "ci",
+        "conclusion": "success",
+        "wall_seconds": 57,
+        "jobs": [
+          {
+            "name": "package (linux, nix)",
+            "wall_seconds": 50,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 6/6)",
+            "wall_seconds": 9,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "loop tests (linux, 1/2)",
+            "wall_seconds": 7,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 5/6)",
+            "wall_seconds": 6,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 1/6)",
+            "wall_seconds": 8,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 3/6)",
+            "wall_seconds": 8,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 2/6)",
+            "wall_seconds": 7,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 4/6)",
+            "wall_seconds": 8,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "loop tests (linux, 2/2)",
+            "wall_seconds": 4,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (macos, ${{ matrix.share }})",
+            "wall_seconds": 0,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "loop tests (linux, 1/1)",
+            "wall_seconds": 4,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, nix)",
+            "wall_seconds": 2,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          }
+        ]
+      }
+    ]
+  },
+  "suite": [
+    {
+      "commit": "73879e9e727bb798600c54107201e61c6dd0145e",
+      "wall_seconds": 14.256,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 5,
+          "cpu": 7.9,
+          "load": {
+            "start": 27.1,
+            "end": 25.73
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.6,
+          "cpu": 1.6,
+          "load": {
+            "start": 25.73,
+            "end": 24.95
+          }
+        },
+        {
+          "name": "scripts/check.d/commits",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 27.1,
+            "end": 27.1
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.2,
+          "load": {
+            "start": 27.1,
+            "end": 27.1
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.5,
+          "cpu": 2.5,
+          "load": {
+            "start": 24.95,
+            "end": 24.95
+          }
+        },
+        {
+          "name": "scripts/check.d/rehearsal",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 27.1,
+            "end": 27.1
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": true,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 1
+      },
+      "against": null,
+      "before": null,
+      "grew": [],
+      "apart": [],
+      "noisy": true,
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 27.1,
+        "state": "power-e4a1f0820e615ed3"
+      }
+    },
+    {
+      "commit": "4f1ee11663efb953140c9071bc5e222ae874f7fc",
+      "wall_seconds": 41.267,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.6,
+          "cpu": 0.3,
+          "load": {
+            "start": 35.32,
+            "end": 35.32
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 9.3,
+          "cpu": 2.8,
+          "load": {
+            "start": 35.32,
+            "end": 37.47
+          }
+        },
+        {
+          "name": "scripts/check.d/commits",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 35.32,
+            "end": 35.32
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.5,
+          "cpu": 0.4,
+          "load": {
+            "start": 35.32,
+            "end": 35.32
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 17.1,
+          "cpu": 3.8,
+          "load": {
+            "start": 37.47,
+            "end": 42.38
+          }
+        },
+        {
+          "name": "scripts/check.d/rehearsal",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 35.32,
+            "end": 35.32
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": null,
+      "before": null,
+      "grew": [],
+      "apart": [],
+      "noisy": true,
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 35.32,
+        "state": "power-e4a1f0820e615ed3"
+      }
+    }
+  ],
+  "review": {
+    "findings": 5,
+    "fixed": 5,
+    "rejected": 0,
+    "noted": [],
+    "reads": [
+      {
+        "kind": "spec",
+        "read": 1,
+        "dollars": 1.1395,
+        "severities": {
+          "medium": 2,
+          "low": 3
+        }
+      }
+    ],
+    "own": null
+  },
+  "repeated": null,
+  "now_and_then": [],
+  "pictures": null,
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "requests": 5,
+        "tokens": {
+          "input": 12,
+          "output": 2904,
+          "cache_read": 1681763,
+          "cache_write": 7935
+        },
+        "first_request": 334941,
+        "dollars": 0.458,
+        "by_kind": {
+          "input": 0.000048,
+          "output": 0.05808,
+          "cache_read": 0.336353,
+          "cache_write": 0.06348
+        },
+        "tools": {
+          "Bash": 4
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 8292,
+          "cache_read": 426342,
+          "cache_write": 177675
+        },
+        "first_request": 5706,
+        "dollars": 1.1395,
+        "by_kind": {
+          "input": 0.000056,
+          "output": 0.16584,
+          "cache_read": 0.085268,
+          "cache_write": 0.888375
+        },
+        "tools": {
+          "Read": 12,
+          "Bash": 8,
+          "Grep": 10,
+          "StructuredOutput": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "tokens": {
+          "input": 12,
+          "output": 2904,
+          "cache_read": 1681763,
+          "cache_write": 7935
+        },
+        "dollars": 0.458,
+        "by_kind": {
+          "input": 0,
+          "output": 0.0581,
+          "cache_read": 0.3364,
+          "cache_write": 0.0635
+        },
+        "requests": 5,
+        "tools": {
+          "Bash": 4
+        },
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "medium",
+            "requests": 5
+          }
+        ]
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "tokens": {
+          "input": 14,
+          "output": 8292,
+          "cache_read": 426342,
+          "cache_write": 177675
+        },
+        "dollars": 1.1395,
+        "by_kind": {
+          "input": 0.0001,
+          "output": 0.1658,
+          "cache_read": 0.0853,
+          "cache_write": 0.8884
+        },
+        "requests": 7,
+        "tools": {
+          "Read": 12,
+          "Bash": 8,
+          "Grep": 10,
+          "StructuredOutput": 1
+        },
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "high",
+            "requests": 7
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 26,
+      "output": 11196,
+      "cache_read": 2108105,
+      "cache_write": 185610
+    },
+    "dollars": 1.6,
+    "prices": "2026-12-21",
+    "unpriced": [],
+    "minutes": 6.6,
+    "ci_wait_minutes": 0.7,
+    "build_minutes": 5.9,
+    "step_minutes": {
+      "red": 0,
+      "turns": 0,
+      "gates": [
+        0.5,
+        1.3
+      ],
+      "reviews": [
+        {
+          "minutes": 1.2,
+          "longest": "spec",
+          "longest_minutes": 1.2
+        }
+      ],
+      "builder": 2.9
+    },
+    "idle_minutes": 0
+  },
+  "carry": {
+    "tokens": 3058,
+    "carried": 7662,
+    "dollars": 0.026,
+    "by_tool": {
+      "Bash": {
+        "calls": 4,
+        "tokens": 3058,
+        "carried": 7662,
+        "dollars": 0.026
+      }
+    },
+    "by_step": {
+      "ci": {
+        "calls": 4,
+        "tokens": 3058,
+        "carried": 7662,
+        "dollars": 0.026
+      }
+    }
+  },
+  "steps": {
+    "before the brief": {
+      "requests": 1,
+      "dollars": 0.0957,
+      "by_kind": {
+        "input": 0.000008,
+        "output": 0.01086,
+        "cache_read": 0.066531,
+        "cache_write": 0.018272
+      },
+      "context_mean": 334941,
+      "findings": 0
+    },
+    "ci": {
+      "requests": 3,
+      "dollars": 0.2823,
+      "by_kind": {
+        "input": 0.000032,
+        "output": 0.04458,
+        "cache_read": 0.20183,
+        "cache_write": 0.035824
+      },
+      "context_mean": 337878,
+      "findings": 0
+    },
+    "review answer": {
+      "requests": 1,
+      "dollars": 0.08,
+      "by_kind": {
+        "input": 0.000008,
+        "output": 0.00264,
+        "cache_read": 0.067992,
+        "cache_write": 0.009384
+      },
+      "context_mean": 341135,
+      "findings": 5
+    }
+  },
+  "compactions": [],
+  "loop": {
+    "source": "origin/main",
+    "commit": "fd5056bcfad83797d7f2ec502d603982d530c5d1",
+    "digest": "1d30ce2ed493433f2f9aec27cc2dfbe55e51452b85027521ee1e2c87ab074e6b",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-5edac9284532 landed: $1.60, 2,304,937 tokens, 6.6 min, 1 agents, 2 gates, loop: clean (loop origin/main fd5056bcfad8 1d30ce2ed493)",
+  "measures": {
+    "loop": "fd5056bcfad83797d7f2ec502d603982d530c5d1",
+    "lines": {
+      "health": [
+        "loop health over the last 0 runs: no runs; crossed: none",
+        "baseline M: $6.70, $12.21 at the prices of 2026-12-13 and 38.5 min, recorded 2026-12-19 by the tally at f4676d2335fa, set by ST66, from ST03, ST04, ST05, ST48, ST49, ST57, ST54, ST41, ST58, ST59, ST08, ST09, ST10, ST63, ST64, ST65, ST15, ST12",
+        "baseline M medium: $10.39 and 32.8 min, recorded 2026-12-21 by the tally at 6a3ad79d68d3, set by P67, from ST72, ST74, ST78, ST81, ST79, ST82, ST80, ST86, ST97, ST98",
+        "baseline S: $5.24, $9.46 at the prices of 2026-12-13 and 33.8 min, provisional, recorded 2026-12-19 by the tally at f4676d2335fa, from ST60, ST43, ST62",
+        "baseline S medium: $10.63 and 47.1 min, recorded 2026-12-27 by the tally at faf10d2db641, set by P104, from ST177, ST178, ST179, ST181, ST188, ST186, ST187, ST197",
+        "baseline XS: $2.24, $3.95 at the prices of 2026-12-13 and 12.3 min, provisional, recorded 2026-12-19 by the tally at f4676d2335fa, from ST61",
+        "retro not due: 0 landed since the last retro, one every 10"
+      ],
+      "ci": [
+        "CI: no landed build records its CI yet",
+        "CI baseline: none until 5 warm runs of it: 0 of 5 warm runs so far"
+      ],
+      "phases": [],
+      "speed": [
+        "test speed: no landed build measured its tests yet"
+      ],
+      "passed_over": [],
+      "roles": [],
+      "shell": [],
+      "apart": [],
+      "forecast": [
+        "misses: none that repeat"
+      ],
+      "defects": [
+        "defects found in landed code: ST228 (fixed by 651d01fa889a in ST230), ST220 (fixed by 5ada54b03817 in ST234), ST149 (fixed by c1ef031fbcf4 in ST237), ST225 (fixed by d5fcf0e84a74 in ST251), ST235 (fixed by 916396ca0ad8 in ST245), ST183 (fixed by e61113743bed in ST249), ST123 (fixed by e61113743bed in ST249), ST241 (fixed by 36a5d0f8401a in ST246), ST257 (fixed by 605eb52d221c in ST265), ST263 (fixed by 9635360dd8fc in ST271)"
+      ],
+      "fit": [
+        "dollars against lines: fewer than three counted builds measured their lines"
+      ],
+      "spec_runs": [
+        "changes to the specs alone, apart from the builds: 1 runs, $1.60 and 6.6 min in all, a median $1.60 and 6.6 min; by role: builder $0.46, reviewer:spec $1.14",
+        "specs spec-5edac9284532 landed: $1.60, 6.6 min (builder $0.46, reviewer:spec $1.14)"
+      ],
+      "compactions": [
+        "compactions: no counted build recorded one"
+      ],
+      "carry": [
+        "carry: no build recorded it yet"
+      ],
+      "steps": [
+        "steps: no build recorded them yet"
+      ],
+      "rounds": [
+        "rounds: no build recorded them yet"
+      ],
+      "step_minutes": [
+        "minutes by step: no build recorded them yet"
+      ],
+      "now_and_then": [
+        "fails now and then: no test, in the builds that kept it"
+      ],
+      "long_files": [
+        "long file tests/tests/sync.rs: 1829 lines, over 1500, changed by 0 merges since the last retro",
+        "long file tests/tests/web_live.rs: 1697 lines, over 1500, changed by 0 merges since the last retro",
+        "long file .claude/skills/pinax/loop/lib.mjs: 1505 lines, over 1500, changed by 0 merges since the last retro",
+        "stands whole crates/pinax-age/data/eff-long.txt: 7776 lines, over 1000, changed by 0 merges since the last retro: It is data, not code: the long word list of the Electronic Frontier Foundation, 7,776 words in their own order, which `passwords.rs` builds into the binary as it is. Split, it would no longer be that list, and no build changes a part of it apart. It is asked about only because the config's `long_files.skip` names no text file of data. (judged at 7776 lines)",
+        "stands whole tests/pictures/stores.rs: 1661 lines, over 1500, changed by 0 merges since the last retro: It is one catalogue: the states of the app that are drawn, one short function each, over a few invented stores they share (`busy`, `sailing`, `saved` and others). A build that adds a screen adds a function and reads only the stores it draws on. Split by screen, the shared stores would need a file of their own that every part imports, and nothing would be easier to change. One merge changed it since the last retro. I read its first 314 lines and the outline of the rest. (judged at 1559 lines)",
+        "stands whole crates/pinax-commits/src/apart.rs: 1313 lines, over 1000, changed by 0 merges since the last retro: It does one thing: it carries out a change to the store whole, or takes it back whole. Its three entry points (`commit_apart`, `commit_together`, `commit_whole`) share the same `Change`, `Written` and `Before`, which hold what was read, what is written and how it comes back. Splitting them would spread one promise, that nothing is left half done, over several files. 573 of its 1,079 lines are code; the rest are its unit tests. One merge changed it since the last retro. (judged at 1079 lines)",
+        "stands whole crates/pinax-web/src/app.rs: 1116 lines, over 1000, changed by 0 merges since the last retro: It is the one place where the web app's features are put together: which feature answers a request, the checks every request passes first, and the `Screen` and `Answers` types that name what each feature gives. Each feature already has a folder of its own since ST198, and what is left here is what joins them. Only about 311 of its 1,028 lines are code; the rest are its tests, which ask the assembled app. One merge changed it since the last retro, by 4 lines. (judged at 1028 lines)"
+      ],
+      "reads": [
+        "checks: no build recorded their minutes yet"
+      ],
+      "driver": [],
+      "proposals": [
+        "proposals: 17 open, 95 accepted, 28 dropped (docs/design/proposals.json)"
+      ]
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-31T10:47:23.385Z",
+  "landed_at": "2026-12-31T11:47:06+01:00",
+  "run": "run-bf3415cc3ac60824"
+}
