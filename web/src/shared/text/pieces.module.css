@@ -81,6 +81,10 @@
   vertical-align: top;
 }
 
+.Leading {
+  margin-bottom: var(--base-size-8);
+}
+
 .Muted {
   color: var(--fgColor-muted);
 }

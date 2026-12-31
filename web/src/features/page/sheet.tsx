@@ -39,7 +39,7 @@ import {
 import { Due, Everything, Gathered, OtherReviews, Performance } from '../reviews'
 import { NotStarted, PageSessions, SessionsOff, useWhyOff } from '../sessions'
 import { TasksUnder } from '../tasks'
-import { StepButton, isOpen } from '../work'
+import { MilestoneButton, StepButton, isOpen, milestonesOf } from '../work'
 import { Facts } from './facts'
 import { History } from './history'
 import { type Around, Bar, type Part, Sections, type Stop, partsOf } from './sections'
@@ -237,7 +237,7 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 
 export function SheetPage(props: SheetPageProps) {
   const { address, title, sheet } = props
-  const { body, change, history, meeting, next, review, saved, summary, talking, tasks, to_come } = sheet
+  const { body, change, history, meeting, milestones, next, review, saved, summary, talking, tasks, to_come } = sheet
   const { undated, unplanned, work } = sheet
   const base = useId()
   const { opening, before, after, stops, under, stands } = useMemo(() => {
@@ -268,6 +268,8 @@ export function SheetPage(props: SheetPageProps) {
     if (meeting && head === at(meeting.topics)) return topicsOf(meeting, address)
     if (meeting?.notes && head === at(meeting.notes.at))
       return { holds: [], after: <NotesBox {...meeting.notes} path={meeting.path} /> }
+    if (milestones && head === at(milestones.at))
+      return { milestones: milestonesOf(milestones.path), after: <MilestoneButton path={milestones.path} /> }
     if (meeting && head === at(meeting.decided)) return decidedAt(meeting, title)
     return {}
   }

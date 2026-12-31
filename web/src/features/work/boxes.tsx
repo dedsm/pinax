@@ -6,6 +6,7 @@ import { isPressed } from '../../shared/shortcuts'
 import { ActionList, Dialog, FormControl, Text, TextInput } from '../../ui'
 import { type Open, finish, moveTo, stepTo } from './changes'
 import { DayField, useDay } from './dated'
+import { MilestoneDayDialog, MilestoneDialog } from './milestones'
 import styles from './work.module.css'
 
 function StepDialog({ change: { title, open } }: { change: Open }) {
@@ -108,4 +109,6 @@ export function DateDialog({ title, due, said, days, save: keep }: DateDialogPro
 export const boxes = {
   date: ({ change }: { change: Open }) => <DateDialog {...change.open} title={change.title} save={moveTo} />,
   step: StepDialog,
+  milestone: MilestoneDialog,
+  'milestone day': MilestoneDayDialog,
 }

@@ -12,10 +12,11 @@ use pinax_meetings::cycles::cycles;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::sensitive::meeting_date;
 use pinax_meetings::state::{Node, is_active, is_series, meeting_of};
-use pinax_pages::milestones::scan;
+use pinax_pages::milestones::{scan, section_place};
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::people::Tags;
+use pinax_views::change::milestone::milestones_shown;
 use pinax_views::change::{Changeable, Is};
 use pinax_views::find::Among;
 use pinax_views::page::{
@@ -119,12 +120,19 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
             None => meeting,
         });
         let of_a_meeting = meeting.is_some();
+        let of_the_body = texts(of.body);
+        let held = scan(&of_the_body);
         let sheet = SheetOf {
             path: path.as_str(),
             kind: Some(kind),
             title: of.title,
             body: of.body,
-            reached: Reached::of(&scan(&texts(of.body))),
+            reached: Reached::of(&held),
+            milestones: if cx.veil.is_none() {
+                milestones_shown(page, &index, &held, section_place(&of_the_body))
+            } else {
+                None
+            },
             facts: match &meeting {
                 Some(meeting) => meeting.facts.clone(),
                 None => dates.facts(page, kind, next_on, worked),

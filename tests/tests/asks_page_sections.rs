@@ -40,7 +40,7 @@ fn ac138d_ac138e_what_is_not_the_usual_in_decisions_steps_fields_and_the_log_is_
     ];
     assert_eq!(odd, order.map(|(struck, told)| (struck, told.to_owned())));
     let none = app.sheet("projects/none.md");
-    assert_eq!(sections(&none["body"]), ["Why"]);
+    assert_eq!(sections(&none["body"]), ["Why", "Milestones"]);
     assert!(!none.to_string().contains("Checked"), "{none}");
     assert!(named(&none["details"]).contains(&["Last checked".to_owned(), "2 December".to_owned()]));
     let sail = app.sheet("goals/sail.md");

@@ -4,12 +4,14 @@ use pinax_kernel::relpath::RelPath;
 use pinax_links::headings::headings;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_links::wikilink::as_we_read;
+use pinax_views::change::milestone::MilestoneShown;
 use pinax_views::changed::Parts;
 use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of, shown_of};
-use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TextMergeStream};
+use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TextMergeWithOffset};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::shared::known::opens;
 use crate::shared::marks::Mark;
 
 const DEEPEST: usize = 16;
@@ -38,7 +40,8 @@ pub struct Part {
 
 /// A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
 /// `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
-/// which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
+/// which a step that is no milestone is `reached` neither way and one that can be changed says which `milestone` it is,
+/// and a `decision` holds its title, a heading, then its
 /// reason. The `topics` are those of a meeting, each a `topic` by its words as written, `carried` from an earlier
 /// meeting when it says so. A `yet` stands where nothing is written, and says so.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
@@ -57,7 +60,7 @@ pub enum Piece {
     List { start: Option<u64>, holds: Vec<Piece> },
     Item { holds: Vec<Piece> },
     Steps { holds: Vec<Piece> },
-    Step { reached: Option<bool>, next: bool, at: Option<Day>, holds: Vec<Piece> },
+    Step { reached: Option<bool>, next: bool, at: Option<Day>, milestone: Option<MilestoneShown>, holds: Vec<Piece> },
     Decision { struck: bool, at: Option<Day>, holds: Vec<Piece> },
     Topics { holds: Vec<Piece> },
     Topic { topic: String, ticked: bool, struck: bool, stays: bool, carried: Option<String>, holds: Vec<Piece> },
@@ -272,6 +275,10 @@ impl<'a> Builder<'a> {
         self.open.iter().filter_map(|open| open.tag.as_ref()).any(wanted)
     }
 
+    fn on_top(&self) -> &[Piece] {
+        self.open.first().map_or(&[], |open| &open.holds)
+    }
+
     fn add(&mut self, pieces: impl IntoIterator<Item = Piece>) {
         if let Some(open) = self.open.last_mut() {
             open.holds.extend(pieces);
@@ -393,20 +400,49 @@ pub(crate) fn laid_out_without(
     files: &Files,
     templates: &Templates,
 ) -> Vec<Piece> {
+    laid(private, body, files, templates).pieces
+}
+
+pub(crate) struct Laid {
+    pub(crate) pieces: Vec<Piece>,
+    pub(crate) ticks: Vec<usize>,
+    pub(crate) headings: Vec<usize>,
+}
+
+fn laid(private: &BTreeSet<RelPath>, body: &str, files: &Files, templates: &Templates) -> Laid {
     let body = &*shown_of(body);
     let links = files.in_body(body);
     let marked = Marked::new(body, &links, private);
     let source = marked.text();
     let open = vec![Open { tag: None, holds: Vec::new() }];
     let mut builder = Builder { marked: &marked, templates, open, markup: String::new() };
-    for event in TextMergeStream::new(Parser::new_ext(&source, as_we_read())) {
+    let (mut ticks, mut headings) = (Vec::new(), Vec::new());
+    let line = |at: usize| source[..at].matches('\n').count() + 1;
+    for (event, at) in TextMergeWithOffset::new(Parser::new_ext(&source, as_we_read()).into_offset_iter()) {
+        if matches!(event, Event::TaskListMarker(_)) {
+            ticks.push(line(at.start));
+        }
+        let before = builder.on_top().len();
         builder.read(event);
+        if let [heading] = &builder.on_top()[before..]
+            && opens(heading)
+        {
+            headings.push(line(at.start));
+        }
     }
-    builder.open.pop().map(|open| open.holds).unwrap_or_default()
+    Laid { pieces: builder.open.pop().map(|open| open.holds).unwrap_or_default(), ticks, headings }
 }
 
 pub fn body(text: &str, title: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
-    laid_out(past_title(text, title), files, templates)
+    past_its_title(text, title, files, templates).pieces
+}
+
+pub(crate) fn past_its_title(text: &str, title: &str, files: &Files, templates: &Templates) -> Laid {
+    let body = past_title(text, title);
+    let above = text[..text.len() - body.len()].matches('\n').count();
+    let Laid { pieces, ticks, headings } = laid(&BTreeSet::new(), body, files, templates);
+    let in_the_text = |lines: Vec<usize>| lines.into_iter().map(|line| line + above).collect();
+    Laid { pieces, ticks: in_the_text(ticks), headings: in_the_text(headings) }
 }
 
 pub fn parts(text: &str, title: &str) -> Parts {

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-31 (decision 5, added: how the app changes a milestone)
 date: 2026-12-30
 ---
 
@@ -23,6 +23,10 @@ milestone for another when words repeat, as a monthly report's do. No command co
 3. **`pinax sync` gives the milestones of before their codes, once**, as a mechanical change.
    A code is no news and no change of what a page says: what was read of a page, where it was moved to and which lines a commit adds are told from its text without the codes.
 4. **A version of a page without codes is matched by words and dates**, for good: a history cannot be rewritten.
+5. **The app changes a milestone's line by rules of its own** (2026-12-31, with the change that needed them), beside those of the commands and by the ways D-055 has for any change. A command names a milestone by its code; a page in the
+   browser may be older than the file, and its milestone may have no code yet. So the app names it by what was shown, its words, its day and whether it is reached, and by its place only among those that read the same. Pages' `milestone_edits`
+   says which line that is in the file and in the last commit, which code both get, what the line becomes, another day among it, which no command writes, and what an undo puts back or takes out, and when it no longer can.
+   Its `milestones` says where the section of a page's first milestone goes, for the line that is written and, through Views' `change`, for the page that shows it before there is one. Views says which pages offer it and in which words. The code is not sent to the browser.
 
 ## Rejected
 

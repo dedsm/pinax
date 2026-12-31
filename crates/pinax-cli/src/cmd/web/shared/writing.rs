@@ -208,7 +208,7 @@ impl Remote for BesideTheChanges {
 
 pub fn and_what_is_left(said: String, left: Option<String>) -> String {
     match left {
-        Some(left) => format!("{said}. {left}"),
+        Some(left) => format!("{}. {left}", said.strip_suffix('.').unwrap_or(&said)),
         None => said,
     }
 }

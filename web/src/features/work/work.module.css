@@ -18,6 +18,10 @@
   }
 }
 
+.Adds {
+  margin-top: var(--base-size-4);
+}
+
 .Days {
   margin-bottom: var(--base-size-16);
 }

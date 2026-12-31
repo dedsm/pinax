@@ -1145,7 +1145,7 @@ It also mends one sentence ST257 left in the skill and the manual, which is no p
 - **Design**: milestones-list-light-wide.png, milestones-list-dark-wide.png, milestones-reached-light-wide.png, milestones-add-light-wide.png, milestones-day-light-wide.png, milestones-none-light-wide.png, approved 2026-12-31
 - **Size**: M: one place of a page, with four small changes that share how they are saved and undone, and a sentence mended.
 - **Risk**: medium: it writes in the body of a person's page, each change with its undo.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST264
 - **Open decisions**: none

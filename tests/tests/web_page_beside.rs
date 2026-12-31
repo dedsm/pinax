@@ -3,7 +3,7 @@ use pinax_spec::page_read::{
     joined, parent, path_of, rows_of, store, the_day,
 };
 use pinax_spec::reading::{at, bar, headings, in_order, never_says};
-use pinax_spec::waiting::{items, script};
+use pinax_spec::waiting::{items, script, the_page};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{page, project};
 use pinax_spec::{fm, meeting_with, series_page};
@@ -391,7 +391,11 @@ fn ac180d_a_sheet_with_nothing_but_its_band_ends_where_the_band_does() {
     let web = s.serve(&[]);
     let client = &mut s.client();
 
-    step(client, "the day", |client| the_day(client, &web));
+    step(client, "the day, with nothing to press on a page's milestones while what is private is hidden", |client| {
+        the_day(client, &web);
+        client.press_on(&the_page(), "Control+Shift+H");
+        client.offers("button", "Privacy, on");
+    });
     step(client, "nothing but that it has no next step", |client| {
         at(client, &web, "projects/bare.md", "No next step is set");
         client
@@ -402,6 +406,7 @@ fn ac180d_a_sheet_with_nothing_but_its_band_ends_where_the_band_does() {
         client.has(script(&format!("{BAND_AND_SHEET}('Call the bank')")).called("its border alone"), json!([1, 1]));
     });
     step(client, "nothing but the next one of a regular meeting", |client| {
+        client.press_on(&the_page(), "Control+Shift+H");
         at(client, &web, "resources/weekly.md", "Next meeting, in 11 days");
         client.has(
             script(&format!("{BAND_AND_SHEET}('Next meeting, in 11 days')")).called("its border alone"),

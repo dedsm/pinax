@@ -917,6 +917,42 @@ pub fn goal_page(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "goals/port.md", "The work under it"));
 }
 
+pub fn milestone_reached(draw: Draw<'_>) {
+    let s = saved(worked());
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "goals/port.md", "The work under it");
+    client.choose("button", "Reached: a full week planned");
+    client.shows("a full week planned: reached.");
+    client.shows("2 of 3 reached");
+    draw(&mut client);
+}
+
+pub fn milestone_dialog(draw: Draw<'_>) {
+    let s = worked();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "goals/port.md", "The work under it");
+    client.choose("button", "Add a milestone");
+    client.fill("What is reached", "all three ports plan a full week");
+    client.choose("button", "Add it");
+    client.shows("Say by which day.");
+    draw(&mut client);
+}
+
+pub fn milestone_day_dialog(draw: Draw<'_>) {
+    let s = worked();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "goals/port.md", "The work under it");
+    client.choose("button", "20 December: a full week planned");
+    client.shows("By which day");
+    draw(&mut client);
+}
+
+pub fn no_milestones(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "projects/train.md", "None yet."));
+}
+
 pub fn area_page(draw: Draw<'_>) {
     let s = worked();
     let web = s.serve(&[]);

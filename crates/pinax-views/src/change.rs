@@ -1,3 +1,5 @@
+pub mod milestone;
+
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;

@@ -3,6 +3,8 @@ title: Plan the quarter's goals
 description: Look back on the last three months, judge each goal, and begin the next three with few of them.
 ---
 
+import Screen from '../../../components/Screen.astro'
+
 A quarter ends, and some goals are reached, some are not, and some no longer matter. Go through all of them once, so that
 what is left is what you mean to do. It takes about an hour. You need [a store](/pinax/tutorials/your-first-store/) with
 some goals in it.
@@ -122,6 +124,20 @@ reopened ^mdc8k of [[night-crew]]: 2027-01-29 — The shifts are agreed
 
 You can type the line yourself too, `- [ ] 2027-01-29 — The shifts are agreed`, and the next `pinax commit` of the page gives it a code. `pinax sync` gives
 one to each milestone you had before there were codes. A project, an initiative and an area have milestones as a goal has.
+
+In the app they are on the page of the goal, under `Milestones`:
+
+1. Press `Add a milestone`, under those there are. A page with none yet says so there.
+2. Write under `What is reached` what you will be able to say was reached or not, give the day under `By which day`, and press
+   `Add it`. It stands among the others by its day.
+3. When it is reached, press `Reached` at the end of its row. The count and the bar above follow. `Reopen`, which is then in its
+   place, says that it is not after all.
+4. To give it another day, press the day, or `No day` when it has none, and `Save` the new one.
+
+Each is saved at once, and the green line at the foot of the window has `Undo`. A milestone you typed into the file can be changed there
+once the page is committed. Its words, and taking one away, are changed in the file.
+
+<Screen of="page-milestone-reached" shows="A goal's page, where a milestone was just said to be reached: two of three are, and the green line at the foot has Undo" />
 
 A goal that takes longer has a horizon, `half` or `year`. It is never called stalled or orphaned, and the goals of a quarter
 can stand under it:

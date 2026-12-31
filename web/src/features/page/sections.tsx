@@ -12,7 +12,7 @@ import type { Caption, Piece } from '../../generated'
 import { keysOf } from '../../shared/keys'
 import { ITEMS } from '../../shared/sheet/sheet'
 import styles from '../../shared/sheet/sheet.module.css'
-import { More, type Ticks, Within, useCut } from '../../shared/text/cut'
+import { type Milestones, More, type Ticks, Within, useCut } from '../../shared/text/cut'
 import { Decisions, decisionOf } from '../../shared/text/known'
 import { Marked } from '../../shared/text/mark'
 import { Pieces, isMarked, textOf } from '../../shared/text/pieces'
@@ -86,6 +86,7 @@ export interface Around {
   beside?: ReactNode
   after?: ReactNode
   ticks?: Ticks
+  milestones?: Milestones
   isWhole?: boolean
   ends?: boolean
 }
@@ -98,6 +99,7 @@ export function Section({
   beside,
   after,
   ticks,
+  milestones,
   isWhole = false,
   ends = false,
 }: Part & Around & { id: string }) {
@@ -120,11 +122,11 @@ export function Section({
           progress={(100 * part.done) / part.of}
           bg="done.emphasis"
           barSize="small"
-          className={styles.Progress}
+          className={milestones && holds[0]?.is === 'steps' ? '' : styles.Progress}
         />
       )}
       {before}
-      <Within value={{ first: ITEMS, named: id, ticks }}>
+      <Within value={{ first: ITEMS, named: id, ticks, milestones }}>
         {holds.some(decisionOf) ? <Decided of={holds} isWhole={isWhole} ends={ends} /> : <Pieces of={holds} />}
       </Within>
       {after}

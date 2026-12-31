@@ -320,7 +320,7 @@ pub fn films(client: &mut Client) -> Vec<Film> {
     found.into_iter().map(|[src, poster, says, _]| Film { src, poster, says }).collect()
 }
 
-pub const QUARTER: &str = "guides/plan-the-quarter.md";
+pub const QUARTER: &str = "guides/plan-the-quarter.mdx";
 
 pub const SECOND: &str = "guides/use-a-second-machine.md";
 

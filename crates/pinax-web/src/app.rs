@@ -27,7 +27,7 @@ use crate::shared::following::{Followed, Follows, Since};
 use crate::shared::run::Run;
 use crate::shared::saving::{Answered, UndoAsked};
 use crate::tasks::{self, TaskAsked, TaskScreen};
-use crate::work::{self, ChangeAsked};
+use crate::work::{self, ChangeAsked, MilestoneAsked};
 
 const APP: &str = "index.html";
 
@@ -194,6 +194,7 @@ pub struct Answers<'a> {
     pub evidence: Lines,
     pub followed: Followed<Screen, Marked>,
     pub change: ChangeAsked,
+    pub milestone: MilestoneAsked,
     pub capture: CaptureAsked,
     pub note: NoteAsked,
     pub task: TaskAsked,
@@ -478,7 +479,7 @@ mod tests {
                     task: Box::new(|_| None),
                     change: Box::new(|_| Outcome::Already),
                 },
-                work: work::Asks { change: Box::new(change) },
+                work: work::Asks { change: Box::new(change), milestone: Box::new(|_, _, _| Outcome::Already) },
             },
             file: Box::new(index),
         }

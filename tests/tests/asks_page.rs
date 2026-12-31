@@ -52,7 +52,8 @@ fn ac138c_a_summary_the_text_says_is_said_once_and_which_page_has_a_next_step() 
         let said = sheet["next"].is_object().then(|| said_of(&sheet["next"]["said"]));
         assert_eq!(said.as_deref(), *band, "{kind} {status}");
         assert_eq!(sheet["next"]["is_set"].as_bool(), band.map(|_| !next.is_empty()), "{kind} {status}");
-        assert_eq!(said_of(&sheet["body"]), SHEETS);
+        let body = said_of(&sheet["body"]);
+        assert_eq!(body.split(" Milestones").next(), Some(SHEETS), "{body}");
     }
 }
 
@@ -105,7 +106,6 @@ fn ac138h_a_template_s_comment_is_not_told_and_any_other_is_told_as_text() {
             "Why this goal",
             "Current state",
             "Decisions",
-            "Milestones",
             "Pages",
             "Takeaway",
             "Before",
@@ -114,10 +114,13 @@ fn ac138h_a_template_s_comment_is_not_told_and_any_other_is_told_as_text() {
             "Why this order",
             "Not doing this quarter",
         ];
-        assert!(!sections(&sheet["body"]).iter().any(|name| empty.contains(&name.as_str())), "{path}: {told}");
+        let named = sections(&sheet["body"]);
+        assert!(!named.iter().any(|name| empty.contains(&name.as_str())), "{path}: {told}");
+        let takes_milestones = ["projects/new-one.md", "goals/new-goal.md"].contains(&path.as_str());
+        assert_eq!(named.iter().any(|name| name == "Milestones"), takes_milestones, "{path}: {told}");
     }
     let body = app.sheet("projects/kept.md")["body"].clone();
-    assert_eq!(sections(&body)[..3], ["Why this exists", "Open", "Tracker"]);
+    assert_eq!(sections(&body)[..4], ["Why this exists", "Milestones", "Open", "Tracker"]);
     for (name, told) in [
         ("Why this exists", &["So that boats arrive.", "<!-- Ask Sam:", "is it so? -->"][..]),
         ("Open", &["<!-- Questions, risks and blockers. -->", "<!-- in code -->"]),

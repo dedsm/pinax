@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use pinax_kernel::date::Date;
 use pinax_views::change::Changeable;
+use pinax_views::change::milestone::MilestonesShown;
 use pinax_views::page::{
     Day, Detail, Entry, Fact, FactOf, MeetingPage, Met, NextStep, Performance, Reached, Review, Together,
 };
@@ -16,8 +17,8 @@ use crate::meetings::{
     talking, to_come,
 };
 use crate::reviews::{EvidenceRow, ReviewShown};
-use crate::shared::body::{Piece, body, text};
-use crate::shared::known::{known, opens_with, says_checked, words, work_stands};
+use crate::shared::body::{Piece, past_its_title, text};
+use crate::shared::known::{Know, known, milestones_stand, opens_with, says_checked, words, work_stands};
 use crate::shared::marks::{Block, Mark, compared, fresh, one};
 use crate::shared::reading::{Reading, about};
 use crate::shared::sheet::{FactShown, Neighbour, Titled, paragraphs, rearranged};
@@ -25,6 +26,7 @@ use crate::shared::sheet::{FactShown, Neighbour, Titled, paragraphs, rearranged}
 /// A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
 /// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them,
 /// its open `tasks` after that work.
+/// Its `milestones` can be changed when it says where they stand.
 /// A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sheet {
@@ -42,6 +44,7 @@ pub struct Sheet {
     pub body: Vec<Piece>,
     pub work: Option<WorkUnder>,
     pub tasks: Option<TasksOfPage>,
+    pub milestones: Option<MilestonesOf>,
     pub talking: Option<Talking>,
     pub review: Option<ReviewShown>,
     pub saved: Option<Vec<EvidenceRow>>,
@@ -52,6 +55,19 @@ pub struct Sheet {
     pub mentions: Vec<Neighbour>,
     #[serde(skip)]
     held: BTreeSet<String>,
+}
+
+/// Where the section of a page's milestones stands in its body, and the page they are changed in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MilestonesOf {
+    pub path: String,
+    pub at: usize,
+}
+
+impl MilestonesOf {
+    fn of(path: &str, body: &[Piece]) -> Option<MilestonesOf> {
+        Some(MilestonesOf { path: path.to_owned(), at: milestones_stand(body)? })
+    }
 }
 
 /// The pages above a page, the furthest first.
@@ -113,6 +129,7 @@ pub struct SheetOf<'a> {
     pub body: &'a str,
     pub checked: Option<String>,
     pub reached: Option<Reached>,
+    pub milestones: Option<MilestonesShown>,
     pub work: Option<Under>,
     pub tasks: Option<TasksOfPage>,
     pub met: Met,
@@ -136,10 +153,14 @@ impl Reading<'_> {
 impl Sheet {
     pub fn new(of: SheetOf<'_>, read: Reading<'_>) -> Sheet {
         let laid = of.meeting.as_ref().map_or(of.body, |meeting| &meeting.rest);
-        let laid = body(laid, of.title, read.files, read.templates);
+        let laid = past_its_title(laid, of.title, read.files, read.templates);
         let summary = of.summary.map(|summary| Summary { said: read.linked(&summary), mark: None });
-        let summary = summary.filter(|summary| !opens_with(&laid, &words(&summary.said)));
-        let body = known(laid, read.dates, of.checked, of.reached.as_ref());
+        let summary = summary.filter(|summary| !opens_with(&laid.pieces, &words(&summary.said)));
+        let body = known(
+            laid,
+            read.dates,
+            Know { checked: of.checked, reached: of.reached.as_ref(), milestones: of.milestones.as_ref() },
+        );
         let (body, review) = match of.review {
             Some(review) => {
                 let (body, review) = read.reviewed(review, body);
@@ -191,6 +212,7 @@ impl Sheet {
                 finished: rows(under.finished),
             }),
             tasks: of.tasks,
+            milestones: of.milestones.and_then(|_| MilestonesOf::of(of.path, &body)),
             body,
             review,
             saved: of.saved.map(|entries| read.saved(entries)),
@@ -230,6 +252,7 @@ impl Sheet {
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
             work: work(was.work.as_ref(), self.work.as_ref(), stands),
             tasks: self.tasks.clone(),
+            milestones: self.milestones.as_ref().and_then(|of| MilestonesOf::of(&of.path, &body)),
             review: self.review.as_ref().map(|review| review.since(was.review.as_ref(), &body)),
             saved: self.saved.as_ref().map(|saved| compared(was.saved.as_deref().unwrap_or_default(), saved)),
             performance: self.performance.clone(),
@@ -261,6 +284,7 @@ impl Sheet {
             body,
             work: _,
             tasks: _,
+            milestones: _,
             talking,
             review: _,
             saved: _,
@@ -287,6 +311,7 @@ impl Sheet {
             body,
             work: None,
             tasks: None,
+            milestones: None,
             talking: (!talking.is_empty()).then_some(talking),
             review: None,
             saved: None,
@@ -306,6 +331,7 @@ impl Sheet {
             next: self.next,
             summary: self.summary,
             body: self.body,
+            milestones: self.milestones,
             review: self.review.map(|review| review.among_what_is_around(now.review.as_ref())),
             meeting: self.meeting.map(|meeting| meeting.among_what_is_around(now.meeting.as_ref())),
             saved: self.saved,

@@ -11,7 +11,7 @@ use crate::page::{Page, Value, strip};
 use crate::schema::{Attention, Status};
 use crate::set::{EditError, INVALID, Setting, StoreLinks, Unsetting, errors, invalid, read, set, unset};
 
-const UPDATED: &str = "updated";
+pub(crate) const UPDATED: &str = "updated";
 
 const NEXT: &str = "next";
 

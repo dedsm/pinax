@@ -118,7 +118,8 @@ export type Mark =
 /**
  * A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
  * `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
- * which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
+ * which a step that is no milestone is `reached` neither way and one that can be changed says which `milestone` it is,
+ * and a `decision` holds its title, a heading, then its
  * reason. The `topics` are those of a meeting, each a `topic` by its words as written, `carried` from an earlier
  * meeting when it says so. A `yet` stands where nothing is written, and says so.
  */
@@ -181,6 +182,7 @@ export type Piece =
       at: Day | null;
       holds: Piece[];
       is: "step";
+      milestone: MilestoneShown | null;
       next: boolean;
       reached: boolean | null;
     }
@@ -455,6 +457,23 @@ export type MeetingChange =
       closes: ClosingAsked;
     };
 /**
+ * What is asked of a page's milestones: that one is reached or is not after all, that one has another day, or that
+ * one is added.
+ */
+export type MilestoneWanted =
+  | {
+      reached: MilestoneShown;
+    }
+  | {
+      reopened: MilestoneShown;
+    }
+  | {
+      dated: Dating;
+    }
+  | {
+      added: Adding;
+    };
+/**
  * Where a capture goes: into the history of a page, into a project started from it, or `off` the Inbox alone.
  */
 export type Filed =
@@ -530,6 +549,7 @@ export interface Answers {
   kept: SeenKept;
   listed: Listed;
   meeting: MeetingAsked;
+  milestone: MilestoneAsked;
   note: NoteAsked;
   pages: TitlesAsked;
   privacy: Privacy;
@@ -763,6 +783,16 @@ export interface Day {
   said: string;
 }
 /**
+ * A milestone as its page shows it: how many stand before it, its words, its day as the page writes it when it has
+ * one, and whether it is reached. A change of it names it so, and is made while it reads the same.
+ */
+export interface MilestoneShown {
+  nth: number;
+  on: string | null;
+  reached: boolean;
+  text: string;
+}
+/**
  * A page by its title.
  */
 export interface Titled {
@@ -798,6 +828,7 @@ export interface FieldShown {
  * A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
  * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them,
  * its open `tasks` after that work.
+ * Its `milestones` can be changed when it says where they stand.
  * A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
  */
 export interface Sheet {
@@ -810,6 +841,7 @@ export interface Sheet {
   kind: PageKind;
   meeting: MeetingShown | null;
   mentions: Neighbour[];
+  milestones: MilestonesOf | null;
   named: string;
   next: Band | null;
   people: Neighbour[];
@@ -917,6 +949,13 @@ export interface Neighbour {
   mark: Mark | null;
   page: Titled;
   said: string | null;
+}
+/**
+ * Where the section of a page's milestones stands in its body, and the page they are changed in.
+ */
+export interface MilestonesOf {
+  at: number;
+  path: string;
 }
 /**
  * The next step, or that none `is_set`.
@@ -1477,6 +1516,21 @@ export interface ClosingAsked {
   next: string | null;
   to: string;
   was: string;
+}
+/**
+ * A change the browser asks for of a page's milestones.
+ */
+export interface MilestoneAsked {
+  change: MilestoneWanted;
+  path: string;
+}
+export interface Dating {
+  milestone: MilestoneShown;
+  to: string;
+}
+export interface Adding {
+  on: string;
+  text: string;
 }
 /**
  * What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.

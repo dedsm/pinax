@@ -63,7 +63,8 @@ fn ac121a_ac138g_ac138h_each_kind_s_fields_and_people_and_a_review_s_name_are_to
     let route = app.sheet("projects/route.md");
     assert_eq!(said_of(&route["next"]["said"]), "Read n-abc124");
     assert_eq!(said_of(&route["summary"]["said"]), "After kept");
-    assert_eq!(said_of(&route["body"]), "By n-abc124 , kept#Part and pat-doe .");
+    let body = said_of(&route["body"]);
+    assert_eq!(body.split(" Milestones").next(), Some("By n-abc124 , kept#Part and pat-doe ."), "{body}");
     assert_eq!(told(&route["history"]), ["8 December Route planner after n-abc124"]);
     assert_eq!(near(&route["mentions"]), [["The hub", "In kept, of Route planner."]]);
     assert!(named(&route["details"]).contains(&["Source".to_owned(), "kept".to_owned()]));
