@@ -197,7 +197,7 @@ owns = [
   "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
   "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (those an adopted history holds included)",
   "command-class refusal table (writers, page readers, contract reads) by crypt state",
-  "that a lock leaves no word of a page readable in the repository's own folder: what a search keeps there goes first (D-081); and that it is refused while a task's file is not committed, which it would leave readable (D-098)",
+  "that a lock leaves no word of a page readable in the repository's own folder: what a search keeps there goes first (D-081); and that it is refused while a task's file or a report's is not committed, which it would leave readable (D-098, D-110)",
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
   "the store's key locked with a password: its file and name, when a password is asked for and how often, and from how few guesses on one is told to be easy (D-099)",
   "what opens a store: its GPG keys, a password, or a key file alone",
@@ -231,7 +231,7 @@ owns = [
   "a log past its limit archived by the commit that adds an entry to it, when nothing nobody committed stands in the log or in those archives (D-097)",
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
   "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
-  "files that are no page, a task's, each written whole or taken away, committed apart at once: no log entry and no generated file with them, no check of the pages, and refused when one of them is staged (D-098)",
+  "files that are no page, a task's or a report's, each written whole or taken away, committed apart at once: no log entry and no generated file with them, no check of the pages, and refused when one of them is staged (D-098, D-110)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
   "which milestones a commit gives their codes, and which committed text settles one that is there twice: that of HEAD, or of the pages the commit takes away; written in the commit and in the page as it stands (D-101)",
   "generated files list; staged reindex",
@@ -296,7 +296,7 @@ owns = [
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
   "page hygiene for briefings: unverified, oversized, a history its page does not link to, undigested raw, digest drift, unreadable, focus pointer, now_rot",
   "health exit rules and hook text; the two messages a session is sent: the page or the task it is on now (D-071, D-073), and to prepare a meeting (D-088); review briefing; notify slots, repeat rules, token ids",
-  "the frame of what a session is told at its start, and each agent's form of it: what is read of its hook's input, what it answers (D-078)",
+  "the frame of what a session is told at its start, and each agent's form of it: what is read of its hook's input, what it answers (D-078); and what it is told of reports where they are wanted (D-110)",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
 ]
 published = [
@@ -338,7 +338,7 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-config"
 paths = ["crates/pinax-config/**"]
-surface = ["registry", "value", "validate", "resolved", "scaffold", "switches", "ports"]
+surface = ["registry", "value", "validate", "resolved", "scaffold", "switches", "reports", "ports"]
 owns = [
   "the config key registry (declared once: type, default, bounds, local-only, machine), and the names a store or machine file is cleared of",
   "validation, cross-key rules, near-miss (0.6), TOML error positions",
@@ -346,10 +346,12 @@ owns = [
   "what local.toml says of the machine and of no one store: `store`, `fetch_timeout`, `look_for_updates` (D-106); and writing `store` there, the rest of the file as it was, when a person chooses another place on the first start, and `look_for_updates` when they press its switch (D-100)",
   "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
   "context switches contexts.meetings / contexts.workspaces (auto|on|off)",
+  "whether a person has agents write reports of Pinax in the store, `reports.wanted`, and that nobody said; writing it in pinax.toml, every other byte as it was (D-110)",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs",
-                             "crates/pinax-config/src/local.rs", "crates/pinax-config/src/switches.rs"] },
+                             "crates/pinax-config/src/local.rs", "crates/pinax-config/src/switches.rs",
+                             "crates/pinax-config/src/reports.rs"] },
   { part = "output", paths = ["crates/pinax-config/src/validate.rs", "crates/pinax-config/src/value.rs",
                               "crates/pinax-config/src/toml_error.rs", "crates/pinax-config/src/local.rs"] },
 ]
@@ -364,23 +366,24 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-capture"
 paths = ["crates/pinax-capture/**"]
-surface = ["capture", "inbox", "log", "rotate", "findings"]
+surface = ["capture", "inbox", "log", "rotate", "findings", "report"]
 owns = [
   "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item; id e-<sha1[:8]>), --title raw files",
   "inbox findings for the gate, but of a malformed capture put back as the history held it last; pending count and age",
   "what a capture says: its text, when it was captured, the page and the task it is about; the log entry it becomes (D-063)",
   "log.md: newest-first insert, append, taking an entry back, --for slices incl. archives; which files of it the slices and a search read (log.md and the archives directly in their folder), where an entry of it begins and ends, and its text without some of them (D-081)",
   "rotate-log: limits, per-year archives, the commit line it prints",
+  "a report of Pinax, reports/<id>.toml: its kinds, what it says and when, its id, the order of those there are, and that none is written where no person asked for them (D-110)",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-capture/src/capture.rs", "crates/pinax-capture/src/log.rs",
-                             "crates/pinax-capture/src/rotate.rs"] },
+                             "crates/pinax-capture/src/rotate.rs", "crates/pinax-capture/src/report.rs"] },
   { part = "output", paths = ["crates/pinax-capture/src/capture.rs", "crates/pinax-capture/src/findings.rs",
                               "crates/pinax-capture/src/inbox.rs", "crates/pinax-capture/src/log.rs",
-                              "crates/pinax-capture/src/rotate.rs"] },
+                              "crates/pinax-capture/src/rotate.rs", "crates/pinax-capture/src/report.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "message"] },
+  { context = "kernel", surface = ["date", "relpath", "store", "finding", "refusal", "message", "derived"] },
   { context = "pages", surface = ["page", "resolve", "frontmatter"] },
 ]
 uses = []
@@ -568,10 +571,10 @@ kind = "interface"
 pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
-surface = ["contract", "head", "links", "milestones", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
+surface = ["contract", "head", "links", "milestones", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks", "reports",
            "work", "find", "found", "change", "changed", "inbox", "task_text", "privacy", "words"]
 owns = [
-  "contract names/versions pinax.day/3 health/2 links/1 milestones/2 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/2",
+  "contract names/versions pinax.day/3 health/2 links/1 milestones/2 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 reports/1 find/2",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
   "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it, and what moved since the last one, of a regular meeting (D-088); and which pages of reviews and evidence are left out, on which pages, whether words name one, and so are not sent, and the day such a page changed without them (D-054)",
@@ -586,7 +589,7 @@ owns = [
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067); and, since the day two people last met, what of a page of the work is news: where it stands, a milestone reached, a decision, the next step (D-088)",
   "what is private while a screen is shared, and what stands for it: the store's files read through a veil that has no private page or file, no capture and no line of the log, and reads a person's name as someone; the one meeting that can be shown alone; which kinds and shapes of page and which lists may be shown, and which steps, topics and notes stay as they are (D-076)",
-  "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find, a page's milestones and every open one); a page's text as a screen shows it, without its milestones' codes (D-101)",
+  "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks, find, reports, a page's milestones and every open one); a page's text as a screen shows it, without its milestones' codes (D-101)",
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
@@ -600,7 +603,7 @@ published = [
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/task_text.rs",
                              "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
-                             "crates/pinax-views/src/milestones.rs",
+                             "crates/pinax-views/src/milestones.rs", "crates/pinax-views/src/reports.rs",
                              "crates/pinax-views/src/found.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
                              "crates/pinax-views/src/change/milestone.rs",
@@ -620,6 +623,7 @@ reads = [
   { context = "attention", surface = ["briefing", "item", "token", "review"] },
   { context = "meetings", surface = ["state", "topics", "meet", "evidence", "perf", "cycles"] },
   { context = "tasks", surface = ["task", "people", "context", "list"] },
+  { context = "capture", surface = ["report"] },
 ]
 uses = []
 
@@ -821,7 +825,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "date"] }, { conte
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
          { context = "lifecycle", surface = ["newest", "ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080, and its receipt, put back as it was when an update could not be put in place, D-108; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, and `look_for_updates`, when they press its switch, D-100; the newest Pinax that was seen, D-106, and what an update brought up to date, D-108)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098, and in that of the reports, where a lock does, D-110; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080, and its receipt, put back as it was when an update could not be put in place, D-108; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, and `look_for_updates`, when they press its switch, D-100; the newest Pinax that was seen, D-106, and what an update brought up to date, D-108)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -1031,7 +1035,7 @@ published = [
                               "crates/pinax-cli/src/cmd/web/computer.rs", "crates/pinax-cli/src/cmd/web/mod.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078; the key of a `pinax web` that goes on after an update, D-108)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions and a sync's of reports, with their answers; what an agent gives its hook, D-078; the key of a `pinax web` that goes on after an update, D-108)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]

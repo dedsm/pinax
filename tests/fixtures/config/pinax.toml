@@ -74,6 +74,10 @@
 # most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true` (1–1000000)
 # max_characters = 12000
 
+# [reports]
+# agents write down what goes wrong with Pinax, for `pinax report` to list (`--on` and `--off` set it) (true or false)
+# wanted = false
+
 # [notify]
 # send the periodic desktop notification (true or false)
 # enabled = true

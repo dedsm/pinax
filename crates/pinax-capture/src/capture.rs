@@ -93,11 +93,14 @@ impl Item {
     }
 }
 
-pub fn about(page: &RelPath, files: &[RelPath]) -> PageRef {
+pub fn target<'p>(page: &'p RelPath, files: &[RelPath]) -> &'p str {
     let p = page.as_str();
     let s = stem(p);
-    let target = if shared_stems(files).contains(s) { p.strip_suffix(".md").unwrap_or(p) } else { s };
-    PageRef::to(target)
+    if shared_stems(files).contains(s) { p.strip_suffix(".md").unwrap_or(p) } else { s }
+}
+
+pub fn about(page: &RelPath, files: &[RelPath]) -> PageRef {
+    PageRef::to(target(page, files))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

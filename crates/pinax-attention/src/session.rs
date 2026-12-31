@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use pinax_lifecycle::agents::Agent;
 use serde_json::{Value, json};
 
@@ -54,6 +56,16 @@ fn framed(agent: Agent, health: &str) -> String {
     )
 }
 
+fn wants_reports(store: &Path) -> String {
+    format!(
+        "This store wants reports of Pinax: when one of its features fails, is missing something or is gone around, \
+         write one down with `pinax report fault|wish|around \"<text>\"`, once for each cause, with nothing of what the \
+         store holds. How each feature is meant to be used, and what makes a good report: \
+         {}/.agents/rules/features.md",
+        store.display()
+    )
+}
+
 pub fn silence(agent: Agent) -> Option<Value> {
     match agent {
         Agent::ClaudeCode => None,
@@ -61,9 +73,13 @@ pub fn silence(agent: Agent) -> Option<Value> {
     }
 }
 
-pub fn told(agent: Agent, vitals: &Vitals, place: &str) -> Option<Value> {
+pub fn told(agent: Agent, vitals: &Vitals, reports_to: Option<&Path>, place: &str) -> Option<Value> {
     let health = (!vitals.text.is_empty()).then(|| framed(agent, &vitals.text));
-    let parts: Vec<String> = health.into_iter().chain((!place.is_empty()).then(|| place.to_owned())).collect();
+    let parts: Vec<String> = health
+        .into_iter()
+        .chain(reports_to.map(wants_reports))
+        .chain((!place.is_empty()).then(|| place.to_owned()))
+        .collect();
     if parts.is_empty() {
         return silence(agent);
     }
@@ -91,7 +107,7 @@ mod tests {
 
     #[test]
     fn where_alone_that_broke_is_told_to_the_agent_and_not_to_the_person() {
-        let told = |agent| told(agent, &Vitals::default(), PLACE_FAILED).expect("something to say");
+        let told = |agent| told(agent, &Vitals::default(), None, PLACE_FAILED).expect("something to say");
         assert_eq!(
             told(Agent::ClaudeCode),
             json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": PLACE_FAILED } })
@@ -105,7 +121,7 @@ mod tests {
     #[test]
     fn health_alone_that_broke_is_told_to_both_and_the_place_with_it() {
         let place = "pinax: this workspace is tracked";
-        let said = told(Agent::ClaudeCode, &Vitals::failed(), place).expect("something to say");
+        let said = told(Agent::ClaudeCode, &Vitals::failed(), None, place).expect("something to say");
         assert_eq!(said["systemMessage"], format!("pinax health: {HEALTH_FAILED}"));
         let context = said["hookSpecificOutput"]["additionalContext"].as_str().expect("the context");
         assert_eq!(context, format!("{}\n\n{place}", framed(Agent::ClaudeCode, HEALTH_FAILED)));
@@ -115,14 +131,14 @@ mod tests {
     fn a_part_with_nothing_to_say_is_left_out() {
         let vitals = Vitals { text: "1 overdue".to_owned(), news: String::new() };
         let steps = |vitals: &Vitals, place| {
-            let said = told(Agent::Antigravity, vitals, place).expect("something to say");
+            let said = told(Agent::Antigravity, vitals, None, place).expect("something to say");
             said["injectSteps"].as_array().expect("the steps").clone()
         };
         let step = |text: &str| json!({ "systemMessage": { "systemMessage": text } });
         assert_eq!(steps(&vitals, ""), [step(&framed(Agent::Antigravity, "1 overdue"))]);
         assert_eq!(steps(&Vitals::default(), "a place"), [step("a place")]);
-        assert_eq!(told(Agent::ClaudeCode, &Vitals::default(), ""), None);
-        assert_eq!(told(Agent::Antigravity, &Vitals::default(), ""), Some(json!({})));
+        assert_eq!(told(Agent::ClaudeCode, &Vitals::default(), None, ""), None);
+        assert_eq!(told(Agent::Antigravity, &Vitals::default(), None, ""), Some(json!({})));
     }
 
     #[test]

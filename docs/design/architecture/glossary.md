@@ -94,6 +94,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   (`tasks.owed_tag`, `tasks.waiting_tag`, `task_tag`, a page's stem), tags being kept in lower case. A task's **permanent id** is its UUID; its **reference**, in all
   Pinax writes, is `task:` and the id or its first eight characters. `dstask:<id>`, the old reference, names the same task wherever one is read: a
   page's text or `links`, an evidence line, a capture's `item`, `--item`, a task command's ID; none is rewritten. [Tasks]
+- **report** — what an agent wrote down of Pinax itself, a feature that failed (`fault`), that lacks something (`wish`) or that was gone around (`around`): a file under
+  `reports/`, and no page (D-110). Wanted, when a person said so with `reports.wanted`. [Capture]
 - **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track`
   (claim) vs attention value tracking. [Workspaces]
 - **series / meeting / topic** — recurring meeting, one occurrence, an agenda line (carried/struck/ticked). [Meetings]
@@ -143,7 +145,7 @@ config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
 [--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] [--note TEXT] · task list [--owed
 --waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags,
---text TEXT, --untag T] · task show ID [--json] ·
+--text TEXT, --untag T] · task show ID [--json] · report [--on|--off|--json] · report fault|wish|around TEXT [--used FEATURE] [--instead WHAT] [--page P] · report done ID ·
 today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] [--checked|--same-facts] · hooks [--install|--check] · hook NAME
 [args] · setup [--remove|--app --no-reminders] [--yes] · uninstall [--yes] · session-start claude-code|antigravity · web [--port N] · init [DIR] [--gpg-key K|--password|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--password|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
@@ -244,6 +246,20 @@ Any number of lines."""
 
 [fields]                                  # what the file holds that Pinax has no key for, each a text
 priority = "P1"
+```
+
+### The reports of a store
+One file for each report, `reports/<id>.toml`, encrypted as a page is (D-110). `reports` is no bucket and a report no page: no list of pages, no index, no search, no check, no activity and no `What changed` has one. The id is four letters or digits, derived from the moment
+and the ids there are, never from the text, and the commit's message is `reports: 1 file`, a generated one: neither, which are not encrypted, says a word of it. `pinax report` alone writes there, each change one commit of that file alone. The file is TOML,
+its last three keys left out when they were not given, and a key Pinax does not know makes it unreadable:
+
+```toml
+at = 2026-12-09T09:30:00+01:00            # the moment, in local time with its offset
+kind = "fault"                            # fault, wish or around
+text = "The move lost a link"             # one line
+used = "pinax mv"                         # the feature it is about, one line
+instead = "changed the link by hand"      # what was done, one line
+page = "atlas"                            # the page the work was about: its stem, or its path without .md when another shares the stem
 ```
 
 ### What an adopted history holds
@@ -382,6 +398,10 @@ stamped v24`; a store never stamped is left so, `NOT stamped — check the store
 `pinax version --stamp`:` and `the store has never been stamped — its schema state is unknown` on stderr, exit 1. Last,
 the activity cache is rebuilt whole, silently. Exit 0.
 
+*Whether reports are wanted* (D-110) is asked last of all, after what is told once and whatever the exit, by a sync that was done and that finds `reports.wanted` set nowhere and `pinax.toml` without an error. With a terminal on stdin, `Should agents write down what goes wrong with Pinax? They stay in this store, and nothing is sent. [y/N] `, and
+the answer, a yes as `pinax setup` takes one and else a no, is kept and said as `pinax report --on` or `--off` does (Capture); an input that ends with no answer keeps nothing. With none, stdout ends with `ask the person: should agents write down what goes wrong with Pinax? They stay in this store, and nothing is sent.`, `  yes: pinax report --on`
+and `  no: pinax report --off`. A sync that is refused or stopped, and `--dry-run`, ask nothing.
+
 *The move of the tasks* (D-098), from a store of 23, or from one never stamped that has the branch, is part of the sync's one commit, with the stamp `24` (a store never stamped is left so). `origin` is asked for its two branches first, and what is not here is fetched; one that does not answer is gone without. When `origin` has a move
 another computer made, a sync that would be let through (the gate installed, nothing uncommitted) takes it in first (`git pull --rebase`) and makes no second one. The tasks are what the branch here and `origin`'s hold together, joined as git joins two branches. They are written with the bytes they had, and before the commit each is read again
 from the index and from its file. The message gains a line after its trailer, `Pinax-Tasks-Moved: <commit>…`, the tips that were moved, `origin`'s last when it had the branch: a sync knows the move by it. What stops the move changes nothing, exit 1: `pinax: <why>`, then `Nothing is changed, and the tasks wait to be moved into the store.` `<why>` is
@@ -456,7 +476,7 @@ reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextco
 under refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset
 diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d refs/notes/textconv/git-crypt) first`, BadValue),
 a database that cannot be taken away (`pinax: words of the pages are still readable here, kept for a search: <file>: <why>`, BadValue; the first time nothing else is changed, and once more after the lock, the store is locked all the same),
-a file under `tasks/` that git does not have (`pinax: <path> is not committed, and a lock would leave it readable: commit it (`pinax commit <path>`) or take it away first`, DirtyTree), the folder of the tasks' old branch with changes no command made (`pinax: <folder> holds changes no command made, not committed: …`, DirtyTree),
+a file under `tasks/` or `reports/` that git does not have (`pinax: <path> is not committed, and a lock would leave it readable: commit it (`pinax commit <path>`) or take it away first`, DirtyTree), the folder of the tasks' old branch with changes no command made (`pinax: <folder> holds changes no command made, not committed: …`, DirtyTree),
 git-crypt not found (as the unlock says it) and a lock git-crypt refuses, a working tree with changes among them
 (`pinax: git-crypt lock failed: <what git-crypt said>`, StoreLocked). `pinax encrypt --repoint`, in a checkout that
 holds its key, points the filter at git-crypt by its absolute path again and requires it, as the unlock sets it, and
@@ -2072,6 +2092,13 @@ characters, not starting or ending with whitespace) (BadValue each), `--about`'s
 `<path> already exists: the same capture in the same minute (raw captures are immutable)` or `<path> already exists (raw
 captures are immutable)` (PageExists).
 
+`pinax report` (D-110) keeps what agents write down of Pinax (The reports of a store). `pinax report fault|wish|around TEXT [--used FEATURE] [--instead WHAT] [--page P]` (a writer) writes one, commits it alone and sends it as any commit of Pinax's is, and prints `reported <id>: <text>`; TEXT, FEATURE and WHAT may begin with a dash. Refused, exit 1, nothing written:
+`reports are off: a person turns them on with pinax report --on` (ContextOff) unless `reports.wanted` is true, `pinax.toml: <problem>` (BadValue) when that file has one, which sets nothing, `a report's text is one line, and not empty`, `--used is one line, and not empty`, `--instead is one line, and not empty` (BadValue each), and `--page`'s page refusals. `pinax report done ID` (a writer) takes one away in a commit of the same message and prints
+`done <id>`, wanted or not; `no report <id>` (NotFound), exit 1. `pinax report` (a page reader) lists them, wanted or not, the newest first by the moment and then by id: `<id>  <date> <HH:MM>  <kind>  <text>`, the hour the one it was where it was written, and under it, for what it has, `  used: <feature>`, `  instead: <what>` and `  page: [[<page>]]`; `no reports`
+when there is none. A file there that is no report is `pinax: reports/<id>.toml: <why>` (BadValue), exit 1, and `done` takes it away. `--json` is pinax.reports/1: the head, `wanted` (`reports.wanted`, null when nobody set it or `pinax.toml` has a mistake) and `reports`, each `{id, at, kind, text, used, instead, page}`, `at` with its offset, `page` as the file has it, each of the last three null when it was not given.
+`pinax report --on` and `--off` (writers; one of them, and with nothing else) set `reports.wanted` in `pinax.toml`, every other byte as it was, in a commit of that file alone, `store: 1 file`, checked as any commit is, what else is changed or staged left as it was, and print `reports are on` or `reports are off`; `reports are on already` or `reports are off already`, with
+nothing written, when the file says so. A file with no such table gets one at its end, and a store with no `pinax.toml` one that holds it alone. One with a problem is `pinax: pinax.toml: <problem>`, its first (BadValue), exit 1, nothing written.
+
 `pinax log MSG` (a writer) puts the entry `- <today> — MSG` (the clock's date) into log.md above its first line starting
 with `- `, newest first; a log.md with no such line gets it after its text less the trailing blank lines and one blank
 line, and a store with no log.md gets `# Log\n\nAppend-only activity log. Newest first.\n\n<entry>\n`. It prints the
@@ -2355,7 +2382,7 @@ when a file cannot be read, its detail `<file>: <why> — <the command that puts
 
 ### Contracts
 pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/4, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/2, pinax.milestones/2. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.reports/1, pinax.find/2, pinax.milestones/2. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate
@@ -2498,7 +2525,8 @@ own: the first of `cwd`, `workspaceRoot`, `workspace_root`, `workspacePath` and 
 text without the store line and the owner's pointer, to the person as `pinax health: <text>`; and to the agent what
 `pinax where --hook --dir <directory> --session <agent>:<id>` does. A run that is refused before either (the clock, the
 store or an unlock) says `pinax health failed — run: pinax health` to both and `pinax where failed — run: pinax where --hook` to
-the agent. It always exits 0. Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart",
+the agent. Between the two, where `reports.wanted` is true, the agent is told (D-110): ``This store wants reports of Pinax: when one of its features fails, is missing something or is gone around, write one down with `pinax report fault|wish|around "<text>"`, once for each cause, with nothing of what the store holds. How each feature is meant to be used, and what makes a good report: <store>/.agents/rules/features.md``.
+It always exits 0. Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart",
 additionalContext}}` (nothing when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}`
 (else `{}`). SKIP_PINAX_HOOK in the environment, any value, silences it.
 The timer runs `pinax notify --show`. The flake's Home Manager module (`homeManagerModules.default`,

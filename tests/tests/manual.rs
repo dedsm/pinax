@@ -803,3 +803,27 @@ fn ac220l_the_manual_says_how_a_meeting_is_prepared_and_what_is_said_before_anyt
     }
     assert!(joined(&rules).contains("what moved since the last one"), "and what --prep prints: {rules}");
 }
+
+#[test]
+fn ac275f_the_manual_says_what_each_feature_is_for_and_what_makes_a_good_report() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let features = read(&s, ".agents/rules/features.md");
+    let listed = part(&features, "The features");
+    let told: Vec<&str> = listed.split("\n- ").skip(1).map(str::trim_end).collect();
+    assert!(told.len() >= 12, "{listed}");
+    for feature in &told {
+        assert!((2..=3).contains(&feature.lines().count()), "two or three lines for each: {feature}");
+    }
+    let used = "find q capture new set done mv milestone meet evidence perf task where track commit check sync log";
+    for command in used.split(' ') {
+        assert!(told.iter().any(|feature| feature.contains(&format!("`pinax {command}"))), "{command}: {listed}");
+    }
+    let good = joined(part(&features, "A good report"));
+    for words in ["what was wanted", "what happened", "what was done instead", "nothing of what the store holds"] {
+        assert!(good.contains(words), "{words}: {good}");
+    }
+    for command in ["pinax report fault", "pinax report wish", "pinax report around", "--used", "--instead", "--page"] {
+        assert!(good.contains(command), "{command}: {good}");
+    }
+}

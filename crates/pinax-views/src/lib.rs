@@ -17,6 +17,7 @@ pub mod milestones;
 pub mod page;
 pub mod perf;
 pub mod privacy;
+pub mod reports;
 pub mod review;
 pub mod task_text;
 pub mod tasks;

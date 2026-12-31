@@ -5,6 +5,7 @@ use std::io::Write;
 use pinax_commits::hooks::require;
 use pinax_commits::reindex_staged::reindex_staged;
 use pinax_commits::writeset;
+use pinax_config::reports::wanted;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::refusal::CommandClass;
@@ -27,6 +28,8 @@ use pinax_pages::validate::pages;
 
 use super::check::judged;
 use super::hook::sends;
+use super::report::turned;
+use super::setup::answered;
 use super::{Context, Ran, Stop, activity, generated_files, template, unreadable};
 
 #[derive(Debug, clap::Args)]
@@ -45,6 +48,9 @@ impl SyncArgs {
         if self.dry_run { CommandClass::PageReader } else { CommandClass::Writer }
     }
 }
+
+const WHETHER: &str =
+    "Should agents write down what goes wrong with Pinax? They stay in this store, and nothing is sent.";
 
 struct Listed(Vec<RelPath>);
 
@@ -148,7 +154,24 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     }
     let synced = prepared.carried_out(cx, &|said| sends(cx.git, cx.hook_push, said), out, err)?;
     prepared.says(cx, out)?;
+    asks_of_reports(cx, out, err)?;
     Ok(synced.exit_status())
+}
+
+// D-110
+fn asks_of_reports(cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    if !cx.config().is_ok_and(|config| config.errors().is_empty() && wanted(&config).is_none()) {
+        return Ok(0);
+    }
+    if !cx.stdin_tty {
+        let whether = WHETHER.replacen('S', "s", 1);
+        writeln!(out, "ask the person: {whether}\n  yes: pinax report --on\n  no: pinax report --off")?;
+        return Ok(0);
+    }
+    match answered(WHETHER, out)? {
+        Some(is_on) => turned(is_on, cx, out, err),
+        None => Ok(0),
+    }
 }
 
 fn planned(cx: &Context<'_>, version: &StoreVersion, present: &[RelPath]) -> Result<Plan, Refusal> {

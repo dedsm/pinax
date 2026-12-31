@@ -2,6 +2,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use clap::ArgGroup;
+use pinax_capture::report::REPORTS;
 use pinax_encryption::keys::verify_key;
 use pinax_encryption::lock::lock;
 use pinax_encryption::refusal::without_git;
@@ -99,8 +100,9 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
         None if args.lock => {
             let words = WordsFile::of(cx.repo.git_dir().as_deref());
             let state = cx.crypt_state_without_hooks();
+            let of_no_page: Vec<_> = [TASKS, REPORTS].iter().flat_map(|folder| under(cx.store, folder)).collect();
             let locks = |goes: &dyn Fn() -> Result<(), Refusal>| {
-                lock(&state, cx.home, cx.repo, cx.gitcrypt, &words, &under(cx.store, TASKS), goes)
+                lock(&state, cx.home, cx.repo, cx.gitcrypt, &words, &of_no_page, goes)
             };
             writeln!(out, "{}", locked(&state, cx.old_tasks, locks)?)?
         }

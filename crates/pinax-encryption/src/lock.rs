@@ -47,7 +47,7 @@ pub fn lock(
     repo: &dyn RepoProbe,
     gitcrypt: &dyn GitCrypt,
     words: &dyn WordsBeside,
-    tasks: &[RelPath],
+    of_no_page: &[RelPath],
     once_locked: &dyn Fn() -> Result<(), Refusal>,
 ) -> Result<Locked, Refusal> {
     let words_left = |why: String| {
@@ -68,7 +68,7 @@ pub fn lock(
     if let Some(code) = code {
         return Err(Refusal::new(code, format!("nothing to lock: the store is {}", state.name())));
     }
-    if let Some(path) = not_committed(tasks, repo) {
+    if let Some(path) = not_committed(of_no_page, repo) {
         let why = format!(
             "{path} is not committed, and a lock would leave it readable: commit it (`pinax commit {path}`) or take it \
              away first"

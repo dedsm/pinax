@@ -3009,6 +3009,149 @@ expression: actual
     "title": "pinax.prep/4",
     "type": "object"
   },
+  "pinax.reports/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "ReportEntry": {
+        "description": "One thing an agent wrote down of Pinax. `kind` is `fault`, `wish` or `around`, `at` the moment with its offset, `used` the feature it is\nabout, `instead` what was done, `page` the page the work was about as a link names it; each of the three is null when it was not said.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instead": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "used": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "text",
+          "instead",
+          "page",
+          "used"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.reports/1: what agents wrote down of Pinax in this store, the newest first, and whether they are asked to: `wanted` is null when nobody\nsaid, and when a mistake in pinax.toml has it set nothing. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "reports": {
+        "items": {
+          "$ref": "#/$defs/ReportEntry"
+        },
+        "type": "array"
+      },
+      "schema": {
+        "enum": [
+          "pinax.reports/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "wanted": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "reports",
+      "wanted"
+    ],
+    "title": "pinax.reports/1",
+    "type": "object"
+  },
   "pinax.reviews/2": {
     "$defs": {
       "CycleJson": {

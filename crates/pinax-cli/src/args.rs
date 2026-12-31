@@ -33,6 +33,7 @@ use crate::cmd::notify::NotifyArgs;
 use crate::cmd::perf::PerfArgs;
 use crate::cmd::q::QueryArgs;
 use crate::cmd::reindex::ReindexArgs;
+use crate::cmd::report::ReportArgs;
 use crate::cmd::review::ReviewArgs;
 use crate::cmd::rotate_log::RotateLogArgs;
 use crate::cmd::session::SessionStartArgs;
@@ -153,8 +154,9 @@ pub enum Command {
     /// in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes
     /// off only a Pinax the installer put there; no store is changed, and your local.toml stays.
     Uninstall(UninstallArgs),
-    /// What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the
-    /// form that agent reads, from the hook's input on stdin; exit 0 whatever came of it.
+    /// What an agent's hook runs as a session starts: the store's health, that reports of Pinax are wanted where
+    /// a person said so, and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin;
+    /// exit 0 whatever came of it.
     SessionStart(SessionStartArgs),
     /// Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home)
     /// and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a
@@ -175,6 +177,9 @@ pub enum Command {
     Perf(PerfArgs),
     /// Your tasks, kept in the store: add, list, show, change, finish or reopen.
     Task(TaskArgs),
+    /// What went wrong with Pinax: what agents wrote down of it in this store, the newest first. They write one (fault, wish
+    /// or around) where a person turned it on with --on; done takes one away. A report is sent nowhere.
+    Report(ReportArgs),
 }
 
 impl Command {
@@ -200,6 +205,7 @@ impl Command {
             Command::Config(args) => args.never_asks(),
             Command::Where(args) => args.never_asks(),
             Command::Task(args) => args.never_asks(),
+            Command::Report(args) => args.never_asks(),
             Command::Milestone(args) => args.never_asks(),
             _ => false,
         }
@@ -214,6 +220,7 @@ impl Command {
             Command::Setup(_) | Command::Uninstall(_) | Command::SessionStart(_) => CommandClass::Other,
             Command::Where(args) => args.class(),
             Command::Task(args) => args.class(),
+            Command::Report(args) => args.class(),
             Command::Milestone(args) => args.class(),
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
             Command::Day(_) | Command::Web(_) => CommandClass::Other,
@@ -339,6 +346,11 @@ mod tests {
         assert_eq!(class(&["pinax", "milestone", "done", "p", "^maaaa"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "milestone", "list", "p"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "milestone", "list", "p", "--json"]), Some(CommandClass::ContractRead));
+        assert_eq!(class(&["pinax", "report"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "report", "--json"]), Some(CommandClass::ContractRead));
+        assert_eq!(class(&["pinax", "report", "--off"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "report", "wish", "x"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "report", "done", "0000"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "tag", "p", "-a", "+b"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "mv", "p", "archive/p"]), Some(CommandClass::Writer));
         assert_eq!(

@@ -1,0 +1,38 @@
+---
+source: tests/src/contract.rs
+expression: actual
+---
+{
+  "schema": "pinax.reports/1",
+  "date": "2026-12-10",
+  "generated_at": "2026-12-10T14:05:00+00:00",
+  "store": {
+    "path": "<store>",
+    "version": 24,
+    "cli_version": 24,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "wanted": true,
+  "reports": [
+    {
+      "id": "gfaw",
+      "at": "2026-12-10T14:05:00+00:00",
+      "kind": "wish",
+      "text": "A dry run of a move",
+      "used": null,
+      "instead": null,
+      "page": null
+    },
+    {
+      "id": "1ysp",
+      "at": "2026-12-09T09:30:00+00:00",
+      "kind": "fault",
+      "text": "The move lost a link \u2192 \u00e9",
+      "used": "pinax mv",
+      "instead": "by hand",
+      "page": "atlas"
+    }
+  ]
+}

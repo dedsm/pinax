@@ -2,6 +2,7 @@
 
 pub mod ports;
 pub mod registry;
+pub mod reports;
 pub mod resolved;
 pub mod scaffold;
 pub mod switches;

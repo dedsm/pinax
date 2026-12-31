@@ -75,15 +75,19 @@ pub fn look_for_updates(machine: &dyn MachineConfig, is_on: bool) -> Result<(), 
     writes(machine, LOOK_FOR_UPDATES, is_on.into())
 }
 
-fn writes(machine: &dyn MachineConfig, name: &str, mut said: toml_edit::Value) -> Result<(), String> {
-    let mut document = edited(machine)?;
-    match document.get_mut(name).and_then(toml_edit::Item::as_value_mut) {
+pub(crate) fn put(table: &mut dyn toml_edit::TableLike, name: &str, mut said: toml_edit::Value) {
+    match table.get_mut(name).and_then(toml_edit::Item::as_value_mut) {
         Some(held) => {
             *said.decor_mut() = held.decor().clone();
             *held = said;
         }
-        None => drop(document.insert(name, toml_edit::Item::Value(said))),
+        None => drop(table.insert(name, toml_edit::Item::Value(said))),
     }
+}
+
+fn writes(machine: &dyn MachineConfig, name: &str, said: toml_edit::Value) -> Result<(), String> {
+    let mut document = edited(machine)?;
+    put(document.as_table_mut(), name, said);
     machine.write_local(document.to_string().as_bytes())
 }
 

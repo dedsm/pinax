@@ -228,11 +228,15 @@ fn is_agreed(part: &dyn Part, out: &mut dyn Write) -> io::Result<bool> {
 }
 
 pub(super) fn says_yes(question: &str, out: &mut dyn Write) -> io::Result<bool> {
+    Ok(answered(question, out)?.unwrap_or(false))
+}
+
+pub(super) fn answered(question: &str, out: &mut dyn Write) -> io::Result<Option<bool>> {
     write!(out, "{question} [y/N] ")?;
     out.flush()?;
     let mut answer = String::new();
-    io::stdin().lock().read_line(&mut answer)?;
-    Ok(is_yes(&answer))
+    let read = io::stdin().lock().read_line(&mut answer)?;
+    Ok((read > 0).then(|| is_yes(&answer)))
 }
 
 pub(super) fn say(said: &[Said], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<bool> {

@@ -74,7 +74,7 @@ fn whole_lines(text: &str, range: Range<usize>) -> Range<usize> {
     start..end
 }
 
-fn lines_of(text: &str, item: &Item, gone: &mut Vec<Range<usize>>) {
+pub(crate) fn lines_of(text: &str, item: &Item, gone: &mut Vec<Range<usize>>) {
     match item {
         Item::Value(value) => value_lines(text, value, gone),
         Item::Table(table) => table_lines(text, table, gone),

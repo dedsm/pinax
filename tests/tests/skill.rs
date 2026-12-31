@@ -273,3 +273,15 @@ fn ac228f_a_sync_has_the_person_told_what_is_new_and_offered_to_set_up_what_need
         assert!(how.contains(words), "changelog.d/README.md says {words:?}: {how}");
     }
 }
+
+#[test]
+fn ac275f_a_sync_has_the_person_asked_whether_agents_write_reports_and_their_answer_kept() {
+    let text = skill();
+    let sync = text.split("## Sync (`/pinax --sync`)").nth(1).and_then(|rest| rest.split(" ## ").next());
+    let sync = sync.expect("the skill's sync");
+    for words in ["should agents write down what goes wrong with Pinax?", "`pinax report --on`", "`pinax report --off`"]
+    {
+        assert!(sync.contains(words), "the skill says {words:?}: {sync}");
+    }
+    assert!(sync.contains("never answer it yourself"), "{sync}");
+}

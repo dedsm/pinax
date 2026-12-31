@@ -49,8 +49,25 @@ impl Sandbox {
         self.initialised_store().set_up();
         self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.warm("off");
+        self.says_of_reports(Some(false));
         self.git(&["add", "-A"]).set_up();
         self.commit_past_hooks("store: the new store's files");
+    }
+
+    #[track_caller]
+    fn says_of_reports(&self, wanted: Option<bool>) {
+        let scaffold = self.pinax(&["config", "--defaults"]).set_up().stdout;
+        let said = wanted.map(|wanted| format!("\n[reports]\nwanted = {wanted}\n")).unwrap_or_default();
+        self.write("pinax.toml", &(scaffold + &said));
+    }
+
+    #[track_caller]
+    pub fn wants_reports(&self, wanted: Option<bool>) {
+        self.says_of_reports(wanted);
+        self.git(&["add", "pinax.toml"]).set_up();
+        if !self.git(&["diff", "--cached", "--name-only"]).set_up().stdout.is_empty() {
+            self.commit_past_hooks("store: 1 file");
+        }
     }
 
     #[track_caller]

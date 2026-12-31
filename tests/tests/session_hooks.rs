@@ -290,3 +290,32 @@ fn ac206d_a_session_is_told_the_live_projects_of_its_folder() {
         assert!(said.ends_with(&place), "{agent}: {said}");
     }
 }
+
+#[test]
+fn ac275d_a_session_of_a_store_that_wants_reports_is_told_when_to_write_one_and_where_to_read_how() {
+    let (s, dir) = store();
+    let input = json!({ "cwd": utf8(&dir), "session_id": SESSION });
+    let told = |agent: &str| parsed(&hook(&s, agent, &input, &[]).ok());
+    let reports = format!(
+        "This store wants reports of Pinax: when one of its features fails, is missing something or is gone around, \
+         write one down with `pinax report fault|wish|around \"<text>\"`, once for each cause, with nothing of what the \
+         store holds. How each feature is meant to be used, and what makes a good report: \
+         {}/.agents/rules/features.md",
+        s.store().display()
+    );
+    for wanted in [Some(true), None, Some(false)] {
+        let said = wanted.map(|wanted| format!("[reports]\nwanted = {wanted}\n")).unwrap_or_default();
+        s.write("pinax.toml", &said);
+        for (agent, sync) in SYNC {
+            let health = told_health(&health_hook(&s), sync);
+            let place = where_hook(&s, &dir, &format!("{agent}:{SESSION}"));
+            let parts = match wanted {
+                Some(true) => vec![health, reports.clone(), place],
+                _ => vec![health, place],
+            };
+            let news = Some("Workload: 1 overdue — run pinax day");
+            assert_eq!(told(agent), as_told(agent, news, &parts), "{agent}, {wanted:?}");
+        }
+    }
+    assert!(s.store().join(".agents/rules/features.md").is_file(), "the file it names is of the manual");
+}

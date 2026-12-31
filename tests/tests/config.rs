@@ -276,6 +276,15 @@ fn ac269b_whether_an_open_pinax_looks_for_a_newer_one_is_a_setting_of_this_machi
 }
 
 #[test]
+fn ac275a_whether_reports_are_wanted_is_a_setting_of_the_store_and_off_when_nobody_set_it() {
+    let get = |held: Option<&str>| clean(held, None).get("reports.wanted");
+    assert_eq!(get(None), (json!(false), "default".into()));
+    assert_eq!(get(Some("[reports]\nwanted = false\n")), (json!(false), "pinax.toml".into()));
+    assert_eq!(get(Some("[reports]\nwanted = true\n")), (json!(true), "pinax.toml".into()));
+    faulted(Some("[reports]\nwanted = 1\n"), None, &["pinax.toml: reports.wanted: expected boolean, got integer"]);
+}
+
+#[test]
 fn a_problem_in_this_stores_table_discards_the_whole_table() {
     let e = faulted(
         None,
