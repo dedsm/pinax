@@ -121,3 +121,33 @@ What it changes of what landed: the page of a locked store, which named the comm
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/clone.rs tests/tests/unlock.rs tests/tests/web_live.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`
 - **Contexts**: Encryption; Store lifecycle (manual and versions); Web; Web app (the browser's side); App; Command line (composition root); Site
+
+### ST267: The app connects the agents and starts the reminders
+
+Who makes or opens a store in the app has their agent and the reminders connected there, with no terminal.
+
+Today the first start ends with the store alone, and `pinax setup`, in a terminal, is what connects an agent and starts the reminders. The screens are the approved ones, words included.
+
+- **AC267a** `test`: after a store is made in the app, and after one is opened there on its first start, a step before the last screen offers the agents and the reminders, both ticked. `Connect` does for what is ticked what `pinax setup` does when it is answered `y`: the same files and the same timer. What is not ticked is left as it is.
+- **AC267b** `test`: the agents are one box, as `pinax setup` asks one question for them: Claude Code always, and Antigravity beside it where its folder is. With both, and with one of the two boxes left, the words are those of `start-setup-both-light-wide.png` and `start-setup-one-light-wide.png`.
+- **AC267c** `test`: what is as this Pinax writes it already, what Home Manager wrote and what somebody else wrote there is not offered. When neither is left to offer the step is not shown.
+- **AC267d** `test`: when a part fails, the step stays, says which with the words `pinax setup` has for why, in place of the ones in the picture, and offers that part again or to go on without it. What was done stays done.
+- **AC267e** `test`: `Not now` writes nothing. The last screen has a line `Connected`, on `Your brain is ready` under what opens it, and on `Your brain is open` as `start-setup-opened-light-wide.png` has it. It names what is connected, the agents, the reminders or both, or says `Nothing yet` and how to do it later. What this Pinax or Home Manager wrote before counts. What somebody else wrote there does not, since Pinax cannot know what it does.
+- **AC267f** `test`: it is answered only in the run that made or opened the store on its first start. At any other time the request is refused and nothing is written.
+- **AC267g** `doc`: the site's guides on the first store, on connecting an agent and on the reminders say that the app offers it.
+- **AC267h** `test`: the text an agent follows says, where the person follows the screens, that one of them connects the agents and starts the reminders, and that they choose there. After it the agent does not ask about either again: it looks at what `pinax setup` says is left, asks about the app alone, and runs nothing that starts reminders the person left out.
+
+The pictures named in AC267b and AC267e were drawn after the others were approved, for the cases those left out, in the same words.
+
+The app itself is not offered: who sees this step has it, or chose a browser.
+
+- **Agreed**: 2026-12-31: the step, both ticked, for a store that is made and one that is opened; later it is `pinax setup` alone
+- **Design**: start-setup-light-wide.png, start-setup-dark-wide.png, start-setup-failed-light-wide.png, start-setup-done-light-wide.png, start-setup-none-light-wide.png, approved 2026-12-31
+- **Size**: S: one step over what `pinax setup` does already.
+- **Risk**: medium: a page has files written in the person's home and a timer started, by the code that does it today.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST263
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/setup.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); Command line (composition root); Site
