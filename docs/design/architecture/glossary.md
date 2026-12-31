@@ -73,7 +73,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   `pinax sync` removes it` or `warning: local.toml: <name>: no setting, ignored — delete it`, the file's other settings
   holding and no commit refused; `session` in pinax.toml is an unknown name. [Configuration]
 - **local.toml** — this machine's configuration: `$XDG_CONFIG_HOME/pinax/local.toml` (`~/.config/pinax/local.toml` when
-  XDG_CONFIG_HOME is unset or empty), holding first what is of no one store, `store` (the store's path in quotes, from `/` or `~/`) and `fetch_timeout` (whole seconds), then `[stores."<absolute store path>"]` tables. A setting of Pinax's is in a file, and a variable that is set overrides it for
+  XDG_CONFIG_HOME is unset or empty), holding first what is of no one store, `store` (the store's path in quotes, from `/` or `~/`) and `fetch_timeout` (whole seconds), then `[stores."<absolute store path>"]` tables. Pinax writes one key of it, `store`, and only when a person chooses another place than the one it says on the first start (Web, below), the rest of the file as it was, comments included. A setting of Pinax's is in a file, and a variable that is set overrides it for
   the run: PINAX_DIR `store`, PINAX_FETCH_TIMEOUT `fetch_timeout`; the programs Pinax runs are no settings, and are PATH's (Tools). When neither `--store` nor PINAX_DIR names the store and this file cannot be read, or its `store` is no such path, the run is refused, exit 1 (BadValue): `pinax: <the file's error> — so the store
   it names is not known: mend it, or pass --store (or set PINAX_DIR) to the store you mean`; a table applies to the store
   its path names once trailing slashes are dropped and symlinks resolved. [Configuration, read by the fs adapter]
@@ -279,7 +279,7 @@ maps, `index.md`, `workspaces.md`, PERSONAL.md, README.md, a log.md whose first 
 `pinax init [DIR] [--gpg-key K|--password|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
 without DIR, the store the run names: `--store`, PINAX_DIR, local.toml's, `~/pinax`). Refused before anything is made, exit 1: a place
 that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
-new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain); and, with `--password`, a password that was not chosen (Passwords, below; KeyUnavailable), asked for once the rest was looked at. Then, in order: the directory and `git
+new store` (BadValue); git that is missing (Tools, NotARepository), and on a Mac `/usr/bin/git` with none of Apple's developer tools there, `pinax: git is not installed: /usr/bin/git only offers Apple's developer tools: install git with `brew install git`, or those tools with `xcode-select --install``; git-crypt that is missing or not found, as the unlock says it (StorePlain); and, with `--password`, a password that was not chosen (Passwords, below; KeyUnavailable), asked for once the rest was looked at. Then, in order: the directory and `git
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
 as the new repository reads it when git signs with OpenPGP (`gpg.format` not set, or `openpgp`), none with `--password` or `--no-gpg` (none, or a `gpg.format` of another kind: `pinax: no GPG key: pass --gpg-key, --password to open the store with a password, or --no-gpg for a
 symmetric key you export yourself (git-crypt export-key)`, MissingArgument; two of `--gpg-key`, `--password` and `--no-gpg` are a usage
@@ -335,7 +335,7 @@ then `remove <path>` for each file under `.agents/rules/` the template lacks; th
 setting)`, the names it holds of `ui` (D-039) and `tasks.timeout_seconds`: each table's header, everything down to its last key and the blank
 lines right after, or the line of a dotted name or a lone key alone, every other byte kept, in the sync's commit; a pinax.toml that is not
 TOML is left as it is; then `move     pinax-tasks → tasks/` when the tasks wait on their branch, here or as last fetched, and, in a store of 23, `stamp    .pinax-version`. Everything else of the template (pinax.toml, PERSONAL.md, the scaffold's pages) is the owner's
-once there. local.toml is never written: for each cleared name this store's table in it holds, both forms end with a
+once there. A sync never writes local.toml: for each cleared name this store's table in it holds, both forms end with a
 line `delete by hand: <path>: <what>` (after the run when the sync succeeds), `<what>` being `delete [stores."<store as
 written>".<name>] and the `<key>`, … under it` for a table under a header of its own (without the last part when empty),
 else ``delete `<name>` and the `<key>`, … under it from [stores."<store>"]`` (a dotted or inline one; without the middle
@@ -493,8 +493,8 @@ git cannot place the repository or does not run, and the refusal of a missing gi
 (StoreLocked); exit 1. `encrypt --unlock`, `--lock`, `--password`, `--repoint` and `--verify-key`, and `hooks`, are refused so too in a
 store with a repository.
 
-Passwords (D-099). `.git-crypt/password.age` is the store's key locked with a password: an age file with a passphrase, in age's armor (text), which any program that reads age opens with the password. A password is typed by a person at a terminal, never shown, and
-taken from no argument, variable or pipe: `init --password`, `encrypt --password` and an unlock that needs it are refused where stdin is no terminal, `pinax: a password is typed by a person, at a terminal, and there is none here: run `<command>` in one` (KeyUnavailable, exit 1). What is asked and the six words are
+Passwords (D-099). `.git-crypt/password.age` is the store's key locked with a password: an age file with a passphrase, in age's armor (text), which any program that reads age opens with the password. A password is typed by a person: on the first start's screen (Web), which shows it when they ask, or at a terminal, never shown, and
+taken from no argument, variable or pipe. At a terminal, `init --password`, `encrypt --password` and an unlock that needs it are refused where stdin is no terminal, `pinax: a password is typed by a person, at a terminal, and there is none here: run `<command>` in one` (KeyUnavailable, exit 1). There what is asked and the six words are
 written to the terminal itself (`/dev/tty`), never to stdout or stderr. One is chosen so: six words of the long list of the Electronic Frontier Foundation, picked by the system's source of randomness, are offered, and Enter takes them; or one of the person's own is typed, and typed again. Two that differ are
 said on stderr, `The two are not the same.`, and asked for again, three times in all, then `pinax: the two passwords typed differ, three times over: nothing was changed` (KeyUnavailable). One of their own that takes fewer than ten thousand million guesses, as zxcvbn counts them, is taken, and told once on stderr:
 `That password is easy to guess, and who gets a copy of the store can try passwords for as long as they like.` The key locked with it is opened again with it before it is kept.
@@ -1772,7 +1772,7 @@ shown says nothing, nor does one of a file that is no page. A store locked, or g
 returns to included, with the page that says so, and an unlock shows the open one again. When the run ends, a
 yellow line stays in view over the screen, which stays as it was: `Pinax has stopped`, `This is the page as it was at
 <hh:mm>. It no longer updates, and nothing you change here is kept. Run pinax web again and open the address it prints.`
-When the system cannot watch the store, or the store was made after the run began, the line is `Pinax cannot follow your
+When the system cannot watch the store, or another program made the store after the run began, the line is `Pinax cannot follow your
 store`, `This is the page as it was at <hh:mm>. It changes only when you reload it. Stop pinax web, run it again, and
 open the new address it prints.`; for the first, standard error says too `pinax: the store cannot be watched (<why>): a
 change shows when the page is loaded again`. The time is the browser's clock's: when the run was last heard of, or, for
@@ -1813,8 +1813,6 @@ be typed:
   A page still ciphertext in an unlocked store says the same as `This page is still locked`.
 - `Pinax cannot tell whether your store is locked`: `<why>. To put it right: <remedy>. Then reload this page.`, when git
   does not run or cannot say where the repository is.
-- `There is no store here`: `Pinax looked for it at <store>. Run pinax init to make one, or pinax clone <url> to bring one
-  here. Then reload this page.`
 - `This page cannot be read`: `<path> is not saved as UTF‑8 text. Open it in an editor and save it with
   the encoding UTF‑8. Then reload this page.`, or `This computer does not let Pinax open <path> (<why>). Check the file. Then reload
   this page.`
@@ -1827,7 +1825,25 @@ be typed:
 
 `This page opens by itself` is left out when the store is not followed, but where another command unlocks it, and
 `Then reload this page` once the run ended. The yellow line stands over none of the last two kinds, nor, until the
-run ends, over `There is no store here` or a store another command unlocks.
+run ends, over the first start or a store another command unlocks.
+
+**The first start.** While there is no store, every address shows the first start: a store is made there with nothing typed in a terminal, and is called a brain, as people call it. Each screen is a title, what is asked, `Back`, what comes next and one main button.
+What was typed stays when a person goes back. Nothing is made before the last button.
+
+1. `Welcome to Pinax`, with `Make a new brain`.
+2. `Two programs are missing on this computer`, or `One program is missing on this computer`, only when git or git-crypt is not there: which one, what it is for, and the line that installs it here, by the installer that is there (`sudo apt install`, `sudo dnf install`, `sudo pacman -S`,
+   `sudo zypper install`, `sudo apk add`; on a Mac `brew install`, with how to get Homebrew when it is not there). Where none of these is there it says so. `Look again` looks for them again.
+3. `What name goes on your changes?`, only when git has no name or no address for the commits. They are kept in the store's own git settings.
+4. `Where should your brain be kept?`: the place the run names (Terms, store), filled in; or another, from `/` or `~/`. A place that holds a file is refused and left as it is. One that is not the place filled in is written in local.toml as `store` once the store is made, and is refused before
+   anything is made when that file cannot be written. When `--store` or PINAX_DIR names the store, no other place is taken. In the Pinax app the folder can be chosen in the system's own window.
+5. `What should open your brain?`: `A password`, chosen beforehand; `The GPG key you have here: <name>, <address>`, one for each key of GnuPG's that is neither expired, revoked nor disabled and whose part that decrypts is here, or on a card; `A key file`.
+6. `Choose the password of your brain`: six words from Pinax (Passwords), which `Copy` copies and `Other words` changes; or one of the person's own, typed twice. Two that differ are said to, and nothing is made. One that is easy to guess is warned of there, and taken.
+7. With a key file, once the store is made, `Save a copy of your key`: the file is written where the person says (`~/pinax.key` when they say nothing else; `pinax.key` in a folder), readable by them alone, and read back. A file that is there is left as it is, but in the app, whose window asks first. A place inside the store is refused. `The copy is good` when it is the
+   same and on a stick (under `/media`, `/run/media` or `/Volumes`), `The copy is good, but it is still on this computer` elsewhere, `The copy could not be saved` with why, and `The copy is not good` when what is read back is another. `Go on without a copy` asks for none.
+8. `Your brain is ready`: where it is, what opens it, that its pages are on this computer alone, and that only an encrypted disk protects a computer that is taken while it is open. `Go to your day` opens the day, which the same run now serves at the same address.
+
+What is made is what `pinax init` makes (Init), with `--password`, `--gpg-key` or `--no-gpg`, and with its first commit made. A step that fails is told on the screen, and what was made is removed. The words are in the one answer to who asked for them. Neither they nor a password is in an address, in what Pinax prints, in a file or in
+another answer. A store another program makes or brings meanwhile is shown once the page is loaded again. A change of a page asked for while there is no store is refused with `There is no store here. Pinax looked for it at <store>. Run pinax init to make one, or pinax clone <url> to bring one here.`
 
 Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);
 `pinax: port <n> cannot be served at (<why>)`; `pinax: no port can be served at (<why>)`; `pinax: the system gives no
@@ -1847,6 +1863,9 @@ The window is never empty and never closes by itself. Until `pinax web` says its
 - `Pinax has stopped`, when it ended while the window was open.
 
 Under the last two stands `This is what it said:` with what Pinax wrote on stderr, its last 4,000 characters, or `It did not say why.`
+
+On the first start (Web, above) the page may ask for two windows of the system: `Choose a folder for your brain`, and `Save a copy of your key`. It is given the path the person chose there, or nothing, and reaches nothing else of the computer (D-102).
+On a Mac `pinax web` is started with `/opt/homebrew/bin` and `/usr/local/bin` first on its `PATH`, unless they are on it.
 
 It shows the pages of that address and no other. A link to another place opens in the person's browser or mail program when it is `http`, `https` or `mailto`, and nothing else opens. A page
 is in the engine's sandbox, and every permission it asks for is refused but the clipboard's; nothing is downloaded, and the engine asks no other computer for anything. Where the system lets it make no sandbox, no
@@ -2403,7 +2422,7 @@ nothing changes. Its line, `. "<folder>/env.sh"` (or `source`, and `env.fish` fo
 `~/.config/fish/conf.d/pinax-cli.env.fish`. It is taken out where it stands alone on a line, with the empty line the script put before it, and a file it leaves with nothing in it is taken away. Each folder that is Pinax's, and fish's two, goes when that leaves it empty; `~/.local/bin` stays.
 First, on stderr, the lines of `pinax setup --remove` for what is left as it is. A folder or a timer of another's holds nothing back and leaves the exit 0. When systemd or launchd does not answer for a timer of `setup`'s, it ends there with `pinax: nothing was taken away. Pinax itself was not taken off: run
 `pinax uninstall` again once that is mended`, exit 1. Then a line for each thing it would take away, `<agent>: `, `reminders: `, `app: ` (as `setup --remove`), `reminders shown: <folder>`, `shell: <file>`, `installer: <folder>` and `program: <file>`, each followed by ` — would be taken away`, or for a shell's file that holds more, ` — the installer's line
-would be taken out`. Then what stays: `settings: <local.toml> — stays: you wrote it`, and for a store at `~/pinax`, and the one the run names when it is another, `store: <store> — stays, with its key in it` (no key: `— stays`), followed, when Pinax's hooks are in it, by `. git commits and pushes there again once Pinax is
+would be taken out`. Then what stays: `settings: <local.toml> — stays: it holds your settings`, and for a store at `~/pinax`, and the one the run names when it is another, `store: <store> — stays, with its key in it` (no key: `— stays`), followed, when Pinax's hooks are in it, by `. git commits and pushes there again once Pinax is
 installed again, or once you delete its hooks: <file> and <file>`. Then it asks, once, `Take all this away? [y/N] `, and takes a yes as `setup` does: anything else is `nothing was taken away`, exit 0. With no terminal on stdin nothing is asked or changed, and stderr names `--yes`, exit 2. `--yes` asks nothing, and says what stays and what it did. Then `taken away`, `the installer's line taken out`,
 `taken away, but for what the installer did not write`, or, on stderr, `left out: <why>`: what is left out of `setup`'s or of the record leaves all of the script's as it was, and one of the script's leaves what comes after it, and the receipt, put back if it had gone. Then stderr ends with `pinax: Pinax itself was not taken off: run …`, as above, exit 1. When all of it went, `Pinax is taken off`, exit 0.
 `pinax session-start claude-code|antigravity` (no command class; another agent: usage error, exit 2) is given the hook's input on stdin and

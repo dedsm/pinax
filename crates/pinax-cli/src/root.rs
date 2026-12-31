@@ -86,8 +86,9 @@ fn nothing_said() -> Said {
     Said { store: Ok(None), fetch_timeout: None }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Environment {
+    is_store_named: bool,
     store_var: Option<OsString>,
     said: Said,
     now_var: Option<OsString>,
@@ -185,6 +186,7 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     }
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
     env.said = said_of_the_machine(&machine);
+    env.is_store_named = cli.store.is_some() || env.store_var.is_some();
     let hook_store = match &cli.command {
         Command::Hook(_) if is_dir(&env.cwd.join(".git")) => Some(env.cwd.clone()),
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
@@ -254,7 +256,19 @@ fn prepare(
 }
 
 fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, machine: DiskMachine) -> ExitCode {
-    let (clock, clock_kind): (&dyn Clock, ClockKind) = match clock {
+    let mut ended = ExitCode::SUCCESS;
+    in_context(clock, store, env, machine, &mut |cx| ended = done(command, cx, env));
+    ended
+}
+
+fn in_context(
+    kept: &RunClock,
+    store: &Store,
+    env: &Environment,
+    machine: DiskMachine,
+    then: &mut dyn FnMut(&Context<'_>),
+) {
+    let (clock, clock_kind): (&dyn Clock, ClockKind) = match kept {
         RunClock::System(c) => (c, ClockKind::System),
         RunClock::Fixed(c) => (c, ClockKind::Fixed),
     };
@@ -292,11 +306,19 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
     let tools_in = || folders_of(&[git_tool(env), gitcrypt_tool(env), gpg_tool(env)], env.path_var.as_deref());
     let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), None);
     let electron = Release::new(curl, env.path_var.clone());
+    let elsewhere = |path: &Path, then: &mut dyn FnMut(&Context<'_>)| {
+        let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
+        let env = Environment { said: said_of_the_machine(&machine), ..env.clone() };
+        in_context(kept, &store_at(path.to_path_buf(), &env), &env, machine, then);
+    };
     let cx = Context {
         clock,
         store: &store.path,
+        is_store_named: env.is_store_named,
         bare_store: bare.as_ref().map(|s| s.path.as_path()),
         store_with_no_variable: with_no_variable.as_deref(),
+        elsewhere: &elsewhere,
+        path: env.path_var.as_deref(),
         cwd: &env.cwd,
         files: &files,
         writer: &files,
@@ -333,27 +355,31 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment, m
         fetch_timeout: fetch_timeout(env.fetch_timeout().as_deref()),
         hook_push: env.hook_push.as_deref(),
     };
+    then(&cx);
+}
+
+fn done(command: &Command, cx: &Context<'_>, env: &Environment) -> ExitCode {
     if !env.under_git
         && !matches!(command, Command::Init(_) | Command::Clone(_))
         && let Some(another) = cx.unlock().in_progress()
     {
         another.say(&mut io::stderr());
         let ended = another.wait();
-        repo.forget();
+        cx.git.forget();
         if let Err(refusal) = ended {
             return refused(command, &refusal);
         }
     }
-    if command.commits() && fixed && !repo.fixed_clock_commits() {
+    if command.commits() && cx.fixed_clock && !cx.git.fixed_clock_commits() {
         return refused(command, &fixed_clock_commit());
     }
     let class = command.class();
     if class != CommandClass::Other
-        && let Err(refusal) = admitted(command, class, &cx, env)
+        && let Err(refusal) = admitted(command, class, cx, env)
     {
         return refused(command, &refusal);
     }
-    ended(cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr()))
+    ended(cmd::run(command, cx, &mut io::stdout().lock(), &mut io::stderr()))
 }
 
 fn admitted(command: &Command, class: CommandClass, cx: &cmd::Context<'_>, env: &Environment) -> Result<(), Refusal> {
@@ -374,6 +400,7 @@ impl Environment {
     fn read() -> Environment {
         let nonempty = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty());
         Environment {
+            is_store_named: false,
             store_var: nonempty(STORE_VAR),
             said: nothing_said(),
             now_var: nonempty(NOW_VAR),
@@ -460,10 +487,14 @@ fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refus
         (None, Some(var)) => absolute(Path::new(var), &env.cwd),
         (None, None) => store_of_the_machine(env)?,
     };
+    Ok(store_at(path, env))
+}
+
+fn store_at(path: PathBuf, env: &Environment) -> Store {
     let is = |other: Option<PathBuf>| other.is_some_and(|other| same_path(&other, &path));
     let is_default = is(env.default_store());
     let is_the_persons = is_default || is(store_of_the_machine(env).ok());
-    Ok(Store { path, is_default, is_the_persons })
+    Store { path, is_default, is_the_persons }
 }
 
 fn store_of_the_machine(env: &Environment) -> Result<PathBuf, Refusal> {
@@ -507,6 +538,7 @@ mod tests {
 
     fn env(store_var: Option<&str>, home: Option<&str>) -> Environment {
         Environment {
+            is_store_named: false,
             store_var: store_var.map(OsString::from),
             said: nothing_said(),
             now_var: None,

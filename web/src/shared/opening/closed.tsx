@@ -1,17 +1,16 @@
 import { type ReactNode, use } from 'react'
 import type { Closed } from '../../generated'
-import { AlertIcon, Blankslate, DatabaseIcon, LockIcon, TelescopeIcon } from '../../ui'
+import { AlertIcon, Blankslate, LockIcon, TelescopeIcon } from '../../ui'
 import { pathAt } from '../address'
 import { Words, code } from '../text/said'
 import styles from './closed.module.css'
 import { Finding } from './finding'
 import type { Lost } from './visit'
 
-type Why = 'locked' | 'absent' | 'unreadable'
+type Why = 'locked' | 'unreadable'
 
 const ICONS: Record<Why, ReactNode> = {
   locked: <LockIcon size={24} />,
-  absent: <DatabaseIcon size={24} />,
   unreadable: <AlertIcon size={24} />,
 }
 

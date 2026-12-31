@@ -4,7 +4,7 @@ description: Have Pinax in the menu of your computer, in a window of its own, wi
 ---
 
 `pinax web` prints an address, which you open in your browser. The app does that for you: you pick Pinax from the menu of
-your computer, and your day is there. It has every screen that `pinax web` has, and it works on the same store as the commands do. It is an extra: everything works without it.
+your computer, and your day is there. It has every screen that `pinax web` has, and it works on the same store as the commands do. It is an extra: everything works without it. When you have no store yet, it [makes one with you](/pinax/tutorials/your-first-store/#make-the-store).
 
 It is a window and nothing more. It starts the Pinax you have installed and stops it when you close it. It brings a browser of its own, Electron, which is about 125 MB to download and 300 MB on the disk. It keeps nothing you read on the disk, only where its window was and how large.
 

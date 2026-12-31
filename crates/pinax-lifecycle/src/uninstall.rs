@@ -57,7 +57,7 @@ pub fn store_stays(store: &Path, has_key: bool, hooks: &[PathBuf]) -> String {
 }
 
 pub fn settings_stay(local: &Path) -> String {
-    format!("settings: {} — stays: you wrote it", local.display())
+    format!("settings: {} — stays: it holds your settings", local.display())
 }
 
 #[derive(Deserialize)]

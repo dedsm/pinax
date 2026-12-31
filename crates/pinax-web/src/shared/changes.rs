@@ -105,6 +105,10 @@ impl News {
         News { followed: false, ..News::from(Reading::default()) }
     }
 
+    pub fn after(self, before: &News) -> News {
+        News { at: before.at + 1, ..self }
+    }
+
     pub(crate) fn is_followed(&self) -> bool {
         self.followed
     }

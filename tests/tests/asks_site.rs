@@ -9,6 +9,7 @@ use pinax_spec::site::{
     SITE, WAITING, blocks, codes, followed, is_all_committed, page, pages, planted, sandbox, site_check,
     text_for_an_agent, under, yaml_edited, yaml_read,
 };
+use pinax_spec::typed::TAKEN;
 use pinax_spec::{APP, RESOURCES, Sandbox, bin, checkout};
 use serde_json::{Value, json};
 
@@ -773,32 +774,17 @@ fn ac229c_ac247e_what_three_readers_had_to_find_out_is_said_where_it_is_needed()
         ),
         ("3. Install Pinax", vec!["adds a line to the files a shell reads at its start"]),
         (
-            "5. Choose how the key is kept",
+            "5. Make the store in Pinax",
             vec![
-                "says they have a GPG key, and none was found",
-                "Look once more",
-                "make none, and take a key file",
-                "is not at hand",
-                "at the end of step 6",
+                "says they have a GPG key, and the screen offers none",
+                "make none",
+                "went on without a copy",
+                "the only copy of the key is on this computer",
+                "https://dedsm.github.io/pinax/guides/keep-the-stores-key/",
             ],
         ),
         (
-            "6. Make the store, and put its key away",
-            vec![
-                "is not at hand",
-                "`~/pinax-key/pinax.key` stays where it is",
-                "the only copy of the key is still on this computer",
-                "go on with step 7, or with step 8 when the store was there already",
-                "When they have the disk",
-                "in this session or a later one",
-                "from \"Put the file away\"",
-                "come back only for this",
-                "stops there",
-                "commits nothing",
-            ],
-        ),
-        (
-            "9. Connect the agents",
+            "7. Connect the agents",
             vec![
                 "Claude Code's folder always",
                 "Antigravity's when `~/.gemini` is there",
@@ -806,15 +792,7 @@ fn ac229c_ac247e_what_three_readers_had_to_find_out_is_said_where_it_is_needed()
                 "The reminders need systemd or launchd",
             ],
         ),
-        (
-            "10. End with the day",
-            vec![
-                "not put away yet",
-                "what to tell their agent once they have it",
-                "at step 6, from 'Put the file away'",
-                "Stop once it is put away, and commit nothing",
-            ],
-        ),
+        ("8. End with the day", vec!["went on without a copy", "the store is lost with this computer"]),
     ] {
         let part = in_a_line(under(&text, heading));
         is_said_in_order(&part, &said);
@@ -822,63 +800,54 @@ fn ac229c_ac247e_what_three_readers_had_to_find_out_is_said_where_it_is_needed()
 }
 
 #[test]
-fn ac229d_a_store_is_made_its_key_kept_and_all_committed_by_the_commands_the_text_gives_itself() {
+fn ac238i_the_text_opens_pinax_for_the_person_who_makes_the_store_there_and_goes_on_once_it_is_made() {
     let text = text_for_an_agent();
-    let (makes, commits) =
-        (under(&text, "6. Make the store, and put its key away"), under(&text, "7. Make the first commit"));
-    let (by_no_file, with_a_file) = makes.split_once("### With a key file").expect("the way with a file");
-    let (with_gpg, with_a_password) = by_no_file.split_once("### With a password").expect("the way with a password");
+    let part = under(&text, "5. Make the store in Pinax");
+    let (in_pinax, with_no_window) = part.split_once("### When no window can open").expect("the way with no window");
+    is_said_in_order(
+        &in_a_line(in_pinax),
+        &[
+            "`pinax web`",
+            "in the background",
+            "opens once",
+            "xdg-open",
+            "Make a new brain",
+            "password",
+            "chosen there",
+            "Never ask for it",
+            "never read what the screen shows",
+            "until the person says that it is made",
+            "`pinax encrypt --status`",
+            "`unlocked`",
+            "go on with step 6",
+        ],
+    );
+    for typed in ["pinax init", "export-key", "pinax commit", "--password", "--no-gpg", "--gpg-key"] {
+        assert!(!in_pinax.contains(typed), "{typed} is not for who has the screen: {in_pinax}");
+    }
+    let said = in_a_line(&text);
+    for asks in ["Ask for the password", "Ask them for the password", "tell you the password", "what the words are"] {
+        assert!(!said.contains(asks), "it never asks for it: {asks}");
+    }
+    assert_eq!(said.matches("pinax init").count(), blocks(with_no_window).concat().matches("pinax init").count());
+
     let s = sandbox();
-    let types = |command: &str| {
-        let at = command.replace("~/pinax-key", "~/KEY").replace("~/pinax", &s.store().to_string_lossy());
-        let programs = bin().parent().expect("pinax's folder").display().to_string();
-        let path = format!("{programs}:{}", std::env::var("PATH").expect("PATH"));
-        s.runner("bash").env(&[("PATH", path.as_str())]).run(&["-ec", &at.replace("~/KEY", "~/pinax-key")]).ok().stdout
-    };
-    assert_eq!(blocks(with_gpg), ["pinax init ~/pinax --gpg-key <ID>", "pinax encrypt --verify-key"]);
-    assert_eq!(blocks(with_a_password), ["pinax init ~/pinax --password"]);
-    let steps = blocks(with_a_file);
-    assert_eq!(steps.len(), 4, "made, written, compared and taken away: {steps:?}");
-    types(&steps[0]);
-    types(&steps[1]);
-    types("cp ~/pinax-key/pinax.key ~/pinax-key/back.key");
-    assert_eq!(types(&steps[2]).trim(), "same");
-    types(&steps[3]);
-    assert!(!s.home().join("pinax-key").exists(), "the files are gone");
-    let commit = blocks(commits);
-    assert_eq!(commit.len(), 1, "{commit:?}");
+    assert_eq!(blocks(with_no_window).len(), 2, "made, and committed: {with_no_window}");
+    let [makes, commits] = [&blocks(with_no_window)[0], &blocks(with_no_window)[1]];
+    assert_eq!(makes, "pinax init ~/pinax --password");
+    s.typing(&["init", "--password"], &TAKEN).ok();
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
-    types(&commit[0]);
+    let programs = bin().parent().expect("pinax's folder").display().to_string();
+    let path = format!("{programs}:{}", std::env::var("PATH").expect("PATH"));
+    let typed = commits.replace("~/pinax", &s.store().to_string_lossy());
+    s.runner("bash").env(&[("PATH", path.as_str())]).run(&["-ec", &typed]).ok();
     is_all_committed(&s);
     assert_eq!(s.git(&["rev-list", "--count", "HEAD"]).ok().stdout.trim(), "1", "the first commit");
-
-    let told = in_a_line(&[makes, commits].concat());
-    assert!(!told.contains("`pinax init` print"), "what a version prints is not leaned on: {told}");
-    let counts = ["one", "two", "three", "four", "first", "second", "third", "last"];
-    let words: Vec<_> = told.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
-    let counted = |pair: &&[&str]| {
-        counts.contains(&pair[0].to_lowercase().as_str()) || pair[0].chars().all(|c| c.is_ascii_digit())
-    };
-    let commands = words.windows(2).filter(|pair| pair[1].starts_with("command")).find(counted);
-    assert_eq!(commands, None, "nor are its commands counted: {told}");
+    assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.contains("unlocked"), "as the text looks for it");
 }
 
 #[test]
 fn ac231a_a_stick_is_ejected_before_it_is_taken_out_and_may_be_at_another_path_when_it_is_back() {
-    let text = text_for_an_agent();
-    let puts_away = in_a_line(under(&text, "6. Make the store, and put its key away"));
-    let (_, on_a_stick) = puts_away.split_once("- **On a stick or a disk.**").expect("the way with a stick");
-    let (on_a_stick, _) = on_a_stick.split_once("Compare the two").expect("what comes after it");
-    is_said_in_order(
-        on_a_stick,
-        &[
-            "with `cp`",
-            "Have the person eject it, as they do on this computer, before they take it out",
-            "put it in again",
-            "may be at another path",
-            "back.key",
-        ],
-    );
     let guide = page("guides/keep-the-stores-key.md");
     let (_, stick) = guide.split_once("\n### A USB stick or a disk\n").expect("the part on a stick");
     let stick = in_a_line(stick.split("\n## ").next().expect("the part"));
@@ -890,9 +859,9 @@ fn ac231a_a_stick_is_ejected_before_it_is_taken_out_and_may_be_at_another_path_w
 fn ac231b_who_takes_no_remote_is_told_the_pages_are_here_alone_and_the_last_step_says_it_beside_the_key() {
     let text = text_for_an_agent();
     let alone = ["no remote", "on this computer alone", "a copy of the key does not bring them back"];
-    let offer = in_a_line(under(&text, "8. Offer a private remote"));
+    let offer = in_a_line(under(&text, "6. Offer a private remote"));
     is_said_in_order(&offer, &[alone[0], "tell them", alone[1], alone[2]]);
-    let end = in_a_line(under(&text, "10. End with the day"));
+    let end = in_a_line(under(&text, "8. End with the day"));
     is_said_in_order(&end, &["where its key is kept", alone[0], alone[1], alone[2], "a new session of their agent"]);
 }
 
@@ -903,7 +872,7 @@ const IN_A_TERMINAL: &str = "in a terminal of their own";
 #[test]
 fn ac257d_each_choice_is_asked_in_the_chat_and_the_agent_runs_setup_with_the_options_that_say_it() {
     let text = text_for_an_agent();
-    let part = under(&text, "9. Connect the agents");
+    let part = under(&text, "7. Connect the agents");
     let said = in_a_line(part);
     let ask = ["Ask in the chat", "**The agents.**", "**The reminders.**", "**The app.**", "125 MB", "300 MB"];
     let runs = ["Then run", "`pinax setup --yes`", "`pinax setup --yes --no-reminders`", "`pinax setup --yes --app`"];
@@ -968,7 +937,7 @@ fn ac257e_the_system_s_own_window_asks_for_the_password_and_a_terminal_is_for_wh
 #[test]
 fn ac257e_the_leave_the_app_needs_on_an_ubuntu_is_told_first_and_given_through_the_system_s_window() {
     let text = text_for_an_agent();
-    let said = in_a_line(under(&text, "9. Connect the agents"));
+    let said = in_a_line(under(&text, "7. Connect the agents"));
     let (_, said) = said.split_once("**When the app needs leave on an Ubuntu,**").expect("the leave");
     let (with_setup, with_home_manager) = said.split_once("**With Home Manager,**").expect("and Home Manager's");
     let runs = "run it as \"The administrator's password\" says";
@@ -991,6 +960,6 @@ fn ac257e_ac262e_but_for_no_window_a_terminal_is_for_gpg_a_password_manager_and_
     let key = in_a_line(under(&text, "The key: what always holds"));
     is_said_in_order(&key, &[IN_A_TERMINAL, "ask for their password in the terminal they run in", "pass through you"]);
     let password =
-        ["The store's password is typed by the person alone", IN_A_TERMINAL, "Never ask for it", "six words"];
+        ["The store's password is typed by the person alone", "in Pinax's own window", "Never ask for it", "six words"];
     is_said_in_order(&key, &password);
 }

@@ -67,6 +67,10 @@ fn offer(words: &str) -> String {
     )
 }
 
+pub fn is_easy(passwords: &dyn Passwords, password: &str) -> bool {
+    passwords.guesses_log10(password) < EASY_BELOW_THESE_GUESSES_LOG10
+}
+
 impl<'a> StorePassword<'a> {
     fn terminal(&self, command: &str) -> Result<Ask<'a>, Refusal> {
         self.ask.ok_or_else(|| {
@@ -86,7 +90,7 @@ impl<'a> StorePassword<'a> {
                 return Ok(words);
             }
             if ask("Type it again: ").map_err(not_typed)? == typed {
-                if self.passwords.guesses_log10(&typed) < EASY_BELOW_THESE_GUESSES_LOG10 {
+                if is_easy(self.passwords, &typed) {
                     let _ = writeln!(notes, "{EASY_TO_GUESS}");
                 }
                 return Ok(typed);

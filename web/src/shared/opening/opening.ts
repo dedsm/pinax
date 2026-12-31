@@ -242,6 +242,8 @@ interface Own {
 
 const isOwnChange = (told: Pages | Own | null): told is Own => told !== null && 'own' in told
 
+const isUnderWay = () => ofKind(current()?.now ?? null, (kind) => kind.isUnderWay?.()) ?? false
+
 async function follow(told: Pages | Own | null): Promise<void> {
   const { turns } = seen
   const again = () => follow(turns === seen.turns ? told : null)
@@ -448,7 +450,9 @@ async function followFrom(from: number) {
       const { turns } = seen
       const told = await theChangesSince(token, heard)
       if (typeof told === 'string') break
-      if (told) await hears(token, told.hidden)
+      if (told?.followed && seen.lost === 'unwatched') see({ lost: null })
+      if (told && isUnderWay()) heard = Math.max(heard, told.at)
+      else if (told) await hears(token, told.hidden)
       if (told && told.at > heard) {
         const others = turns === seen.turns ? told.pages.filter(({ at }) => at > heard) : []
         see({ visits: each((visit) => ({ ...visit, stale: true })) })

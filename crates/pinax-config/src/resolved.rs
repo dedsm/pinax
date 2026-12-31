@@ -13,7 +13,7 @@ use crate::validate::{
 use crate::value::Value;
 
 pub use crate::layer::Layer;
-pub use crate::local::{Leftover, NoTable, Said, said_of_the_machine};
+pub use crate::local::{Leftover, NoTable, Said, can_name_the_store, name_the_store, said_of_the_machine};
 pub use crate::registry::{DAYS, REPEATS};
 
 #[derive(Clone, Debug)]
@@ -203,6 +203,14 @@ mod tests {
     impl MachineConfig for Machine {
         fn read_local(&self) -> Result<Vec<u8>, ReadError> {
             self.0.clone()
+        }
+
+        fn can_be_written(&self) -> Result<(), String> {
+            Err("nothing is written here".to_owned())
+        }
+
+        fn write_local(&self, _bytes: &[u8]) -> Result<(), String> {
+            self.can_be_written()
         }
 
         fn store_key(&self, path: &Path) -> PathBuf {

@@ -278,6 +278,12 @@ mod tests {
         fn gpg_signing_key(&self) -> Option<String> {
             self.signing_key.map(str::to_owned)
         }
+        fn knows_who_commits(&self) -> bool {
+            true
+        }
+        fn keep_who_commits(&self, _name: &str, _address: &str) -> Result<(), String> {
+            Ok(())
+        }
         fn remove(&self, existed: bool) {
             self.did(format!("remove existed={existed}"));
         }

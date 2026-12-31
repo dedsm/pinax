@@ -57,6 +57,12 @@ mod tests {
         fn gpg_signing_key(&self) -> Option<String> {
             None
         }
+        fn knows_who_commits(&self) -> bool {
+            true
+        }
+        fn keep_who_commits(&self, _name: &str, _address: &str) -> Result<(), String> {
+            Ok(())
+        }
         fn remove(&self, _existed: bool) {}
     }
 

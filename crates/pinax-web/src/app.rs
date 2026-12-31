@@ -26,6 +26,9 @@ use crate::shared::door::Token;
 use crate::shared::following::{Followed, Follows, Since};
 use crate::shared::run::Run;
 use crate::shared::saving::{Answered, UndoAsked};
+use crate::start::{
+    self, Begins, Copied, CopyAsked, Made, MakeAsked, PlaceAsked, Settled as Placed, WeighAsked, Weighed, Words,
+};
 use crate::tasks::{self, TaskAsked, TaskScreen};
 use crate::work::{self, ChangeAsked, MilestoneAsked};
 
@@ -42,14 +45,28 @@ pub struct Features<'a> {
     pub privacy: privacy::Asks,
     pub reviews: reviews::Asks<'a>,
     pub sessions: sessions::Asks<'a>,
+    pub start: start::Asks<'a>,
     pub tasks: tasks::Asks<'a, Screen>,
     pub work: work::Asks<'a>,
 }
 
 impl<'a> Features<'a> {
     fn offers(&self, request: &Request) -> Option<Offer<'_, 'a>> {
-        let Features { changed, day, find, inbox, lists, meetings, page, privacy, reviews, sessions, tasks, work } =
-            self;
+        let Features {
+            changed,
+            day,
+            find,
+            inbox,
+            lists,
+            meetings,
+            page,
+            privacy,
+            reviews,
+            sessions,
+            start,
+            tasks,
+            work,
+        } = self;
         (changed.offers(request))
             .or_else(|| day.offers(request))
             .or_else(|| find.offers(request))
@@ -60,6 +77,7 @@ impl<'a> Features<'a> {
             .or_else(|| privacy.offers(request))
             .or_else(|| reviews.offers(request))
             .or_else(|| sessions.offers(request))
+            .or_else(|| start.offers(request))
             .or_else(|| tasks.offers(request))
             .or_else(|| work.offers(request))
     }
@@ -181,7 +199,8 @@ pub enum Marked {
 }
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
-/// hide what is private, to capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
+/// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
+/// make a store.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -211,6 +230,16 @@ pub struct Answers<'a> {
     pub privacy: Privacy,
     pub hides: PrivacyAsked,
     pub alone: AloneShown<Screen>,
+    pub begins: Begins,
+    pub words: Words,
+    pub weigh: WeighAsked,
+    pub weighed: Weighed,
+    pub place: PlaceAsked,
+    pub placed: Placed,
+    pub make: MakeAsked,
+    pub made: Made,
+    pub copy: CopyAsked,
+    pub copied: Copied,
 }
 
 impl From<Shut> for Screen {
@@ -473,6 +502,15 @@ mod tests {
                     agent: Box::new(agent),
                     now_on: Box::new(now_on),
                     prepares: Box::new(|_| None),
+                },
+                start: start::Asks {
+                    is_to_be_made: Box::new(|| false),
+                    begins: Box::new(|| unreachable!("there is a store")),
+                    words: Box::new(|| unreachable!("there is a store")),
+                    is_easy: Box::new(|_| unreachable!("there is a store")),
+                    places: Box::new(|_| unreachable!("there is a store")),
+                    makes: Box::new(|_| unreachable!("there is a store")),
+                    copies: None,
                 },
                 tasks: tasks::Asks {
                     tasks: Box::new(absent),

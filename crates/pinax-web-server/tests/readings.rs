@@ -81,11 +81,13 @@ impl App for Store {
 #[test]
 fn ac161c_however_many_files_are_written_while_the_store_is_read_one_more_reading_follows() {
     let listening = listen(None).expect("a port");
-    let (port, tell) = (listening.port(), listening.told_of_changes());
+    let port = listening.port();
+    let mut serving = listening.starts(|| std::process::abort());
+    let tell = serving.told_of_changes();
     let (says, readings) = channel();
     std::thread::spawn(move || {
         let mut store = Store { readings: 0, port, tell, says, asked: Vec::new() };
-        listening.serve(&mut store, || std::process::abort())
+        serving.serve(&mut store);
     });
     let mut waits = asks(port, "/told");
     let _saves = asks(port, "/saves");

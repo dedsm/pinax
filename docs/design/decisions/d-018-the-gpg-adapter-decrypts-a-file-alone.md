@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-102 (the first start lists the secret keys that are here)
 date: 2026-12-19
 ---
 

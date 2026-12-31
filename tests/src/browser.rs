@@ -534,8 +534,12 @@ impl Window {
         mouse.up(None).await
     }
 
+    pub(crate) async fn may_read_the_clipboard(&self) -> Result<()> {
+        self.context.grant_permissions(&["clipboard-read", "clipboard-write"], None).await
+    }
+
     pub(crate) async fn paste(&self, key: &str, text: &str) -> Result<bool> {
-        self.context.grant_permissions(&["clipboard-read", "clipboard-write"], None).await?;
+        self.may_read_the_clipboard().await?;
         let held: String = self.page.evaluate(CLIPBOARD, text).await?;
         self.page.keyboard().press(key, None).await?;
         Ok(held == text)
@@ -780,6 +784,7 @@ fn aria(role: &str) -> AriaRole {
         AriaRole::Link,
         AriaRole::Menuitem,
         AriaRole::Menuitemradio,
+        AriaRole::Radio,
         AriaRole::Slider,
     ];
     known.into_iter().find(|known| known.as_str() == role).set_up(&format!("{role}, a role the harness knows"))

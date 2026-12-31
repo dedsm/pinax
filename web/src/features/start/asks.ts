@@ -1,0 +1,25 @@
+import type { Answers } from '../../generated'
+import { ask } from '../../network'
+import { keptToken } from '../../storage'
+
+export const NO_ANSWER = 'Pinax does not answer. Close it, and start it again.'
+
+async function asked<T>(method: string, path: string, given?: unknown): Promise<T> {
+  const said = await ask<{ [Of in keyof T]: T[Of] }>(method, path, keptToken() ?? '', given)
+  if (said === 'refused' || said === 'missing') throw new Error(said)
+  return said as T
+}
+
+export const begins = () => asked<Answers['begins']>('GET', '/api/start')
+
+export const words = async () => (await asked<Answers['words']>('POST', '/api/start/words')).words
+
+export const isEasy = async (password: string) =>
+  (await asked<Answers['weighed']>('POST', '/api/start/weigh', { password } satisfies Answers['weigh'])).easy
+
+export const settles = (place: string) =>
+  asked<Answers['placed']>('POST', '/api/start/place', { place } satisfies Answers['place'])
+
+export const makes = (given: Answers['make']) => asked<Answers['made']>('POST', '/api/start/make', given)
+
+export const copies = (given: Answers['copy']) => asked<Answers['copied']>('POST', '/api/start/copy', given)

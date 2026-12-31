@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-102 (the two windows its page may ask for)
 date: 2026-12-30
 ---
 

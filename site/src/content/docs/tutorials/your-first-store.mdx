@@ -14,7 +14,7 @@ what is printed, and `...` stands for lines left out.
 
 ## Install Pinax
 
-Your coding agent can do it with you, and make the store and put its key away too. Give it this sentence, and answer what it asks:
+Your coding agent can do it with you, and open the screen where you make your store. Give it this sentence, and answer what it asks:
 
 ```text
 Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.
@@ -26,7 +26,7 @@ This is for a Linux with glibc 2.35 or later, as Ubuntu 22.04, Debian 12 and Fed
 older one, or while the [page of releases](https://github.com/dedsm/pinax/releases) has none, install it [with Nix](#with-nix).
 
 Pinax needs git, and git-crypt, which encrypts your pages. The line that installs it needs curl. On Ubuntu or Debian, this
-installs all three:
+installs all three. [Install the programs Pinax needs](/pinax/guides/install-the-programs-pinax-needs/) has other systems, and what to do when you may not install programs:
 
 ```sh unrun="it installs programs from the network"
 sudo apt install git git-crypt curl
@@ -76,7 +76,33 @@ program with that mark. Once `pinax` is in `.local/bin`, this takes the mark off
 xattr -d com.apple.quarantine ~/.local/bin/pinax
 ```
 
-## Say who you are
+## Make the store
+
+You make it on the screen, and choose there what opens it. Start Pinax:
+
+```sh unrun="it serves the screens until you stop it"
+pinax web
+```
+
+It prints an address that opens once. Open it in a browser on this computer. If you have [the Pinax app](/pinax/guides/open-pinax-as-an-app/), pick `Pinax` from the menu of your computer instead: it has the same screens. A store is called a brain there.
+
+<Screen of="start-first" shows="The first start: Welcome to Pinax, and the button Make a new brain" />
+
+1. Press **Make a new brain**. If git does not know your name yet, it asks for a name and an address first: they go on each change.
+2. Leave the folder as it is, `~/pinax`, and press **Go on**.
+3. Leave **A password** chosen, and press **Go on**.
+4. It shows six words. They are the password of your store. Write them into your password manager, or on paper that you keep somewhere else than this computer. Nobody can set them again for you.
+5. Press **Make my brain**.
+
+<Screen of="start-words" shows="Six words from Pinax, with the buttons Copy and Other words" />
+
+The last screen says where your store is and what opens it. Press **Go to your day**: it is empty, as you have written nothing yet. Then press Ctrl+C in the terminal, or close the app.
+
+Now go on at [Add a goal and a project](#add-a-goal-and-a-project), in a terminal.
+
+### In a terminal
+
+The same store is made without a browser. Do this in place of the screens, never after them.
 
 Git writes a name and an address on each change. Give it yours, unless it has them already:
 
@@ -85,21 +111,7 @@ $ git config --global user.name "Ana Ferreira"
 $ git config --global user.email "ana@example.com"
 ```
 
-## Make the store
-
-A store is encrypted with a key of its own. Before you make one, choose how that key is kept:
-
-- **You use a GPG key already, and keep a copy of it somewhere else.** Then `pinax init --gpg-key` and its ID encrypts the store's key to it, and there is no file to keep.
-- **You would rather keep a password than a file.** Then `pinax init --password` offers six words chosen at random, or takes a password of your own. You type it to open the store on another computer, and nobody can set it again if you forget it.
-- **Neither, or you are not sure.** Then `pinax init --no-gpg` makes a key that you write to a file and put away.
-
-This lists the GPG keys you have, each with its ID after the slash:
-
-```sh unrun="it lists the GPG keys of your own"
-gpg --list-secret-keys --keyid-format long
-```
-
-This page goes on with the last way. The others print the same, but for what opens the store, and have no file to write:
+This makes a store with a key that you write to a file and put away. To choose a password, as on the screen, it is `--password` in place of `--no-gpg`, and to use a GPG key that you have, `--gpg-key` and its ID:
 
 ```console
 $ pinax init --no-gpg
@@ -109,8 +121,6 @@ The key is in this store alone: without a copy of it, nobody can open the store 
   git -C /home/ana/pinax crypt export-key ~/pinax.key
 Put that file where you keep your secrets, off this computer, then delete it here.
 ```
-
-With `--gpg-key` or `--password`, what opens the store stands in place of the last three lines.
 
 The store is the folder `pinax` in your home. It has pages for your agent, which say how a store is kept, and none of
 yours yet. Commit them with the first command it printed:
@@ -122,15 +132,14 @@ $ git -C ~/pinax ls-files -z --cached --others --exclude-standard | pinax commit
  create mode 100644 workspaces.md
 ```
 
-What is committed is encrypted, and the key is in this folder alone. You need a copy of it to open the store on another computer, or if this one is
-lost. Write one to a file, with the second command it printed. With a GPG key or a password there is none to write: go on with the next part.
+Then write the key to a file, with the second. With a password or a GPG key there is none to write:
 
 ```console
 $ git -C ~/pinax crypt export-key ~/pinax.key
 ```
 
 Attach `pinax.key` to an item in your password manager, or copy it to a USB stick that you keep somewhere else. Bring it back once, to see that it is good, and
-then delete it here. [Keep the store's key](/pinax/guides/keep-the-stores-key/) has each step, for what you have.
+then delete it here. [Keep the store's key](/pinax/guides/keep-the-stores-key/) has each step, and what each way of opening a store risks.
 
 ## Add a goal and a project
 
@@ -173,7 +182,7 @@ Yours has the date you do this on. The same day is in your browser:
 pinax web
 ```
 
-It prints an address that works once. Open it in a browser on this computer. Your project is under **In focus**, with
+It prints a new address that works once. Open it in a browser on this computer. Your project is under **In focus**, with
 its next step. Click it to read its page, or to change its date, its status or its next step. You can also capture a
 thought from any screen, empty the Inbox, hold a meeting and settle a promise there. Each change you make is a commit,
 and can be undone. With [hc](https://github.com/herdrdev/herdr-core) installed, an agent can work in a session beside the
@@ -212,9 +221,9 @@ It finds the project, writes what happened, sets the next step and commits.
 - [Work with an agent on a page or a task](/pinax/guides/work-with-an-agent/), beside the page itself.
 - [Hold a 1:1](/pinax/guides/hold-a-one-to-one/), if you meet someone regularly.
 - [Why plain files](/pinax/explanation/why-plain-files/): what you gain from a store like this, and what it costs.
-- [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with the key you put away or your password.
-- [Keep the store's key](/pinax/guides/keep-the-stores-key/), if you have not put it away yet.
-- To keep the store in another folder, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
+- [Use Pinax on a second machine](/pinax/guides/use-a-second-machine/), with your password, or the key you put away.
+- [Keep the store's key](/pinax/guides/keep-the-stores-key/): what opens a store, what each way risks, and how to change it.
+- To keep the store in another folder, name it on the screen as you make it. From a terminal, name it to `pinax init`, and write where it is at the top of `~/.config/pinax/local.toml`: `store = "~/notes"`. Every command, the app and the reminders then use it.
   For one run, [`--store`](/pinax/reference/commands/#pinax) or `PINAX_DIR` names another.
 - [Open Pinax as an app](/pinax/guides/open-pinax-as-an-app/), in a window of its own, if you added it.
 - [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

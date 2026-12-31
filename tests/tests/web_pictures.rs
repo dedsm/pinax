@@ -69,7 +69,6 @@ fn ac127b_a_screen_is_drawn_in_each_of_its_states_light_and_dark_and_at_both_wid
 
 const OF_EACH_KIND: [&str; 14] = [
     "changed-unseen",
-    "closed-absent",
     "day-busy",
     "day-menu",
     "day-step",
@@ -79,6 +78,7 @@ const OF_EACH_KIND: [&str; 14] = [
     "list-people",
     "page-first-step",
     "page-meeting-refused",
+    "start-first",
     "tasks-new",
     "tasks-not-added",
     "terminal-session",

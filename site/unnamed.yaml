@@ -13,7 +13,7 @@ commands:
   pinax hook: git runs it, never a person
   pinax session-start: an agent's hook runs it, never a person
 screens:
-  closed: says itself what to do when the store is locked or missing
+  closed: says itself what to do when the store is locked or a page is not there
   shut: says itself how to open the app again
   waiting: seen for the moment a screen takes to come
 choices:

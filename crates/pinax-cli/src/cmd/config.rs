@@ -179,6 +179,14 @@ mod tests {
             Err(ReadError::Missing)
         }
 
+        fn can_be_written(&self) -> Result<(), String> {
+            Err("nothing is written here".to_owned())
+        }
+
+        fn write_local(&self, _bytes: &[u8]) -> Result<(), String> {
+            self.can_be_written()
+        }
+
         fn store_key(&self, path: &Path) -> PathBuf {
             path.to_path_buf()
         }
@@ -195,8 +203,11 @@ mod tests {
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
+            is_store_named: true,
             bare_store: None,
             store_with_no_variable: None,
+            elsewhere: &|_, _| unreachable!("one store"),
+            path: None,
             cwd: Path::new("/"),
             files: store,
             writer: store,

@@ -248,6 +248,36 @@ impl Desk<'_> {
     }
 
     #[track_caller]
+    fn comes_to_what_asks(&self, title: &str) {
+        let named = format!("^{title}$");
+        let asked = self.xdotool(&["search", "--sync", "--onlyvisible", "--name", &named]);
+        self.xdotool(&["windowfocus", "--sync", asked.lines().next().set_up("the system's own window")]);
+    }
+
+    #[track_caller]
+    pub fn shuts_the_window_that_asks(&self, title: &str) {
+        self.comes_to_what_asks(title);
+        self.presses("Escape");
+    }
+
+    #[track_caller]
+    pub fn is_shown_a_folder(&self, title: &str, folder: &Path) {
+        self.types_a_place(title, folder, "alt+o");
+    }
+
+    #[track_caller]
+    pub fn is_told_where_to_save(&self, title: &str, file: &Path) {
+        self.types_a_place(title, file, "alt+s");
+    }
+
+    #[track_caller]
+    fn types_a_place(&self, title: &str, place: &Path, takes_it: &str) {
+        self.comes_to_what_asks(title);
+        self.xdotool(&["type", "--delay", "20", &place.to_string_lossy()]);
+        self.presses(takes_it);
+    }
+
+    #[track_caller]
     pub fn is_there(&self) {
         self.window();
     }

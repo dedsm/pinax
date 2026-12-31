@@ -136,6 +136,18 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - On the page the block gets a bar in the accent at its left, `Changed` or `Just added`, the new sentences on its pale tint, and `What it said before`, which opens in place. A day's row gets the same bar, and `New` or `Changed just now` beside its title.
 - A `Banner` floats at the bottom and names the places, with `Show me` and a cross that hides the line and marks nothing as read. Nothing scrolls by itself.
 
+## The first start (`start-…`)
+
+While there is no store, every address shows it, in the app and in a browser. A store is called a brain there, as people call it. The pictures are the app's; in a browser the folder and the copy of the key are typed, so a field stands where the app has a button that opens a window of the system.
+
+- No top bar and no side bar. One sheet, 720 px wide, 72 px from the top: an icon in a tile of 40 px, a title of 24 px, text of 16 px.
+- One question a screen. Its foot has `Back`, what comes next in grey, and one main button at the right that says what it does: `Make my brain`, not `Next`. No count of steps: how many there are depends on the answers.
+- What is asked has an answer filled in or marked, so who does not care presses the main button. What was typed stays when a person goes back.
+- A choice says what it asks of the person later, on another computer, under its name.
+- What is wrong is said at its field, in red, once the main button was pressed. A warning (`Banner`, yellow) stands under the field and stops nothing. What failed stands over the text, in red, with what to do.
+- What is a fact of the brain is a row: its name in grey at the left, what it is, and in small what that means.
+- The last screen warns of what the person can still lose, each with its icon, a line between them, and leads to the guide that helps.
+
 ## States
 
 - **Loading** (`loading`): `SkeletonBox` in the shape of the screen, only after 300 ms. Never a lone spinner.

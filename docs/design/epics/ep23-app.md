@@ -89,7 +89,7 @@ The screens are the approved ones, words included, but for the first one's row `
 - **Design**: start-first-light-wide.png, start-first-dark-wide.png, start-name-light-wide.png, start-new-where-light-wide.png, start-folder-there-light-wide.png, start-program-missing-light-wide.png, start-program-missing-mac-light-wide.png, start-new-opens-light-wide.png, start-password-six-light-wide.png, start-password-six-dark-wide.png, start-password-own-light-wide.png, start-password-differ-light-wide.png, start-password-weak-light-wide.png, start-key-save-light-wide.png, start-key-good-light-wide.png, start-key-still-here-light-wide.png, start-copy-not-written-light-wide.png, start-copy-not-whole-light-wide.png, start-ready-light-wide.png, start-ready-gpg-light-wide.png, start-ready-file-light-wide.png, approved 2026-12-30
 - **Size**: M: one way through, from no store to a day. Its screens serve nobody apart.
 - **Risk**: high: it makes the only key of a store.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-30
 - **Depends on**: ST225, ST257, ST262
 - **Open decisions**: none

@@ -25,7 +25,7 @@ and why Pinax is as it is.
 
 ## Install
 
-Your coding agent can do it with you, and make your store and put its key away too. Give it this sentence, and answer what it asks:
+Your coding agent can do it with you, and open the screen where you make your store. Give it this sentence, and answer what it asks:
 
 ```text
 Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.
