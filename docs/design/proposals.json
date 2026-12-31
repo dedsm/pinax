@@ -8743,6 +8743,467 @@
         "why": "It only mends plain faults and gives up no check. One of its files, `red.mjs`, enforces red, which stays as it is. Build it with P126."
       },
       "state": "open"
+    },
+    {
+      "id": "P134",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "fault",
+      "title": "A test with no recorded time goes to the least loaded share of CI, and no longer to the first one, which has no room",
+      "why": "CI's six Linux shares are balanced by each test's recorded time. Share 1 starts with a load of its own (formatting, clippy, the conformance checks, the unit tests), so the plan gives it no timed black-box test. But a test with no recorded time is dealt in turn, a share each, whatever a share already holds. So share 1 takes one in six of them on top of its own work.\n\nThat was harmless while few tests had no time. Since the times were last written, tests were added, moved and renamed, and by my count about 1,700 of some 2,450 black-box tests have none. Every story adds more, and one in six lands on share 1.\n\nThe change, in `scripts/shares.mjs`: a test with no recorded time counts as the mean of the timed ones and goes, like those, to the least loaded share. With no times at all, the shares are dealt by count as today.\n\nThis is not P92, which was dropped: P92 refreshed the times and had health watch their age, and was found to save about 3 s with four shares. Here no time is refreshed. What is mended is that the first share's own load is ignored for most of the tests.\n\n`scripts/shares.mjs` is one of the loop's paths, so this waits for the end of the pause.",
+      "arithmetic": "The plan's own figures (`scripts/test-times.json`, Linux): share 1 starts at 298 test-seconds, plus 6 for the unit tests. The timed black-box tests are 793, so an even share would be (304 + 793) / 6 = 183, and share 1 is due none.\n\nWhat it ran in ST269's CI run, whose shares compiled no dependency: about 284 black-box tests, counted from the lines of the build's `ci.json`. The ones of 1 s or more add up to about 305 s, among them 20.0, 19.4, 14.8, 14.7 and 12.5 s. I looked up ten of the longer ones in the times file and none is there. At four tests at once that is at least 76 s of share 1's wall.\n\nMedians of the last ten landed runs: share 1 takes 413.5 s, the others 304.5, 312, 331.5, 312 and 348 s.\n\nEstimate, not measured: I took 76 s from share 1 and added 15 s to each other share, in each of those ten runs. The run gets 60 to 76 s shorter in three (ST261, ST266, ST267) and 17 s in ST262. It stays within 15 s either way in the other six, where another share or the Nix package job is the longest. The mean is about 18 s a run. The runners' own speed moves a share by more than that, so judge it by share 1's median against the others' over ten runs.\n\nNo CPU is saved and no test is removed. The tally counts the wait for CI apart from a build's minutes, so I expect 0 there. No agent is added.",
+      "files": [
+        "scripts/shares.mjs",
+        ".claude/skills/pinax/test/dev-shares.test.mjs",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/shares.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-shares.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends a plain fault: every test still runs once in exactly one share, no check is given up, and none of the files named under a guarantee changes. It waits for the end of the pause."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P135",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "removal",
+      "title": "Once every store has been synced to format 24, the move of the tasks out of their branch is deleted",
+      "why": "ST261 made tasks ordinary files of the store. What moves them there is used once by each store and once by each clone of it: it joins the branch here with `origin`'s, moves the files, deletes the branch, its folder and its key, and tells what another computer had not sent. From then on every change of the sync, the stamp, the git adapter, the lock and the tasks carries it.\n\nIt also keeps a second way of reading tasks alive, on a branch, through its own port and its own part of the git adapter. The decision behind that branch, D-060, has been amended five times. P99 did the same for the import from dstask, for the same reason, and was accepted.\n\nThe change: the move and its messages go, and the oldest store a sync takes is one of format 24. An older one is refused, as a store below 23 is today, with words that name the last Pinax that moves it.\n\nWhat is given up: a store or a clone still at 23 has to be synced by that earlier Pinax first. So it is built only after a release that holds the move is out, and once the owner says that every store and clone they know of was synced. I looked at no store, so whether that is so is theirs to say. A person who installed Pinax and does not update for long would meet the refusal.",
+      "arithmetic": "Counted in this checkout: `tasks_move.rs` 384 lines and `tasks_branch.rs` 257, unit tests included, and about 558 lines of `tests/tests/sync.rs` (1272 to 1829). That is about 1,200 lines, before the parts in `sync_plan.rs`, `sync_apply.rs`, the port, the commands, the glossary and the declaration, which I did not count.\n\nThe suites, from the tally's `speed.added`: the 26 tests ST261 added for the move (AC261d to AC261g) took 65.2 CPU s on this machine. Against the 1,681 CPU s of the tests in ST271's gate, that is about 4% of what every gate spends on tests. ST271's check was noisy and ST261's may have been, so take the share as rough. A few of the 26 may stay in another form, such as the refusal of a stamp set by hand. CI runs the same tests on every head it checks.\n\nThe cost is one build, once. By the tally's line of dollars on lines ($9.82 and $0.0036 a line), 1,200 lines are about $14. No median of the tally moves, so I expect 0. No agent and no cache write is added.",
+      "files": [
+        "crates/pinax-lifecycle/src/tasks_move.rs",
+        "crates/pinax-lifecycle/src/sync_plan.rs",
+        "crates/pinax-lifecycle/src/sync_apply.rs",
+        "crates/pinax-lifecycle/src/ports.rs",
+        "crates/pinax-lifecycle/src/lib.rs",
+        "crates/pinax-git/src/tasks_branch.rs",
+        "crates/pinax-git/src/lib.rs",
+        "crates/pinax-kernel/src/message.rs",
+        "crates/pinax-cli/src/root.rs",
+        "crates/pinax-cli/src/cmd/sync.rs",
+        "crates/pinax-cli/src/cmd/encrypt.rs",
+        "crates/pinax-cli/src/cmd/version.rs",
+        "crates/pinax-cli/src/cmd/config.rs",
+        "crates/pinax-cli/src/cmd/mod.rs",
+        "crates/pinax-cli/src/cmd/web/computer.rs",
+        "tests/tests/sync.rs",
+        "docs/design/architecture/architecture.toml",
+        "docs/design/architecture/glossary.md",
+        "docs/design/decisions/d-060-tasks-have-a-branch-of-the-store.md",
+        "site/src/content/docs/guides/look-after-the-store.mdx",
+        "skills/pinax/SKILL.md"
+      ],
+      "facts": [
+        {
+          "path": "crates/pinax-lifecycle/src/tasks_move.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/sync_plan.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/sync_apply.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/ports.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/lib.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-git/src/tasks_branch.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-git/src/lib.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-kernel/src/message.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/root.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/sync.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/encrypt.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/version.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/config.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/mod.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/web/computer.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/sync.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/architecture/architecture.toml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/architecture/glossary.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-060-tasks-have-a-branch-of-the-store.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "site/src/content/docs/guides/look-after-the-store.mdx",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "skills/pinax/SKILL.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It is the owner's: it ends the way an older store is brought up to date. When it may go, and what a store of format 23 is told, is settled first. It touches no guarantee of the loop."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P136",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "split",
+      "title": "The tests of the tasks' move leave the sync's file, and those of a locked store leave the live page's",
+      "why": "Each of these two files holds a second subject that builds change apart from the first.\n\n- **`tests/tests/sync.rs`** (1,829 lines). From line 1272 on, about 558 lines are about the tasks' branch alone, with about a dozen helpers of their own (`of_before`, `sent_before`, `tip_in`, `elsewhere` and others). The rest is the sync itself: its plan, what it refuses, the stamp, and what it tells is new.\n- **`tests/tests/web_live.rs`** (1,697 lines, changed by five merges since the last retro). Its subject is a page that follows what changes in the store. Beside it stand the tests of a store that locks and is opened again: `ac122e` with its helpers (about 888 to 1023), `ac261h` (about 1392 to 1430) and the three `ac263c` tests at the end (about 1543 to 1697). By their names, those last are about opening a locked store, not about the marks and the shapes.\n\nThe change: `tests/tests/sync_tasks.rs` and `tests/tests/web_locked.rs`, the tests moved as they are. A helper that both halves of the live page's file need goes into the harness once, as AGENTS.md asks.\n\nIf the tasks' move is deleted, its tests then go as one file.",
+      "arithmetic": "`sync.rs` goes from 1,829 to about 1,270 lines, and `web_live.rs` from 1,697 to about 1,370, both under the limit of 1,500.\n\nNo saving is promised: 0 dollars, 0 minutes. The tally does not split what a builder's reads cost by file. The cost is one build, once: S medium's median is $6.62 and 41 minutes. That is much for a move of tests, so it is best built beside the next story that changes either file. No test is added or removed and no agent is added.\n\nA test that changes file loses its recorded time in CI's plan, where it has one. The first proposal makes that harmless.",
+      "files": [
+        "tests/tests/sync.rs",
+        "tests/tests/sync_tasks.rs",
+        "tests/tests/web_live.rs",
+        "tests/tests/web_locked.rs"
+      ],
+      "facts": [
+        {
+          "path": "tests/tests/sync.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/sync_tasks.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_live.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_locked.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It moves tests and changes no behaviour. The gate refuses a refactor that removes lines from a black-box test file, so the story has to be written as a change of the tests alone."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P137",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "driver",
+      "title": "The driver looks at the builds every 40 minutes, not every 20",
+      "why": "The drive skill has the driver look every 20 minutes while something builds. The first two things it is told to look closer at take longer than that to show: a build with nothing new for 40 minutes, and one with no step of the loop for an hour. A build that ends already wakes the driver by itself, since `drive/start` goes on as the watch and ends with it.\n\nSo every second look can mostly say only that all is well. The looks are now the largest part of what the driver costs.\n\nThe change is a number in the drive skill and in the README. `drive/pulse` stays as it is and can be run at any time. Forty minutes is still inside an hour, the life of a session's cache where it is written at the hour's rate.\n\nWhat is given up: a red run on `main`, a build that stands idle or one that goes astray is seen up to 20 minutes later, and the owner gets a sentence half as often.\n\nThis is not P118, which was dropped: no script watches in the driver's place. P118 was dropped because the looks cost $1.98 at the time. They cost $3.67 at the last retro and $8.17 now.\n\nBoth files are the loop's, so it waits for the end of the pause.",
+      "arithmetic": "From the tally's `driver`: the looks took 113 of 324 requests and $8.17 of $29.41 (28%), against 43 requests and $3.67 at the retro before, over 13 builds each time. That is about $0.07 a request.\n\nOver those 13 builds nothing stopped and nothing went an hour without a step. How many looks led the driver to do something is not measured.\n\nWith half the looks, about 55 requests and $4 are saved over such a stretch, about $0.30 for each build. That assumes the requests fall with the number of looks. Some of the 113 may have been closer looks at one build, which would stay, so the saving may be smaller.\n\nThe driver's cost is in no build's dollars, so I expect 0 in the tally's units. The next retro's `driver` shows it. No agent and no cache write is added.",
+      "files": [
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It is a number in two texts and touches no guarantee. It is the owner's all the same, since they are told less often and trouble is seen later."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P138",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "fault",
+      "title": "One story mends what the closing reviewers noted of a GPG key, a fetch that cannot be stopped and a sync put back by half",
+      "why": "Four notes of the last builds, three on the product's code and one on a test's. I read the code of the first three and it is still so; I ran none of them. The fourth I have from the note alone.\n\n- **A GPG key that cannot open the store again is offered** (ST238, `crates/pinax-gpg/src/cli.rs`). A key is offered when any of its encrypting parts has its secret here. By the reviewer's account gpg encrypts to the newest one. Where that one's secret is on another computer, the store's key is locked to it, and after a lock nothing here opens the store. The newest usable part is the one to judge. It is rare, needing a key whose parts were renewed elsewhere, but what is lost is the way into the store.\n- **Stop can wait for ever** (ST263, `crates/pinax-exec/src/run.rs`). After git ends, Pinax waits for what a program it left behind still writes, and the wait starts again at each piece. One that keeps writing holds the fetch, and then Stop. By the reviewer's account D-103 says that neither can hang. One deadline for the whole wait bounds it.\n- **Nothing tests that a sync put back by half says so** (ST268, `crates/pinax-lifecycle/src/sync_apply.rs`). If the code said `Refused` in place of `HalfWay`, the reviewer found that every test would pass, and a half-written store would be told as `Nothing was synced`. A unit test with a writer that fails on the way back holds it.\n- **A test looks past more links than it means to** (ST268, `tests/src/page_read.rs`). It leaves out every link to the page of this computer, though only the one in the top bar was meant.\n\nI leave these:\n\n- **Too rare for what Pinax is built for:** a milestone indented by a tab with lines under it, a heading typed as `## Milestones ##`, and a link for `local.toml` whose target is not there.\n- **Decided already on 2026-12-31:** the old folder of tasks that a lock cannot remove.\n- **CI's added time:** seven of the notes say mainly that a story added time to CI, and ask for nothing.\n- **`ac213e` in `web_session_large.rs`,** the test that failed now and then: it failed once, in ST233, and in none of the 33 builds since.\n\nThe other notes I did not check against the code, and I propose nothing on them.\n\nNone of these four files is one of the loop's paths, so this need not wait for the pause to end.",
+      "arithmetic": "No saving is promised: 0 dollars, 0 minutes. One build mends all four, where four builds would each pay the fixed cost of the brief, the tests, the reviews and CI. S medium's median is $6.62 and 41 minutes. The GPG adapter is a crate the risk table holds as high, so the story declares high and has a security read, whose mean is $1.50 ($12.01 over 8 reads). No other agent is added.",
+      "files": [
+        "crates/pinax-gpg/src/cli.rs",
+        "crates/pinax-exec/src/run.rs",
+        "crates/pinax-lifecycle/src/sync_apply.rs",
+        "tests/src/page_read.rs"
+      ],
+      "facts": [
+        {
+          "path": "crates/pinax-gpg/src/cli.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-exec/src/run.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/sync_apply.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/page_read.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends plain faults: no check is given up and nothing of how Pinax is used changes, but that a key that could not open the store again is no longer offered, which is what the screen already means to do."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P139",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "fault",
+      "title": "Four small faults of the loop, met while driving the builds of 2026-12-30 and 2026-12-31",
+      "why": "Each was met once or twice and got round by hand. They wait for the end of the pause.\n\n- `drive/start` ended when `hc run` said that its registry timed out, though the session had started, and took the worktree away under it. It should ask `hc get` before it gives up.\n- `drive/spec-land` ends at its rebase when two fetches of `origin` meet (`cannot lock ref`). To fetch once more is enough.\n- When the gate's `web` check fails, what is quoted is vite's warning on large chunks, and not the lint's error; when `archcheck` fails, only the number of faults is given.\n- The job `package (linux, nix)` took 434 to 518 s of its 600 s when its dependencies were not in the cache. A cold cache may soon end it by its limit.",
+      "arithmetic": "Each saves a hand's work or a wrong start when it happens, seen one to three times each in two days. No dollars or minutes are promised.",
+      "files": [
+        ".claude/skills/pinax/drive/start",
+        ".claude/skills/pinax/drive/spec-land",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".github/workflows/ci.yml"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/drive/start",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/drive/spec-land",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends plain faults. `gate.mjs` enforces the gate and the done check: what it says of a failure changes, and not what it refuses."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P140",
+      "retro": "2026-12-31T10:39:53.004Z",
+      "kind": "loop",
+      "title": "A story that waits for another may start once that one works, and not only once it lands",
+      "why": "A story whose files another builds on waits until the other has landed. The change: once the other's first full check has passed, the waiting one starts from its branch, and takes `main` in when the other lands. What the first changes after its review is then taken in by the second, some of it done again.\n\nWhat is given up: a build may stand on code its reviewers have yet to change, and one that is dropped takes the next with it.",
+      "arithmetic": "In the chain ST263, ST267, ST268, ST269 a story waited 34 to 39 minutes between the other's first full check and its landing. That is the most each could save; what is done again is not measured. No dollars are saved, and some may be spent.",
+      "files": [
+        ".claude/skills/pinax/drive/next",
+        ".claude/skills/pinax/drive/start",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/skills/drive/SKILL.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/drive/next",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/drive/start",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes when a build may start, which a person agrees to. `brief.mjs` holds the done check and the risk floor, which stay as they are."
+      },
+      "state": "open"
     }
   ]
 }
