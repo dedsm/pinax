@@ -164,3 +164,4 @@ A lock whose old folder of tasks cannot be removed, which ST261's last reviewer 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`
 - **Contexts**: Site
+- **Build**: 2026-12-31
