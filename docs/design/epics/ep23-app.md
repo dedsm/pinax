@@ -182,22 +182,22 @@ What it changes of what landed: ST267's request, answered only in the run of the
 - **Done when**: `scripts/dev test tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/sync.rs tests/tests/asks_first_start.rs tests/tests/asks_day.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root); Site
 
-### ST269: The app says when a newer Pinax is out
+### ST269: Pinax says when a newer one is out, in the app and in a browser
 
-Who uses the app hears of a newer Pinax, with what is new in it and how to have it.
+Who has Pinax open, in the app or in a browser, hears of a newer one, with what is new in it and how to have it.
 
 Today nothing looks for one: a person hears of it elsewhere. Those who installed Pinax with Nix are told too, and have it by a rebuild.
 
-- **AC269a** `test`: while the app runs it asks once a day which release is the newest, the first time as it starts when a day has passed since the last. What it sends holds nothing of the store or the person. `pinax web` in a browser, every other command and the reminders ask nothing by themselves.
-- **AC269b** `test`: a setting of this machine turns the daily look off, on when it is not written. The page's switch writes it (D-100), saying below what is asked of whom. Where that file cannot be written, as one that Home Manager made, the switch cannot be moved and the page says where the setting is. `Look again` asks at once, whatever the setting, in a browser too.
+- **AC269a** `test`: while `pinax web` runs, for the app or for a browser, it asks once a day which release is the newest, the first time as it starts when a day has passed since the last. What it sends holds nothing of the store or the person. Every other command and the reminders ask nothing by themselves.
+- **AC269b** `test`: a setting of this machine turns the daily look off, on when it is not written. The page's switch writes it (D-100), saying below what is asked of whom. Where that file cannot be written, as one that Home Manager made, the switch cannot be moved and the page says where the setting is. `Look again` asks at once, whatever the setting.
 - **AC269c** `test`: when the newest release is newer than this Pinax, the day has a message with its version and what its notes have as new, and the bar of every page has a button, `Pinax <version> is out`. The message is closed once for each version. The button stays until this Pinax is that version. Neither is on the screens of a first start or of a locked store.
-- **AC269d** `test`: the page has, for a newer release, its version, what is new in it, a link to its notes, and how it is had here: a rebuild for Home Manager, its own command for `nix profile`, the install line for who used that, and otherwise the site's guide. Where more is to be done after it, as `pinax setup` for the agents, the reminders and the app, it links to the part of the guide that has every step. The button and the message open it. With no newer one it says `The newest` and when it looked. Before any answer it says `Not looked yet`, with the button to look, and never that this is the newest.
+- **AC269d** `test`: the page has, for a newer release, its version, what is new in it, a link to its notes, and how it is had here: a rebuild for Home Manager, its own command for `nix profile`, both where Nix built it and nothing here tells which, the install line for who used that, and otherwise the site's guide. Where more is to be done after it, as `pinax setup` for the agents, the reminders and the app, it links to the part of the guide that has every step. The button and the message's `What is new` open it, and neither offers more. With no newer one it says `The newest` and when it looked. Before any answer it says `Not looked yet`, with the button to look, and never that this is the newest.
 - **AC269e** `test`: a daily look that gets no answer says nothing. `Look again` says that it got none.
-- **AC269f** `doc`: a decision record says what is asked of GitHub and when, with which library, and what of the declaration changes with it. The site's guide on looking after the store says that the app tells of a newer Pinax, and how that is turned off.
+- **AC269f** `doc`: a decision record says what is asked of GitHub and when, with which library, and what of the declaration changes with it. The site's guide on looking after the store says that an open Pinax, in the app or in a browser, asks once a day for a newer one and tells of it, and how that is turned off.
 
-The pictures with `Update` and `Update to 0.8.0` are of ST270, for who installed with the install line. `computer-tells-light-wide.png` has this story's button and message in their place, and `computer-never-light-wide.png` the page before any answer: both were drawn after the others were approved.
+The pictures with `Update` and `Update to 0.8.0` are of ST270, for who installed with the install line. `computer-tells-light-wide.png` has this story's button and message in their place, and `computer-never-light-wide.png` the page before any answer: both were drawn after the others were approved. The switch's words were put right in all of them on 2026-12-31: `while Pinax is open`.
 
-- **Agreed**: 2026-12-31: a look once a day, only while the app runs, a setting to turn it off, a message on the day and a button on every page
+- **Agreed**: 2026-12-31: a look once a day, only while `pinax web` runs, in the app and in a browser alike, a setting to turn it off, a message on the day and a button on every page
 - **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-fine-light-wide.png, computer-newer-light-wide.png, computer-newer-dark-wide.png, computer-nix-light-wide.png, approved 2026-12-31
 - **Size**: M: one capability, hearing of a newer Pinax. The setting and the ways to have it are parts of it, of no use alone.
 - **Risk**: medium: the first request Pinax makes by itself to a server that is not the store's.
@@ -208,31 +208,49 @@ The pictures with `Update` and `Update to 0.8.0` are of ST270, for who installed
 - **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/app.rs tests/tests/config.rs` passes, then `scripts/dev check`
 - **Contexts**: Configuration; Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); App; File system adapter; Command line (composition root); Site
 
-### ST270: The app updates Pinax with one press
+### ST270: Pinax is updated with one press, in the app or in a browser
 
-Who installed Pinax with the install line has the newer one from the app, with no terminal.
+Who installed Pinax with the install line has the newer one from the page, with nothing typed.
 
 Today they run that line again, then `pinax setup`. An update is the same line's work: the release's own install script, into the folder it installed to before, which it noted down. Nothing of an updater is written here where a maintained one does it.
 
-- **AC270a** `test`: in the app, where the install script put this Pinax and the computer can check the download's sum (`sha256sum`, which every system Pinax asks for has), the button of the bar is `Update to <version>`, and the message and the page have `Update`. Elsewhere, and in a browser, all is as ST269 has it.
+- **AC270a** `test`: where the install script put this Pinax and the computer can check the download's sum (`sha256sum`, which every system Pinax asks for has), the button of the bar is `Update to <version>`, and the message and the page have `Update`. Elsewhere all is as ST269 has it.
 - **AC270b** `test`: `Update` puts the release where this one is. Then the new Pinax writes again what `pinax setup` had written, the agents, the reminders and the app, and adds none that was not there. It writes nothing in the store.
-- **AC270c** `test`: after it the app starts again by itself and opens the page, which says which version it is now and what was brought up to date with it.
+- **AC270c** `test`: after it `pinax web` starts again by itself, in the same terminal where it had one, and the tab that asked for the update shows the page. In the app, the app itself starts again, so that what runs is the new one, and opens the page. It says which version it is now and what was brought up to date with it.
+- **AC270h** `test`: that tab goes on by an address the ending run made for the next one: it works once, is told to that tab alone, and stands in no file, no command line and nothing Pinax prints. Every other tab and the ended run's own key open nothing after the update.
 - **AC270d** `test`: when the release cannot be put in place, for want of an answer or because the download is not what the release says it is, this Pinax is as it was and works, and the page says why, with `Try again`.
 - **AC270e** `test`: when the release is in place and the agents, the reminders or the app could not be brought up to date, the page says that Pinax is updated and which part was not, with the words `pinax setup` has for why. `Try again` does that part alone.
-- **AC270f** `doc`: a decision record says why this updater, and what of the declaration changes with it. The site's guide on looking after the store and the text an agent follows say that the app updates Pinax.
-- **AC270g** `person`: on a Mac and on a Linux without Nix, the app of one published release updates itself to the next.
+- **AC270f** `doc`: a decision record says why this updater, what of the declaration changes with it, and what it amends of D-043, by which a page's access ends with the run. The site's guide on looking after the store and the text an agent follows say that Pinax is updated from its page.
+- **AC270g** `person`: on a Mac and on a Linux without Nix, one published release updates itself to the next, from the app, and once from a browser.
 
-The install script goes on unchecked where nothing can take a sum (D-077). The app does not: such a computer is told how the newer one is had, as ST269 has it.
+The install script goes on unchecked where nothing can take a sum (D-077). The update does not: such a computer is told how the newer one is had, as ST269 has it.
 
 `computer-failed-light-wide.png` and `computer-part-light-wide.png` were drawn after the other pictures were approved, for AC270d and AC270e.
 
-- **Agreed**: 2026-12-31: `Update` on the day, in the bar and on the page
+- **Agreed**: 2026-12-31: `Update` on the day, in the bar and on the page, in the app and in a browser alike
 - **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-newer-light-wide.png, computer-busy-light-wide.png, computer-after-light-wide.png, approved 2026-12-31
 - **Size**: M: one capability, updating, whose steps are of no use apart.
-- **Risk**: high: it replaces the program that is running, with one from the network.
+- **Risk**: high: it replaces the program that is running, with one from the network, and hands a page's access to the store over to the next run.
 - **Status**: open
 - **Build**: 2026-12-31
 - **Depends on**: ST269
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/app.rs tests/tests/setup.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); App; Command line (composition root); Site
+
+### ST271: The first start's screens say why a store was not opened
+
+A person whose store is not opened is told the real reason, and is not sent to look at a key that is fine.
+
+- **AC271a** `test`: opening with a GPG key that fails for another reason than the key, as git-crypt missing or a hook that cannot be installed, says that reason. `Your GPG key did not open it` is said only when it was the key.
+- **AC271b** `test`: an unlock that stops halfway while what is private is hidden says why there and then, without naming a page.
+
+- **Agreed**: follow-up: what the closing read of ST263 left
+- **Design**: none: two sentences of approved screens change, and their look stays
+- **Size**: S: two failures told rightly.
+- **Risk**: high: the code that unlocks a store says which of its failures it was; what it does stays.
+- **Status**: open
+- **Depends on**: ST268
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/asks_web.rs` passes, then `scripts/dev check`
+- **Contexts**: Encryption; Web; Web app (the browser's side); Command line (composition root)
