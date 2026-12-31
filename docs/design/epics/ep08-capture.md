@@ -124,7 +124,7 @@ A report is written down and sent nowhere: whether it becomes an issue is a pers
 - **Design**: none: the app's part is ST276
 - **Size**: M: one capability. A report without the setting would be asked of everyone, and the setting without the instruction gives none.
 - **Risk**: high: a new kind of file in the store, which must be encrypted as the rest and is committed by its own command, and a question at the end of a sync.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST272, ST273
 - **Open decisions**: none

@@ -698,7 +698,8 @@ fn ac119a_a_store_stamped_by_brain_version_alone_is_refreshed_as_one_never_stamp
     );
     let n = count(&s);
     let run = sync(&s, &[]).code(1);
-    assert_eq!(run.stdout, "committed mechanical refresh: 2 template action(s), 2 file(s), 0 untracked\n");
+    let refreshed = "committed mechanical refresh: 2 template action(s), 2 file(s), 0 untracked\n";
+    assert_eq!(run.stdout, format!("{refreshed}{ASK_THE_PERSON}"), "its new pinax.toml says nothing of reports");
     assert_eq!(run.said(), [NOT_STAMPED, UNSTAMPED]);
     assert_eq!(count(&s), n + 1, "the refresh alone");
     assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v24)\n");
@@ -1826,4 +1827,89 @@ fn ac261g_what_a_clone_never_sent_is_counted_though_the_other_computer_moved_wha
         shows(&s, &run.stderr, &["Buy a rope"]);
         assert_eq!(tip_in(&s, &clone), Some(tip.clone()), "{n}");
     }
+}
+
+const ASKS: &str = "Should agents write down what goes wrong with Pinax? They stay in this store, and nothing is sent. \
+                    [y/N] ";
+
+const ASK_THE_PERSON: &str = "ask the person: should agents write down what goes wrong with Pinax? They stay in this store, and nothing is \
+     sent.\n  yes: pinax report --on\n  no: pinax report --off\n";
+
+#[test]
+fn ac275e_with_nobody_to_ask_a_sync_ends_with_what_to_ask_the_person_until_they_answered() {
+    for (flag, wanted) in [("--on", "true"), ("--off", "false")] {
+        let s = Sandbox::new();
+        s.committed_store();
+        s.wants_reports(None);
+        let config = s.read("pinax.toml");
+        for args in [&["--dry-run"][..], &[], &[]] {
+            let said = sync(&s, args).ok().stdout;
+            assert_eq!(said.ends_with(&format!("\n{ASK_THE_PERSON}")), args.is_empty(), "{args:?}: {said}");
+            assert_eq!(said.contains("pinax report"), args.is_empty(), "{args:?}: {said}");
+            assert_eq!(s.read("pinax.toml"), config, "{args:?}: nobody answered");
+        }
+        s.was_told([]);
+        s.write("AGENTS.md", "# An older manual\n");
+        s.write("PERSONAL.md", "# Personal\n\nSearch with rg.\n");
+        commit_unchecked(&s);
+        let said = sync(&s, &[]).ok().stdout;
+        let last = format!("{TO_CHECK}  PERSONAL.md\n{}{ASK_THE_PERSON}", news_told(&news()));
+        assert!(said.ends_with(&last), "after all the rest: {said}");
+        s.pinax(&["report", flag]).ok();
+        assert!(s.read("pinax.toml").ends_with(&format!("[reports]\nwanted = {wanted}\n")));
+        let again = sync(&s, &[]).ok().stdout;
+        assert_eq!(again, "mechanical phase: nothing to do\nstore already stamped v24\n", "{flag}: answered");
+    }
+}
+
+#[test]
+fn ac275e_at_a_terminal_a_sync_that_is_done_asks_and_keeps_the_answer_in_a_commit_of_its_own() {
+    let s = Sandbox::new().with_hc();
+    s.committed_store();
+    for (answer, says, wanted) in [("y", "reports are on", true), ("", "reports are off", false)] {
+        s.wants_reports(None);
+        s.write("AGENTS.md", "# An older manual\n");
+        commit_unchecked(&s);
+        let (before, config) = (count(&s), s.read("pinax.toml"));
+        let run = s.pinax_at_a_terminal(&["sync"], &[answer]).ok();
+        assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s)"), "{}", run.stdout);
+        assert!(run.stdout.ends_with(&format!("\n{ASKS}{says}\n")), "{answer:?}: {}", run.stdout);
+        assert!(!run.stdout.contains(ASK_THE_PERSON), "{answer:?}: {}", run.stdout);
+        assert_eq!(count(&s), before + 2, "{answer:?}: the sync's commit, then the answer's");
+        assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "store: 1 file\n");
+        assert_eq!(s.git(&["show", "--format=", "--name-only", "HEAD"]).ok().stdout, "pinax.toml\n");
+        assert_eq!(
+            s.read("pinax.toml"),
+            format!("{config}\n[reports]\nwanted = {wanted}\n"),
+            "{answer:?}: the rest is kept"
+        );
+        let again = s.pinax_at_a_terminal(&["sync"], &["y"]).ok();
+        assert_eq!(again.stdout, "mechanical phase: nothing to do\nstore already stamped v24\n", "{answer:?}");
+    }
+    let nothing = "mechanical phase: nothing to do\nstore already stamped v24\n";
+    for (answer, says) in [("YES", "reports are on"), ("yess", "reports are off")] {
+        s.wants_reports(None);
+        let run = s.pinax_at_a_terminal(&["sync"], &[answer]).ok();
+        assert_eq!(run.stdout, format!("{nothing}{ASKS}{says}\n"), "with nothing to sync it asks too");
+    }
+    s.wants_reports(None);
+    let before = snapshot(&s);
+    let run = s.pinax_at_a_terminal(&["sync", "--dry-run"], &["y"]).ok();
+    assert!(run.stdout.ends_with(THEN), "{}", run.stdout);
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn ac275e_a_sync_that_is_refused_asks_nothing() {
+    let s = Sandbox::new().with_hc();
+    s.committed_store();
+    s.wants_reports(None);
+    s.write("PERSONAL.md", "# Not committed\n");
+    let run = sync(&s, &[]).code(1);
+    assert!(!format!("{}{}", run.stdout, run.stderr).contains("pinax report"), "{}{}", run.stdout, run.stderr);
+    let before = snapshot(&s);
+    let run = s.pinax_at_a_terminal(&["sync"], &["y"]).code(1);
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert!(!said.contains("write down what goes wrong") && !said.contains("reports are"), "{said}");
+    assert_eq!(snapshot(&s), before);
 }

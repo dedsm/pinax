@@ -1,16 +1,14 @@
 use std::collections::BTreeSet;
 
-use pinax_commits::apart::{Becoming, Kept, NotKept, commit_files};
-use pinax_commits::commit::Store;
-use pinax_commits::ports::Judged;
+use pinax_commits::apart::{Becoming, Kept, NotKept};
 use pinax_commits::post_commit::PushOwed;
-use pinax_gate::ports::StagedTree;
 use pinax_git::tasks::reason;
 use pinax_kernel::message::of_tasks;
 use pinax_tasks::change::{Planned, TaskError};
 use pinax_tasks::ports::FileEdit;
 
 use super::Context;
+use super::apart::committed;
 use super::commit::is_no_newer_store;
 
 pub struct TasksKept {
@@ -31,9 +29,7 @@ pub fn keep_files(files: Vec<FileEdit>, cx: &Context<'_>) -> Result<Option<Tasks
     is_no_newer_store(cx).map_err(|refusal| TaskError::NotChanged(refusal.message().to_owned()))?;
     let tasks = of_tasks(tasks_in(&files));
     let files = files.into_iter().map(|FileEdit { place, text }| Becoming { path: place.path(), text }).collect();
-    let judge = |_: &dyn StagedTree| Judged { is_right: true, said: String::new() };
-    let store = Store { files: cx.whole_files(), writer: cx.writer, generated: &[], judge: &judge };
-    match commit_files(files, &tasks, &store, cx.git) {
+    match committed(files, &tasks, cx) {
         Ok(Kept::Committed { past_the_index, push }) => Ok(Some(TasksKept { left: past_the_index, push })),
         Ok(Kept::InTheFile) => Ok(None),
         Err(NotKept::Taken) => {

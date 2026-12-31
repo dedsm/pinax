@@ -21,6 +21,8 @@ pub const STORE_BUCKET: &str = "store";
 
 const TASKS_BUCKET: &str = "tasks";
 
+const REPORTS_BUCKET: &str = "reports";
+
 const MSG_PART: &str = "{bucket}: {n} file{s}";
 const MSG_PART_SEP: &str = "; ";
 const MSG_LOG_SUFFIX: &str = ", log";
@@ -88,6 +90,10 @@ pub fn of_tasks(n: usize) -> String {
     part(TASKS_BUCKET, n)
 }
 
+pub fn of_a_report() -> String {
+    part(REPORTS_BUCKET, 1)
+}
+
 fn bucket_of(path: &str) -> &'static str {
     let top = path.split_once('/').map(|(top, _)| top);
     top.and_then(|top| MESSAGE_BUCKETS.iter().find(|b| **b == top).copied()).unwrap_or(STORE_BUCKET)
@@ -130,7 +136,7 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
                 &MESSAGE_BUCKETS
                     .iter()
                     .chain(&OLD_BUCKETS)
-                    .chain([&STORE_BUCKET, &TASKS_BUCKET])
+                    .chain([&STORE_BUCKET, &TASKS_BUCKET, &REPORTS_BUCKET])
                     .map(|b| regex::escape(b))
                     .collect::<Vec<_>>()
                     .join("|"),

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 pinax-attention = { path = "../pinax-attention" }
+pinax-capture = { path = "../pinax-capture" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }

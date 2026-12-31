@@ -126,6 +126,7 @@ fn readings(command: &str) -> &'static [Reading] {
         ],
         "notify" => &[(&["--status"], 0, NO_PAGE), (&["--claim"], 3, NO_PAGE), (&["--show"], 0, NO_PAGE)],
         "review" => &[(&[], 0, PAGES), (&["--json"], 0, PAGES), (&["--since", "30", "--log", "2"], 0, PAGES)],
+        "report" => &[(&[], 0, NO_PAGE), (&["--json"], 0, NO_PAGE)],
         "hooks" => &[(&["--check"], 0, NO_PAGE)],
         "hook" => &[(&["pre-push", "origin", "nowhere"], 0, NO_PAGE)],
         "session-start" => &[(&["claude-code"], 0, PAGES)],
@@ -192,7 +193,8 @@ fn unlocked_store() -> Sandbox {
     s.write("log-archive/2025.md", "# Log 2025\n\n## 2025-12-08\n\n- began [[p]]\n");
     s.write("projects/now.md", &fm("Now", "project", "active", &[], ""));
     s.write("workspaces.md", WORKSPACES);
-    s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\n");
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\n\n[reports]\nwanted = true\n");
+    s.write("reports/0000.toml", "at = 2026-12-08T09:00:00+00:00\nkind = \"wish\"\ntext = \"a dry run\"\n");
     s.pinax(&["reindex"]).set_up();
     s.commit_on("2026-12-01", "store: 1 file");
     s.bare_remote();

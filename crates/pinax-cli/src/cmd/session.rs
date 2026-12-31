@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use pinax_attention::session::{PLACE_FAILED, Vitals, heard, silence, told};
+use pinax_config::reports::wanted;
 use pinax_lifecycle::agents::Agent;
 use serde_json::Value;
 
@@ -31,7 +32,8 @@ pub fn start(args: &SessionStartArgs, cx: &Context<'_>, out: &mut dyn Write) -> 
         Ok(0) => String::from_utf8_lossy(&place).trim_end().to_owned(),
         _ => PLACE_FAILED.to_owned(),
     };
-    say(told(args.agent, &vitals, &place), out)?;
+    let wants_reports = cx.config().is_ok_and(|config| wanted(&config) == Some(true));
+    say(told(args.agent, &vitals, wants_reports.then_some(cx.store), &place), out)?;
     Ok(0)
 }
 
@@ -40,7 +42,7 @@ pub fn silent(agent: Agent, out: &mut dyn Write) -> io::Result<()> {
 }
 
 pub fn broken(agent: Agent, out: &mut dyn Write) -> io::Result<()> {
-    say(told(agent, &Vitals::failed(), PLACE_FAILED), out)
+    say(told(agent, &Vitals::failed(), None, PLACE_FAILED), out)
 }
 
 fn given() -> String {

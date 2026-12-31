@@ -511,7 +511,8 @@
             "crates/pinax-config/src/registry.rs",
             "crates/pinax-config/src/scaffold.rs",
             "crates/pinax-config/src/local.rs",
-            "crates/pinax-config/src/switches.rs"
+            "crates/pinax-config/src/switches.rs",
+            "crates/pinax-config/src/reports.rs"
           ]
         },
         {
@@ -541,7 +542,8 @@
           "paths": [
             "crates/pinax-capture/src/capture.rs",
             "crates/pinax-capture/src/log.rs",
-            "crates/pinax-capture/src/rotate.rs"
+            "crates/pinax-capture/src/rotate.rs",
+            "crates/pinax-capture/src/report.rs"
           ]
         },
         {
@@ -552,7 +554,8 @@
             "crates/pinax-capture/src/findings.rs",
             "crates/pinax-capture/src/inbox.rs",
             "crates/pinax-capture/src/log.rs",
-            "crates/pinax-capture/src/rotate.rs"
+            "crates/pinax-capture/src/rotate.rs",
+            "crates/pinax-capture/src/report.rs"
           ]
         }
       ]
@@ -860,6 +863,7 @@
             "crates/pinax-views/src/work/others.rs",
             "crates/pinax-views/src/find.rs",
             "crates/pinax-views/src/milestones.rs",
+            "crates/pinax-views/src/reports.rs",
             "crates/pinax-views/src/found.rs",
             "crates/pinax-views/src/words.rs",
             "crates/pinax-views/src/change.rs",

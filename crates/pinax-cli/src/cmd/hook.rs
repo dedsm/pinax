@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::io::{self, Write};
 
-use pinax_commits::hooks::{require, runs};
+use pinax_commits::hooks::runs;
 use pinax_commits::ports::Remote;
 use pinax_commits::post_commit::{push, push_looked_at, pushes};
 use pinax_config::value::Value;
@@ -35,10 +35,6 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
 pub(super) fn after_a_commit(cx: &Context<'_>, err: &mut dyn Write) {
     sends(cx.git, cx.hook_push, err);
     warm(cx);
-}
-
-pub(super) fn after_a_change_of_tasks(cx: &Context<'_>, err: &mut dyn Write) {
-    sends_looked_at(cx.git, require(cx.git), cx.hook_push, err);
 }
 
 pub(super) fn sends_looked_at(

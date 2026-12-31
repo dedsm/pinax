@@ -12,7 +12,7 @@ use pinax_pages::resolve::store_pages;
 use pinax_tasks::retag::{Retag, Retagged, Retagging};
 use pinax_workspaces::claims::claims_one;
 
-use super::hook::after_a_change_of_tasks;
+use super::apart::goes_out;
 use super::tasks_kept::{TasksKept, keep_files, tasks_in};
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
 
@@ -143,10 +143,7 @@ fn retag(
         writeln!(out, "{line}")?;
     }
     if let Some(TasksKept { left, push: _ }) = kept {
-        if let Some(left) = left {
-            writeln!(err, "pinax: {left}")?;
-        }
-        after_a_change_of_tasks(cx, err);
+        goes_out(left, cx, out, err)?;
     }
     Ok(())
 }

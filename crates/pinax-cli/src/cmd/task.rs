@@ -18,7 +18,7 @@ use pinax_tasks::people::{People, Tags};
 use pinax_tasks::task::{Remedy, Task};
 use pinax_views::tasks::{TaskList, TaskShown};
 
-use super::hook::after_a_change_of_tasks;
+use super::apart::goes_out;
 use super::meet::head;
 use super::tasks_kept::{TasksKept, keep};
 use super::{Context, Ran, json};
@@ -313,11 +313,7 @@ pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     let (said, kept) = changed;
     writeln!(out, "{said}")?;
     if let Some(TasksKept { left, push: _ }) = kept {
-        out.flush()?;
-        if let Some(left) = left {
-            writeln!(err, "pinax: {left}")?;
-        }
-        after_a_change_of_tasks(cx, err);
+        goes_out(left, cx, out, err)?;
     }
     Ok(0)
 }

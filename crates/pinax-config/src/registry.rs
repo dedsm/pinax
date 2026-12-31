@@ -6,6 +6,7 @@ use pinax_kernel::manual_table::{ManualTable, Table};
 use regex::Regex;
 use strum::{VariantArray, VariantNames};
 
+use crate::reports::WANTED;
 use crate::switches::{ContextSwitch, Switch};
 use crate::value::Value;
 
@@ -310,6 +311,15 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             "",
             "most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true`",
         ),
+        ConfigKey {
+            key: WANTED,
+            rule: Rule::Bool,
+            default: Value::Bool(false),
+            scope: Scope::Store,
+            overridable_by: "",
+            doc: "agents write down what goes wrong with Pinax, for `pinax report` to list (`--on` and `--off` set it)",
+            note: None,
+        },
         ConfigKey {
             key: "notify.enabled",
             rule: Rule::Bool,

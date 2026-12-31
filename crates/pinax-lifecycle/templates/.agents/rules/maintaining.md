@@ -24,7 +24,8 @@ harness. The duty to notice: if the CLI itself ever misbehaves — mangled front
 write, a wrong date, a corrupted index or log, an exit code that contradicts what actually
 happened — **treat it as a bug, not as something to work around**. Stop, tell the owner exactly what
 you observed (command, input, expected vs actual), and propose the fix as a change to
-the pinax repository. Never silently hand-repair what a writer got wrong without flagging it.
+the pinax repository. Never silently hand-repair what a writer got wrong without flagging it. Where the person asked for reports
+(`reports.wanted`), write one too: `features.md`.
 
 # Maintaining the conventions (keep machines in sync)
 
@@ -75,7 +76,8 @@ conflicts when following it has an agent skip, replace or go around what the man
 about what the manual leaves open, is the owner's. Tell the owner each conflict with its file and line, what the manual
 says and the words you propose, and change nothing before the owner agrees. When something in Pinax is new to the store, sync
 ends with `New in Pinax since the last sync:`, said once: tell the owner each thing in your report, offer to set up what needs it, and do so only on
-their word (a line of their Nix configuration you show, and leave to them).
+their word (a line of their Nix configuration you show, and leave to them). Until somebody answered it, sync ends with
+`ask the person: should agents write down what goes wrong with Pinax?`: ask them so, run the command of the two that they choose, and never answer it yourself.
 
 `pinax check` prints a note, and `pinax health` a line, whenever the store's `.pinax-version` or its manual is not the
 CLI's (and `pinax health` when something new was not told yet), so a machine that has rebuilt but not synced says so on every commit. When a newer Pinax synced the store, they ask

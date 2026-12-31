@@ -281,7 +281,10 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    `New in Pinax since the last sync:`, each thing with how to get or try it. It is said once, so tell the person all of it, in your own report
    and in their words. For what needs setting up (`Get it:`), offer to set up what they want of it, and do so only on their word. Where the setting is in
    their Nix configuration, show the line and leave it to them. For the rest (`Try it:`), say how to try it.
-4. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
+4. **Ask whether they want reports of Pinax.** When nobody answered it in this store, the sync ends with `ask the person: should agents
+   write down what goes wrong with Pinax?` and two commands. Ask them in those words, and say that the reports stay in their store and nothing is sent. Then run
+   `pinax report --on` or `pinax report --off`, as they say; never answer it yourself. With no answer, run neither: the next sync asks again.
+5. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
    `pinax encrypt --unlock` and `pinax hooks --install` install them), then report a summary and append it to `log.md`. The
    store auto-pushes, so rollback of a bad step undoes its commit, never a force-push:
    `git -C <store> revert --no-commit <sha>`, then `pinax commit --checked <the paths it changed>`. A plain

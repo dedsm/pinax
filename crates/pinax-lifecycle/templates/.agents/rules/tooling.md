@@ -22,8 +22,8 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,
   what's gone quiet, oversized pages, recent log, open tasks, pending inbox. Start any session
   with it. Never keep a copy of it by hand.
-- **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema —
-  since second brains die at capture, not at retrieval. Substantial material
+- **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema.
+  Substantial material
   (`- --title <slug>`) lands as its own immutable `raw/` file instead of an inbox capture.
 - **`reindex`** makes `index.md` — and the directories' "Where they appear" columns — a
   projection of the pages. You rarely call it by hand: `pinax commit` regenerates and stages

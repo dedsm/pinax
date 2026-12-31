@@ -18,6 +18,7 @@ use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
 use crate::milestones::MilestonesDoc;
 use crate::perf::{PerfDoc, ReviewsDoc};
+use crate::reports::ReportsDoc;
 use crate::tasks::{TaskDoc, TasksDoc};
 
 pub trait Contract: Serialize + JsonSchema {
@@ -95,6 +96,7 @@ pub fn schemas() -> BTreeMap<String, Value> {
         (MilestonesDoc::id(), schema_of::<MilestonesDoc>()),
         (PerfDoc::id(), schema_of::<PerfDoc>()),
         (PrepDoc::id(), schema_of::<PrepDoc>()),
+        (ReportsDoc::id(), schema_of::<ReportsDoc>()),
         (ReviewsDoc::id(), schema_of::<ReviewsDoc>()),
         (SeriesDoc::id(), schema_of::<SeriesDoc>()),
         (TasksDoc::id(), schema_of::<TasksDoc>()),
@@ -217,6 +219,7 @@ mod tests {
                 "pinax.milestones/2",
                 "pinax.perf/2",
                 "pinax.prep/4",
+                "pinax.reports/1",
                 "pinax.reviews/2",
                 "pinax.series/2",
                 "pinax.task/1",

@@ -24,7 +24,8 @@ pinax setup
 ```
 
 It says which folders it would write, one for each agent, and asks `Write this?`. Answer `y`. Each folder has a skill, which says how your store is
-used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to, with the live projects under that page. Your
+used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to, with the live projects under that page. Where you
+[asked for reports of Pinax](/pinax/guides/look-after-the-store/#know-what-gets-in-your-agents-way), it tells the agent a third, to write them. Your
 own settings stay as they are. Then it asks `Start the reminders?`. The [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) are apart: a no to them leaves your agents connected. `pinax setup --yes` does both, and asks nothing. `pinax setup --no-reminders` leaves the reminders as they are, and does not ask about them.
 
 If you installed Pinax without Nix, it last asks `Add the Pinax app to your menu?`, and says how large the download is. That is [Pinax as an app](/pinax/guides/open-pinax-as-an-app/), an extra: everything works without it, and `n` leaves it out. It asks again the next time. `--yes` does not add it: `pinax setup --yes --app` does.

@@ -2722,11 +2722,16 @@ dependencies = [
 name = "pinax-capture"
 version = "0.8.0"
 dependencies = [
+ "jiff",
  "pinax-kernel",
  "pinax-pages",
+ "proptest",
  "regex",
+ "serde",
  "sha1_smol",
  "shlex 2.0.1",
+ "strum 0.27.2",
+ "toml 1.2.3+spec-1.1.0",
  "unicode-general-category",
 ]
 
@@ -3091,6 +3096,7 @@ version = "0.8.0"
 dependencies = [
  "percent-encoding",
  "pinax-attention",
+ "pinax-capture",
  "pinax-encryption",
  "pinax-kernel",
  "pinax-lifecycle",

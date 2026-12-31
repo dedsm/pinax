@@ -99,6 +99,22 @@ pub enum Differs {
     InTheCommit(RelPath),
 }
 
+impl From<EntryGone> for Refusal {
+    fn from(_: EntryGone) -> Refusal {
+        Refusal::new(RefusalCode::BadValue, format!("`{}` has no such entry now. Try again.", log_path()))
+    }
+}
+
+impl From<Differs> for Refusal {
+    fn from(differs: Differs) -> Refusal {
+        let why = match differs {
+            Differs::InTheFile(path) => format!("`{path}` is not as it was read. Try again."),
+            Differs::InTheCommit(path) => format!("`{path}` is not as it was read in the last commit. Try again."),
+        };
+        Refusal::new(RefusalCode::BadValue, why)
+    }
+}
+
 const THEN_AGAIN: &str = "Put that right, then try again.";
 
 pub fn right_then_again(refusal: &Refusal) -> Refusal {
@@ -146,6 +162,15 @@ impl From<Undone> for NotKept {
             Halted::Refused(refusal) => refusal.message().to_owned(),
             Halted::Said(recorded) => recorded.what_it_said(),
         })
+    }
+}
+
+impl From<NotKept> for Refusal {
+    fn from(not_kept: NotKept) -> Refusal {
+        match not_kept {
+            NotKept::Taken => not_held(HoldError::Taken),
+            NotKept::Failed(why) => right_then_again(&Refusal::new(RefusalCode::BadValue, why)),
+        }
     }
 }
 
@@ -775,12 +800,6 @@ mod tests {
 
     const UNASKED: Judge<'static> = &|_| Judged { is_right: true, said: String::new() };
 
-    impl From<EntryGone> for Refusal {
-        fn from(_: EntryGone) -> Refusal {
-            Refusal::new(RefusalCode::BadValue, "gone")
-        }
-    }
-
     struct WrittenOver<'a>(&'a MemoryStore);
 
     impl StoreWriter for WrittenOver<'_> {
@@ -885,7 +904,7 @@ mod tests {
             let (files, index) = with_a_log(committed, file);
             let held = MemoryHold::of(index);
             let refused = logging(&files, &held, LogEdit::TakesBack(ENTRY), Some("NEW")).expect_err("refused");
-            assert_eq!(refused.message(), "gone");
+            assert_eq!(refused.message(), "`log.md` has no such entry now. Try again.");
             assert_eq!(files.read_text(&log_path()).as_deref(), Ok(file));
             assert_eq!(files.read_text(&path()).as_deref(), Ok("file"));
             assert!(held.index.commits.borrow().is_empty());
@@ -1132,12 +1151,6 @@ mod tests {
 
     const MADE: &str = "projects/made.md";
 
-    impl From<Differs> for Refusal {
-        fn from(differs: Differs) -> Refusal {
-            Refusal::new(RefusalCode::BadValue, format!("{differs:?}"))
-        }
-    }
-
     fn at(path: &str) -> RelPath {
         RelPath::new(path).expect("a path")
     }
@@ -1206,15 +1219,15 @@ mod tests {
     #[test]
     fn a_file_that_is_not_as_it_was_given_is_left_whichever_side_differs() {
         for (committed, given, differs) in [
-            (Some("note"), Whole::Removed("shown"), "InTheFile"),
-            (Some("saved"), Whole::SavedThenRemoved("note"), "InTheCommit"),
-            (None, Whole::Removed("note"), "InTheCommit"),
-            (Some("note"), Whole::Added("note"), "InTheFile"),
+            (Some("note"), Whole::Removed("shown"), ". Try again."),
+            (Some("saved"), Whole::SavedThenRemoved("note"), " in the last commit. Try again."),
+            (None, Whole::Removed("note"), " in the last commit. Try again."),
+            (Some("note"), Whole::Added("note"), ". Try again."),
         ] {
             let (files, index) = with_a_note(committed);
             let held = MemoryHold::of(index);
             let refused = whole(&files, &files, &held, &[(NOTE, given)], LogEdit::Adds(ENTRY)).expect_err("refused");
-            assert!(refused.message().starts_with(differs), "{refused}");
+            assert_eq!(refused.message(), format!("`{NOTE}` is not as it was read{differs}"));
             assert_eq!(files.read_text(&at(NOTE)).as_deref(), Ok("note"));
             assert!(held.index.commits.borrow().is_empty() && held.followed.borrow().is_empty());
         }

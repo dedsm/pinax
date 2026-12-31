@@ -38,6 +38,7 @@ At the top of `local.toml`, before any table, three more may stand, which are of
 | `tasks.waiting_tag` | `"waiting"` | the tag of a task you wait on; empty = off |
 | `verify.grace_days` | `0` | days after `created` before live work never verified is flagged; 0 = at once |
 | `pages.max_characters` | `12000` | most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true` |
+| `reports.wanted` | `false` | agents write down what goes wrong with Pinax, for `pinax report` to list (`--on` and `--off` set it) |
 | `notify.enabled` | `true` | send the periodic desktop notification (also local.toml) |
 | `notify.days` | `["mon"]` | weekdays the notification may fire (also local.toml) |
 | `notify.at` | `"10:00"` | time of day it fires (HH:MM, local time) (also local.toml) |

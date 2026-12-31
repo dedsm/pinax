@@ -149,8 +149,7 @@ pinax new <kind> <slug> [--title T --status S --attention A --summary "…" --ne
                               # create a valid page, with a body skeleton for its kind;
                               # <slug> may carry subdirectories (new resource scripts/deploy);
                               # the four shape flags are `new resource` only
-pinax set <page> <field> <value>   # set one field, validated; stamps updated (+ started/finished)
-                                   # date fields accept `today`
+pinax set <page> <field> <value>   # set one field, validated; stamps updated (+ started/finished); dates accept `today`
 pinax unset <page> <field>         # remove one optional field (never a required one); stamps updated
 pinax done <page>                  # status=done + finished=today + updated=today
 pinax reindex                      # regenerate index.md's generated region from frontmatter, + people.md's generated "Where they appear" column
@@ -167,6 +166,7 @@ pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, 
 pinax milestone add|done|reopen|list <page>
 pinax milestone list   # start here: every page's, reached, late or next
 pinax task add|list|set|done       # your tasks (start, stop, reopen too)
+pinax report [fault|wish|around "<text>"]   # what went wrong with Pinax, in reports/ (`features.md`)
 pinax web [--port N]               # the day and every page in the user's browser, a session beside each, until interrupted; Ctrl+Shift+H hides what is private
                                    # the user changes dates, status, focus, next steps, raw/inbox/ and meetings there,
                                    # each a commit: your other uncommitted work stays yours; rerun git if it hits .git/index.lock
@@ -178,8 +178,7 @@ pinax find "<words>" [--changed P]  # pages, log, raw/ that speak of it; or stal
 pinax check [--staged] [--strict]  # validate frontmatter + links + state readings (the gate);
                                    # --staged: only lines a commit ADDS; --strict: whole store
 pinax normalize [paths…]           # repair-on-drift: lowercase status/kind, map synonyms, sort tags
-pinax capture "<text>" | - [--title SLUG] [--about P] [--item ID]
-                                   # one file in raw/inbox/, or with --title a raw file
+pinax capture "<text>" | - [--title SLUG] [--about P] [--item ID]  # one file in raw/inbox/, or with --title a raw file
 pinax log "<what changed> — [[page]]"  # prepend a dated log.md entry (date from the clock)
 pinax log --for <page>             # read that page's log entries (don't re-narrate them in the body)
 pinax rotate-log [--keep N]        # move log.md's older tail by hand
@@ -187,8 +186,7 @@ pinax health [--json] [--no-fetch] # one-line vitals; SILENT + exit 0 when clean
 pinax sync [--dry-run]             # mechanical template refresh, committed
 pinax version [--stamp]            # CLI vs store template version; --stamp writes .pinax-version
 pinax today                        # today's date from the system clock — never infer it
-pinax commit [--log "<entry>"] <paths…>
-                                   # commit ONLY these paths (+ your log entry): no -m, see Committing
+pinax commit [--log "<entry>"] <paths…>  # commit ONLY these paths (+ your log entry): no -m, see Committing
 pinax init [dir] [--gpg-key K | --password | --no-gpg]   # a new store (never commits; Committing)
 pinax clone <url> [dir]            # copy a store and install its hooks (never plain git clone)
 pinax encrypt --status | --unlock | --lock | --password   # the user alone types a password
@@ -250,6 +248,7 @@ This file is the always-loaded core; the rest of the manual is topic files in `.
 | prepare or write a meeting; write a 1:1 series, evidence or a review; rename a page about a person | `meetings-and-reviews.md` |
 | a command says the store is locked or not encrypted; a push or commit is refused; a commit is to be undone; `pinax commit` says "not pushed" | `encryption.md` |
 | need to know why a command, the gate or a health flag behaves as it does | `tooling.md` |
+| find Pinax in your way | `features.md` |
 | want a rule, the schema or a hook changed — or the CLI misbehaves | `maintaining.md` |
 
 **The one rule you need before reading any of them:** outside `## Tracker`, `## Decisions`,
@@ -259,8 +258,7 @@ enforces it on the lines you add).
 
 **Governance, in one line:** the CLI, schema and hooks are shipped by the `pinax` CLI — if a
 check or rule should change, stop and ask the owner; never edit the deployed copies, loosen a check
-locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it as a bug
-(`maintaining.md`).
+locally or `--no-verify` past the gate. If the CLI misbehaves, report it (`maintaining.md`).
 
 ## Guardrails
 

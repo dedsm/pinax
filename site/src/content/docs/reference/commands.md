@@ -47,7 +47,7 @@ A local-first second brain that coding agents keep
 * `clone` — Clone a store, install its hooks, then unlock it (--key-file) or say how
 * `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. And add the Pinax app to your menu, on Linux and on a Mac, but for who installed Pinax with Nix: it downloads Electron. Says what it would write and asks, for each of the three; with --remove, takes away what it wrote. Run it again after an update
 * `uninstall` — Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown and of the newest Pinax it saw, what its installer wrote in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes off only a Pinax the installer put there; no store is changed, and your local.toml stays
-* `session-start` — What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
+* `session-start` — What an agent's hook runs as a session starts: the store's health, that reports of Pinax are wanted where a person said so, and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
 * `where` — Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
 * `track` — Claim this repository or folder for a page: its workspace added to the page's repos
 * `ignore` — Never ask about this repository or folder again (workspaces.md)
@@ -56,6 +56,7 @@ A local-first second brain that coding agents keep
 * `evidence` — Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
 * `perf` — Performance reviews: gather a review's evidence, list the reviews, create the next one
 * `task` — Your tasks, kept in the store: add, list, show, change, finish or reopen
+* `report` — What went wrong with Pinax: what agents wrote down of it in this store, the newest first. They write one (fault, wish or around) where a person turned it on with --on; done takes one away. A report is sent nowhere
 
 **Options:**
 
@@ -699,7 +700,7 @@ Take Pinax off this machine: what `pinax setup` wrote, its record of the reminde
 
 ## `pinax session-start`
 
-What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
+What an agent's hook runs as a session starts: the store's health, that reports of Pinax are wanted where a person said so, and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
 
 **Usage:** `pinax session-start <AGENT>`
 
@@ -977,3 +978,91 @@ Print one task whole, open or finished: what list prints for it, its state, when
 **Options:**
 
 * `--json` — The document (pinax.task/1)
+
+
+
+## `pinax report`
+
+What went wrong with Pinax: what agents wrote down of it in this store, the newest first. They write one (fault, wish or around) where a person turned it on with --on; done takes one away. A report is sent nowhere
+
+**Usage:** `pinax report [OPTIONS]
+       report &lt;COMMAND>`
+
+**Subcommands:**
+
+* `fault` — A feature failed: it broke, or did not do what it says
+* `wish` — A feature lacks something that was needed
+* `around` — A feature was gone around: the work was done another way
+* `done` — Take one away that is done with
+
+**Options:**
+
+* `--on` — Have agents write down what goes wrong with Pinax in this store (reports.wanted in pinax.toml)
+* `--off` — Have them write nothing; the reports there are stay
+* `--json` — The document (pinax.reports/1)
+
+
+
+### `pinax report fault`
+
+A feature failed: it broke, or did not do what it says
+
+**Usage:** `pinax report fault [OPTIONS] <TEXT>`
+
+**Arguments:**
+
+* `<TEXT>` — What was wanted and what happened, on one line, with nothing of what the store holds
+
+**Options:**
+
+* `--used <FEATURE>` — The feature it is about, as `pinax mv`
+* `--instead <WHAT>` — What was done instead
+* `--page <PAGE>` — The page the work was about: a slug, or a path from the store's root
+
+
+
+### `pinax report wish`
+
+A feature lacks something that was needed
+
+**Usage:** `pinax report wish [OPTIONS] <TEXT>`
+
+**Arguments:**
+
+* `<TEXT>` — What was wanted and what happened, on one line, with nothing of what the store holds
+
+**Options:**
+
+* `--used <FEATURE>` — The feature it is about, as `pinax mv`
+* `--instead <WHAT>` — What was done instead
+* `--page <PAGE>` — The page the work was about: a slug, or a path from the store's root
+
+
+
+### `pinax report around`
+
+A feature was gone around: the work was done another way
+
+**Usage:** `pinax report around [OPTIONS] <TEXT>`
+
+**Arguments:**
+
+* `<TEXT>` — What was wanted and what happened, on one line, with nothing of what the store holds
+
+**Options:**
+
+* `--used <FEATURE>` — The feature it is about, as `pinax mv`
+* `--instead <WHAT>` — What was done instead
+* `--page <PAGE>` — The page the work was about: a slug, or a path from the store's root
+
+
+
+### `pinax report done`
+
+Take one away that is done with
+
+**Usage:** `pinax report done <ID>`
+
+**Arguments:**
+
+* `<ID>` — The report: the four letters or digits its line starts with

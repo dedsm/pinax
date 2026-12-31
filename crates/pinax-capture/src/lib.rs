@@ -4,6 +4,7 @@ pub mod capture;
 pub mod findings;
 pub mod inbox;
 pub mod log;
+pub mod report;
 pub mod rotate;
 
 use pinax_kernel::relpath::RelPath;

@@ -105,7 +105,7 @@ What you wrote there may now go against the manual. Read them, or have your agen
 
 It tells you each line that goes against the manual, and what it would write in its place. It changes nothing before you agree.
 
-Last of all, `pinax sync` says what is new in Pinax since you last ran it, under `New in Pinax since the last sync:`, each thing once, with how to get or
+Then `pinax sync` says what is new in Pinax since you last ran it, under `New in Pinax since the last sync:`, each thing once, with how to get or
 try it. Until then `pinax health` and the app say how much waits: `2 new in Pinax — run pinax sync`. While the store's manual is behind they say only that,
 since the same sync settles both. If your agent runs the sync, with `/pinax --sync`, it tells you what
 is new and offers to set up what needs it.
@@ -113,6 +113,45 @@ is new and offers to set up what needs it.
 If you use the store on two computers, the one with the older Pinax says `the store was synced by a newer Pinax — bring this machine up to date`.
 Install the newer Pinax there too. Until then it leaves the manual as it is. A Pinax from before `.pinax-synced`, 0.5.0 or older, says nothing and puts its older manual
 back when it syncs, so bring that computer up to date before you sync there.
+
+Last of all, until you answered it once, `pinax sync` asks in a terminal whether [agents should write down what goes wrong with Pinax](#know-what-gets-in-your-agents-way). Say yes or no, and no sync asks again. When your agent runs the sync, it asks you.
+
+## Know what gets in your agent's way
+
+An agent that works with your store may find that a command fails or lacks something, and do the work another way without a word. You can have it write that down. It is off until you turn it on, with
+`reports.wanted` in `pinax.toml`, which this sets for you:
+
+```console
+$ pinax report --on
+reports are on
+```
+
+From its next session on, your agent is told to write a report when Pinax gets in its way, and how each part of Pinax is meant to be used. A report looks like this. The four letters and digits at its start are its name, and yours has others:
+
+```console
+$ pinax report fault "The move left a link to the old name" --used "pinax mv" --instead "changed the link by hand"
+reported bk9p: The move left a link to the old name
+$ pinax report
+bk9p  2027-01-11 09:00  fault  The move left a link to the old name
+  used: pinax mv
+  instead: changed the link by hand
+```
+
+The word after `report` says what it is: `pinax report fault` when something broke, `pinax report wish` when something is missing, `pinax report around` when the agent went another way. Reports are kept in your store, encrypted as your pages are, and are in no list or search of pages.
+Nothing is sent to anyone. To tell the people who make Pinax, open an issue at https://github.com/dedsm/pinax/issues yourself. Your agent is told to write nothing of what your store holds, but read a report before you show it.
+
+When you are done with one, take it away by its name:
+
+```sh unrun="the name of a report is its own"
+pinax report done <name>
+```
+
+And to have no more of them, which leaves those there are:
+
+```console
+$ pinax report --off
+reports are off
+```
 
 ## Keep pages short
 
