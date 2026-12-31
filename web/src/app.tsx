@@ -9,6 +9,7 @@ import * as lists from './features/lists'
 import * as meetings from './features/meetings'
 import * as pages from './features/page'
 import * as privacy from './features/privacy'
+import * as reports from './features/reports'
 import * as sessions from './features/sessions'
 import * as firstStart from './features/start'
 import * as tasks from './features/tasks'
@@ -40,6 +41,7 @@ const KINDS: Kinds = {
   ...inbox.kinds,
   ...tasks.kinds,
   ...computer.kinds,
+  ...reports.kinds,
   ...firstStart.kinds,
 }
 
@@ -48,7 +50,7 @@ const BOXES: Drawn = { ...meetings.boxes, ...inbox.boxes, ...tasks.boxes, ...wor
 export const start = () =>
   open({
     kinds: KINDS,
-    places: [day.place, lists.place, tasks.place, computer.place, pages.place],
+    places: [day.place, lists.place, tasks.place, computer.place, reports.place, pages.place],
     followers: [sessions.follower, meetings.follower, changed.follower, saving, inbox.follower],
   })
 

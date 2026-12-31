@@ -36,12 +36,13 @@ fn read(raw: &Value) -> Looked {
         answer: time("answered").zip(newest).map(|(at, newest)| Answer { at, newest }),
         told: raw["told"].as_str().and_then(|version| version.parse().ok()),
         updated: serde_json::from_value(raw["updated"].clone()).ok(),
+        reports: serde_json::from_value(raw["reports"].clone()).ok(),
     }
 }
 
 fn written(looked: &Looked) -> String {
     let time = |at: Option<LocalDateTime>| at.map(|at| at.to_string());
-    let Looked { asked, answer, told, updated } = looked;
+    let Looked { asked, answer, told, updated, reports } = looked;
     let (answered, newest) = answer.as_ref().map(|Answer { at, newest }| (*at, newest)).unzip();
     let told = told.as_ref().map(ToString::to_string);
     let raw = json!({
@@ -51,6 +52,7 @@ fn written(looked: &Looked) -> String {
         "newest": newest,
         "told": told,
         "updated": updated,
+        "reports": reports,
     });
     format!("{raw:#}")
 }
@@ -107,8 +109,9 @@ mod tests {
                 "parts": [{"part": "claude-code", "why_not": null}, {"part": "reminders", "why_not": "no answer"}],
             }))
             .ok(),
+            reports: serde_json::from_value(json!("2026-12-09T10:00:00+01:00")).ok(),
         };
-        assert!(looked.updated.is_some());
+        assert!(looked.updated.is_some() && looked.reports.is_some());
         looks
             .update(&mut |held| {
                 *held = looked.clone();

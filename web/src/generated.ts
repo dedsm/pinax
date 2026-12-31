@@ -29,6 +29,9 @@ export type AloneShown =
       computer: ComputerWords;
     }
   | {
+      reports: ReportsWords;
+    }
+  | {
       locked: Closed;
     }
   | {
@@ -384,6 +387,10 @@ export type UpdateWords =
       failed: string;
     };
 /**
+ * What a report is, which its colour says.
+ */
+export type ReportKind = "fault" | "wish" | "around";
+/**
  * What a sentence takes for granted: that the run goes on, or that it follows the store too.
  */
 export type Needs = "run" | "following";
@@ -451,8 +458,8 @@ export type Marked =
       page: PageScreen;
     };
 /**
- * What `/api/day`, `/api/list`, `/api/task` and `/api/computer` answer when first asked: the day, a list, the tasks, what
- * changed, the Inbox, one task or what Pinax is on this computer, or why it cannot be shown,
+ * What `/api/day`, `/api/list`, `/api/task`, `/api/computer` and `/api/reports` answer when first asked: the day, a list, the
+ * tasks, what changed, the Inbox, one task, what Pinax is on this computer or the reports about it, or why it cannot be shown,
  * and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
@@ -480,6 +487,9 @@ export type Screen =
     }
   | {
       computer: ComputerWords;
+    }
+  | {
+      reports: ReportsWords;
     }
   | {
       locked: Closed;
@@ -695,12 +705,13 @@ export type TaskAsked =
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
  * hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
- * make a store, to bring one here, to open it, to sync it, and to look for a newer Pinax and
- * have it.
+ * make a store, to bring one here, to open it, to sync it, to look for a newer Pinax and
+ * have it, and to be done with reports about it, ask for them and close their message.
  */
 export interface Answers {
   alone: AloneShown;
   answered: Answered;
+  asks: ReportsAsked;
   begins: Begins;
   bring: BringAsked;
   brought: Brought;
@@ -713,6 +724,7 @@ export interface Answers {
   copied: Copied;
   copy: CopyAsked;
   daily: DailyAsked;
+  done: ReportDone;
   evidence: Lines;
   followed: Followed;
   found: FoundWords;
@@ -734,6 +746,7 @@ export interface Answers {
   planned: PlanTold;
   privacy: Privacy;
   put: PutTold;
+  read: ReportsClosed;
   retried: RetryTold;
   screen: Screen;
   seen: SeenAsked;
@@ -763,6 +776,7 @@ export interface PageWords {
   groups: GroupWords[];
   lists: GroupWords[];
   nothing: NothingWords | null;
+  reports: ReportsTold | null;
   said: string;
 }
 export interface AboutWords {
@@ -920,6 +934,15 @@ export interface Settles {
  */
 export interface NothingWords {
   text: string | null;
+  title: string;
+}
+/**
+ * The reports the day tells of: how many, as the `title` says them, what the `newest` says, and `at` what moment that one was written, which closes the message.
+ */
+export interface ReportsTold {
+  at: string;
+  count: number;
+  newest: string;
   title: string;
 }
 /**
@@ -1631,6 +1654,28 @@ export interface UpdatedWords {
   title: string;
 }
 /**
+ * The page of the reports: whether agents are asked for them, the reports, the newest first, and what is `unread`: which files of theirs are none, why, and what to do.
+ */
+export interface ReportsWords {
+  reports: ReportWords[];
+  unread: string | null;
+  wanted: boolean;
+}
+/**
+ * A report as its page says it: what `kind` it is and how that is `named`, when it was written, the title of the `page` the work was about,
+ * its `text`, what was used and done instead `beside` it, and the text that a `copy` of it is, which never names the page.
+ */
+export interface ReportWords {
+  beside: string | null;
+  copy: string;
+  id: string;
+  kind: ReportKind;
+  named: string;
+  page: string | null;
+  text: string;
+  when: string;
+}
+/**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
  * holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
  */
@@ -1659,6 +1704,12 @@ export interface Opening {
 export interface OwnStep {
   from: number;
   to: number;
+}
+/**
+ * Agents are to write reports down, `on`, or not.
+ */
+export interface ReportsAsked {
+  on: boolean;
 }
 /**
  * What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
@@ -1775,6 +1826,12 @@ export interface CopyAsked {
  */
 export interface DailyAsked {
   on: boolean;
+}
+/**
+ * A report is done with: the one of this `id`.
+ */
+export interface ReportDone {
+  id: string;
 }
 /**
  * The lines of evidence a person's page counts, and the page that holds all that was ever saved.
@@ -1984,6 +2041,12 @@ export interface PutTold {
   in_place: boolean;
 }
 /**
+ * The message of the reports was closed, the newest of which was written `at` this moment.
+ */
+export interface ReportsClosed {
+  at: string;
+}
+/**
  * Whether something is still left to try `again`.
  */
 export interface RetryTold {
@@ -2089,9 +2152,10 @@ export interface Sought {
 }
 /**
  * What is new in Pinax since the last sync, what the agent is to check against the new manual, and what the command
- * says besides.
+ * says besides, and whether it `asks` the person if agents may report what goes wrong with Pinax, which nobody answered yet.
  */
 export interface SyncedWords {
+  asks: boolean;
   besides: string[];
   news: Noted[];
   to_check: string | null;

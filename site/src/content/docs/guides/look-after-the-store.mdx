@@ -114,12 +114,19 @@ If you use the store on two computers, the one with the older Pinax says `the st
 Install the newer Pinax there too. Until then it leaves the manual as it is. A Pinax from before `.pinax-synced`, 0.5.0 or older, says nothing and puts its older manual
 back when it syncs, so bring that computer up to date before you sync there.
 
-Last of all, until you answered it once, `pinax sync` asks in a terminal whether [agents should write down what goes wrong with Pinax](#know-what-gets-in-your-agents-way). Say yes or no, and no sync asks again. When your agent runs the sync, it asks you.
+Last of all, until you answered it once, a sync asks, in a terminal and in the box of the app, whether [agents should write down what goes wrong with Pinax](#know-what-gets-in-your-agents-way). Say yes or no, and no sync asks again. When your agent runs the sync, it asks you.
 
 ## Know what gets in your agent's way
 
-An agent that works with your store may find that a command fails or lacks something, and do the work another way without a word. You can have it write that down. It is off until you turn it on, with
-`reports.wanted` in `pinax.toml`, which this sets for you:
+An agent that works with your store may find that a command fails or lacks something, and do the work another way without a word. You can have it write that down. It is off until you turn it on.
+
+In the app, or in your browser:
+
+1. Press the gear at the top right of any page. **Pinax on this computer** opens.
+2. Press **Reports about Pinax**, under the boxes.
+3. Turn on **Ask agents to report what went wrong with Pinax**.
+
+In a terminal this does the same. Either sets `reports.wanted` in `pinax.toml`:
 
 ```console
 $ pinax report --on
@@ -140,13 +147,20 @@ bk9p  2027-01-11 09:00  fault  The move left a link to the old name
 The word after `report` says what it is: `pinax report fault` when something broke, `pinax report wish` when something is missing, `pinax report around` when the agent went another way. Reports are kept in your store, encrypted as your pages are, and are in no list or search of pages.
 Nothing is sent to anyone. To tell the people who make Pinax, open an issue at https://github.com/dedsm/pinax/issues yourself. Your agent is told to write nothing of what your store holds, but read a report before you show it.
 
-When you are done with one, take it away by its name:
+You read them in the app. The day begins with how many there are and what the newest says: press **Read them**, or open **Reports about Pinax** as above. Close that message with its cross, and it stays away until there is a newer report.
+
+<Screen of="reports-list" shows="Reports about Pinax: each with its kind, when it was written, what happened, what was used and what was done instead, and the switch under them" />
+
+On that page **Copy** puts a report on the clipboard as text, for an issue or a message. It leaves out which of your pages the work was about. **Done** takes the report away, and **Undo** brings it back.
+While you hide what is private, with the eye at the top right, neither the day nor the page shows a report.
+
+In a terminal, take one away by its name:
 
 ```sh unrun="the name of a report is its own"
 pinax report done <name>
 ```
 
-And to have no more of them, which leaves those there are:
+To have no more of them, which leaves those there are, turn the switch off, or:
 
 ```console
 $ pinax report --off

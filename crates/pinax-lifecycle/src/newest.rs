@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use pinax_capture::report::Moment;
 use pinax_kernel::date::LocalDateTime;
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 use semver::Version;
@@ -34,6 +35,7 @@ pub struct Looked {
     pub answer: Option<Answer>,
     pub told: Option<Version>,
     pub updated: Option<Updated>,
+    pub reports: Option<Moment>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -148,6 +150,11 @@ impl Looked {
             .filter(|newest| newest.version.cmp_precedence(running).is_gt())
     }
 
+    // D-111
+    pub fn is_told_of_reports(&self, newest: Moment) -> bool {
+        self.reports.is_some_and(|told| told >= newest)
+    }
+
     pub fn is_told_of(&self, release: &Release) -> bool {
         self.told.as_ref() == Some(&release.version)
     }
@@ -195,6 +202,17 @@ pub fn closes(looks: &dyn Looks, version: &str) -> Result<(), String> {
         let known = looked.answer.as_ref().map(|answer| &answer.newest.version);
         let Some(known) = known.filter(|known| known.to_string() == version).cloned() else { return false };
         looked.told.replace(known.clone()) != Some(known)
+    })
+}
+
+// D-111
+pub fn closes_reports(looks: &dyn Looks, newest: Moment) -> Result<(), String> {
+    looks.update(&mut |looked| {
+        let is_newer = !looked.is_told_of_reports(newest);
+        if is_newer {
+            looked.reports = Some(newest);
+        }
+        is_newer
     })
 }
 

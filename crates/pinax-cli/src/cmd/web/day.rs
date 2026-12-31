@@ -7,6 +7,7 @@ use pinax_views::privacy::Veil;
 use pinax_web::app::Screen;
 use pinax_web::day::Asks;
 
+use super::reports::told;
 use super::shared::{Served, cycles_told, read_unless_unlocking, shut_store};
 use crate::cmd::Context;
 use crate::cmd::day::{Read, read};
@@ -23,6 +24,7 @@ fn words(cx: &Context<'_>, read: &Read) -> PageWords {
         .into_iter()
         .map(|(slug, (path, page))| (slug.to_owned(), title(path, page).to_owned()))
         .collect();
+    let reports = told(cx);
     let around = Around {
         today: *today,
         listed,
@@ -32,6 +34,7 @@ fn words(cx: &Context<'_>, read: &Read) -> PageWords {
         people: &people,
         unpicked,
         held_to_a_step,
+        reports: reports.as_ref(),
     };
     PageWords::of(doc, tokens, around)
 }

@@ -7,6 +7,7 @@ mod lists;
 mod meetings;
 mod newest;
 mod page;
+mod reports;
 mod reviews;
 mod sessions;
 mod shared;
@@ -24,6 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pinax_activity::ports::{History, Repository};
+use pinax_capture::report::REPORTS;
 use pinax_commits::ports::SeenNote;
 use pinax_commits::seen::digest;
 use pinax_config::validate::STORE_FILE;
@@ -187,6 +189,7 @@ fn serves(cx: &Context<'_>, daily: &Daily, began: Began, serving: &mut Serving) 
             meetings: meetings::asks(served),
             page: page::asks(served),
             privacy: Asks { turned: serving.told_of_changes() },
+            reports: reports::asks(served, &tells),
             reviews: reviews::asks(served),
             sessions: sessions::asks(served, sessions),
             start: start::asks(store_alone, came, &made, serving.told_of_changes()),
@@ -336,9 +339,9 @@ fn reading(cx: &Context<'_>) -> Reading {
     let listed = cx.universe.files();
     cx.git.as_it_stands(&listed);
     let pages: BTreeSet<RelPath> = discover::pages(&listed).into_iter().collect();
-    let is_a_task = |path: &&RelPath| path.as_str().split('/').next() == Some(TASKS);
-    let tasks = listed.iter().filter(is_a_task).cloned();
-    let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).chain(tasks).collect();
+    let is_of_no_page = |path: &&RelPath| matches!(path.as_str().split('/').next(), Some(TASKS | REPORTS));
+    let of_no_page = listed.iter().filter(is_of_no_page).cloned();
+    let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).chain(of_no_page).collect();
     let commit = match cx.git.repository(None) {
         Ok(Repository::Ready { head }) => Some(head),
         _ => None,

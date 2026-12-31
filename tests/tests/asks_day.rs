@@ -3,10 +3,12 @@ use pinax_spec::day_shown::{
     ALSO, COMING, FOCUS, LATE, NOTHING, NOW, OWED, SOON, TIME, TODAY, WAITING, all_groups, coming, dated, grouped,
     list, meets, no_pick, outside, owed, person, quiet, text, token, with_due, with_milestone, worded,
 };
+use pinax_spec::newest::{NEWER, RECORD};
 use pinax_spec::noted::news;
+use pinax_spec::reports::{AROUND, WISH, asked_for, elsewhere, reported, three};
 use pinax_spec::store::{MANUAL_BEHIND, PINAX_BEHIND};
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Sandbox, fm, golden, meeting_with, task};
+use pinax_spec::{Asking, Sandbox, fm, golden, meeting_with, task};
 use serde_json::{Value, json};
 
 const NOT_DUE: &str = "Nothing is late, owed or due soon.";
@@ -597,4 +599,95 @@ fn ac228c_what_is_new_and_not_told_yet_is_said_under_about_your_store() {
         json!([asks_for_a_sync(&MANUAL_BEHIND.replace("pinax sync", "`pinax sync`"))]),
         "the sync is asked for once"
     );
+}
+
+fn of_reports(app: &mut Asking) -> Value {
+    let answer = app.get("/api/day");
+    assert_eq!(answer["day"]["date"], TODAY, "{answer}");
+    answer["day"]["reports"].clone()
+}
+
+#[track_caller]
+fn closes(app: &mut Asking, told: &Value) {
+    let body = json!({ "at": told["at"] }).to_string();
+    assert_eq!(app.answer("POST", "/api/reports/told", &body).status, 204, "{told}");
+}
+
+fn first_words(told: &Value) -> [&str; 2] {
+    ["title", "newest"].map(|part| told[part].as_str().unwrap_or_else(|| panic!("no {part}: {told}")))
+}
+
+#[test]
+fn ac276a_the_day_tells_how_many_reports_there_are_and_what_the_newest_says_until_all_are_put_away() {
+    let s = asked_for();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(of_reports(&mut app), Value::Null);
+    let [newest, wish, fault] = three(&s);
+    let told = of_reports(&mut app);
+    assert_eq!(first_words(&told), ["3 reports about Pinax", &format!("The newest: {AROUND}")]);
+    s.wants_reports(Some(false));
+    assert_eq!(of_reports(&mut app), told, "those there are wait to be read, also once they are turned off");
+    for id in [&newest, &fault] {
+        s.pinax(&["report", "done", id]).ok();
+    }
+    assert_eq!(first_words(&of_reports(&mut app)), ["1 report about Pinax", &format!("The newest: {WISH}")]);
+    s.pinax(&["report", "done", &wish]).ok();
+    assert_eq!(of_reports(&mut app), Value::Null);
+}
+
+#[test]
+fn ac276a_closed_it_stays_away_in_any_browser_and_after_a_new_start_until_there_is_a_newer_report() {
+    let s = asked_for();
+    let [newest, ..] = three(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let told = of_reports(&mut app);
+    assert_eq!(told["count"], 3, "{told}");
+    closes(&mut app, &told);
+    assert_eq!(of_reports(&mut app), Value::Null);
+    assert_eq!(of_reports(&mut app.beside(&s)), Value::Null, "in another browser too");
+    let kept = std::fs::read_to_string(s.home().join(RECORD)).expect("where the closed message of a newer Pinax is");
+    let kept: Value = serde_json::from_str(&kept).expect("JSON");
+    assert_eq!(kept["reports"], "2026-12-09T11:20:00Z", "{kept}");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "nothing of it is in the store");
+    drop(app);
+    web.interrupt().ok();
+
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(of_reports(&mut app), Value::Null, "after a new start");
+    elsewhere(&s, "0000", "2026-12-09T13:00:00+02:00", "Written before it, where it is later in the day");
+    s.pinax(&["report", "done", &newest]).ok();
+    assert_eq!(of_reports(&mut app), Value::Null, "an older one is no news");
+    reported(&s, "2026-12-09T11:21:00Z", &["wish", "One more"]);
+    let newer = of_reports(&mut app);
+    assert_eq!(first_words(&newer), ["4 reports about Pinax", "The newest: One more"]);
+    closes(&mut app, &told);
+    assert_eq!(of_reports(&mut app), newer, "one closed before stays the older one");
+    closes(&mut app, &newer);
+    closes(&mut app, &told);
+    assert_eq!(of_reports(&mut app), Value::Null, "and takes nothing back");
+}
+
+#[test]
+fn ac276a_closing_it_and_closing_a_newer_pinax_s_message_forget_nothing_of_each_other() {
+    let s = asked_for().with_curl();
+    three(&s);
+    s.newest_is(NEWER);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let newer = |app: &mut Asking| app.get("/api/side")["newer"].clone();
+    let looks = |app: &mut Asking| assert_eq!(app.post("/api/computer/newest", &Value::Null)["answered"], true);
+    looks(&mut app);
+    assert_eq!(newer(&mut app)["told"], false);
+    let version = json!({ "version": NEWER }).to_string();
+    assert_eq!(app.answer("POST", "/api/computer/told", &version).status, 204);
+    let told = of_reports(&mut app);
+    closes(&mut app, &told);
+    for when in ["once both are closed", "after another look"] {
+        assert_eq!((&newer(&mut app)["version"], &newer(&mut app)["told"]), (&json!(NEWER), &json!(true)), "{when}");
+        assert_eq!(of_reports(&mut app), Value::Null, "{when}");
+        looks(&mut app);
+    }
 }

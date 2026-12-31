@@ -62,6 +62,7 @@ pub struct Synced {
     pub news: Vec<Noted>,
     pub to_check: Vec<RelPath>,
     pub besides: Vec<String>,
+    pub asks: bool,
 }
 
 shareable! {
@@ -201,12 +202,13 @@ pub enum SyncTold {
 }
 
 /// What is new in Pinax since the last sync, what the agent is to check against the new manual, and what the command
-/// says besides.
+/// says besides, and whether it `asks` the person if agents may report what goes wrong with Pinax, which nobody answered yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SyncedWords {
     pub news: Vec<Noted>,
     pub to_check: Option<String>,
     pub besides: Vec<String>,
+    pub asks: bool,
 }
 
 /// A new thing in Pinax, and how to get or try it.
@@ -285,7 +287,7 @@ impl PlanTold {
 impl SyncTold {
     // D-076
     fn of(synced: Result<Synced, Stops>, is_hidden: bool) -> SyncTold {
-        let Synced { news, to_check, besides } = match synced {
+        let Synced { news, to_check, besides, asks } = match synced {
             Ok(synced) => synced,
             Err(stops @ Stops::HalfWay(_)) => return SyncTold::HalfWay(WhyNot::of(stops, is_hidden)),
             Err(stops) => return SyncTold::Refused(WhyNot::of(stops, is_hidden)),
@@ -300,6 +302,7 @@ impl SyncTold {
             to_check: own
                 .map(|own| format!("You wrote your own instructions in {own}. Some may go against the new manual.")),
             besides: if is_hidden && !besides.is_empty() { vec![MORE.to_owned()] } else { besides },
+            asks,
         })
     }
 }

@@ -1167,7 +1167,7 @@ Who asked for reports sees on the day that there are new ones, and reads them on
 - **Design**: reports-told-light-wide.png, reports-list-light-wide.png, reports-list-dark-wide.png, reports-off-light-wide.png, reports-asked-light-wide.png, approved 2026-12-31
 - **Size**: M: one page over the commands of ST275, and the two places that lead to it.
 - **Risk**: medium: text an agent wrote is shown, and kept away while what is private is hidden.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST275
 - **Open decisions**: none

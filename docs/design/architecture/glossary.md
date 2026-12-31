@@ -77,8 +77,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   the run: PINAX_DIR `store`, PINAX_FETCH_TIMEOUT `fetch_timeout`; the programs Pinax runs are no settings, and are PATH's (Tools). When neither `--store` nor PINAX_DIR names the store and this file cannot be read, or its `store` is no such path, the run is refused, exit 1 (BadValue): `pinax: <the file's error> — so the store
   it names is not known: mend it, or pass --store (or set PINAX_DIR) to the store you mean`; a table applies to the store
   its path names once trailing slashes are dropped and symlinks resolved. [Configuration, read by the fs adapter]
-- **newest.json** — the newest Pinax this machine has seen (D-106), beside the notify ledger, changed under a lock on its sibling `newest.lock` and replaced whole; JSON, indented by two: `{schema: 1, asked: "YYYY-MM-DDTHH:MM:SS", answered: <the same>, newest: {version, new: [<line>…], changed, removed, fixed}, told: "<version>", updated: {from, to, parts: [{part, why_not}]}}`, each `null` until there is one: when a release was last asked for, when last with an
-  answer, the release with its new things and how many of the others, the version whose message was closed, and what an update brought along (D-108): `part` is `app`, `claude-code`, `antigravity` or `reminders`, and `why_not` why it was not, or null; the run that goes on takes it out as it starts. A file that is not that is as none. `pinax web` writes it, and `pinax setup --updated-from`. [Store lifecycle, kept by the fs adapter]
+- **newest.json** — the newest Pinax this machine has seen (D-106), beside the notify ledger, changed under a lock on its sibling `newest.lock` and replaced whole; JSON, indented by two: `{schema: 1, asked: "YYYY-MM-DDTHH:MM:SS", answered: <the same>, newest: {version, new: [<line>…], changed, removed, fixed}, told: "<version>", updated: {from, to, parts: [{part, why_not}]}, reports: "<moment>"}`, each `null` until there is one: when a release was last asked for, when last with an
+  answer, the release with its new things and how many of the others, the version whose message was closed, and what an update brought along (D-108): `part` is `app`, `claude-code`, `antigravity` or `reminders`, and `why_not` why it was not, or null; the run that goes on takes it out as it starts; and `reports` the moment, in UTC, of the newest report about Pinax there was when the day's message of them was closed, which never goes back (D-111). A file that is not that is as none. `pinax web` writes it, and `pinax setup --updated-from`. [Store lifecycle, kept by the fs adapter]
 - **notify ledger** — this machine's `notify.json` under `$XDG_STATE_HOME/pinax/` (`~/.local/state/pinax/` when
   XDG_STATE_HOME is unset or empty), changed under an exclusive lock on its sibling `notify.lock` and replaced whole;
   JSON, indented by two, its keys sorted at every level: `{schema: 1, stores: {<store's real path>: {claimed_slot:
@@ -250,7 +250,7 @@ priority = "P1"
 
 ### The reports of a store
 One file for each report, `reports/<id>.toml`, encrypted as a page is (D-110). `reports` is no bucket and a report no page: no list of pages, no index, no search, no check, no activity and no `What changed` has one. The id is four letters or digits, derived from the moment
-and the ids there are, never from the text, and the commit's message is `reports: 1 file`, a generated one: neither, which are not encrypted, says a word of it. `pinax report` alone writes there, each change one commit of that file alone. The file is TOML,
+and the ids there are, never from the text, and the commit's message is `reports: 1 file`, a generated one: neither, which are not encrypted, says a word of it. `pinax report` and the page of the reports (`pinax web`) alone write there, each change one commit of that file alone. The file is TOML,
 its last three keys left out when they were not given, and a key Pinax does not know makes it unreadable:
 
 ```toml
@@ -1277,6 +1277,8 @@ day raises a token about a source, about the store's manual or about what is new
 
 While a newer Pinax is out (Pinax on this computer, below) and its message was not closed, the day begins with it: `Pinax <version> is out`, its first three new things, and `And <n> more.` when there are more, or how much else changed when nothing is new, `What is new`, which opens `Pinax on this computer`, and a cross that closes it for that version, in every window and every later run.
 
+While there are reports about Pinax that were not put away (D-110), wanted still or not, the day begins, under that message, with `<n> reports about Pinax`, or `1 report about Pinax`, `The newest: <its text>` and `Read them`, which opens their page. Closed, it stays away on this computer, in every browser and every run, until there is a report written later than the newest one was (newest.json, `reports`).
+
 The page says no balance line, no `Over your limit` on a row and no next milestone on a row; `pinax day` does.
 
 A page's address is its store path (`http://127.0.0.1:<port>/projects/x.md`), of any markdown file of the store (what a
@@ -1882,6 +1884,16 @@ Every other tab, and the address the ended run printed, open nothing any more (S
 `Sync…` opens `Sync your brain with Pinax <version>`: each kind of change `pinax sync --dry-run` has, with its count, that the fields of a page may be put in order, and that Pinax is to be brought up to date on the other computers of the store first. It writes nothing, and `Not now` leaves all as it was. `Sync` does what `pinax sync` does: the same files, the same one
 commit, sent as any change of the app is, and the tasks of before moved, when they wait on their branch. `Your brain is synced with Pinax <version>` then has what is new since the last sync, each with how to get or try it; the files to check against the new manual, with the sentence that has the agent do it; and what else the command says on stderr, or leaves to do by hand. What the command
 refuses is refused, and nothing is changed: `Nothing was synced`, with why, the files when they hold changes that are not committed, and `Try again`. When what a sync had begun could not be put back it is `The sync stopped half way`. While what is private is hidden files are counted and not named, and of any other reason it says only that there is one, to be told once all is shown again. The box stays while a sync runs.
+
+Where the settings have no mistake and nobody has said yet whether reports are wanted, a sync that was done, one with nothing to do among them, is `Your brain is synced`, and over all of that asks `One question`: `Should your agents write down what goes wrong with Pinax?`, with `A fault, a wish, or a time they went around a feature. The reports stay in this brain, and nothing is sent. You can change it later behind the gear.` `Yes, write them down` and `No` are kept as `pinax report --on` and `--off` keep them, and close the box; one that cannot be kept is `Your answer was not kept`, with why, and the box stays. Closed with neither, nothing is kept and the next sync asks again.
+
+Under its boxes stands `What your agents write down when Pinax goes wrong, and the switch that turns it on or off, are in Reports about Pinax.`, a link to the page below.
+
+**Reports about Pinax.** At `/reports`, the reports of the store (D-110, D-111), the newest first, as `pinax report` orders them. Of each: `Fault`, `Wish` or `Went around it`; when it was written, in the hour it was there, `Today, <HH:MM>`, `Yesterday, <HH:MM>`, `<weekday>, <HH:MM>` within the last six days, and else its date; the title the page it was about has now, left out when there is no such page any more; its text; and
+`Used: <feature>.` and `Did instead: <what>.`, for what it has. `Copy` puts it on the clipboard and says `Copied`: `<kind>, <YYYY-MM-DD> <HH:MM>`, its text, `Used: <feature>` and `Did instead: <what>`, each on a line and as they were written, and never the page. `Done` takes it away in the commit `pinax report done` makes, says `The report is put away`, and has `Undo`, which writes the same file again: `Undone: it is listed again`. One that is
+gone meanwhile is `This report is no longer there.` A file there that is no report is left out of the page and of the day's message, which have the others, and `Not every report can be read` says on the page which file and why, in the command's words, and `Mend such a file or delete it. No other report is touched.`
+
+Under them the switch `Ask agents to report what went wrong with Pinax` does what `pinax report --on` and `--off` do, and has no `Undo`; what the command refuses is said under it. With no reports it stands alone. While what is private is hidden the day has no message of reports, the page has the switch alone, and nothing is put away or brought back.
 
 **A locked store** is opened on its page, whatever the address, with nothing typed in a terminal, and is called a brain there. The page says where it is and what opens it, and offers each way there is (D-103):
 

@@ -184,6 +184,12 @@ Until D-098's move goes, a store of before may still have it.
   the window is resized, links that would fit without it but not beside it stay in it. Drawn anew it decides right, so the bar
   of a page's sections is drawn anew when its links fit and `More` is there. The link that had the focus gets it back.
 
+### Primer: a switch
+
+- `ToggleSwitch` gives the empty label it has for loading one fixed id, `loadingLabel`, so two switches in a page, one of them on a
+  screen that is kept and not shown, share it. The id is taken off once the switch is drawn. The button's description still names
+  it and then finds nothing there, as it found nothing in it: the switch's own description is named beside it and is read.
+
 ### Files and processes
 
 - A writer reaches only its store's files (D-006): no link, of a folder on the way or of the file, carries a write or a

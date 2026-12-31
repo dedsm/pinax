@@ -16,9 +16,11 @@ use pinax_pages::change::Over;
 use pinax_pages::new::Store;
 use pinax_pages::set::EditError;
 use pinax_views::change::no_work;
+use pinax_web::shared::closed::Shut;
 use pinax_web::shared::saving::Undone;
 
 use super::eyes::Own;
+use super::{read_unless_unlocking, shut_store};
 use crate::cmd::check::judged;
 use crate::cmd::commit::may_commit;
 use crate::cmd::hook::{sends_looked_at, warm};
@@ -146,7 +148,7 @@ pub fn written(
     }
 }
 
-pub fn send_tasks(owed: PushOwed, cx: &Context<'_>) {
+pub fn sends_when_looked_at(owed: PushOwed, cx: &Context<'_>) {
     push(owed, require(cx.git), cx);
 }
 
@@ -217,6 +219,17 @@ impl Remote for BesideTheChanges {
     fn fetched(&self) -> Option<i64> {
         self.git.fetched()
     }
+}
+
+pub fn asked<T>(cx: &Context<'_>, stopped: impl Fn(String) -> T, ask: impl FnOnce(&Context<'_>) -> T) -> T {
+    let shut = |shut: Shut| stopped(shut.in_a_line());
+    read_unless_unlocking(cx, shut, |now| match shut_store(now) {
+        Some(screen) => shut(screen),
+        None => {
+            let _whole = no_change_half_written();
+            ask(now)
+        }
+    })
 }
 
 pub fn and_what_is_left(said: String, left: Option<String>) -> String {

@@ -6,7 +6,7 @@ import { readAgainAt } from '../../shared/opening/opening'
 import { Words } from '../../shared/text/said'
 import { Banner } from '../../ui'
 import { retries } from './asks'
-import { Asks } from './part'
+import { Asks } from '../../shared/part/part'
 
 export function Updated({ title, text, again }: NonNullable<ComputerWords['updated']>) {
   const [isBusy, setBusy] = useState(false)
