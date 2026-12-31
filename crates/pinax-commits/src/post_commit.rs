@@ -15,8 +15,12 @@ pub struct PushOwed(pub(crate) ());
 
 impl PushOwed {
     pub fn is_due(self, hook_push: Option<&str>, remote: &dyn Remote) -> bool {
-        pushes(hook_push) && remote.has_origin()
+        is_due(hook_push, remote)
     }
+}
+
+pub fn is_due(hook_push: Option<&str>, remote: &dyn Remote) -> bool {
+    pushes(hook_push) && remote.has_origin()
 }
 
 pub fn pushes(hook_push: Option<&str>) -> bool {

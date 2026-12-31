@@ -2,6 +2,8 @@ const LISTS = '/lists/'
 
 export const DAY = '/'
 
+export const COMPUTER = '/computer'
+
 export const addressOf = (path: string) => `/${path.split('/').map(encodeURIComponent).join('/')}`
 
 export const listAddress = (list: string) => `${LISTS}${list}`

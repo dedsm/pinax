@@ -6,10 +6,20 @@ export type Kept = Extract<Answers['copied'], { whole: unknown }>['whole']
 
 export type Connections = Answers['connections']
 
-type Stand = 'offered' | 'connected' | 'failed'
+export type Stand = 'offered' | 'connected' | 'configured' | 'left' | 'failed'
 
-export const namesOf = ({ agents }: Connections, stand: Stand) =>
-  agents.filter(({ stands }) => (typeof stands === 'object' ? 'failed' : stands) === stand).map(({ name }) => name)
+export const standOf = (stands: Connections['reminders']): Stand => (typeof stands === 'object' ? 'failed' : stands)
+
+export const namesOf = ({ agents }: Connections, ...stand: Stand[]) =>
+  agents.filter(({ stands }) => stand.includes(standOf(stands))).map(({ name }) => name)
+
+export const hasReminders = ({ reminders }: Connections) => ['connected', 'configured'].includes(standOf(reminders))
+
+export function connectedIn(now: Connections) {
+  const agents = namesOf(now, 'connected', 'configured')
+  if (agents.length === 0) return hasReminders(now) ? 'Reminders' : null
+  return `${agents.join(' and ')}${hasReminders(now) ? ', and reminders' : ''}`
+}
 
 export const isOffered = (now: Connections) => now.reminders === 'offered' || namesOf(now, 'offered').length > 0
 

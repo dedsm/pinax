@@ -164,7 +164,14 @@ pub struct CarryWords {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AboutWords {
     pub name: String,
-    pub said: Vec<String>,
+    pub said: Vec<AboutLine>,
+}
+
+/// A line about the store, and whether what it asks for is a sync.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AboutLine {
+    pub text: String,
+    pub syncs: bool,
 }
 
 /// What the sheet says when it has no row.
@@ -249,7 +256,8 @@ impl PageWords {
             text: (!lists.is_empty())
                 .then(|| "What is waiting and what is open is below, if you want to get ahead.".to_owned()),
         });
-        let sources: Vec<String> = tokens.iter().filter(|t| is_about_the_store(t.key)).map(source).collect();
+        let line = |token: &Token| AboutLine { text: source(token), syncs: token.sync.is_some() };
+        let sources: Vec<AboutLine> = tokens.iter().filter(|t| is_about_the_store(t.key)).map(line).collect();
         PageWords {
             date: format!("{} {}", today.weekday_name(), teller.date(today)),
             said: teller.said(&sheet),

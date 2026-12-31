@@ -244,7 +244,7 @@ its module, which `programs.pinax.enable` turns on, does both. When the person d
 
 **When the person followed the screens of step 5,** they chose on `Connect it to this computer` whether to connect the agents and start the reminders. Ask about neither. Run `pinax setup` as below, which writes nothing, and read what is left. Ask about the app alone, with what "The app" below says of it, and
 when they want it run `pinax setup --yes --app --no-reminders`: it leaves the reminders as they are, started or not, so it starts none that the person left out. When the look says that it would write an agent's folder, the person left the agents out, or one could not be connected, which the screen told them. Then
-run nothing, since `--yes` writes those folders, and do not offer the app: `pinax web` shows the same screens in a browser, and `pinax setup` in a terminal asks about each on another day. Go on with step 8. When that screen did not come, there was nothing left that it could offer (both were there, somebody else wrote what is there, or systemd or launchd does not answer), or this Pinax is older than the screen: then ask as below about what the look says is left.
+run nothing, since `--yes` writes those folders, and do not offer the app: `pinax web` shows the same screens in a browser, where the gear at the top right connects them on another day, as `pinax setup` does in a terminal. Go on with step 8. When that screen did not come, there was nothing left that it could offer (both were there, somebody else wrote what is there, or systemd or launchd does not answer), or this Pinax is older than the screen: then ask as below about what the look says is left.
 
 Look at what it would do. Without a terminal to ask on, this writes nothing, whatever it says at its end:
 
@@ -259,7 +259,7 @@ the options you give it carry the answers, so nobody opens a terminal for a yes 
   person the folders. Whoever does not want this runs no `pinax setup` with you, since `--yes` writes these folders each time. Then you offer neither the reminders nor the app: `pinax web` shows the
   same screens in a browser. Go on with step 8.
 - **The reminders.** Every 15 minutes a timer looks whether something in the store is due, and shows it on the desktop. It is one or two small files, and nothing is downloaded. When the look said that the reminders are left out, do not
-  ask: tell the person why, in its words, and that the store works without them, and `pinax setup --yes` adds them on another day.
+  ask: tell the person why, in its words, and that the store works without them, and `pinax setup --yes`, or the gear at the top right in `pinax web`, adds them on another day.
 - **The app.** Pinax in the menu of their computer: a window with every screen that `pinax web` shows in a browser, and no address to copy. Everything works without it. It brings a browser of its own, Electron, from its makers: about
   125 MB to download, and 300 MB on the disk. It goes in their home, and needs no password. Do not ask when Nix installed Pinax: what is there for it is below. On Ubuntu 23.10 or later, say this too before they choose: no window opens until the administrator gives the
   app's browser leave to make its sandbox, which keeps a page away from the rest of the computer. Never start the app without its sandbox, and never turn off what Ubuntu holds all programs to.

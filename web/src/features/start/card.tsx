@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
 import { toTheTitle } from '../../shared/opening/place'
-import { Banner, Button, ChevronRightIcon, Heading, Link, Stack, Text } from '../../ui'
+import { Outside } from '../../shared/text/outside'
+import { Banner, Button, ChevronRightIcon, Heading, Stack, Text } from '../../ui'
 import styles from './start.module.css'
 
 const SITE = 'https://dedsm.github.io/pinax/guides/'
@@ -11,12 +12,6 @@ export const GUIDES = {
   key: 'keep-the-stores-key/',
   signIn: 'sign-in-to-a-private-address/',
 }
-
-export const Outside = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link href={to} inline target="_blank" rel="noreferrer">
-    {children}
-  </Link>
-)
 
 export const Guide = ({ to, children }: { to: keyof typeof GUIDES; children: ReactNode }) => (
   <Outside to={`${SITE}${GUIDES[to]}`}>{children}</Outside>

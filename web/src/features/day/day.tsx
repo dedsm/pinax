@@ -10,7 +10,7 @@ import type {
   PageWords,
   RowWords,
 } from '../../generated'
-import { DAY, addressOf } from '../../shared/address'
+import { COMPUTER, DAY, addressOf } from '../../shared/address'
 import { KindIcon } from '../../shared/kind'
 import { At } from '../../shared/list/at'
 import { follow } from '../../shared/opening/to'
@@ -211,11 +211,17 @@ const About = ({ name, said }: AboutWords) => (
     <Heading as="h2" variant="small" className={`${styles.Title} ${styles.Muted}`}>
       {name}
     </Heading>
-    {said.map((source) => (
-      <div key={source} className={styles.Source}>
+    {said.map(({ text, syncs }) => (
+      <div key={text} className={styles.Source}>
         <InfoIcon />
         <Text size="medium">
-          <Words text={source} />
+          {syncs ? (
+            <Link href={COMPUTER} inline onClick={follow}>
+              <Words text={text} />
+            </Link>
+          ) : (
+            <Words text={text} />
+          )}
         </Text>
       </div>
     ))}

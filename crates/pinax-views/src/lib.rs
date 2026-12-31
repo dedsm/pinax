@@ -20,5 +20,5 @@ pub mod privacy;
 pub mod review;
 pub mod task_text;
 pub mod tasks;
-mod words;
+pub mod words;
 pub mod work;

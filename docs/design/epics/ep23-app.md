@@ -175,7 +175,7 @@ What it changes of what landed: ST267's request, answered only in the run of the
 - **Design**: computer-fine-light-wide.png, computer-newer-light-wide.png, computer-after-light-wide.png, computer-nix-light-wide.png, computer-sync-light-wide.png, approved 2026-12-31
 - **Size**: M: one page over two commands there are.
 - **Risk**: high: a page runs the sync, which commits.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST267
 - **Open decisions**: none

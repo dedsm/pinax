@@ -7,9 +7,9 @@ use pinax_spec::closed::{
     an_origin_with_a_password,
 };
 use pinax_spec::first_start::{
-    ANTIGRAVITY, BRING_IT, CHOOSE, CLAUDE, CONNECTS, IS_OPEN, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY, SAVE_A_COPY,
-    Stick, TAKEN_WHILE_OPEN, THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE,
-    asks_for_an_address, connects_nothing, ends_with, goes_on_to, is_kept_from_every_answer,
+    ANTIGRAVITY, BRING_IT, CHOOSE, CLAUDE, CONNECTS, IS_OPEN, LATER, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY,
+    SAVE_A_COPY, Stick, TAKEN_WHILE_OPEN, THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS,
+    WHAT_PASSWORD, WHERE, asks_for_an_address, connects_nothing, ends_with, goes_on_to, is_kept_from_every_answer,
     is_kept_from_every_other_answer, is_marked_by, is_told_where_it_is_and_what_protects_it, leads_to,
     reaches_what_opens_it, six_words,
 };
@@ -786,7 +786,8 @@ const CLAUDE_AND_REMINDERS: &str = "Claude Code, and reminders";
 
 const OPEN_NOW: &str = "A Claude Code that is open now knows of it once you start it again";
 
-const IN_THE_WAY: &str = "Put right what is in the way there and try again, or go on, and run pinax setup later.";
+const IN_THE_WAY: &str = "Put right what is in the way there and try again, or go on, and do it later from the gear at the top right of any \
+     page.";
 
 const NOT_STARTED: &str = "The reminders could not be started";
 
@@ -953,17 +954,19 @@ fn ac267b_ac267c_ac267d_ac267e_one_that_is_left_is_offered_alone_and_can_be_gone
     });
 }
 
-fn of_somebody_else(s: &Sandbox) {
+fn of(s: &Sandbox, who: &str) {
     let files = [s.home().join(CLAUDE).join(".claude-plugin/plugin.json")].into_iter().chain(reminders_files(s));
-    files.for_each(|file| is_marked_by(&file, "another"));
+    files.for_each(|file| is_marked_by(&file, who));
 }
 
 #[test]
-fn ac267c_ac267e_with_nothing_left_to_offer_the_step_is_not_shown_and_what_somebody_else_wrote_does_not_count() {
-    for (plant, connected, says) in [
+fn ac267c_ac267e_ac268g_with_nothing_left_to_offer_the_step_is_not_shown_and_what_somebody_else_wrote_does_not_count() {
+    let cases = [
         ((|_| {}) as fn(&Sandbox), CLAUDE_AND_REMINDERS, OPEN_NOW),
-        (of_somebody_else, "Nothing yet", "To do it later, run pinax setup in the program Terminal"),
-    ] {
+        (|s| of(s, "Home Manager"), CLAUDE_AND_REMINDERS, OPEN_NOW),
+        (|s| of(s, "another"), "Nothing yet", LATER),
+    ];
+    for (plant, connected, says) in cases {
         let s = reminded_of_its_own();
         s.pinax(&["setup", "--yes"]).ok();
         plant(&s);

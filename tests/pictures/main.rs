@@ -1,5 +1,6 @@
 #![allow(clippy::too_many_lines)]
 
+mod computer;
 mod films;
 mod start;
 mod stores;
@@ -14,7 +15,7 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 13] = [
+const SCREENS: [(&str, &[State]); 14] = [
     ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
@@ -24,6 +25,19 @@ const SCREENS: [(&str, &[State]); 13] = [
             ("locked", stores::locked),
             ("unlocking", stores::unlocking),
             ("unreadable", stores::unreadable),
+        ],
+    ),
+    (
+        "computer",
+        &[
+            ("behind", computer::a_sync_asked_for),
+            ("sync", computer::what_a_sync_changes),
+            ("refused", computer::a_sync_refused),
+            ("synced", computer::synced),
+            ("newer", computer::of_a_newer_pinax),
+            ("connect", computer::what_is_left_to_connect),
+            ("connected", computer::up_to_date_and_connected),
+            ("home-manager", computer::by_home_manager),
         ],
     ),
     (

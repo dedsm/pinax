@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use pinax_config::scaffold::{self, STORE_FILE};
@@ -110,6 +110,83 @@ impl Action {
 pub struct Step {
     pub action: Action,
     pub target: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Manual,
+    Synced,
+    Coded,
+    Fixed,
+    Exclude,
+    Mkdir,
+    Missing,
+    Clear,
+    Move,
+    Stamp,
+}
+
+impl Kind {
+    fn of(step: &Step) -> Kind {
+        match step.action {
+            Action::Create | Action::Replace | Action::Remove => match RelPath::new(&step.target) {
+                Ok(path) if path == SYNCED => Kind::Synced,
+                Ok(path) if manual::is_manual(&path) => Kind::Manual,
+                _ => Kind::Missing,
+            },
+            Action::Fixed => Kind::Fixed,
+            Action::Exclude => Kind::Exclude,
+            Action::Mkdir => Kind::Mkdir,
+            Action::Clear => Kind::Clear,
+            Action::Move => Kind::Move,
+            Action::Stamp => Kind::Stamp,
+        }
+    }
+
+    fn said(self, is_one: bool) -> &'static str {
+        let (one, more) = match self {
+            Kind::Manual => ("file of your agent's manual", "files of your agent's manual"),
+            Kind::Synced => ("record Pinax keeps of its version", "records Pinax keeps of its version"),
+            Kind::Coded => ("page, whose milestones get a code", "pages, whose milestones get a code"),
+            Kind::Fixed => (
+                "file that tells git what to encrypt and what to leave out",
+                "files that tell git what to encrypt and what to leave out",
+            ),
+            Kind::Exclude => (
+                "line you wrote in .gitignore, which moves to a file of this computer alone",
+                "lines you wrote in .gitignore, which move to a file of this computer alone",
+            ),
+            Kind::Mkdir => ("folder that is missing", "folders that are missing"),
+            Kind::Missing => ("file that is missing", "files that are missing"),
+            Kind::Clear => (
+                "file of settings, which loses what is no setting any more",
+                "files of settings, which lose what is no setting any more",
+            ),
+            Kind::Move => (
+                "branch of tasks, which become files of your brain",
+                "branches of tasks, which become files of your brain",
+            ),
+            Kind::Stamp => ("mark of the form your brain has", "marks of the form your brain has"),
+        };
+        if is_one { one } else { more }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dirty(pub Vec<Change>);
+
+impl From<Dirty> for Refusal {
+    fn from(Dirty(changes): Dirty) -> Refusal {
+        let changes: Vec<String> = changes.iter().map(ToString::to_string).collect();
+        Refusal::new(
+            RefusalCode::DirtyTree,
+            format!(
+                "store has uncommitted changes — commit yours first (pinax commit) so the sync commits stay tight and \
+                 revertible; if they belong to another session, wait for it to commit:\n  {}",
+                changes.join("\n  ")
+            ),
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -237,14 +314,23 @@ impl Plan {
         text
     }
 
-    pub fn to_check(&self, files: &dyn StoreFiles, present: &[RelPath]) -> String {
+    pub fn changes(&self) -> Vec<String> {
+        let kinds = self.steps.iter().map(Kind::of).chain(self.codes.iter().map(|_| Kind::Coded));
+        let mut counts: BTreeMap<Kind, usize> = BTreeMap::new();
+        for kind in kinds {
+            *counts.entry(kind).or_default() += 1;
+        }
+        counts.into_iter().map(|(kind, count)| format!("{count} {}", kind.said(count == 1))).collect()
+    }
+
+    pub fn to_check(&self, files: &dyn StoreFiles, present: &[RelPath]) -> Vec<RelPath> {
         let is_of_manual = |step: &Step| match step.action {
             Action::Remove => true,
             Action::Replace => step.target != SYNCED.as_str(),
             _ => false,
         };
         if !self.steps.iter().any(is_of_manual) {
-            return String::new();
+            return Vec::new();
         }
         let is_own =
             |path: &&RelPath| AGENTS_DIRS.iter().any(|dir| path.as_str().starts_with(dir)) && !manual::is_manual(path);
@@ -253,13 +339,10 @@ impl Plan {
             Err(error) => **path != PERSONAL_FILE && error != ReadError::Missing,
         };
         let own: BTreeSet<&RelPath> = present.iter().filter(is_own).chain(AGENTS_OWN.iter().filter(is_there)).collect();
-        if own.is_empty() {
-            return String::new();
-        }
-        own.iter().fold("check against the new manual:\n".to_owned(), |text, path| format!("{text}  {path}\n"))
+        own.into_iter().cloned().collect()
     }
 
-    pub fn check_clean(&self, status: &[Change], head_holds: &dyn Fn(&RelPath, &[u8]) -> bool) -> Result<(), Refusal> {
+    pub fn check_clean(&self, status: &[Change], head_holds: &dyn Fn(&RelPath, &[u8]) -> bool) -> Result<(), Dirty> {
         let planned = |action: Action| self.steps.iter().filter(move |s| s.action == action).map(|s| s.target.as_str());
         let stubs = [STORE_FILE, PERSONAL_FILE];
         let recreated: BTreeSet<&str> = planned(Action::Create)
@@ -271,23 +354,13 @@ impl Plan {
             })
             .collect();
         let rewritten: BTreeSet<&str> = planned(Action::Fixed).collect();
-        let dirty: Vec<String> = status
+        let dirty: Vec<Change> = status
             .iter()
             .filter(|c| !(c.is_deletion() && recreated.contains(c.path.as_str())))
             .filter(|c| !rewritten.contains(c.path.as_str()))
-            .map(ToString::to_string)
+            .cloned()
             .collect();
-        if dirty.is_empty() {
-            return Ok(());
-        }
-        Err(Refusal::new(
-            RefusalCode::DirtyTree,
-            format!(
-                "store has uncommitted changes — commit yours first (pinax commit) so the sync commits stay tight and \
-                 revertible; if they belong to another session, wait for it to commit:\n  {}",
-                dirty.join("\n  ")
-            ),
-        ))
+        if dirty.is_empty() { Ok(()) } else { Err(Dirty(dirty)) }
     }
 }
 
@@ -424,7 +497,7 @@ mod tests {
         let status = [change(" M", ".gitignore"), change("D ", "PERSONAL.md")];
         assert_eq!(plan.check_clean(&status, &stub_in_head), Ok(()));
         let status = [change(" D", "PERSONAL.md"), change(" D", "pinax.toml"), change("M ", "projects/café.md")];
-        let refused = plan.check_clean(&status, &stub_in_head).expect_err("dirty");
+        let refused = Refusal::from(plan.check_clean(&status, &stub_in_head).expect_err("dirty"));
         assert_eq!(refused.code(), RefusalCode::DirtyTree);
         assert!(refused.message().ends_with(":\n   D pinax.toml\n  M  projects/café.md"), "{}", refused.message());
     }

@@ -7,6 +7,7 @@ pub mod changing;
 pub mod closed;
 pub mod coded;
 pub mod colours;
+pub mod computer;
 mod contract;
 mod crypt;
 pub mod day_shown;

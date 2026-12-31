@@ -1,4 +1,5 @@
 mod changed;
+mod computer;
 mod day;
 mod find;
 mod inbox;
@@ -119,6 +120,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
         run,
         features: Features {
             changed: changed::asks(served),
+            computer: computer::asks(served),
             day: day::asks(served),
             find: find::asks(served),
             inbox: inbox::asks(served),

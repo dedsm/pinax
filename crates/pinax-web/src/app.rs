@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::changed::{self, SeenAsked, SeenKept};
+use crate::computer::{self, ComputerWords, PlanTold, SyncTold};
 use crate::day::{self, DayMark};
 use crate::find::{self, Sought};
 use crate::inbox::{self, CaptureAsked, NoteAsked};
@@ -37,6 +38,7 @@ const APP: &str = "index.html";
 
 pub struct Features<'a> {
     pub changed: changed::Asks<'a, Screen>,
+    pub computer: computer::Asks<'a, Screen>,
     pub day: day::Asks<'a, Screen>,
     pub find: find::Asks<'a>,
     pub inbox: inbox::Asks<'a, Screen>,
@@ -55,6 +57,7 @@ impl<'a> Features<'a> {
     fn offers(&self, request: &Request) -> Option<Offer<'_, 'a>> {
         let Features {
             changed,
+            computer,
             day,
             find,
             inbox,
@@ -69,6 +72,7 @@ impl<'a> Features<'a> {
             work,
         } = self;
         (changed.offers(request))
+            .or_else(|| computer.offers(request))
             .or_else(|| day.offers(request))
             .or_else(|| find.offers(request))
             .or_else(|| inbox.offers(request))
@@ -89,7 +93,11 @@ impl<'a> Features<'a> {
 }
 
 fn is_a_place(path: &str) -> bool {
-    path == "/" || page::is_a_place(path) || lists::is_a_place(path) || tasks::is_a_place(path)
+    path == "/"
+        || computer::is_a_place(path)
+        || page::is_a_place(path)
+        || lists::is_a_place(path)
+        || tasks::is_a_place(path)
 }
 
 type Serves<'a> = dyn Fn(&str) -> Option<File> + 'a;
@@ -171,8 +179,8 @@ impl App for Site<'_> {
     }
 }
 
-/// What `/api/day`, `/api/list` and `/api/task` answer when first asked: the day, a list, the tasks, what changed, the
-/// Inbox or one task, or why it cannot be shown,
+/// What `/api/day`, `/api/list`, `/api/task` and `/api/computer` answer when first asked: the day, a list, the tasks, what
+/// changed, the Inbox, one task or what Pinax is on this computer, or why it cannot be shown,
 /// and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -185,6 +193,7 @@ pub enum Screen {
     Inbox(Box<InboxWords>),
     Tasks(Box<TasksWords>),
     Task(Box<TaskScreen>),
+    Computer(Box<ComputerWords>),
     Locked(Closed),
     Unlocking(Closed),
     Absent(Closed),
@@ -200,8 +209,8 @@ pub enum Marked {
 }
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
-/// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions and to
-/// make a store, to bring one here and to open it.
+/// hide what is private, to capture, to empty the Inbox, to change a meeting or a task, to name the pages of sessions, to
+/// make a store, to bring one here, to open it and to sync it.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -247,6 +256,8 @@ pub struct Answers<'a> {
     pub opened: Opened,
     pub connect: ConnectAsked,
     pub connections: Connections,
+    pub planned: PlanTold,
+    pub synced: SyncTold,
 }
 
 impl From<Shut> for Screen {
@@ -270,6 +281,7 @@ impl Shareable for Screen {
             Screen::Inbox(words) => words.may_be_shown(),
             Screen::Tasks(words) => words.may_be_shown(),
             Screen::Task(task) => task.may_be_shown(),
+            Screen::Computer(words) => words.may_be_shown(),
             Screen::Locked(_) | Screen::Unlocking(_) | Screen::Absent(_) | Screen::Unreadable(_) => true,
         }
     }
@@ -330,6 +342,10 @@ impl Screen {
         Screen::Task(Box::new(task))
     }
 
+    pub fn computer(words: ComputerWords) -> Screen {
+        Screen::Computer(Box::new(words))
+    }
+
     pub fn alone(self, asked: Shows) -> Option<AloneShown<Screen>> {
         let screen = match self {
             Screen::Page(page) => Screen::page(page.alone(asked)?),
@@ -340,6 +356,7 @@ impl Screen {
             | Screen::Inbox(_)
             | Screen::Tasks(_)
             | Screen::Task(_)
+            | Screen::Computer(_)
             | Screen::Unreadable(_) => return None,
         };
         Some(AloneShown(screen))
@@ -489,6 +506,11 @@ mod tests {
             },
             features: Features {
                 changed: changed::Asks { changed: Box::new(|_| None), sees: Box::new(|_, _| ()) },
+                computer: computer::Asks {
+                    computer: Box::new(absent),
+                    plans: Box::new(|| None),
+                    syncs: Box::new(|| None),
+                },
                 day: day::Asks { day: Box::new(|_| absent()) },
                 find: find::Asks {
                     find: Box::new(|_, words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() }),

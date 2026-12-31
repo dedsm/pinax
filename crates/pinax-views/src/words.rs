@@ -38,7 +38,7 @@ pub(crate) fn near(date: Date, today: Date) -> String {
     dated(date, (date.days_since(today).abs() <= HALF_A_YEAR).then(|| date.year()))
 }
 
-pub(crate) fn listed_in_words(names: &[String]) -> String {
+pub fn listed_in_words(names: &[String]) -> String {
     match names.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => names.concat(),

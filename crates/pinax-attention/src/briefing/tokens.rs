@@ -1,11 +1,11 @@
 use pinax_activity::clock::State;
 use pinax_tasks::people::Tags;
-use pinax_tasks::task::{TaskRead, Unread};
+use pinax_tasks::task::{Remedy, TaskRead, Unread};
 
 use super::{Group, Pass, Reading, unverified};
 use crate::hygiene;
 use crate::item::{Flag, Item};
-use crate::token::{Key, Token, sorted};
+use crate::token::{Key, Token, WhySync, sorted};
 
 pub(super) fn tokens(
     pass: &Pass<'_>,
@@ -67,7 +67,8 @@ fn of_limits(pass: &Pass<'_>) -> Option<Token> {
 pub fn unread_tasks(unread: &Unread) -> Token {
     let mut token = Token::new(Key::Tasks, 1, format!("tasks unavailable: {}", unread.why));
     if let Some(remedy) = &unread.remedy {
-        token.remedy.clone_from(remedy);
+        remedy.as_str().clone_into(&mut token.remedy);
+        token.sync = (*remedy == Remedy::Sync).then_some(WhySync::Form);
     }
     token
 }

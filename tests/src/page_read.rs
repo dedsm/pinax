@@ -41,7 +41,7 @@ pub fn heading() -> Reading<Value> {
 pub fn body(selector: &str, tells: &str) -> Reading<Value> {
     script(&format!(
         "[...document.querySelectorAll('{selector}')].filter((at) => at.checkVisibility() && !at.closest(':is(ul, \
-         ol):is([aria-label], [aria-labelledby]), nav')).map((at) => {tells})"
+         ol):is([aria-label], [aria-labelledby]), nav, [href=\"/computer\"]')).map((at) => {tells})"
     ))
 }
 

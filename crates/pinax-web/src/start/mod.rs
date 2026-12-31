@@ -282,7 +282,7 @@ pub struct ConnectAsked {
 
 /// How each agent and the reminders stand on this computer, how often the reminders look, in minutes, and the place
 /// of the store they are of when it is not this one, as when a variable names this one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Connections {
     pub agents: Vec<AgentStands>,
     pub reminders: Stands,
@@ -291,19 +291,20 @@ pub struct Connections {
 }
 
 /// An agent, by its name, and how it stands.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AgentStands {
     pub name: String,
     pub stands: Stands,
 }
 
-/// It is `offered`, it is `connected`, it was asked for and `failed`, why, or it is `left` as it is: another wrote it, or this
-/// computer runs no timer.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+/// It is `offered`, it is `connected`, it is `configured`, connected by Home Manager, it was asked for and `failed`, why, or it
+/// is `left` as it is: another wrote it, or this computer runs no timer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Stands {
     Offered,
     Connected,
+    Configured,
     Failed(String),
     Left,
 }

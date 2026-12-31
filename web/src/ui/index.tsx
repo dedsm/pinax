@@ -64,6 +64,7 @@ export {
   EyeIcon,
   FileDirectoryIcon,
   FileIcon,
+  GearIcon,
   GitCommitIcon,
   GoalIcon,
   HistoryIcon,

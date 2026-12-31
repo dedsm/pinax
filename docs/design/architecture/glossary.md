@@ -1244,7 +1244,7 @@ active series and each planned page; `Every week`, the cadence in words, else `M
 `Also open` too; while meetings are off it holds no meeting and no review. `How much you carry`: each limit `In focus`,
 `Active` or `Tracking`, `<count> of <max>`, past it `<n> over` in amber, with a bar. `About your store`, only when the
 day raises a token about a source, about the store's manual or about what is new, and no other: `tasks`, `tasks_unmatched`, `hooks`, `behind`,
-`ahead`, `encryption`, `clock`, `manual_behind`, `pinax_behind` and `news`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+`ahead`, `encryption`, `clock`, `manual_behind`, `pinax_behind` and `news`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it. One that asks for a sync is a link to `Pinax on this computer` (below).
 
 The page says no balance line, no `Over your limit` on a row and no next milestone on a row; `pinax day` does.
 
@@ -1413,7 +1413,7 @@ marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), `Capture`, and the eye (Hiding what is private, below). Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Tasks`, `Areas`, `People`,
+`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), `Capture`, the eye (Hiding what is private, below) and a gear, last, the link `Pinax on this computer` (below). Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Tasks`, `Areas`, `People`,
 `Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/tasks`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
 `/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, `Tasks` with the open ones and no count while they cannot be read or are off, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
@@ -1786,7 +1786,7 @@ itself once it is unlocked.`, with no command; the app itself is served meanwhil
 does, the note on standard error, and is read again, with no reload, when the unlock ends; past the bound the
 locked store's screen says `Another command has not finished unlocking it. Let it finish. Then reload this page.`
 
-**Hiding what is private.** For a shared screen, or someone beside the person (D-076). The eye at the right end of the top bar is the button `Privacy`, whose menu has `Hide what is private`, `People, meetings, reviews, tasks, the Inbox and sessions`; Ctrl+Shift+H does it
+**Hiding what is private.** For a shared screen, or someone beside the person (D-076). The eye in the top bar, before the gear, is the button `Privacy`, whose menu has `Hide what is private`, `People, meetings, reviews, tasks, the Inbox and sessions`; Ctrl+Shift+H does it
 from anywhere, a box, a field or a session's screen too, and does it back. While it is on the eye is crossed out, the button is `Privacy, on` for a screen reader, and its menu has `Show everything`. Nothing else says that it is on. When Pinax does not hear that it is to hide, the screen is `Pinax has stopped` and the eye is open. It holds for every window at once, and until it is turned off or `pinax web` ends.
 
 - Private are the pages of people, of regular meetings and their meetings, of reviews and evidence, any page under one of these at any depth, `mocs/people.md` and `mocs/meetings.md`, `log.md` and what is told from it, everything in `raw/`, any file that is no page, a page whose
@@ -1828,6 +1828,18 @@ be typed:
 `Then reload this page` once the run ended. The yellow line stands over none of the last two kinds, nor, until the
 run ends, over the first start or a store another command unlocks.
 
+**Pinax on this computer.** The gear at the right end of the top bar opens it, at `/computer`, from every page but a meeting shown alone (D-105). It is there while what is private is hidden too, and names no page of the store then. It has three boxes.
+
+- `Pinax <version>`: the Pinax that serves the page, installed on this computer.
+- `Your agent's manual`: `Up to date`, with `Synced with Pinax <version>.`, the one `.pinax-synced` names, while `pinax health` asks for no sync. When it asks for one (`version_drift` below this Pinax's format, `manual_behind`, `news`, or a git file that is not as Pinax writes it) the box says why and has `Sync…`. For a store of a newer Pinax it says
+  `Your brain was synced by a newer Pinax than the one on this computer. Bring this one up to date.`, and has no button.
+- `Connected`: which agents and reminders are connected, and what is left, by the rule of the first start (below). `Connect…` is there while one is left to offer, and opens the first start's step in a box, with what is left. What Home Manager wrote is said to be its, and is changed in its configuration; when all that is connected is, and nothing is left to offer, the box has the label `By Home Manager` in place of what is connected. What somebody else wrote, or reminders whose systemd or launchd does not answer, are
+  said to be left as they are, with `pinax setup` to say why.
+
+`Sync…` opens `Sync your brain with Pinax <version>`: each kind of change `pinax sync --dry-run` has, with its count, that the fields of a page may be put in order, and that Pinax is to be brought up to date on the other computers of the store first. It writes nothing, and `Not now` leaves all as it was. `Sync` does what `pinax sync` does: the same files, the same one
+commit, sent as any change of the app is, and the tasks of before moved, when they wait on their branch. `Your brain is synced with Pinax <version>` then has what is new since the last sync, each with how to get or try it; the files to check against the new manual, with the sentence that has the agent do it; and what else the command says on stderr, or leaves to do by hand. What the command
+refuses is refused, and nothing is changed: `Nothing was synced`, with why, the files when they hold changes that are not committed, and `Try again`. When what a sync had begun could not be put back it is `The sync stopped half way`. While what is private is hidden files are counted and not named, and of any other reason it says only that there is one, to be told once all is shown again. The box stays while a sync runs.
+
 **A locked store** is opened on its page, whatever the address, with nothing typed in a terminal, and is called a brain there. The page says where it is and what opens it, and offers each way there is (D-103):
 
 - `Password`, and `Open my brain`, when the store has a password. A wrong one is said under the field: `This password does not open your brain. Nothing was changed.` It stays there, and is tried again as often as the person likes.
@@ -1856,8 +1868,7 @@ What was typed stays when a person goes back. Nothing is made before the last bu
    `The reminders could not be started`, with what was done and the why of `pinax setup`'s `left out: <why>`, that part alone to tick, `Try again`, and `Go on without it` (`them`). What was done stays done.
 9. `Your brain is ready`: where it is, what opens it, what is connected, that its pages are on this computer alone, and that only an encrypted disk protects a computer that is taken while it is open. `Go to your day` opens the day, which the same run now serves at the same address.
 
-What is connected is the line `Connected`: the agents, the reminders or both, as `Claude Code, and reminders`, by what stands as this Pinax writes it or Home Manager wrote it, then or before, the reminders of `pinax setup` only while their timer runs. What somebody else wrote is not named, nor is what another Pinax wrote and was not brought up to date, nor reminders whose systemd or launchd does not answer. Reminders of another store are said to be, with its place. With none it is `Nothing yet`, `To do it later, run pinax setup in the program Terminal`. The step is answered only in the run that made the store, or brought
-it and opened it. At any other time what it asks is refused, and nothing is written.
+What is connected is the line `Connected`: the agents, the reminders or both, as `Claude Code, and reminders`, by what stands as this Pinax writes it or Home Manager wrote it, then or before, the reminders of `pinax setup` only while their timer runs. What somebody else wrote is not named, nor is what another Pinax wrote and was not brought up to date, nor reminders whose systemd or launchd does not answer. Reminders of another store are said to be, with its place. With none it is `Nothing yet`, `To do it later, press the gear at the top right of any page` (Pinax on this computer, above). What the step asks is refused while there is no store or it is locked, and nothing is written.
 
 What is made is what `pinax init` makes (Init), with `--password`, `--gpg-key` or `--no-gpg`, and with its first commit made. A step that fails is told on the screen, and what was made is removed. The words are in the one answer to who asked for them. Neither they nor a password is in an address, in what Pinax prints, in a file or in
 another answer.
@@ -2424,7 +2435,7 @@ for a yes: anything else is `nothing was written` (`nothing was taken away`), ex
 what would do it, `--yes` with the other options given, exit 2. `--yes` does not ask. Then `written`, `brought up to date`, `taken away`, or `taken away, but for what
 pinax setup did not write` when a file of another's keeps the folder; on stderr `left out: <why>` for one that could
 not be. Exit 0 when all that was agreed to is in place, 1 when anything was left as it is or left out.
-The first start of the web app offers the agents and the reminders as well, and writes the same (Web, the first start).
+The web app offers the agents and the reminders as well, on the first start and from `Pinax on this computer`, and writes the same (Web).
 The reminders are the second thing `pinax setup` offers, with a question of their own, asked once the first is answered and done (`Start the reminders? [y/N] ` or `Take the reminders away? [y/N] `; a no is
 `the reminders were not started`, `the reminders were not taken away`); `--yes` takes both, and with no terminal both are said and neither done. `--no-reminders` is the no to it given beforehand: nothing is asked, written, started or taken away, whoever wrote what is there, and stdout says ``reminders: left as they are: `--no-reminders` ``. Their lines
 are `reminders: <each file, joined by ` and `> — <what>`. On Linux the files are `~/.config/systemd/user/pinax-health.timer` (`OnCalendar=*:0/15`, `Persistent=true`, wanted by `timers.target`)

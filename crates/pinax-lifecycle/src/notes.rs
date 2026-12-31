@@ -129,9 +129,16 @@ impl Note {
         (Reverse((self.release.is_none(), &self.release, self.story)), self.kind, &self.name)
     }
 
+    pub fn line(&self) -> &str {
+        &self.line
+    }
+
+    pub fn way(&self, installed: Installed) -> Option<String> {
+        self.ways.iter().find(|way| way.fits(installed)).map(|way| format!("{}: {}", way.does, way.says))
+    }
+
     fn told(&self, installed: Installed) -> String {
-        let way = self.ways.iter().find(|way| way.fits(installed));
-        let way = way.map(|way| format!("  {}: {}\n", way.does, way.says)).unwrap_or_default();
+        let way = self.way(installed).map(|way| format!("  {way}\n")).unwrap_or_default();
         format!("- {}\n{way}", self.line)
     }
 }

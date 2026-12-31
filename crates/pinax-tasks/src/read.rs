@@ -5,7 +5,7 @@ use pinax_pages::resolve::RefIndex;
 
 use crate::file::{Kept, TaskFile};
 use crate::ports::{Folder, Place, Tasks};
-use crate::task::{Task, TaskRead, Unread, is_named, referenced};
+use crate::task::{Remedy, Task, TaskRead, Unread, is_named, referenced};
 
 const ENABLED: &str = "tasks.enabled";
 
@@ -25,15 +25,17 @@ impl Settings {
 // D-098
 pub(crate) fn waits() -> Unread {
     let why = "a Pinax of before kept them on a branch of their own, and they wait to be moved into the store";
-    Unread { why: why.to_owned(), remedy: Some("`pinax sync`".to_owned()) }
+    Unread { why: why.to_owned(), remedy: Some(Remedy::Sync) }
 }
 
 pub(crate) fn kept(tasks: &dyn Tasks, folder: Folder, is_meant: impl Fn(&str) -> bool) -> Result<Vec<Kept>, Unread> {
     let ids = tasks.ids(folder)?;
     let meant = ids.into_iter().filter(|id| is_meant(id)).map(|id| Place { folder, id });
     let read = |place: Place| {
-        let file = TaskFile::parse(&tasks.text(&place)?)
-            .map_err(|why| Unread { why: format!("{place}: {why}"), remedy: Some(tasks.put_back(&place)) })?;
+        let file = TaskFile::parse(&tasks.text(&place)?).map_err(|why| Unread {
+            why: format!("{place}: {why}"),
+            remedy: Some(Remedy::Says(tasks.put_back(&place))),
+        })?;
         Ok(Kept { place, file })
     };
     meant.map(read).collect()
@@ -106,7 +108,7 @@ mod tests {
         let waiting = Settings { waits: true, ..ON };
         let TaskRead::Unavailable(unread) = read(waiting, false, &tasks) else { panic!("they are read") };
         assert!(unread.why.ends_with("they wait to be moved into the store"), "{}", unread.why);
-        assert_eq!((unread.remedy.as_deref(), tasks.reads.get()), (Some("`pinax sync`"), 0));
+        assert_eq!((unread.remedy.as_ref().map(Remedy::as_str), tasks.reads.get()), (Some("`pinax sync`"), 0));
     }
 
     #[test]
@@ -117,6 +119,6 @@ mod tests {
         assert_eq!(read(ON, false, &tasks).tasks().len(), 1);
         let TaskRead::Unavailable(unread) = read_resolved(ON, false, &tasks) else { panic!("b is read") };
         assert!(unread.why.starts_with("done/b.toml: line 3: "), "{}", unread.why);
-        assert_eq!(unread.remedy.as_deref(), Some("put done/b.toml back"));
+        assert_eq!(unread.remedy.as_ref().map(Remedy::as_str), Some("put done/b.toml back"));
     }
 }

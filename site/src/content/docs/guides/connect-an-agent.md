@@ -11,7 +11,13 @@ on something else, and it knows which of your projects a folder belongs to.
 
 When you make your store in [the app or your browser](/pinax/tutorials/your-first-store/#make-the-store), or [bring one there](/pinax/guides/use-a-second-machine/#in-pinax), the screen `Connect it to this computer` offers this before the last one. If you pressed `Connect`, it is done, and the last screen names what is connected.
 
-At any other time you do it in a terminal. This is for Claude Code and Antigravity, however you installed Pinax, unless Home Manager did:
+At any other time, in the app or your browser:
+
+1. Press the gear at the top right of any page. **Pinax on this computer** opens, and its box `Connected` says what is connected.
+2. Press **Connect…**. It is there while something is left to connect.
+3. Untick what you do not want, and press **Connect**.
+
+In a terminal it is `pinax setup`. This is for Claude Code and Antigravity, however you installed Pinax, unless Home Manager did:
 
 ```sh unrun="it asks before it writes"
 pinax setup

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-105 (it is done in every run whose store is open, from a page of its own)
 date: 2026-12-31
 ---
 

@@ -7,7 +7,7 @@ use pinax_commits::apart::{Differs, EntryGone, Kept, LogEdit, OnPage, Sides, com
 use pinax_commits::commit::Store as Commits;
 use pinax_commits::hooks::require;
 use pinax_commits::ports::{Remote, RemoteError};
-use pinax_commits::post_commit::PushOwed;
+use pinax_commits::post_commit::{PushOwed, is_due};
 use pinax_gate::ports::StagedTree;
 use pinax_git::repo::Repo;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -30,6 +30,10 @@ static SENDING: Mutex<()> = Mutex::new(());
 
 pub fn no_change_half_written() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn in_the_order_of_the_pushes() -> MutexGuard<'static, ()> {
+    SENDING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub enum Halt {
@@ -147,12 +151,21 @@ pub fn send_tasks(owed: PushOwed, cx: &Context<'_>) {
 }
 
 fn push(owed: PushOwed, look: Result<(), Refusal>, cx: &Context<'_>) {
-    if !owed.is_due(cx.hook_push, cx.git) {
-        return;
+    if owed.is_due(cx.hook_push, cx.git) {
+        sends_beside(look, cx);
     }
+}
+
+pub fn sends_a_sync(cx: &Context<'_>) {
+    if is_due(cx.hook_push, cx.git) {
+        sends_beside(Ok(()), cx);
+    }
+}
+
+fn sends_beside(look: Result<(), Refusal>, cx: &Context<'_>) {
     let (git, hook_push) = (cx.git.beside(), cx.hook_push.map(str::to_owned));
     std::thread::spawn(move || {
-        let _in_its_turn = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _in_its_turn = in_the_order_of_the_pushes();
         let beside = BesideTheChanges { git, whole: RefCell::default() };
         sends_looked_at(&beside, look, hook_push.as_deref(), &mut io::stderr());
     });

@@ -9,7 +9,7 @@ mod page;
 pub(crate) use page::source;
 
 pub use page::{
-    AboutWords, Around, CalendarWords, CarryWords, DateWords, DayKind, EntryWords, GroupWords, LimitWords,
+    AboutLine, AboutWords, Around, CalendarWords, CarryWords, DateWords, DayKind, EntryWords, GroupWords, LimitWords,
     NothingWords, PageWords, RowFlag, RowWords,
 };
 

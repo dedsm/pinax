@@ -566,7 +566,7 @@ pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "milestones", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
-           "work", "find", "found", "change", "changed", "inbox", "task_text", "privacy"]
+           "work", "find", "found", "change", "changed", "inbox", "task_text", "privacy", "words"]
 owns = [
   "contract names/versions pinax.day/3 health/2 links/1 milestones/1 series/2 prep/4 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1 find/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
@@ -627,7 +627,7 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["app", "changed", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
+surface = ["app", "changed", "computer", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
            "start", "tasks", "work"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, known to be ready, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
@@ -643,13 +643,15 @@ owns = [
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
-  "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102); that a store is brought here only while there is none (D-103); that the agents and the reminders are connected only in the run that made the store, or brought and opened it (D-104)",
+  "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102); that a store is brought here only while there is none (D-103); that the agents and the reminders are connected only while the store is there and open (D-104, D-105)",
+  "what is said of Pinax on this computer, and of a sync asked for there: what of it names a page, which is left out while what is private is hidden (D-105)",
   "what a locked store's page says opens it, and that what a person gives to open it is taken only while it is locked and is in no answer (D-103)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
 published = [
   { part = "output", paths = ["crates/pinax-web/src/app.rs",
                               "crates/pinax-web/src/changed/mod.rs",
+                              "crates/pinax-web/src/computer/mod.rs",
                               "crates/pinax-web/src/day/mod.rs",
                               "crates/pinax-web/src/find/mod.rs",
                               "crates/pinax-web/src/inbox/asked.rs",
@@ -686,7 +688,7 @@ reads = [
   { context = "links", surface = ["resolved", "wikilink", "headings"] },
   { context = "tasks", surface = ["task"] },
   { context = "views", surface = ["contract", "day_text", "page", "work", "find", "change", "changed", "inbox",
-                                   "task_text"] },
+                                   "task_text", "words"] },
 ]
 uses = []
 
@@ -734,6 +736,11 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/sessions/terminal.tsx",
                                                     "web/src/features/privacy/eye.tsx",
                                                     "web/src/features/find/find.tsx", "web/src/features/find/pick.tsx",
+                                                    "web/src/features/computer/boxes.ts",
+                                                    "web/src/features/computer/computer.tsx",
+                                                    "web/src/features/computer/connected.ts",
+                                                    "web/src/features/computer/offers.tsx",
+                                                    "web/src/features/computer/sync.tsx",
                                                     "web/src/features/start/welcome.tsx",
                                                     "web/src/features/start/programs.tsx",
                                                     "web/src/features/start/who.tsx",
@@ -748,9 +755,11 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/start/copy.tsx",
                                                     "web/src/features/start/connect.tsx",
                                                     "web/src/features/start/facts.tsx",
+                                                    "web/src/features/start/steps.ts",
                                                     "web/src/features/start/ready.tsx",
                                                     "web/src/features/start/start.tsx",
                                                     "web/src/shared/address.ts", "web/src/shared/shortcuts.ts",
+                                                    "web/src/shared/answer.ts", "web/src/shared/text/words.ts",
                                                     "web/src/shared/opening/closed.tsx",
                                                     "web/src/shared/opening/shut.tsx",
                                                     "web/src/shared/opening/stopped.tsx",
@@ -1012,7 +1021,8 @@ published = [
                               "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs",
                               "crates/pinax-cli/src/cmd/config_page.rs", "crates/pinax-cli/src/cmd/uninstall.rs",
                               "crates/pinax-cli/src/cmd/find.rs",
-                              "crates/pinax-cli/src/cmd/web/shared/writing.rs", "crates/pinax-cli/src/cmd/web/start.rs"] },
+                              "crates/pinax-cli/src/cmd/web/shared/writing.rs", "crates/pinax-cli/src/cmd/web/start.rs",
+                              "crates/pinax-cli/src/cmd/web/computer.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
