@@ -19,6 +19,8 @@ pub struct Asks<'a> {
     pub brought: Box<dyn Fn() -> Option<Brought> + 'a>,
     pub stops: Box<dyn Fn() + 'a>,
     pub opens: Box<dyn Fn(OpenAsked) -> Option<Opened> + 'a>,
+    pub connections: Box<dyn Fn() -> Option<Connections> + 'a>,
+    pub connects: Answers<'a, ConnectAsked, Option<Connections>>,
 }
 
 shareable! {
@@ -30,6 +32,7 @@ shareable! {
     Copied => true,
     Brought => true,
     Opened => true,
+    Connections => true,
 }
 
 impl Asks<'_> {
@@ -77,6 +80,12 @@ impl Asks<'_> {
                 let opened = (self.opens)(asked.body()?).ok_or(Status::NotFound)?;
                 Ok(run.says(&if run.curtain.is_drawn() { opened.naming_no_page() } else { opened }))
             }),
+            "/api/start/connections" => {
+                Offer::reads(|run, _| Ok(run.says(&(self.connections)().ok_or(Status::NotFound)?)))
+            }
+            "/api/start/connect" => {
+                Offer::takes(|run, asked| Ok(run.says(&(self.connects)(asked.body()?).ok_or(Status::NotFound)?)))
+            }
             _ => return None,
         })
     }
@@ -261,6 +270,42 @@ pub enum Opened {
     Wrong,
     Refused(String),
     Halted(String),
+}
+
+/// What is to be connected to this computer: the agents, the reminders, both or neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectAsked {
+    pub agents: bool,
+    pub reminders: bool,
+}
+
+/// How each agent and the reminders stand on this computer, how often the reminders look, in minutes, and the place
+/// of the store they are of when it is not this one, as when a variable names this one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Connections {
+    pub agents: Vec<AgentStands>,
+    pub reminders: Stands,
+    pub every_minutes: u8,
+    pub reminds_of: Option<String>,
+}
+
+/// An agent, by its name, and how it stands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AgentStands {
+    pub name: String,
+    pub stands: Stands,
+}
+
+/// It is `offered`, it is `connected`, it was asked for and `failed`, why, or it is `left` as it is: another wrote it, or this
+/// computer runs no timer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Stands {
+    Offered,
+    Connected,
+    Failed(String),
+    Left,
 }
 
 const HIDDEN: &str = "What is private is hidden here. Show it again to be told which page stopped it, and why.";

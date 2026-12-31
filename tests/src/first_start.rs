@@ -8,6 +8,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
+use crate::reading::in_order;
 use crate::site::{BASE, SITE, pages};
 use crate::waiting::{field, script};
 use crate::{Client, SETUP, Sandbox, SetUp, on_path};
@@ -43,6 +44,12 @@ pub const WHAT_OPENS: &str = "What should open your brain?";
 pub const CHOOSE: &str = "Choose the password of your brain";
 
 pub const SAVE_A_COPY: &str = "Save a copy of your key";
+
+pub const CLAUDE: &str = ".claude/skills/pinax";
+
+pub const ANTIGRAVITY: &str = ".gemini/config/plugins/pinax";
+
+pub const CONNECTS: &str = "Connect it to this computer";
 
 pub const READY: &str = "Your brain is ready";
 
@@ -218,6 +225,35 @@ pub fn is_told_where_it_is_and_what_protects_it(client: &mut Client, place: &str
     client.shows(HERE_ALONE);
     leads_to(client, "Use Pinax on a second machine", "guides/use-a-second-machine");
     client.shows(TAKEN_WHILE_OPEN);
+}
+
+pub fn manifest(s: &Sandbox, folder: &str) -> PathBuf {
+    s.home().join(folder).join(if folder == CLAUDE { ".claude-plugin/plugin.json" } else { "plugin.json" })
+}
+
+#[track_caller]
+pub fn is_marked_by(file: &Path, who: &str) {
+    let written = fs::read_to_string(file).set_up("what setup wrote");
+    let marked = written.replace("pinax setup", who);
+    assert_ne!(marked, written, "the mark of who wrote it is in {}", file.display());
+    fs::write(file, marked).set_up("the mark of another");
+}
+
+#[track_caller]
+pub fn ends_with(client: &mut Client, screen: &str, connected: &str, says: &str) {
+    client.offers("heading", screen);
+    if screen == READY {
+        in_order(client, &["What opens it", "Connected", connected, says, HERE_ALONE, TAKEN_WHILE_OPEN]);
+    } else {
+        in_order(client, &[screen, "Connected", connected, says, TAKEN_WHILE_OPEN]);
+    }
+}
+
+#[track_caller]
+pub fn connects_nothing(client: &mut Client, then: &str) {
+    client.offers("heading", CONNECTS);
+    client.choose("button", "Not now");
+    ends_with(client, then, "Nothing yet", "To do it later, run pinax setup in the program Terminal");
 }
 
 #[track_caller]

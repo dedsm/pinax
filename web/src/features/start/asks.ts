@@ -30,4 +30,9 @@ export const stops = () => asked<Answers['brought']>('POST', '/api/start/stop')
 
 export const opens = (given: Answers['open']) => asked<Answers['opened']>('POST', '/api/start/open', given)
 
+export const connections = () => asked<Answers['connections']>('GET', '/api/start/connections')
+
+export const connects = (given: Answers['connect']) =>
+  asked<Answers['connections']>('POST', '/api/start/connect', given)
+
 export const copies = (given: Answers['copy']) => asked<Answers['copied']>('POST', '/api/start/copy', given)

@@ -63,7 +63,8 @@ This is for a store with a password, and it does as well with a key file or a GP
 2. Put the address of your store in **Address**. **Keep it in** has the folder it goes to: leave it as it is, or type another.
 3. Press **Bring it here**. It can take some minutes. **Stop** ends it, and leaves nothing on this computer.
 4. Type the password in **Password**, and press **Open my brain**. If it is wrong it says so, nothing is changed, and you can try again as often as you like.
-5. Press **Go to your day**.
+5. It offers to [connect your agent](/pinax/guides/connect-an-agent/) and to start [the reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) on this computer, when there is something left to do. Untick what you do not want, and press **Connect**, or **Not now**.
+6. Press **Go to your day**.
 
 If the store has no password, step 4 has another button in its place: `Use the key file…`, which asks for the file you carried, or `Use your GPG key`, when that key is on this computer. If it has a password and another way in too, that one is under it: `Use the key file instead…` or `Use your GPG key instead`.
 

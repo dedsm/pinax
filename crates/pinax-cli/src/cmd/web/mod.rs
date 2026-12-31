@@ -46,7 +46,7 @@ use self::changed::first_seen;
 use self::shared::eyes::Shown;
 use self::shared::writing::no_change_half_written;
 use self::shared::{Served, bringing, is_shut, read_unless_unlocking};
-use self::start::NewStore;
+use self::start::{Came, NewStore};
 pub use self::tasks::known;
 use super::{Context, Ran, Stop};
 
@@ -70,11 +70,11 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     writeln!(out, "{}", door.address())?;
     out.flush()?;
     let mut serving = listening.starts(interrupted);
-    let mut next = serves(cx, Began { door, eyes, before: None, copies: false }, &mut serving);
+    let mut next = serves(cx, Began { door, eyes, before: None, came: Came::BeforeTheRun }, &mut serving);
     while let Some((store, went)) = next.take() {
         (cx.elsewhere)(&store, &mut |cx| {
-            next = went.take().and_then(|(door, before, copies)| {
-                serves(cx, Began { door, eyes: seen_first(cx), before: Some(before), copies }, &mut serving)
+            next = went.take().and_then(|(door, before, came)| {
+                serves(cx, Began { door, eyes: seen_first(cx), before: Some(before), came }, &mut serving)
             });
         });
     }
@@ -91,13 +91,13 @@ struct Began {
     door: Door,
     eyes: Shown,
     before: Option<News>,
-    copies: bool,
+    came: Came,
 }
 
-type Went = (PathBuf, Cell<Option<(Door, News, bool)>>);
+type Went = (PathBuf, Cell<Option<(Door, News, Came)>>);
 
 fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went> {
-    let Began { door, eyes, before, copies } = began;
+    let Began { door, eyes, before, came } = began;
     let mut changes = DiskChanges::new(cx.store);
     let followed = has_store(cx.store).then(|| changes.follow(serving.told_of_changes()));
     if let Some(Err(why)) = &followed {
@@ -128,7 +128,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
             privacy: Asks { turned: serving.told_of_changes() },
             reviews: reviews::asks(served),
             sessions: sessions::asks(served, sessions),
-            start: start::asks(store_alone, copies, &made, serving.told_of_changes()),
+            start: start::asks(store_alone, came, &made, serving.told_of_changes()),
             tasks: tasks::asks(served),
             work: work::asks(served),
         },
@@ -137,8 +137,8 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
     let mut asked = AskedAnew { site, cx, made: &made };
     serving.serve(&mut asked);
     let Run { door, news, .. } = asked.site.run;
-    let NewStore { at, copies } = made.take()?;
-    Some((at, Cell::new(Some((door, news, copies)))))
+    let NewStore { at, came } = made.take()?;
+    Some((at, Cell::new(Some((door, news, came)))))
 }
 
 struct AskedAnew<'c> {
@@ -160,7 +160,7 @@ impl App for AskedAnew<'_> {
 
     fn changed(&mut self) {
         if let Some(at) = start::kept_what_came(self.cx) {
-            *self.made.borrow_mut() = Some(NewStore { at, copies: false });
+            *self.made.borrow_mut() = Some(NewStore { at, came: Came::Brought });
         }
         self.site.changed();
     }

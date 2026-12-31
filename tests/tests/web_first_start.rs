@@ -7,17 +7,18 @@ use pinax_spec::closed::{
     an_origin_with_a_password,
 };
 use pinax_spec::first_start::{
-    BRING_IT, CHOOSE, IS_OPEN, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY, SAVE_A_COPY, Stick, TAKEN_WHILE_OPEN,
-    THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address,
-    goes_on_to, is_kept_from_every_answer, is_kept_from_every_other_answer, is_told_where_it_is_and_what_protects_it,
-    leads_to, reaches_what_opens_it, six_words,
+    ANTIGRAVITY, BRING_IT, CHOOSE, CLAUDE, CONNECTS, IS_OPEN, MAKE_ONE, NONE_YET, OPEN_ONE, Online, READY, SAVE_A_COPY,
+    Stick, TAKEN_WHILE_OPEN, THERE_ALREADY, TODAY, WELCOME, WHAT_ADDRESS, WHAT_NAME, WHAT_OPENS, WHAT_PASSWORD, WHERE,
+    asks_for_an_address, connects_nothing, ends_with, goes_on_to, is_kept_from_every_answer,
+    is_kept_from_every_other_answer, is_marked_by, is_told_where_it_is_and_what_protects_it, leads_to,
+    reaches_what_opens_it, six_words,
 };
 use pinax_spec::reading::{SHAPES, reads_well, reads_well_but_for_its_segmented_control};
 use pinax_spec::typed::{ASKED, LOCKED_KEY, OFFERED, PASSWORD};
 use pinax_spec::waiting::{field, named, page_text, script};
 use pinax_spec::walking::{interrupted, step};
 use pinax_spec::workload::project;
-use pinax_spec::{Client, RECIPIENTS, Sandbox, Serving, on_path};
+use pinax_spec::{Client, RECIPIENTS, Sandbox, Serving, on_path, reminders_files};
 
 const EASY: &str = "password1";
 
@@ -87,7 +88,8 @@ fn as_a_terminal_makes_it() -> Made {
 
 #[test]
 fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_terminal_and_the_day_opens() {
-    let s = Sandbox::with_nothing_yet();
+    let s = Sandbox::with_nothing_yet().with_timers();
+    s.home_dir(".gemini");
     has_the_key_of_another(&s);
     let settings = fs::read_to_string(s.local_toml()).expect("the settings");
     let web = s.serve(&[]);
@@ -147,6 +149,10 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
     });
     step(client, "it is made, and the last screen says where it is and what opens it", |client| {
         client.choose("button", "Make my brain");
+        client.offers("heading", CONNECTS);
+        let before = s.files_of_home();
+        connects_nothing(client, READY);
+        assert_eq!((s.files_of_home(), s.timers().running()), (before, None), "nothing is written or started");
         is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
         client.shows("Your password");
         client.shows("On a new computer, and here after you lock your brain");
@@ -222,7 +228,7 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
     });
     step(client, "and it is taken", |client| {
         client.choose("button", "Make my brain");
-        client.offers("heading", READY);
+        connects_nothing(client, READY);
         client.shows("Your password");
         reads_well(client, READY, shape);
     });
@@ -310,6 +316,7 @@ fn ac238e_ac238g_a_copy_of_the_key_is_saved_where_the_person_says_and_what_becam
     });
     step(client, "the last screen names the copy, and the day opens", |client| {
         client.choose("button", "Go on");
+        connects_nothing(client, READY);
         is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
         client.shows("Your key file");
         client.shows("pinax.key, the copy you saved on BLUE STICK");
@@ -336,9 +343,10 @@ fn ac238e_ac238g_who_goes_on_without_a_copy_is_told_what_that_means_and_their_da
         client.choose("button", "Go on without a copy");
     });
     step(client, "the last screen says that there is none, and how to save one later", |client| {
+        connects_nothing(client, READY);
         is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
         client.shows("Your key file");
-        client.shows("You have no copy of it yet.");
+        client.shows("You have no copy of it yet");
         client.gone("the copy you saved");
         leads_to(client, "on keeping its key", "guides/keep-the-stores-key");
         reads_well(client, "ready, with no copy", shape);
@@ -381,6 +389,7 @@ fn ac238c_ac238f_ac238g_who_git_does_not_know_is_asked_their_name_first_and_a_gp
     step(client, "the GPG key opens it, and the last screen says to keep a copy of it", |client| {
         client.choose("radio", GPG_HERE);
         client.choose("button", "Make my brain");
+        connects_nothing(client, READY);
         is_told_where_it_is_and_what_protects_it(client, path(&s.store()));
         client.shows("Your GPG key");
         client.shows("Keep a copy of your GPG key off this computer.");
@@ -507,7 +516,7 @@ fn ac238a_ac238b_another_place_is_kept_in_this_computer_s_settings_and_every_com
         goes_on_to(client, CHOOSE);
         six_words(client);
         client.choose("button", "Make my brain");
-        client.offers("heading", READY);
+        connects_nothing(client, READY);
         client.shows("The folder my-brain, in your home folder");
         client.shows("~/my-brain");
         client.choose("button", "Go to your day");
@@ -617,7 +626,7 @@ fn ac263a_ac263c_ac263d_ac263e_a_store_kept_online_is_brought_here_and_its_passw
     step(client, "the right one opens it, and what that means is told", |client| {
         client.fill("Password", PASSWORD);
         client.choose("button", OPEN_IT);
-        client.offers("heading", IS_OPEN);
+        connects_nothing(client, IS_OPEN);
         client.shows("You are asked for the password again only after you lock it.");
         client.shows(TAKEN_WHILE_OPEN);
         reads_well(client, IS_OPEN, shape);
@@ -704,7 +713,7 @@ fn ac263a_ac263b_ac263c_an_address_that_lets_nobody_in_says_so_and_once_it_does_
     });
     step(client, "the key opens it", |client| {
         client.picks_a_file("button", "Use the key file…", Path::new(&key));
-        client.offers("heading", IS_OPEN);
+        connects_nothing(client, IS_OPEN);
         client.shows("You are asked for the key file again only after you lock it.");
         client.choose("button", "Go to your day");
         client.shows(SECRET);
@@ -758,5 +767,230 @@ fn ac263c_a_store_brought_here_that_nothing_here_can_open_names_what_to_type() {
         client.waits_for(page_text(), "what to type", |text| text.contains(UNLOCK));
         client.gone(OPEN_IT);
         client.gone("Use the key file");
+    });
+}
+
+const BOTH_AGENTS: &str = "Claude Code and Antigravity";
+
+const FOR_CLAUDE_CODE: &str = "It learns to use your brain: you can ask what you owe someone, or tell it to note something down. It reads a page when it needs it, and sends what it read to the company that makes it. If you have no Claude Code yet, it finds your brain once you install it.";
+
+const FOR_BOTH_AGENTS: &str = "They learn to use your brain: you can ask what you owe someone, or tell them to note something down. Each reads a page when it needs it, and sends what it read to the company that makes it.";
+
+const FOR_THE_REMINDERS: &str = "This computer shows a notification when something in your brain is due. It looks every 15 minutes, also while Pinax is closed, and tells nobody else.";
+
+const TWO_THINGS: &str = "Two things make your brain more useful here. Untick what you do not want.";
+
+const ONE_THING: &str = "This makes your brain more useful here. Untick it if you do not want it.";
+
+const CLAUDE_AND_REMINDERS: &str = "Claude Code, and reminders";
+
+const OPEN_NOW: &str = "A Claude Code that is open now knows of it once you start it again";
+
+const IN_THE_WAY: &str = "Put right what is in the way there and try again, or go on, and run pinax setup later.";
+
+const NOT_STARTED: &str = "The reminders could not be started";
+
+#[track_caller]
+fn offers_ticked(client: &mut Client, boxes: &[&str]) {
+    client.offers("heading", CONNECTS);
+    for name in boxes {
+        client.has_so_many(&named("checkbox", name), 1);
+    }
+    client.has(
+        "[...document.querySelectorAll('main input')].map((at) => at.checked)",
+        serde_json::json!(vec![true; boxes.len()]),
+    );
+}
+
+const OF_ANOTHER: &str = "This computer shows a notification when something in the brain in ~/pinax is due, and none for this one, which PINAX_DIR or --store names for this run alone. It looks every 15 minutes, also while Pinax is closed, and tells nobody else.";
+
+fn reminded_of_its_own() -> Sandbox {
+    Sandbox::with_nothing_yet().without("PINAX_DIR").without("PINAX_NOW").with_timers()
+}
+
+#[track_caller]
+fn makes_one_with_a_key_file(client: &mut Client, web: &Serving<'_>, shape: (&str, u32)) {
+    opens(client, web, shape);
+    reaches_what_opens_it(client, Path::new("~/pinax"));
+    client.choose("radio", "A key file");
+    client.choose("button", "Make my brain");
+    client.offers("heading", SAVE_A_COPY);
+    client.choose("button", "Go on without a copy");
+}
+
+#[test]
+fn ac267a_ac267b_ac267d_ac267e_both_agents_are_one_box_one_that_fails_is_offered_again_and_what_is_unticked_is_left() {
+    let s = reminded_of_its_own();
+    s.home_dir(".gemini");
+    s.home_dir(".claude");
+    let in_the_way = s.home().join(".claude/skills");
+    fs::write(&in_the_way, "not a folder").expect("a file in the way");
+    s.home_dir(".gemini/config");
+    let in_its_way = s.home().join(".gemini/config/plugins");
+    fs::write(&in_its_way, "not a folder").expect("a file in the way");
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+
+    step(client, "once it is made, both are offered, and ticked", |client| {
+        makes_one_with_a_key_file(client, &web, shape);
+        offers_ticked(client, &[BOTH_AGENTS, "Reminders"]);
+        client.shows(TWO_THINGS);
+        client.shows(FOR_BOTH_AGENTS);
+        client.shows(FOR_THE_REMINDERS);
+        client.shows("Next: your brain is ready.");
+        client.gone("Back");
+        reads_well(client, CONNECTS, shape);
+        assert!(!s.home().join(ANTIGRAVITY).exists(), "nothing is written before it is asked for");
+    });
+    step(client, "both that cannot be connected are told in one, as the one box they are", |client| {
+        client.choose("checkbox", "Reminders");
+        client.choose("button", "Connect");
+        client.shows("Claude Code and Antigravity could not be connected");
+        client.shows(path(&in_the_way));
+        client.shows(path(&in_its_way));
+        offers_ticked(client, &[BOTH_AGENTS]);
+        reads_well(client, "no agent connected", shape);
+    });
+    step(client, "one that still cannot is named, and offered again alone", |client| {
+        fs::remove_file(&in_its_way).expect("the file taken away");
+        client.choose("button", "Try again");
+        client.shows("Claude Code could not be connected");
+        client.shows(&format!("Antigravity is connected. {}", in_the_way.display()));
+        client.shows(IN_THE_WAY);
+        client.gone(NOT_STARTED);
+        offers_ticked(client, &["Claude Code"]);
+        client.offers("button", "Go on without it");
+        reads_well(client, "an agent not connected", shape);
+    });
+    step(client, "tried again it is, and the last screen names the agents alone", |client| {
+        fs::remove_file(&in_the_way).expect("the file taken away");
+        client.choose("button", "Try again");
+        ends_with(
+            client,
+            READY,
+            BOTH_AGENTS,
+            "A Claude Code or Antigravity that is open now knows of it once you start it again",
+        );
+        reads_well(client, "ready, with both agents", shape);
+        assert!(s.home().join(CLAUDE).join("SKILL.md").is_file());
+        assert!(s.home().join(ANTIGRAVITY).join("plugin.json").is_file());
+        assert_eq!(s.timers().running(), None);
+    });
+    step(client, "and the day opens", |client| {
+        client.choose("button", "Go to your day");
+        client.shows("Nothing needs you today");
+    });
+}
+
+#[test]
+fn ac267a_ac267b_ac267d_ac267e_a_part_that_fails_is_offered_again_and_a_store_that_is_opened_ends_connected() {
+    let s = an_origin_with_a_password().with_timers();
+    s.timers().refuses();
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+
+    step(client, "once it is open, Claude Code and the reminders are offered", |client| {
+        opens(client, &web, shape);
+        asks_for_an_address(client, path(&s.store()));
+        client.fill("Address", path(&s.root().join("origin")));
+        client.choose("button", BRING_IT);
+        client.offers("heading", WHAT_PASSWORD);
+        client.fill("Password", PASSWORD);
+        client.choose("button", OPEN_IT);
+        offers_ticked(client, &["Claude Code", "Reminders"]);
+        client.shows(TWO_THINGS);
+        client.shows(FOR_CLAUDE_CODE);
+        client.shows(OF_ANOTHER);
+        reads_well(client, CONNECTS, shape);
+    });
+    step(client, "the reminders do not start, and are offered again alone", |client| {
+        client.choose("button", "Connect");
+        client.shows(NOT_STARTED);
+        client.shows("Claude Code is connected. The timer did not start (");
+        offers_ticked(client, &["Reminders"]);
+        client.offers("button", "Go on without them");
+        reads_well(client, NOT_STARTED, shape);
+        assert!(s.home().join(".claude/skills/pinax/SKILL.md").is_file(), "what was done stays done");
+    });
+    step(client, "tried again they start, and the last screen names both", |client| {
+        s.timers().is_well();
+        client.choose("button", "Try again");
+        ends_with(client, IS_OPEN, CLAUDE_AND_REMINDERS, OPEN_NOW);
+        client.shows("The reminders are of the brain in ~/pinax, not of this one");
+        reads_well(client, IS_OPEN, shape);
+        assert!(s.timers().running().is_some());
+    });
+    step(client, "and the day opens", |client| {
+        client.choose("button", "Go to your day");
+        client.offers("heading", TODAY);
+        client.shows(SECRET);
+    });
+}
+
+#[test]
+fn ac267b_ac267c_ac267d_ac267e_one_that_is_left_is_offered_alone_and_can_be_gone_on_without() {
+    let s = reminded_of_its_own();
+    s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
+    s.timers().refuses();
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+
+    step(client, "with Claude Code connected the reminders alone are offered", |client| {
+        makes_one_with_a_key_file(client, &web, shape);
+        offers_ticked(client, &["Reminders"]);
+        client.shows(ONE_THING);
+        client.shows(FOR_THE_REMINDERS);
+        reads_well(client, ONE_THING, shape);
+    });
+    step(client, "they do not start, and it goes on without them", |client| {
+        client.choose("button", "Connect");
+        client.shows(NOT_STARTED);
+        client.choose("button", "Go on without them");
+        ends_with(client, READY, "Claude Code", OPEN_NOW);
+    });
+}
+
+fn of_somebody_else(s: &Sandbox) {
+    let files = [s.home().join(CLAUDE).join(".claude-plugin/plugin.json")].into_iter().chain(reminders_files(s));
+    files.for_each(|file| is_marked_by(&file, "another"));
+}
+
+#[test]
+fn ac267c_ac267e_with_nothing_left_to_offer_the_step_is_not_shown_and_what_somebody_else_wrote_does_not_count() {
+    for (plant, connected, says) in [
+        ((|_| {}) as fn(&Sandbox), CLAUDE_AND_REMINDERS, OPEN_NOW),
+        (of_somebody_else, "Nothing yet", "To do it later, run pinax setup in the program Terminal"),
+    ] {
+        let s = reminded_of_its_own();
+        s.pinax(&["setup", "--yes"]).ok();
+        plant(&s);
+        let web = s.serve(&[]);
+        let client = &mut s.client();
+        step(client, "the last screen comes at once", |client| {
+            makes_one_with_a_key_file(client, &web, SHAPES[0]);
+            ends_with(client, READY, connected, says);
+        });
+    }
+}
+
+#[test]
+fn ac267c_ac267e_beside_an_agent_s_folder_of_somebody_else_the_reminders_alone_are_offered_and_named() {
+    let s = reminded_of_its_own();
+    s.pinax(&["setup", "--yes", "--no-reminders"]).ok();
+    is_marked_by(&s.home().join(CLAUDE).join(".claude-plugin/plugin.json"), "another");
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the reminders alone are offered", |client| {
+        makes_one_with_a_key_file(client, &web, SHAPES[0]);
+        offers_ticked(client, &["Reminders"]);
+    });
+    step(client, "and the last screen names them alone", |client| {
+        client.choose("button", "Connect");
+        ends_with(client, READY, "Reminders", "This computer looks every 15 minutes, also while Pinax is closed");
+        assert!(s.timers().running().is_some());
     });
 }

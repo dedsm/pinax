@@ -27,8 +27,8 @@ use crate::shared::following::{Followed, Follows, Since};
 use crate::shared::run::Run;
 use crate::shared::saving::{Answered, UndoAsked};
 use crate::start::{
-    self, Begins, BringAsked, Brought, Copied, CopyAsked, Made, MakeAsked, OpenAsked, Opened, PlaceAsked,
-    Settled as Placed, WeighAsked, Weighed, Words,
+    self, Begins, BringAsked, Brought, ConnectAsked, Connections, Copied, CopyAsked, Made, MakeAsked, OpenAsked,
+    Opened, PlaceAsked, Settled as Placed, WeighAsked, Weighed, Words,
 };
 use crate::tasks::{self, TaskAsked, TaskScreen};
 use crate::work::{self, ChangeAsked, MilestoneAsked};
@@ -245,6 +245,8 @@ pub struct Answers<'a> {
     pub brought: Brought,
     pub open: OpenAsked,
     pub opened: Opened,
+    pub connect: ConnectAsked,
+    pub connections: Connections,
 }
 
 impl From<Shut> for Screen {
@@ -520,6 +522,8 @@ mod tests {
                     brought: Box::new(|| None),
                     stops: Box::new(|| {}),
                     opens: Box::new(|_| None),
+                    connections: Box::new(|| None),
+                    connects: Box::new(|_| None),
                 },
                 tasks: tasks::Asks {
                     tasks: Box::new(absent),

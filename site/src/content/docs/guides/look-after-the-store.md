@@ -174,7 +174,7 @@ One page can have its own: `pinax set`, the page, `quiet_days` and a number. Whe
 
 ## When it reminds you
 
-Pinax can show a notification on your desktop when something is late, owed or quiet, or your store needs you: the one in `~/pinax`, or the one that `local.toml` names (below). This starts it:
+Pinax can show a notification on your desktop when something is late, owed or quiet, or your store needs you: the one in `~/pinax`, or the one that `local.toml` names (below). When you make your store in the app or your browser, or bring one there, it offers to start the reminders before its last screen. At any other time, this starts them:
 
 ```sh unrun="it asks before it writes"
 pinax setup

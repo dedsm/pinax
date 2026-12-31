@@ -985,6 +985,8 @@
             "web/src/features/start/opens.tsx",
             "web/src/features/start/password.tsx",
             "web/src/features/start/copy.tsx",
+            "web/src/features/start/connect.tsx",
+            "web/src/features/start/facts.tsx",
             "web/src/features/start/ready.tsx",
             "web/src/features/start/start.tsx",
             "web/src/shared/address.ts",

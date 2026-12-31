@@ -954,6 +954,58 @@ fn ac257d_each_choice_is_asked_in_the_chat_and_the_agent_runs_setup_with_the_opt
 }
 
 #[test]
+fn ac267h_who_followed_the_screens_chose_there_and_the_agent_asks_about_the_app_alone() {
+    let text = text_for_an_agent();
+    let made = under(&text, "5. Make the store in Pinax");
+    let (in_pinax, _) = made.split_once("### When no window can open").expect("the way with no window");
+    is_said_in_order(
+        &in_a_line(in_pinax),
+        &[
+            "Make a new brain",
+            "`Connect it to this computer`",
+            "connects their agents",
+            "starts the reminders",
+            "they choose there",
+            "Do not ask about either again",
+        ],
+    );
+    let part = under(&text, "7. Connect the agents");
+    let (after_the_screens, asked_in_the_chat) =
+        part.split_once("**Ask in the chat about each of these").expect("who did not follow the screens");
+    let said = in_a_line(after_the_screens);
+    is_said_in_order(
+        &said,
+        &[
+            "`Connect it to this computer`",
+            "Ask about neither",
+            "`pinax setup`",
+            "what is left",
+            "Ask about the app alone",
+            "`pinax setup --yes --app --no-reminders`",
+            "When the look says that it would write an agent's folder",
+            "left the agents out",
+            "run nothing",
+        ],
+    );
+    assert!(asked_in_the_chat.contains("**The reminders.**"), "they are asked for where no screen did");
+    assert_eq!(blocks(after_the_screens), ["pinax setup"], "the look, and what is run is said in a line");
+    let runs: Vec<&str> = after_the_screens.split('`').filter(|code| code.starts_with("pinax setup --")).collect();
+    assert!(runs.iter().all(|run| run.contains("--no-reminders")), "each leaves the reminders as they are: {runs:?}");
+
+    let s = sandbox().with_timers().with_curl().with_hc();
+    s.pinax_at_a_terminal(&["setup", "--no-reminders"], &["y", "n"]).ok();
+    for run in runs {
+        s.pinax(&run.split(' ').skip(1).collect::<Vec<_>>()).ok();
+    }
+    assert!(s.home().join(APP).is_dir(), "the app is there");
+    assert_eq!(s.timers().running(), None, "and the reminders the person left out are not");
+
+    let left_out = sandbox().with_timers();
+    let look = left_out.pinax(&["setup"]).code(2).stdout;
+    assert!(look.contains("Claude Code: ") && look.contains("would be written"), "as the text tells it by: {look}");
+}
+
+#[test]
 fn ac257e_the_system_s_own_window_asks_for_the_password_and_a_terminal_is_for_where_there_is_none() {
     let text = text_for_an_agent();
     let part = in_a_line(under(&text, PASSWORD));

@@ -147,6 +147,7 @@ While there is no store, every address shows it, in the app and in a browser. A 
 - What is wrong is said at its field, in red, once the main button was pressed. A warning (`Banner`, yellow) stands under the field and stops nothing. What failed stands over the text, in red, with what to do.
 - What is a fact of the brain is a row: its name in grey at the left, what it is, and in small what that means.
 - Another way to the same end is a row under the foot, with its icon, what it needs in small and a chevron.
+- What it can do besides is a box each, ticked, with what it does and what leaves the computer in small (`start-setup`). `Not now` stands beside the main button. A box is there only for what is not done yet.
 - What takes minutes says so in a line, with a small spinner, and its main button is `Stop`, in no colour.
 - The last screen warns of what the person can still lose, each with its icon, a line between them, and leads to the guide that helps.
 

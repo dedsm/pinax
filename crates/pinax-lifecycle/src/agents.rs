@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::manual;
 use crate::ports::PersonHome;
-use crate::setup::{Act, Part, Question, Said};
+use crate::setup::{Act, Connection, Part, Question, Said};
 
 static SHIPPED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
@@ -189,6 +189,16 @@ pub enum Stand {
     Another(String),
 }
 
+impl Stand {
+    fn connection(&self) -> Connection {
+        match self {
+            Stand::Free | Stand::Older => Connection::Offered,
+            Stand::Current | Stand::HomeManager => Connection::Connected,
+            Stand::Another(_) => Connection::Left,
+        }
+    }
+}
+
 pub struct Plan<'h> {
     act: Act,
     home: &'h dyn PersonHome,
@@ -211,9 +221,26 @@ impl<'h> Plan<'h> {
 
     fn changes(&self) -> impl Iterator<Item = &(Folder, Stand)> {
         self.folders.iter().filter(|(_, stand)| match self.act {
-            Act::Write => matches!(stand, Stand::Free | Stand::Older),
+            Act::Write => stand.connection() == Connection::Offered,
             Act::Remove => matches!(stand, Stand::Current | Stand::Older),
         })
+    }
+
+    pub fn connections(&self) -> Vec<(Agent, Connection)> {
+        self.folders.iter().map(|(folder, stand)| (folder.agent, stand.connection())).collect()
+    }
+
+    pub fn connects(&self) -> Vec<(Agent, Connection)> {
+        let connects = |(folder, stand): &(Folder, Stand)| {
+            let became = match stand.connection() {
+                Connection::Offered => {
+                    folder.write(self.home).map_or_else(Connection::Failed, |()| Connection::Connected)
+                }
+                stands => stands,
+            };
+            (folder.agent, became)
+        };
+        self.folders.iter().map(connects).collect()
     }
 }
 
