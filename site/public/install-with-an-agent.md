@@ -217,7 +217,9 @@ git -C ~/pinax ls-files -z --cached --others --exclude-standard | pinax commit -
 
 ## 6. Offer a private remote
 
-A remote is a second copy of the store, and brings it to other computers. Offer it, and take a no. (When an older note sent you here for "Put the file away", do nothing of this step: give the person the guide, https://dedsm.github.io/pinax/guides/keep-the-stores-key/, which has it now.) It holds only encrypted text, but the names of the files can be read there, so it has to be private.
+When an older note sent you here for "Put the file away", do nothing of this step: give the person the guide, https://dedsm.github.io/pinax/guides/keep-the-stores-key/, which has it now.
+
+A remote is a second copy of the store, and brings it to other computers. Offer it, and take a no. It holds only encrypted text, but the names of the files can be read there, so it has to be private.
 Have the person make an empty private repository where they keep others, with no README in it, or make it for them with a command they have for that once they agree. When it is private, and only then:
 
 ```sh

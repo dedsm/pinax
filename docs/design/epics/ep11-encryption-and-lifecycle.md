@@ -159,7 +159,7 @@ A lock whose old folder of tasks cannot be removed, which ST261's last reviewer 
 - **Design**: none: two passages and a test
 - **Size**: XS: two passages of two pages, and one look of a test.
 - **Risk**: low: text, and a test that asks for more.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST238, ST262
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/web_first_start.rs` passes, then `scripts/dev check`

@@ -63,7 +63,8 @@ If you stopped using Pinax tomorrow, you would keep everything:
 - the pages, readable in any editor, with their fields and links;
 - the history, with git;
 - the encryption, with git-crypt and your key: in a clone, `git-crypt unlock ~/pinax.key` opens it with the key
-  file, and `git-crypt unlock` alone with your GPG key. With a password, [age](https://age-encryption.org) makes that key
-  file from the store first: `age --decrypt --output ~/pinax.key .git-crypt/password.age`.
+  file, and `git-crypt unlock` alone with your GPG key. With a password, [age](https://age-encryption.org) asks for it
+  and hands the key straight to git-crypt, so no file is written for it:
+  `age --decrypt .git-crypt/password.age | git-crypt unlock -`.
 
 You would lose the checks, the day and the other views, and the web app. The pages they are made from stay.

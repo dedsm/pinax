@@ -7,7 +7,7 @@ use pinax_spec::first_start::{
     goes_on_to, is_kept_from_every_answer, is_kept_from_every_other_answer, is_told_where_it_is_and_what_protects_it,
     leads_to, reaches_what_opens_it, six_words,
 };
-use pinax_spec::reading::{SHAPES, breaks_no_rule, reads_well};
+use pinax_spec::reading::{SHAPES, reads_well, reads_well_but_for_its_segmented_control};
 use pinax_spec::typed::{ASKED, LOCKED_KEY, OFFERED, PASSWORD};
 use pinax_spec::waiting::{field, named, page_text, script};
 use pinax_spec::walking::{interrupted, step};
@@ -130,7 +130,7 @@ fn ac238a_ac238c_ac238d_ac238g_ac238h_a_store_is_made_with_six_words_and_no_term
         client.has(script("navigator.clipboard.readText()").called("the clipboard"), words.as_str());
         client.shows("Nobody can reset it:");
         client.shows("Put it away now,");
-        breaks_no_rule(client, CHOOSE, shape);
+        reads_well_but_for_its_segmented_control(client, CHOOSE, shape);
         assert!(!s.store().exists(), "nothing is made before it is asked for");
     });
     step(client, "back, and there again, the words put away are the same", |client| {
@@ -191,7 +191,7 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
         client.fill("The same again", "nine herons");
         client.choose("button", "Make my brain");
         client.shows(NOT_THE_SAME);
-        breaks_no_rule(client, NOT_THE_SAME, shape);
+        reads_well_but_for_its_segmented_control(client, NOT_THE_SAME, shape);
         client.offers("heading", CHOOSE);
         assert!(!s.store().exists(), "nothing is made");
     });
@@ -203,7 +203,7 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
         client.has("[...document.querySelectorAll('main input')].map((at) => at.type).join()", "password,password");
         client.choose("button", "Show the password");
         client.has("[...document.querySelectorAll('main input')].filter((at) => at.type === 'text').length", 1);
-        breaks_no_rule(client, "a password of one's own", shape);
+        reads_well_but_for_its_segmented_control(client, "a password of one's own", shape);
     });
     step(client, "an easy one is warned of", |client| {
         client.fill("Password", EASY);
@@ -211,7 +211,7 @@ fn ac238c_ac238d_ac238h_a_password_of_one_s_own_is_typed_twice_and_a_weak_one_is
         client.shows(EASY_TO_GUESS);
         client.shows(WHY_NOT);
         client.shows("Six words from Pinax are much safer.");
-        breaks_no_rule(client, EASY_TO_GUESS, shape);
+        reads_well_but_for_its_segmented_control(client, EASY_TO_GUESS, shape);
         assert!(!s.store().exists(), "nothing is made");
     });
     step(client, "and it is taken", |client| {
