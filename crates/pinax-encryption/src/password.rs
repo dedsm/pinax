@@ -134,8 +134,16 @@ impl<'a> StorePassword<'a> {
         Ok(Given { in_place_of_another })
     }
 
+    pub fn opened_with(&self, password: &str) -> Result<Vec<u8>, NotOpened> {
+        self.passwords.open(&self.locked_key(), password)
+    }
+
+    fn locked_key(&self) -> Vec<u8> {
+        self.files.read_prefix(&PASSWORD_FILE, LOCKED_MAX).unwrap_or_default()
+    }
+
     pub(crate) fn key(&self, no_gpg_key: Option<&Refusal>, said: &mut dyn FnMut(Said)) -> Result<Vec<u8>, Refusal> {
-        let locked = self.files.read_prefix(&PASSWORD_FILE, LOCKED_MAX).unwrap_or_default();
+        let locked = self.locked_key();
         if !self.passwords.is_locked(&locked) {
             return Err(unavailable(format!(
                 "{PASSWORD_FILE} is not a key locked with a password: nothing was changed"

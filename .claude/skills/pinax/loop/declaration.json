@@ -615,6 +615,10 @@
           "defined_in": "lifecycle"
         },
         {
+          "name": "Fetch",
+          "defined_in": "lifecycle"
+        },
+        {
           "name": "SyncRepo",
           "defined_in": "lifecycle"
         },
@@ -669,6 +673,7 @@
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
             "crates/pinax-lifecycle/src/clone.rs",
+            "crates/pinax-lifecycle/src/bringing.rs",
             "crates/pinax-lifecycle/src/needs.rs",
             "crates/pinax-lifecycle/src/sync_plan.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs",
@@ -972,6 +977,10 @@
             "web/src/features/start/programs.tsx",
             "web/src/features/start/who.tsx",
             "web/src/features/start/where.tsx",
+            "web/src/features/start/place.tsx",
+            "web/src/features/start/address.tsx",
+            "web/src/features/start/locked.tsx",
+            "web/src/features/start/notes.tsx",
             "web/src/features/start/folder.ts",
             "web/src/features/start/opens.tsx",
             "web/src/features/start/password.tsx",

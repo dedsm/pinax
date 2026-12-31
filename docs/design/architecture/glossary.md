@@ -289,8 +289,8 @@ add-gpg-user failed: <what git-crypt said>`, and where git-crypt itself finds no
 normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`,
 GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), not unlocked`, StoreLocked). A step that
 fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be
-written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init made: the directory, or what it holds
-when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch
+written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init made: the directory, with the folders
+above it that were made for it, or what it holds when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch
 main, v24, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
 --cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a
 shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else local.toml's, else `~/pinax`),
@@ -493,7 +493,7 @@ git cannot place the repository or does not run, and the refusal of a missing gi
 (StoreLocked); exit 1. `encrypt --unlock`, `--lock`, `--password`, `--repoint` and `--verify-key`, and `hooks`, are refused so too in a
 store with a repository.
 
-Passwords (D-099). `.git-crypt/password.age` is the store's key locked with a password: an age file with a passphrase, in age's armor (text), which any program that reads age opens with the password. A password is typed by a person: on the first start's screen (Web), which shows it when they ask, or at a terminal, never shown, and
+Passwords (D-099). `.git-crypt/password.age` is the store's key locked with a password: an age file with a passphrase, in age's armor (text), which any program that reads age opens with the password. A password is typed by a person: on a screen of the web app, as a store is made (Web, the first start) or opened (Web, a locked store), which shows it when they ask, or at a terminal, never shown, and
 taken from no argument, variable or pipe. At a terminal, `init --password`, `encrypt --password` and an unlock that needs it are refused where stdin is no terminal, `pinax: a password is typed by a person, at a terminal, and there is none here: run `<command>` in one` (KeyUnavailable, exit 1). There what is asked and the six words are
 written to the terminal itself (`/dev/tty`), never to stdout or stderr. One is chosen so: six words of the long list of the Electronic Frontier Foundation, picked by the system's source of randomness, are offered, and Enter takes them; or one of the person's own is typed, and typed again. Two that differ are
 said on stderr, `The two are not the same.`, and asked for again, three times in all, then `pinax: the two passwords typed differ, three times over: nothing was changed` (KeyUnavailable). One of their own that takes fewer than ten thousand million guesses, as zxcvbn counts them, is taken, and told once on stderr:
@@ -1808,7 +1808,8 @@ be typed:
 
 - `There is no page here`: `Nothing in your store is at <path>. It may have been renamed or removed.`, the second sentence
   alone while what is private is hidden, and the button `Find a page`.
-- `Your store is locked`: `Run <command> in a terminal. This page opens by itself once it is unlocked.`, the command
+- `Your brain is locked`, or `What is the password of your brain?` for one just brought here: a locked store that something here opens (A locked store, below).
+- `Your store is locked`, for one that nothing here opens: `Run <command> in a terminal. This page opens by itself once it is unlocked.`, the command
   the remedy's (`pinax encrypt --unlock` or `--repoint`), after `pinax hooks --install, then ` when the hooks come first.
   A page still ciphertext in an unlocked store says the same as `This page is still locked`.
 - `Pinax cannot tell whether your store is locked`: `<why>. To put it right: <remedy>. Then reload this page.`, when git
@@ -1827,10 +1828,20 @@ be typed:
 `Then reload this page` once the run ended. The yellow line stands over none of the last two kinds, nor, until the
 run ends, over the first start or a store another command unlocks.
 
-**The first start.** While there is no store, every address shows the first start: a store is made there with nothing typed in a terminal, and is called a brain, as people call it. Each screen is a title, what is asked, `Back`, what comes next and one main button.
+**A locked store** is opened on its page, whatever the address, with nothing typed in a terminal, and is called a brain there. The page says where it is and what opens it, and offers each way there is (D-103):
+
+- `Password`, and `Open my brain`, when the store has a password. A wrong one is said under the field: `This password does not open your brain. Nothing was changed.` It stays there, and is tried again as often as the person likes.
+- `Use the key file…`, the exported git-crypt key, chosen in the browser's own window. A store that was made with a password has none, whatever opens it since. A file that is another is said to be: `This file is not the key of your brain. Nothing was changed.`
+- `Use your GPG key`, when the key of one of the store's GPG recipients is here, with its name and address. gpg may ask for its password.
+
+The first of password, GPG key and key file that the store has is the main button, and the others stand under it, as `Use the key file instead…` and `Use your GPG key instead`. The unlock is that of `pinax encrypt --unlock` (Encryption state), its lock taken, the hooks installed first. When it is refused with nothing changed, or stops midway, `Your brain could not be opened` says which, with the unlock's own words, but
+no page's name while what is private is hidden. One asked for while another command holds the lock is refused at once: `Another command on this computer is opening it, or waits for what opens it. Let that one end, or stop it.` Once it is open the page that was asked for is there, and every other page of the run follows by itself. What was typed or chosen is in no address, no answer, no file and nothing Pinax prints.
+A store with GPG recipients alone, none of whose keys is here, is one that nothing here opens, as is one whose key is there and whose filter or git is not in order. There is no top bar on this page, unless the store has sessions.
+
+**The first start.** While there is no store, every address shows the first start: a store is made there, or one that is kept online is brought, with nothing typed in a terminal, and is called a brain, as people call it. Each screen is a title, what is asked, `Back`, what comes next and one main button.
 What was typed stays when a person goes back. Nothing is made before the last button.
 
-1. `Welcome to Pinax`, with `Make a new brain`.
+1. `Welcome to Pinax`, with `Make a new brain`, and `Open a brain you have` (below).
 2. `Two programs are missing on this computer`, or `One program is missing on this computer`, only when git or git-crypt is not there: which one, what it is for, and the line that installs it here, by the installer that is there (`sudo apt install`, `sudo dnf install`, `sudo pacman -S`,
    `sudo zypper install`, `sudo apk add`; on a Mac `brew install`, with how to get Homebrew when it is not there). Where none of these is there it says so. `Look again` looks for them again.
 3. `What name goes on your changes?`, only when git has no name or no address for the commits. They are kept in the store's own git settings.
@@ -1843,7 +1854,17 @@ What was typed stays when a person goes back. Nothing is made before the last bu
 8. `Your brain is ready`: where it is, what opens it, that its pages are on this computer alone, and that only an encrypted disk protects a computer that is taken while it is open. `Go to your day` opens the day, which the same run now serves at the same address.
 
 What is made is what `pinax init` makes (Init), with `--password`, `--gpg-key` or `--no-gpg`, and with its first commit made. A step that fails is told on the screen, and what was made is removed. The words are in the one answer to who asked for them. Neither they nor a password is in an address, in what Pinax prints, in a file or in
-another answer. A store another program makes or brings meanwhile is shown once the page is loaded again. A change of a page asked for while there is no store is refused with `There is no store here. Pinax looked for it at <store>. Run pinax init to make one, or pinax clone <url> to bring one here.`
+another answer.
+
+`Open a brain you have` brings a store as `pinax clone` does (Init), after the same look for the programs that are missing:
+
+1. `What is the address of your brain?`: `Address`, git's as `pinax clone` takes it, and `Keep it in`, a place as in 4 above. `Bring it here` fetches it.
+2. `Your brain is on its way to <place>. It can take some minutes.`, with `Stop`. A page loaded again finds it on its way. git and ssh ask nobody a question (GIT_TERMINAL_PROMPT=0 and an empty GIT_ASKPASS, beside GIT_SSH_COMMAND, `ssh -oBatchMode=yes` unless set); a credential helper of the person's own may. `Stop`, or the end of the run, ends the fetch with every program it started, by force after five seconds, and nothing of it is left, nor the folders made for it.
+3. `Your brain could not be brought here`, over the address, with git's own words, what may be wrong and the site's guide on signing in to a private address. Nothing is left on this computer, local.toml is as it was, and what was typed stays. `Try again` fetches it once more.
+4. Once it is here its hooks are installed, a place that is not the one filled in is written in local.toml, and the store is served at the same address: locked, as above. What opens it is asked for at once.
+5. `Your brain is open`: where it is, what is asked for again after a lock, and what an encrypted disk protects. `Go to your day` opens the day.
+
+None is made while one is on its way. A store another program makes or brings meanwhile is shown once the page is loaded again. A change of a page asked for while there is no store is refused with `There is no store here. Pinax looked for it at <store>. Run pinax init to make one, or pinax clone <url> to bring one here.`
 
 Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);
 `pinax: port <n> cannot be served at (<why>)`; `pinax: no port can be served at (<why>)`; `pinax: the system gives no
@@ -1864,7 +1885,7 @@ The window is never empty and never closes by itself. Until `pinax web` says its
 
 Under the last two stands `This is what it said:` with what Pinax wrote on stderr, its last 4,000 characters, or `It did not say why.`
 
-On the first start (Web, above) the page may ask for two windows of the system: `Choose a folder for your brain`, and `Save a copy of your key`. It is given the path the person chose there, or nothing, and reaches nothing else of the computer (D-102).
+On the first start (Web, above) the page may ask for two windows of the system: `Choose a folder for your brain`, and `Save a copy of your key`. It is given the path the person chose there, or nothing. On a locked store's page `Use the key file…` opens the window for a file that any browser has, and the page is given what the file holds, never its path (D-103). It reaches nothing else of the computer (D-102).
 On a Mac `pinax web` is started with `/opt/homebrew/bin` and `/usr/local/bin` first on its `PATH`, unless they are on it.
 
 It shows the pages of that address and no other. A link to another place opens in the person's browser or mail program when it is `http`, `https` or `mailto`, and nothing else opens. A page

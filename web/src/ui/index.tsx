@@ -59,6 +59,7 @@ export {
   CopyIcon,
   DeviceDesktopIcon,
   DotFillIcon,
+  DownloadIcon,
   EyeClosedIcon,
   EyeIcon,
   FileDirectoryIcon,

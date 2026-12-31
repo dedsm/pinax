@@ -45,7 +45,7 @@ use pinax_web_server::server::{Serving, listen};
 use self::changed::first_seen;
 use self::shared::eyes::Shown;
 use self::shared::writing::no_change_half_written;
-use self::shared::{Served, read_unless_unlocking, shut_store};
+use self::shared::{Served, bringing, is_shut, read_unless_unlocking};
 use self::start::NewStore;
 pub use self::tasks::known;
 use super::{Context, Ran, Stop};
@@ -103,6 +103,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
     if let Some(Err(why)) = &followed {
         eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
     }
+    let store_alone = cx;
     let noting = Noting { files: cx.files, writer: cx.writer, wrote: RefCell::default() };
     let cx = &Context { writer: &noting, ..*cx };
     let sessions = cx.store_sessions();
@@ -127,7 +128,7 @@ fn serves(cx: &Context<'_>, began: Began, serving: &mut Serving) -> Option<Went>
             privacy: Asks { turned: serving.told_of_changes() },
             reviews: reviews::asks(served),
             sessions: sessions::asks(served, sessions),
-            start: start::asks(cx, copies, &made),
+            start: start::asks(store_alone, copies, &made, serving.told_of_changes()),
             tasks: tasks::asks(served),
             work: work::asks(served),
         },
@@ -158,6 +159,9 @@ impl App for AskedAnew<'_> {
     }
 
     fn changed(&mut self) {
+        if let Some(at) = start::kept_what_came(self.cx) {
+            *self.made.borrow_mut() = Some(NewStore { at, copies: false });
+        }
         self.site.changed();
     }
 
@@ -169,7 +173,7 @@ impl App for AskedAnew<'_> {
 fn running<'c>(served: Served<'c>, noting: &'c Noting<'_>, door: Door, is_followed: bool) -> Run<'c> {
     let Served { cx, eyes, .. } = served;
     let looks = move |path: &str, look: fn(&Veil<'_>, &str) -> bool| {
-        let look = |cx: &Context<'_>| shut_store(cx).is_none() && served.veiled(|veil| look(veil, path));
+        let look = |cx: &Context<'_>| !is_shut(cx) && served.veiled(|veil| look(veil, path));
         read_unless_unlocking(cx, |_| false, look)
     };
     Run {
@@ -179,14 +183,14 @@ fn running<'c>(served: Served<'c>, noting: &'c Noting<'_>, door: Door, is_follow
         read: Box::new(|| {
             cx.git.reads_the_files_again();
             cx.git.as_it_stands(&cx.universe.files());
-            if shut_store(cx).is_some() {
+            if is_shut(cx) {
                 eyes.forgets();
             }
             reading(cx)
         }),
         news: if is_followed { News::from(reading(cx)) } else { News::of_none_followed() },
         wrote: Box::new(|| noting.wrote.take()),
-        is_shut: Box::new(|| read_unless_unlocking(cx, |_| true, |cx| shut_store(cx).is_some())),
+        is_shut: Box::new(|| read_unless_unlocking(cx, |_| true, is_shut)),
         is_meeting: Box::new(move |path| looks(path, |veil, path| veil.is_a_meeting(path))),
         is_shown: Box::new(move |path| looks(path, is_told)),
         shown_of: Box::new(move |mut pages| {
@@ -246,6 +250,7 @@ impl StoreWriter for Noting<'_> {
 }
 
 fn interrupted() -> ! {
+    bringing::bringing().stops();
     let _whole = no_change_half_written();
     std::process::exit(0)
 }

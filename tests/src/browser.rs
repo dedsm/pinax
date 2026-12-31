@@ -538,6 +538,12 @@ impl Window {
         self.context.grant_permissions(&["clipboard-read", "clipboard-write"], None).await
     }
 
+    pub(crate) async fn picks_a_file(&self, role: &str, name: &str, file: &Path) -> Result<()> {
+        let asked = self.page.expect_file_chooser(None).await?;
+        self.role(role, name).click(None).await?;
+        asked.wait().await?.set_files(&[file.to_path_buf()]).await
+    }
+
     pub(crate) async fn paste(&self, key: &str, text: &str) -> Result<bool> {
         self.may_read_the_clipboard().await?;
         let held: String = self.page.evaluate(CLIPBOARD, text).await?;

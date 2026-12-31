@@ -23,7 +23,7 @@ confidential; a sensitive page has a neutral ID (`meetings-and-reviews.md`).
 | a password | `pinax init --password`, or `pinax encrypt --password` in a store that is open | who gets a copy of the store can try passwords for as long as they like, and nobody can set a forgotten one again. Take the six words it offers; keep them in a password manager or on paper |
 | a key file alone | `pinax init --no-gpg`, then `git -C <store> crypt export-key <file>` | whoever has the file opens the store, and without a copy of it nobody opens it elsewhere |
 
-**The password is typed by the person alone**, in a terminal of their own: never ask for it, or put it in a
+**The password is typed by the person alone**, in a terminal or on `pinax web`: never ask for it, or put it in a
 command, a file or a message. The key it locks is `.git-crypt/password.age`: after `pinax encrypt --password`,
 `pinax commit .git-crypt/password.age`. Copies made before still open with the old one.
 

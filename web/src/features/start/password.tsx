@@ -1,61 +1,15 @@
 import { useEffect, useState } from 'react'
-import {
-  Banner,
-  Button,
-  CopyIcon,
-  EyeClosedIcon,
-  EyeIcon,
-  FormControl,
-  LockIcon,
-  SegmentedControl,
-  SyncIcon,
-  TextInput,
-} from '../../ui'
+import { Banner, Button, CopyIcon, LockIcon, SegmentedControl, SyncIcon } from '../../ui'
 import { isEasy, words as sixWords } from './asks'
 import { Card, Muted, Says, Wrong } from './card'
 import styles from './start.module.css'
 import type { Doing, During, Typing } from './steps'
+import { Typed } from './typed'
 
 const NOT_THE_SAME = 'This is not the same as the first.'
 
 const EASY =
   'Whoever gets the online copy of your brain can try passwords on their own computer, without end, and you would not know. A better password later does not protect a copy they already have. Six words from Pinax are much safer.'
-
-interface TypedProps {
-  label: string
-  shows: string
-  hides: string
-  value: string
-  wrong: string | null
-  change: (value: string) => void
-  isLeft?: () => void
-}
-
-function Typed({ label, shows, hides, value, wrong, change, isLeft }: TypedProps) {
-  const [isShown, setShown] = useState(false)
-  return (
-    <FormControl>
-      <FormControl.Label>{label}</FormControl.Label>
-      <TextInput
-        block
-        type={isShown ? 'text' : 'password'}
-        autoComplete="new-password"
-        spellCheck={false}
-        value={value}
-        onChange={({ target }) => change(target.value)}
-        onBlur={isLeft}
-        trailingAction={
-          <TextInput.Action
-            icon={isShown ? EyeClosedIcon : EyeIcon}
-            aria-label={isShown ? hides : shows}
-            onClick={() => setShown(!isShown)}
-          />
-        }
-      />
-      {wrong !== null && <FormControl.Validation variant="error">{wrong}</FormControl.Validation>}
-    </FormControl>
-  )
-}
 
 interface ChooseProps extends Doing {
   typing: Typing
@@ -137,6 +91,7 @@ export function ChooseThePassword({ typing, type, during, back, make, isBusy, fa
         <>
           <div className={styles.Pair}>
             <Typed
+              isNew
               label="Password"
               shows="Show the password"
               hides="Hide the password"
@@ -146,6 +101,7 @@ export function ChooseThePassword({ typing, type, during, back, make, isBusy, fa
               isLeft={() => setLeft(first)}
             />
             <Typed
+              isNew
               label="The same again"
               shows="Show what you typed again"
               hides="Hide what you typed again"

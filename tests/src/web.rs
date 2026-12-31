@@ -517,6 +517,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn picks_a_file(&mut self, role: &str, name: &str, file: &Path) {
+        self.ask("picksAFile", self.window().picks_a_file(role, name, file));
+    }
+
+    #[track_caller]
     pub fn menu_has(&mut self, wanted: &[&[&str]]) {
         self.has(menu(), items_of(wanted));
     }

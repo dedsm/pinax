@@ -138,7 +138,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 ## The first start (`start-…`)
 
-While there is no store, every address shows it, in the app and in a browser. A store is called a brain there, as people call it. The pictures are the app's; in a browser the folder and the copy of the key are typed, so a field stands where the app has a button that opens a window of the system.
+While there is no store, every address shows it, in the app and in a browser. A locked store that something here opens is drawn the same way (`start-locked-here`), at every address. A store is called a brain there, as people call it. The pictures are the app's; in a browser the folder and the copy of the key are typed, so a field stands where the app has a button that opens a window of the system.
 
 - No top bar and no side bar. One sheet, 720 px wide, 72 px from the top: an icon in a tile of 40 px, a title of 24 px, text of 16 px.
 - One question a screen. Its foot has `Back`, what comes next in grey, and one main button at the right that says what it does: `Make my brain`, not `Next`. No count of steps: how many there are depends on the answers.
@@ -146,13 +146,15 @@ While there is no store, every address shows it, in the app and in a browser. A 
 - A choice says what it asks of the person later, on another computer, under its name.
 - What is wrong is said at its field, in red, once the main button was pressed. A warning (`Banner`, yellow) stands under the field and stops nothing. What failed stands over the text, in red, with what to do.
 - What is a fact of the brain is a row: its name in grey at the left, what it is, and in small what that means.
+- Another way to the same end is a row under the foot, with its icon, what it needs in small and a chevron.
+- What takes minutes says so in a line, with a small spinner, and its main button is `Stop`, in no colour.
 - The last screen warns of what the person can still lose, each with its icon, a line between them, and leads to the guide that helps.
 
 ## States
 
 - **Loading** (`loading`): `SkeletonBox` in the shape of the screen, only after 300 ms. Never a lone spinner.
 - **Pinax stopped** (`stopped`): a yellow `Banner` over the screen as it was, with the time and what to run. The text stays readable.
-- **No page, locked, address used** (`missing`, `locked`, `address-used`): one `Blankslate`: an icon, what is so, what to do. A button only when it helps. A store another command is unlocking has the locked screen, with nothing to type.
+- **No page, locked, address used** (`missing`, `locked`, `address-used`): one `Blankslate`: an icon, what is so, what to do. A button only when it helps. `locked` is for a store that nothing here opens. One that something does has the first start's sheet, and asks for it. A store another command is unlocking has the locked screen, with nothing to type.
 
 ## Words
 

@@ -379,11 +379,11 @@ fn ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it() 
 
     step(client, "the locked page in place of the day", |client| {
         client.open(web.address());
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
     });
     step(client, "the locked page in place of a page, and no answer holds it", |client| {
-        at(client, &web, "projects/open.md", "Your store is locked");
-        tells(client, &["pinax encrypt --unlock"]);
+        at(client, &web, "projects/open.md", "Your brain is locked");
+        tells(client, &["Its key file opens it"]);
         assert!(!client.traffic().iter().any(|heard| heard.body.contains(SECRET) || heard.body.contains("GITCRYPT")));
     });
     step(client, "the page once the store is unlocked", |client| {

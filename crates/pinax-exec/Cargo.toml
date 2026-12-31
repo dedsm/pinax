@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 pinax-kernel = { path = "../pinax-kernel" }
+rustix.workspace = true
 wait-timeout.workspace = true
 
 [dev-dependencies]

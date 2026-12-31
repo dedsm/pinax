@@ -205,6 +205,27 @@
   border-radius: var(--borderRadius-medium);
 }
 
+.Detail {
+  margin: var(--base-size-8) 0 0;
+  padding: var(--base-size-12) var(--base-size-16);
+  font: var(--text-codeBlock-shorthand);
+  font-size: var(--text-body-size-medium);
+  white-space: pre-wrap;
+  background: var(--bgColor-muted);
+  border-radius: var(--borderRadius-medium);
+}
+
+.Held:has(:disabled) {
+  color: var(--fgColor-muted);
+}
+
+.Waits {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-12);
+  margin-top: var(--base-size-8);
+}
+
 .Buttons {
   display: flex;
   flex-wrap: wrap;

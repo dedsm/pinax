@@ -1,11 +1,70 @@
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Stdio};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread;
 use std::time::Duration;
 
+use rustix::process::{Pid, Signal, kill_process_group};
 use wait_timeout::ChildExt;
+
+// D-103
+#[derive(Clone, Debug)]
+pub struct Stopper {
+    grace: Duration,
+    of: Arc<(Mutex<Stopping>, Condvar)>,
+}
+
+#[derive(Debug, Default)]
+struct Stopping {
+    is_asked: bool,
+    group: Option<Pid>,
+}
+
+impl Stopper {
+    pub fn giving(grace: Duration) -> Stopper {
+        Stopper { grace, of: Arc::default() }
+    }
+
+    pub fn stop(&self) {
+        let mut stopping = self.stopping();
+        stopping.is_asked = true;
+        let Some(group) = stopping.group else { return };
+        for signal in [Signal::TERM, Signal::CONT] {
+            let _ = kill_process_group(group, signal);
+        }
+        let waited = self.of.1.wait_timeout_while(stopping, self.grace, |stopping| stopping.group.is_some());
+        let (stopping, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        if stopping.group.is_some() {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+    }
+
+    fn stopping(&self) -> MutexGuard<'_, Stopping> {
+        self.of.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn starts(&self, c: &mut std::process::Command) -> io::Result<Child> {
+        let mut stopping = self.stopping();
+        if stopping.is_asked {
+            return Err(io::Error::from(io::ErrorKind::Interrupted));
+        }
+        let child = c.process_group(0).spawn()?;
+        stopping.group = Some(Pid::from_child(&child));
+        Ok(child)
+    }
+
+    fn is_over(&self) {
+        let mut stopping = self.stopping();
+        if let Some(group) = stopping.group.take().filter(|_| stopping.is_asked) {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+        self.of.1.notify_all();
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Command {
@@ -16,6 +75,7 @@ pub struct Command {
     set: Vec<(OsString, OsString)>,
     stdin: Option<Vec<u8>>,
     timeout: Option<Duration>,
+    stopper: Option<Stopper>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +144,7 @@ impl Command {
             set: Vec::new(),
             stdin: None,
             timeout: None,
+            stopper: None,
         }
     }
 
@@ -125,6 +186,11 @@ impl Command {
         self
     }
 
+    pub fn stopped_by(mut self, stopper: &Stopper) -> Command {
+        self.stopper = Some(stopper.clone());
+        self
+    }
+
     // D-042
     pub fn run(&self) -> RunOutcome {
         let name = Path::new(&self.program).display().to_string();
@@ -132,7 +198,11 @@ impl Command {
         c.stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = match c.spawn() {
+        let started = match &self.stopper {
+            Some(stopper) => stopper.starts(&mut c),
+            None => c.spawn(),
+        };
+        let mut child = match started {
             Ok(child) => child,
             Err(e) => return RunOutcome::Unavailable(Failure::without_output(spawn_detail(&name, &e))),
         };
@@ -142,7 +212,11 @@ impl Command {
         });
         let stdout = child.stdout.take().map(reader::<ChildStdout>);
         let stderr = child.stderr.take().map(reader::<ChildStderr>);
-        let status = match wait(&mut child, self.timeout) {
+        let waited = wait(&mut child, self.timeout);
+        if let Some(stopper) = &self.stopper {
+            stopper.is_over();
+        }
+        let status = match waited {
             Ok(Some(status)) => status,
             Ok(None) => {
                 let seconds = self.timeout.map(|t| t.as_secs_f64()).unwrap_or_default();
@@ -153,8 +227,10 @@ impl Command {
         if let Some(w) = writer {
             let _ = w.join();
         }
-        let stdout = stdout.map(collect).unwrap_or_default();
-        let stderr = String::from_utf8_lossy(&stderr.map(collect).unwrap_or_default()).into_owned();
+        let lingers = self.stopper.as_ref().map(|stopper| stopper.grace);
+        let heard = |pipe: Option<Reading>| pipe.map(|reading| reading.collect(lingers)).unwrap_or_default();
+        let stdout = heard(stdout);
+        let stderr = String::from_utf8_lossy(&heard(stderr)).into_owned();
         match status.code() {
             Some(0) => RunOutcome::Ok(Output { stdout, stderr }),
             code => {
@@ -172,7 +248,6 @@ impl Command {
 
 impl Command {
     pub fn detach(&self) -> Result<(), String> {
-        use std::os::unix::process::CommandExt;
         let name = Path::new(&self.program).display().to_string();
         let mut c = self.prepared();
         c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
@@ -253,16 +328,32 @@ fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::pr
     }
 }
 
-fn reader<R: Read + Send + 'static>(mut pipe: R) -> JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = pipe.read_to_end(&mut bytes);
-        bytes
-    })
+const A_PIPE_HOLDS: usize = 65536;
+
+struct Reading {
+    heard: Receiver<Vec<u8>>,
 }
 
-fn collect(handle: JoinHandle<Vec<u8>>) -> Vec<u8> {
-    handle.join().unwrap_or_default()
+fn reader<R: Read + Send + 'static>(mut pipe: R) -> Reading {
+    let (tells, heard) = channel();
+    thread::spawn(move || {
+        let mut bytes = vec![0; A_PIPE_HOLDS];
+        loop {
+            match pipe.read(&mut bytes) {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Ok(0) | Err(_) => break,
+                Ok(read) => drop(tells.send(bytes[..read].to_vec())),
+            }
+        }
+    });
+    Reading { heard }
+}
+
+impl Reading {
+    fn collect(self, lingers: Option<Duration>) -> Vec<u8> {
+        let Some(lingers) = lingers else { return self.heard.iter().flatten().collect() };
+        std::iter::from_fn(|| self.heard.recv_timeout(lingers).ok()).flatten().collect()
+    }
 }
 
 #[cfg(test)]
@@ -346,6 +437,38 @@ mod tests {
         let out = sh("exec sleep 30").timeout(Duration::from_millis(50)).run();
         assert_eq!(out, RunOutcome::TimedOut { detail: "sh: timed out after 0.05s".to_owned() });
         assert!(out.did_not_run() && out.clone().ok().is_none());
+    }
+
+    fn is_begun(dir: &Path) {
+        assert_eq!(std::fs::read_to_string(dir.join("begun")).expect("the pipe"), "", "it is under way");
+    }
+
+    #[test]
+    fn a_program_that_is_stopped_ends_with_all_it_started_even_when_they_pay_no_heed() {
+        for heed in ["", "trap '' TERM; "] {
+            let dir = tempfile::tempdir().expect("a temporary directory");
+            for pipe in ["begun", "held"] {
+                assert!(Command::new("mkfifo").args([dir.path().join(pipe)]).run().ok().is_some(), "a FIFO");
+            }
+            let stopper = Stopper::giving(Duration::from_millis(50));
+            let script = format!("{heed}(exec 9<>held; : >begun; read -r _ <&9) & wait");
+            let command = sh(&script).current_dir(dir.path()).stopped_by(&stopper);
+            let runs = thread::spawn(move || command.run());
+            is_begun(dir.path());
+            stopper.stop();
+            assert!(runs.join().expect("it ends").did_not_run(), "{heed:?}: ended by a signal");
+            assert!(sh("true").stopped_by(&stopper).run().did_not_run(), "and nothing starts after");
+        }
+    }
+
+    #[test]
+    fn a_program_that_ended_is_not_waited_for_by_what_it_left_talking() {
+        let stopper = Stopper::giving(Duration::from_millis(50));
+        let RunOutcome::Unavailable(failure) = sh("echo no >&2; sleep 20 & exit 3").stopped_by(&stopper).run() else {
+            panic!("it failed");
+        };
+        assert_eq!((failure.exit, failure.stderr.as_str()), (Some(3), "no\n"));
+        stopper.stop();
     }
 
     #[test]

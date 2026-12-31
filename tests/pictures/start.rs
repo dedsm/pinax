@@ -2,10 +2,14 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use pinax_spec::first_start::{
-    CHOOSE, MAKE_ONE, READY, SAVE_A_COPY, Stick, THERE_ALREADY, WELCOME, WHAT_NAME, WHAT_OPENS, WHERE, goes_on_to,
-    six_words,
+use pinax_spec::closed::{
+    BRAIN_LOCKED, NOT_ITS_PASSWORD, OPEN_IT, an_origin_with_a_key_file, an_origin_with_a_password,
 };
+use pinax_spec::first_start::{
+    BRING_IT, CHOOSE, IS_OPEN, MAKE_ONE, Online, READY, SAVE_A_COPY, Stick, THERE_ALREADY, WELCOME, WHAT_NAME,
+    WHAT_OPENS, WHAT_PASSWORD, WHERE, asks_for_an_address, goes_on_to, six_words,
+};
+use pinax_spec::typed::{OWN, PASSWORD};
 use pinax_spec::{Client, Sandbox, Serving, on_path};
 
 use crate::Draw;
@@ -261,4 +265,104 @@ pub fn ready_with_no_copy(draw: Draw<'_>) {
         client.offers("heading", READY);
         draw(client);
     });
+}
+
+fn elsewhere(s: Sandbox) -> Sandbox {
+    s.without("PINAX_DIR").without("PINAX_NOW")
+}
+
+fn asked_for_an_address(s: &Sandbox, web: &Serving<'_>) -> Client {
+    let mut client = welcomed(s, web);
+    asks_for_an_address(&mut client, "~/pinax");
+    client
+}
+
+pub fn open_address(draw: Draw<'_>) {
+    let s = a_computer();
+    let web = s.serve(&[]);
+    draw(&mut asked_for_an_address(&s, &web));
+}
+
+fn brought(s: &Sandbox, online: &Online, shows: &str, draw: impl FnOnce(&mut Client)) {
+    let (by, ssh) = online.reached_by();
+    let web = s.serve_with(&[(by, &ssh)]);
+    let mut client = asked_for_an_address(s, &web);
+    client.fill("Address", Online::ADDRESS);
+    client.choose("button", BRING_IT);
+    client.shows(shows);
+    draw(&mut client);
+}
+
+pub fn open_bringing(draw: Draw<'_>) {
+    let s = elsewhere(an_origin_with_a_password());
+    let online = Online::of(&s);
+    online.is_slow();
+    brought(&s, &online, "Your brain is on its way", draw);
+}
+
+pub fn not_fetched(draw: Draw<'_>) {
+    let s = a_computer();
+    let online = Online::of(&s);
+    online.lets_nobody_in();
+    brought(&s, &online, "Your brain could not be brought here", draw);
+}
+
+fn brought_with_a_password(draw: impl FnOnce(&mut Client)) {
+    let s = elsewhere(an_origin_with_a_password());
+    brought(&s, &Online::of(&s), WHAT_PASSWORD, draw);
+}
+
+pub fn open_password(draw: Draw<'_>) {
+    brought_with_a_password(|client| draw(client));
+}
+
+pub fn password_wrong(draw: Draw<'_>) {
+    brought_with_a_password(|client| {
+        client.fill("Password", "nine herons stole the plum jan");
+        client.choose("button", OPEN_IT);
+        client.shows(NOT_ITS_PASSWORD);
+        draw(client);
+    });
+}
+
+pub fn open_by_a_key_file(draw: Draw<'_>) {
+    let s = elsewhere(an_origin_with_a_key_file().0);
+    brought(&s, &Online::of(&s), "Use the key file…", draw);
+}
+
+pub fn open_done(draw: Draw<'_>) {
+    brought_with_a_password(|client| {
+        client.fill("Password", PASSWORD);
+        client.choose("button", OPEN_IT);
+        client.offers("heading", IS_OPEN);
+        draw(client);
+    });
+}
+
+fn locked_at_home(s: &Sandbox) -> String {
+    let home = s.home().join("pinax");
+    let (from, to) = (s.root().join("origin").display().to_string(), home.display().to_string());
+    s.pinax(&["clone", &from, &to]).ok();
+    to
+}
+
+pub fn locked_here(draw: Draw<'_>) {
+    let s = elsewhere(an_origin_with_a_password());
+    locked_at_home(&s);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.offers("heading", BRAIN_LOCKED);
+    draw(&mut client);
+}
+
+pub fn open_other_ways(draw: Draw<'_>) {
+    let (s, _) = an_origin_with_a_key_file();
+    let origin = s.root().join("origin");
+    let fpr = s.gpg_key("main");
+    s.add_recipient_at(&origin, &fpr);
+    s.typing_in(&origin, &["encrypt", "--password"], &OWN).ok();
+    s.commit_all_at(&origin, "store: 1 file");
+    let s = elsewhere(s);
+    brought(&s, &Online::of(&s), WHAT_PASSWORD, draw);
 }

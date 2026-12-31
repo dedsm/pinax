@@ -20,7 +20,7 @@ use pinax_web::shared::body::Templates;
 use pinax_web::shared::reading::Reading;
 
 use super::shared::eyes::{Held, Looked, Now, Shown, is_a_repository, keeps, reads};
-use super::shared::{Served, read_unless_unlocking, shut_store};
+use super::shared::{Served, is_shut, read_unless_unlocking, shut_store};
 use crate::cmd::Context;
 use crate::cmd::perf::config;
 use crate::cmd::state::{activity, budget};
@@ -37,7 +37,7 @@ pub fn first_seen(cx: &Context<'_>, shown: &Shown) {
         cx,
         |_| (),
         |cx| {
-            if shut_store(cx).is_none() {
+            if !is_shut(cx) {
                 Looked::at(cx, shown);
                 activity(cx, budget(&config(cx)), &[]);
             }
@@ -168,7 +168,7 @@ fn sees_these(cx: &Context<'_>, shown: &Shown, asked: &SeenAsked) {
     let all = asked.all && cx.veil.is_none();
     let nothing = |_| ();
     read_unless_unlocking(cx, nothing, |cx| {
-        if shut_store(cx).is_some() || !is_a_repository(cx) {
+        if is_shut(cx) || !is_a_repository(cx) {
             return shown.forgets();
         }
         let version = |of: &VersionShown| {

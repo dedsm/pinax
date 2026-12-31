@@ -3,13 +3,11 @@ use std::collections::BTreeMap;
 use pinax_meetings::meet::title;
 use pinax_tasks::people::persons;
 use pinax_views::day_text::{Around, PageWords};
-use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::privacy::Veil;
 use pinax_web::app::Screen;
 use pinax_web::day::Asks;
-use pinax_web::shared::closed::Shut;
 
-use super::shared::{Served, cycles_told, locked, read_unless_unlocking, store_text};
+use super::shared::{Served, cycles_told, read_unless_unlocking, shut_store};
 use crate::cmd::Context;
 use crate::cmd::day::{Read, read};
 
@@ -41,10 +39,7 @@ fn words(cx: &Context<'_>, read: &Read) -> PageWords {
 fn day(cx: &Context<'_>) -> Screen {
     read_unless_unlocking(cx, Screen::from, |cx| {
         let read = read(cx, false);
-        if read.doc.store.is_none() {
-            return Shut::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE).into();
-        }
-        match locked(cx) {
+        match shut_store(cx) {
             Some(shut) => shut.into(),
             None if read.locked => day(cx),
             None => Screen::day(words(cx, &read)),

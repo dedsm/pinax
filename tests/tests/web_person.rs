@@ -745,7 +745,7 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
     let client = &mut s.client();
     let locks = |client: &mut Client| {
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         #[expect(clippy::disallowed_methods, reason = "the locked page is shown, and nothing may be left by then")]
         let [text, whole] =
             ["document.body.textContent", "document.documentElement.outerHTML"].map(|js| client.eval(js).to_string());
@@ -754,7 +754,7 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
         }
         assert!(!whole.contains("a secret kept"), "{whole}");
         client.reload();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         assert!(!client.traffic().iter().any(|answer| answer.body.contains("Go by sea")));
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("Go by sea");

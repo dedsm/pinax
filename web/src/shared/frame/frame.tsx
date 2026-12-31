@@ -50,8 +50,9 @@ function holdsSheets(visit: Visit | undefined) {
   return !ofKind(visit.now, ({ isPlain }, words) => isPlain?.(words))
 }
 
-const isA = (kind: 'shut' | 'absent', visit: Visit | undefined) =>
-  typeof visit?.now === 'object' && visit.now !== null && kind in visit.now
+const isShut = (visit: Visit | undefined) => typeof visit?.now === 'object' && visit.now !== null && 'shut' in visit.now
+
+const isBare = (visit: Visit | undefined) => ofKind(visit?.now ?? null, ({ isBare }, words) => isBare?.(words)) ?? false
 
 function onKeyToFind(find: () => void) {
   const pressed = (event: KeyboardEvent) => {
@@ -96,16 +97,27 @@ interface FrameProps {
   isAlone: boolean
   privacy: ReactNode
   sessions: ReactNode
+  hasSessions: boolean
   finds: ComponentType<FindsProps>
   captures: (text: string, about: PageNamed | null) => void
   children: ReactNode
 }
 
-export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, captures, children }: FrameProps) {
+export function Frame({
+  visit,
+  turns,
+  isAlone,
+  privacy,
+  sessions,
+  hasSessions,
+  finds: Finds,
+  captures,
+  children,
+}: FrameProps) {
   const besideSession = useContext(BesideASession)
   const { words: held, kept } = useSyncExternalStore(onSide, sideSeen)
-  const hasNoStore = isA('absent', visit)
-  const words = isAlone || hasNoStore ? null : held
+  const isOnItsOwn = isBare(visit)
+  const words = isAlone || isOnItsOwn ? null : held
   const wide = useSyncExternalStore(onSize, isWide)
   const [open, setOpen] = useState(false)
   const address = visit?.address ?? ''
@@ -154,7 +166,7 @@ export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, 
     if (tucked) setOpen(!over)
     else showSide(!kept.shown)
   }
-  const barred = served || !(hasNoStore || isA('shut', visit))
+  const barred = served || (isOnItsOwn ? hasSessions : !isShut(visit))
   return (
     <div className={styles.Frame}>
       {barred && (

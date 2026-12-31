@@ -1,10 +1,12 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
 
-use pinax_exec::run::RunOutcome;
+use pinax_exec::run::{RunOutcome, Stopper};
 use pinax_exec::tool::Missing;
-use pinax_lifecycle::ports::{Place, RepoSetup};
+use pinax_lifecycle::ports::{Before, Fetch, Place, RepoSetup};
 
 use crate::repo::Repo;
 
@@ -36,6 +38,12 @@ impl RepoSetup for Repo {
         }
     }
 
+    fn before(&self) -> Before {
+        let dest = self.git.store();
+        let missing_above = dest.ancestors().skip(1).take_while(|above| !above.exists()).map(PathBuf::from).collect();
+        Before { is_there: dest.exists(), missing_above }
+    }
+
     fn without_git(&self) -> Option<String> {
         self.missing_git().map(|missing| missing.to_string()).or_else(|| {
             let git = self.git.tool().locate(self.path.as_deref(), Path::new("/"))?;
@@ -55,6 +63,18 @@ impl RepoSetup for Repo {
         self.made_in(place, &["clone", "-q", "--", &source, "."])
     }
 
+    // D-103
+    fn fetch(&self, url: &str, from: &Path, place: Place, tells: Box<dyn FnOnce() + Send>) -> Box<dyn Fetch> {
+        let stopper = Stopper::giving(TO_END);
+        let (gives, came) = channel();
+        let (url, from, repo) = (url.to_owned(), from.to_path_buf(), self.asking_nobody(stopper.clone()));
+        std::thread::spawn(move || {
+            let _ = gives.send(RepoSetup::clone(&repo, &url, &from, place));
+            tells();
+        });
+        Box::new(Fetching { stopper, came, there: self.beside() })
+    }
+
     fn gpg_signing_key(&self) -> Option<String> {
         let signs_with_gpg = self.setting("gpg.format").is_none_or(|format| format == "openpgp");
         self.setting("user.signingkey").filter(|_| signs_with_gpg)
@@ -71,10 +91,13 @@ impl RepoSetup for Repo {
         })
     }
 
-    fn remove(&self, existed: bool) {
+    fn remove(&self, before: &Before) {
         let dest = self.git.store();
-        if !existed {
+        if !before.is_there {
             let _ = fs::remove_dir_all(dest);
+            for above in &before.missing_above {
+                let _ = fs::remove_dir(above);
+            }
             return;
         }
         if !fs::symlink_metadata(dest).is_ok_and(|meta| meta.is_dir()) {
@@ -91,9 +114,57 @@ impl RepoSetup for Repo {
     }
 }
 
+const TO_END: Duration = Duration::from_secs(5);
+
+struct Fetching {
+    stopper: Stopper,
+    came: Receiver<Result<(), String>>,
+    there: Repo,
+}
+
+impl Fetch for Fetching {
+    fn came(&self) -> Option<Result<(), String>> {
+        match self.came.try_recv() {
+            Ok(came) => Some(came),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Err(WITHOUT_A_WORD.to_owned())),
+        }
+    }
+
+    fn stop(&self) -> Result<(), String> {
+        self.stopper.stop();
+        self.came.recv().unwrap_or_else(|_| Err(WITHOUT_A_WORD.to_owned()))
+    }
+
+    fn there(&self) -> &dyn RepoSetup {
+        &self.there
+    }
+}
+
+const WITHOUT_A_WORD: &str = "git ended without a word";
+
+// D-103
+const ASKS_NOBODY: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GIT_ASKPASS", "")];
+
 impl Repo {
     pub(crate) fn missing_git(&self) -> Option<Missing> {
         self.git.tool().missing(self.path.as_deref())
+    }
+
+    fn asking_nobody(&self, stopper: Stopper) -> Repo {
+        let mut remote_env = self.remote_env.clone();
+        remote_env.extend(ASKS_NOBODY.map(|(key, value)| (key.into(), value.into())));
+        Repo { stopper: Some(stopper), remote_env, ..self.beside() }
+    }
+
+    fn made_by(&self, args: &[&str]) -> RunOutcome {
+        match (&self.stopper, self.git.command(args)) {
+            (Some(stopper), Ok(command)) => {
+                let command = self.remote_env.iter().fold(command, |c, (key, value)| c.env(key, value));
+                command.stopped_by(stopper).run()
+            }
+            _ => self.git.run(args),
+        }
     }
 
     fn setting(&self, key: &str) -> Option<String> {
@@ -105,6 +176,7 @@ impl Repo {
     fn made_in(&self, place: Place, args: &[&str]) -> Result<(), String> {
         let dest = self.git.store();
         let unmade = |e: std::io::Error| format!("{}: {e}", dest.display());
+        let before = self.before();
         match place {
             Place::Free => {
                 if let Some(parent) = dest.parent() {
@@ -121,7 +193,7 @@ impl Repo {
             }
             Place::Taken => return Err(format!("{}: taken", dest.display())),
         }
-        let made = match self.git.run(args) {
+        let made = match self.made_by(args) {
             RunOutcome::Ok(_) => Ok(()),
             RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => {
                 Err(failure.stderr.trim().to_owned())
@@ -129,7 +201,7 @@ impl Repo {
             other => Err(other.detail().unwrap_or("git failed").to_owned()),
         };
         if made.is_err() {
-            self.remove(place == Place::Empty);
+            self.remove(&before);
         }
         made
     }

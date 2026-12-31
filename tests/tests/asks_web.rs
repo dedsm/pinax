@@ -1,9 +1,15 @@
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
+
 use pinax_spec::closed::{
-    BY_ITSELF, LOCKED, NOW, PAGE, SECRET, UNLOCK, changes, decrypts, installs, keeps_to_its_origin, locked_with_a_page,
-    page, store, unlocked_with_a_page,
+    BY_ITSELF, LOCKED, NOW, PAGE, SECRET, UNLOCK, an_origin_with_a_password, changes, decrypts, installs,
+    is_opened_elsewhere, keeps_to_its_origin, locked_with_a_key_file, locked_with_a_page, locked_with_a_password, page,
+    store, unlocked_with_a_page,
 };
+use pinax_spec::first_start::a_place_that_wants_a_name;
+use pinax_spec::typed::{ASKED, OWN, PASSWORD};
 use pinax_spec::{Asking, Heard, Sandbox};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn ac120a_it_prints_the_address_and_serves_until_interrupted() {
@@ -160,6 +166,204 @@ fn ac142c_what_keeps_a_store_or_a_page_locked_says_what_to_type() {
             assert!(plain.contains("PINAX_GIT") && !plain.contains("opens by itself"), "{name}: {said}");
         }
     }
+}
+
+struct Ways {
+    name: &'static str,
+    store: fn() -> Sandbox,
+    password: bool,
+    gpg: bool,
+    file: bool,
+}
+
+const WAYS: [Ways; 6] = [
+    Ways {
+        name: "a password it was made with",
+        store: locked_with_a_password,
+        password: true,
+        gpg: false,
+        file: false,
+    },
+    Ways { name: "a key file alone", store: || locked_with_a_key_file().0, password: false, gpg: false, file: true },
+    Ways {
+        name: "a key file, and a password it was given later",
+        store: || {
+            let (s, key) = locked_with_a_key_file();
+            s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+            s.typing(&["encrypt", "--password"], &OWN).ok();
+            s.commit_all_past_the_gate("store: 1 file");
+            s.pinax(&["encrypt", "--lock"]).ok();
+            s
+        },
+        password: true,
+        gpg: false,
+        file: true,
+    },
+    Ways {
+        name: "a password given to a store whose GPG key is elsewhere",
+        store: || {
+            let (s, key) = locked_with_a_key_file();
+            s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+            is_opened_elsewhere(&s.store());
+            s.typing(&["encrypt", "--password"], &OWN).ok();
+            s.commit_all_past_the_gate("store: 2 files");
+            s.pinax(&["encrypt", "--lock"]).ok();
+            s
+        },
+        password: true,
+        gpg: false,
+        file: true,
+    },
+    Ways {
+        name: "a password it was made with, and a GPG key it was given later, which is elsewhere",
+        store: || {
+            let s = locked_with_a_password();
+            s.typing(&["encrypt", "--unlock"], &[(ASKED, PASSWORD)]).ok();
+            is_opened_elsewhere(&s.store());
+            s.commit_all_past_the_gate("store: 1 file");
+            s.pinax(&["encrypt", "--lock"]).ok();
+            s
+        },
+        password: true,
+        gpg: false,
+        file: false,
+    },
+    Ways {
+        name: "a GPG key that is here",
+        store: || {
+            let s = Sandbox::new().at(NOW);
+            s.gpg_locked_clone();
+            s
+        },
+        password: false,
+        gpg: true,
+        file: true,
+    },
+];
+
+#[test]
+fn ac263c_a_locked_store_is_opened_by_what_opens_it_and_no_other_is_offered() {
+    for Ways { name, store, password, gpg, file } in WAYS {
+        let s = store();
+        let web = s.serve(&[]);
+        let mut app = web.asked_by(&s);
+        let answer = app.get("/api/day");
+        let opens = &answer["locked"]["opens"];
+        let offered = [opens["password"] == true, opens["gpg"].is_string(), opens["file"] == true];
+        assert_eq!(offered, [password, gpg, file], "{name}: {answer}");
+        if password {
+            let opened = app.answer("POST", "/api/start/open", &json!({ "password": PASSWORD }).to_string());
+            assert_eq!(opened.status, 200, "{name}: {}", opened.body);
+            assert_eq!(s.pinax(&["encrypt", "--status", "--json"]).ok().json()["state"], "unlocked", "{name}");
+        }
+    }
+    let (s, _) = locked_with_a_page();
+    let web = s.serve(&[]);
+    let answer = web.asked_by(&s).get("/api/day");
+    assert_eq!(answer["locked"]["opens"], json!(null), "a GPG key that is not here: {answer}");
+}
+
+#[test]
+fn ac263c_ac263e_what_opens_a_store_is_taken_only_while_it_is_locked_and_never_told_back() {
+    let s = locked_with_a_password();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let by = |password: &str| json!({ "password": password }).to_string();
+    let elsewhere = app.answer_sent_with(("origin", "http://evil.example"), "/api/start/open", &by(PASSWORD));
+    assert_eq!(elsewhere.status, 403, "asked from another site");
+    let wrong = app.answer("POST", "/api/start/open", &by("ten herons"));
+    assert_eq!((wrong.status, wrong.body.contains("herons")), (200, false), "{}", wrong.body);
+    assert_eq!(s.pinax(&["encrypt", "--status", "--json"]).ok().json()["state"], "locked");
+    let opened = app.answer("POST", "/api/start/open", &by(PASSWORD));
+    assert_eq!((opened.status, opened.body.contains(PASSWORD)), (200, false), "{}", opened.body);
+    assert_eq!(s.pinax(&["encrypt", "--status", "--json"]).ok().json()["state"], "unlocked");
+    let again = app.answer("POST", "/api/start/open", &by(PASSWORD));
+    assert_eq!(again.status, 404, "an open store is opened by nothing: {}", again.body);
+    let brought = app.answer("POST", "/api/start/bring", &json!({"address": "/none", "place": "~/x"}).to_string());
+    assert_eq!(brought.status, 404, "none is brought where there is one: {}", brought.body);
+}
+
+#[test]
+fn ac263c_what_kept_a_store_shut_with_nothing_changed_is_told_apart_from_what_stopped_midway() {
+    let by_its_password = json!({ "password": PASSWORD }).to_string();
+    let is_refused = |app: &mut Asking, why: &str| {
+        let said: Value =
+            serde_json::from_str(&app.answer("POST", "/api/start/open", &by_its_password).body).expect(why);
+        said["refused"].as_str().unwrap_or_else(|| panic!("{why}: {said}")).to_owned()
+    };
+    let s = locked_with_a_password();
+    let path = s.path_without("git-crypt");
+    let s = s.with_env("PATH", &path);
+    let web = s.serve(&[]);
+    let why = is_refused(&mut web.asked_by(&s), "git-crypt is not here");
+    assert!(why.contains("git-crypt"), "{why}");
+    assert!(!s.installed_key(&s.store()).exists(), "no key is left");
+
+    let s = locked_with_a_password();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let elsewhere = s.hold_unlock_lock(&s.store());
+    let why = is_refused(&mut app, "another command holds the unlock");
+    assert!(why.contains("Another command") && !why.contains("waited"), "{why}");
+    drop(elsewhere);
+    let folder = s.store().join("projects");
+    let may_be_written = |mode| fs::set_permissions(&folder, Permissions::from_mode(mode)).expect("its mode");
+    may_be_written(0o555);
+    let halted = |app: &mut Asking| -> String {
+        let said: Value =
+            serde_json::from_str(&app.answer("POST", "/api/start/open", &by_its_password).body).expect("JSON");
+        said["halted"].as_str().unwrap_or_else(|| panic!("a page cannot be written: {said}")).to_owned()
+    };
+    app.post("/api/privacy", &json!({"hidden": true}));
+    let hidden = halted(&mut app);
+    assert!(!hidden.contains("projects/"), "what is private is hidden: {hidden}");
+    let _ = fs::remove_file(s.installed_key(&s.store()));
+    app.post("/api/privacy", &json!({"hidden": false}));
+    let told = halted(&mut app);
+    may_be_written(0o755);
+    assert!(told.contains("projects/"), "which page it was: {told}");
+}
+
+fn brought_from(app: &mut Asking, address: &str, place: &str) -> Value {
+    let begun = app.post("/api/start/bring", &json!({"address": address, "place": place}));
+    assert!(begun["settled"].is_string(), "it is on its way: {begun}");
+    loop {
+        let became = app.answer("GET", "/api/start/brought", "");
+        if became.status == 200 {
+            return serde_json::from_str(&became.body).expect("what became of it");
+        }
+    }
+}
+
+#[test]
+fn ac263b_a_place_that_wants_a_name_fails_at_once_and_no_program_asks_a_person_for_it() {
+    let s = Sandbox::with_nothing_yet().without("PINAX_DIR").without("PINAX_NOW");
+    let (asks, asked) = (s.root().join("askpass"), s.root().join("asked"));
+    fs::write(&asks, format!("#!/bin/sh\necho \"$1\" >>'{}'\necho robin\n", asked.display()))
+        .expect("a program that asks");
+    fs::set_permissions(&asks, Permissions::from_mode(0o755)).expect("a program");
+    let asks = asks.to_str().expect("UTF-8").to_owned();
+    s.git_in(s.root(), &["config", "--global", "core.askPass", &asks]).ok();
+    let web = s.serve_with(&[("GIT_ASKPASS", &asks), ("SSH_ASKPASS", &asks)]);
+    let became = brought_from(&mut web.asked_by(&s), &a_place_that_wants_a_name(), "~/brains/mine");
+    let says = became["unfetched"].as_str().unwrap_or_else(|| panic!("git's own words: {became}"));
+    assert!(says.contains("could not read Username"), "{says}");
+    assert!(!asked.exists(), "nobody was asked: {}", fs::read_to_string(&asked).unwrap_or_default());
+    assert!(!s.home().join("brains").exists(), "nothing is left, nor the folder above it");
+}
+
+#[test]
+fn ac263a_a_store_that_came_and_cannot_be_kept_leaves_nothing_nor_the_folders_above_it() {
+    let s = an_origin_with_a_password().without("PINAX_DIR").without("PINAX_NOW");
+    let template = s.root().join("no-hooks");
+    fs::create_dir(&template).expect("a template");
+    fs::write(template.join("hooks"), "a file where the hooks go").expect("a file");
+    s.git_in(s.root(), &["config", "--global", "init.templateDir", template.to_str().expect("UTF-8")]).ok();
+    let web = s.serve(&[]);
+    let origin = s.root().join("origin");
+    let became = brought_from(&mut web.asked_by(&s), origin.to_str().expect("UTF-8"), "~/brains/of/mine");
+    assert!(became["refused"].is_string(), "its hooks cannot be installed: {became}");
+    assert!(!s.home().join("brains").exists(), "nothing is left, nor the folders above it");
 }
 
 fn files_named_by(app: &Heard) -> Vec<String> {

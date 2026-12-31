@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod app;
+pub mod bringing;
 pub mod clone;
 pub mod first_start;
 pub mod init;

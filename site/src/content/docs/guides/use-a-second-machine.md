@@ -32,7 +32,7 @@ git -C ~/pinax push -u origin main
 Before it is sent, a hook looks at each file, and stops if one is not encrypted. From now on `pinax commit` sends what it commits, and a task is sent as
 you add or change it.
 
-`opens with` says what the other computer needs. When it names a password or a GPG key, you carry no file: go on with the second machine.
+`opens with` says what the other computer needs. When it names a password or a GPG key, you carry no file: go on with the second machine. [A password](/pinax/guides/keep-the-stores-key/#with-a-password) is the simplest.
 
 With a key file alone, the other computer needs the store's key. If you put a copy away when you made the store, use that one. If not, write one:
 
@@ -53,7 +53,25 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/la
 
 [Your first store](/pinax/tutorials/your-first-store/#install-pinax) says how to get what is missing, and how to do it with Nix.
 
-Give git your name and your address, and a way to reach the remote, as for any repository. Then bring the store, with the key you carried:
+Give git your name and your address, as for any repository. Then bring the store, in Pinax or in a terminal. Either way this computer has to reach the remote: [Sign in to a private address](/pinax/guides/sign-in-to-a-private-address/) says how.
+
+### In Pinax
+
+This is for a store with a password, and it does as well with a key file or a GPG key. Open Pinax, [in your browser](/pinax/tutorials/your-first-store/#make-the-store) or [as an app](/pinax/guides/open-pinax-as-an-app/), and it greets you, as there is no store here yet.
+
+1. Press **Open a brain you have**. A store is called a brain there.
+2. Put the address of your store in **Address**. **Keep it in** has the folder it goes to: leave it as it is, or type another.
+3. Press **Bring it here**. It can take some minutes. **Stop** ends it, and leaves nothing on this computer.
+4. Type the password in **Password**, and press **Open my brain**. If it is wrong it says so, nothing is changed, and you can try again as often as you like.
+5. Press **Go to your day**.
+
+If the store has no password, step 4 has another button in its place: `Use the key file…`, which asks for the file you carried, or `Use your GPG key`, when that key is on this computer. If it has a password and another way in too, that one is under it: `Use the key file instead…` or `Use your GPG key instead`.
+
+When it says `Your brain could not be brought here`, git's own words are under it. Nothing was left on this computer, and what you typed is still there.
+
+### In a terminal
+
+Bring the store with the key you carried:
 
 ```sh unrun="it brings the store over the network"
 pinax clone git@github.com:ana/pinax.git ~/pinax --key-file ~/pinax.key
@@ -61,7 +79,7 @@ pinax day
 ```
 
 Use `pinax clone` and not `git clone`, which leaves out the hooks and the encryption. When it is done, [keep the key
-somewhere safe](/pinax/guides/keep-the-stores-key/) and delete the file from both computers.
+somewhere safe](/pinax/guides/keep-the-stores-key/) and delete the file from both computers. That holds for a file you opened it with in Pinax too.
 
 If the store has a password, or is encrypted to your GPG key, there is no key file. Leave out `--key-file`, and unlock the store after. It asks for the password, or it needs that GPG key on this machine:
 

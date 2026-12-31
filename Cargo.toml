@@ -87,7 +87,7 @@ schemars = "1"
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 # pinax-cli (D-099): a password asked for at the terminal, never shown as it is typed.
 rpassword = "8"
-# pinax-timer: whose session launchd is asked of.
+# pinax-timer: whose session launchd is asked of; pinax-exec (D-103): a program ended with those it started.
 rustix = { version = "1", features = ["process"] }
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
 # archcheck (D-041): a comment is what no token covers, so the scan needs each token's place (`span-locations`).

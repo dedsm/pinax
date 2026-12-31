@@ -7,6 +7,7 @@ use pinax_encryption::lock::lock;
 use pinax_encryption::refusal::without_git;
 use pinax_encryption::repoint::repoint;
 use pinax_encryption::state::{CryptState, Ways};
+use pinax_encryption::unlock::KeyFrom;
 use pinax_fs::universe::under;
 use pinax_gate::deep::deep;
 use pinax_gate::ports::StagedTree;
@@ -165,12 +166,13 @@ pub(super) fn unlock(
     err: &mut dyn Write,
 ) -> Result<(), Refusal> {
     let mut failed = None;
-    let ran = cx.unlock().run(key_file, &mut || install_hooks(cx), &mut |said| {
-        let to: &mut dyn Write = if said.on_stderr() { &mut *err } else { &mut *out };
-        if let Err(e) = writeln!(to, "{said}") {
-            failed.get_or_insert(e);
-        }
-    });
+    let ran =
+        cx.unlock().run(key_file.map_or(KeyFrom::Elsewhere, KeyFrom::File), &mut || install_hooks(cx), &mut |said| {
+            let to: &mut dyn Write = if said.on_stderr() { &mut *err } else { &mut *out };
+            if let Err(e) = writeln!(to, "{said}") {
+                failed.get_or_insert(e);
+            }
+        });
     if let Some(e) = failed {
         return Err(Refusal::new(RefusalCode::BadValue, format!("writing the output: {e}")));
     }

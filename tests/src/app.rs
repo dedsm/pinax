@@ -266,6 +266,11 @@ impl Desk<'_> {
     }
 
     #[track_caller]
+    pub fn is_shown_a_file(&self, title: &str, file: &Path) {
+        self.types_a_place(title, file, "alt+o");
+    }
+
+    #[track_caller]
     pub fn is_told_where_to_save(&self, title: &str, file: &Path) {
         self.types_a_place(title, file, "alt+s");
     }

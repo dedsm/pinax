@@ -174,7 +174,10 @@ pinax encrypt --unlock
 
 With a password, it is the same two lines, and `pinax encrypt --unlock` asks the person for the password in that terminal. `pinax clone` says in its last line what opens the store it brought.
 
-A store that is here already and locked is opened the same way, without `pinax clone`: with `pinax encrypt --unlock`, and `--key-file ~/pinax-key/pinax.key` after it when what opens it is a key file.
+A person who would rather not use a terminal types the password in Pinax's own window: bring the store with `pinax clone <address> ~/pinax`, open that window for them as step 5 has it, and they press `Open my brain`. Never ask for the password yourself.
+When `pinax clone` fails because this computer may not reach the address, `git ls-remote <address>` says why, and nothing was left. For an address that begins with `git@`, this computer needs an SSH key the website knows: `ls ~/.ssh/*.pub` shows whether there is one, the person makes one with `ssh-keygen -t ed25519` in their own terminal, and adds the line of the `.pub` file in the settings of their account there. For one that begins with `https://` on GitHub, they run `gh auth login` and `gh auth setup-git`. Then run `pinax clone` again.
+
+A store that is here already and locked is opened the same way, without `pinax clone`: with `pinax encrypt --unlock`, and `--key-file ~/pinax-key/pinax.key` after it when what opens it is a key file. Pinax's own window opens it too.
 
 Then go on with step 7.
 

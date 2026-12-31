@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use pinax_exec::run::{Command, Failure, Heard, Output, RunOutcome, Says};
+use pinax_exec::run::{Command, Failure, Heard, Output, RunOutcome, Says, Stopper};
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::WorkingCopies;
@@ -232,6 +232,11 @@ impl Prepared<'_> {
 
     pub(crate) fn timeout(mut self, limit: Duration) -> Self {
         self.command = self.command.timeout(limit);
+        self
+    }
+
+    pub(crate) fn stopped_by(mut self, stopper: &Stopper) -> Self {
+        self.command = self.command.stopped_by(stopper);
         self
     }
 

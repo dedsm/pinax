@@ -1,9 +1,16 @@
-use pinax_spec::first_start::NONE_YET;
+use std::fs;
+
+use pinax_spec::closed::{
+    BRAIN_LOCKED, NOT_ITS_PASSWORD, OPEN_IT, OPENED_ELSEWHERE, PAGE, SECRET, locked_with_a_key_file,
+    locked_with_a_password,
+};
+use pinax_spec::first_start::{IS_OPEN, NONE_YET, is_kept_from_every_answer};
 use pinax_spec::reading::{SHAPES, blocks, never_says, reads_well, shows_a_block};
-use pinax_spec::waiting::{Reading, items, leaves, page_text, script, text_of, texts};
+use pinax_spec::typed::{OWN, PASSWORD};
+use pinax_spec::waiting::{Reading, field, items, leaves, page_text, script, text_of, texts};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
 use pinax_spec::workload::{page, project};
-use pinax_spec::{Client, Heard, Sandbox, Serving};
+use pinax_spec::{Client, Heard, RECIPIENTS, Sandbox, Serving};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -33,6 +40,8 @@ const SHOW_ME: &str = "Show me";
 const ROUTE: &str = "projects/route.md";
 
 const SHUT: &str = "Your store is locked";
+
+const WRONG: &str = "ten herons";
 
 const NO_TITLE: &str = "There is no page here";
 
@@ -879,7 +888,7 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
 fn unlocked_store() -> (Sandbox, String) {
     let s = Sandbox::new().at(NOW);
     let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
-    let key = s.clone_unlocked(&[("projects/open.md", &due)]);
+    let key = s.clone_unlocked(&[("projects/open.md", &due), OPENED_ELSEWHERE]);
     (s, key)
 }
 
@@ -1399,7 +1408,7 @@ fn ac261h_a_page_that_asked_during_an_unlock_shows_the_tasks_once_it_ends_with_n
 
     step(client, "a page asks while the tasks are the one thing not decrypted yet", |client| {
         client.open(web.address());
-        client.shows(SHUT);
+        client.shows(BRAIN_LOCKED);
         let installed = s.installed_key(&s.store());
         std::fs::create_dir_all(installed.parent().expect("a parent")).expect("the key's folder");
         std::fs::copy(&key, &installed).expect("the key installed");
@@ -1528,4 +1537,147 @@ fn ac180f_the_shape_of_a_page_has_its_icon_title_and_sheet_where_the_page_has_th
             client.has(itself.called(format!("{link} at {width} pixels: its shape, then itself")), shape);
         });
     }
+}
+
+#[test]
+fn ac263c_ac263d_ac263e_a_locked_store_opens_with_its_password_on_the_page_asked_for_and_other_windows_follow() {
+    let s = locked_with_a_password();
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+    let other = &mut s.client();
+
+    step(client, "a page of a locked store asks for the password, and tells nothing of the page", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("heading", BRAIN_LOCKED);
+        at(client, &web, PAGE, BRAIN_LOCKED);
+        client.shows("Its password opens it, and it stays open until you lock it again.");
+        client.gone("Use the key file");
+        client.gone("Use your GPG key");
+        client.gone("pinax encrypt --unlock");
+        client.has("document.querySelectorAll('header, nav').length", 0);
+        reads_well(client, BRAIN_LOCKED, shape);
+    });
+    other.open_let_in_as(client, web.origin());
+    step(other, "another window has the locked store too", |other| {
+        other.offers("heading", BRAIN_LOCKED);
+        other.does("globalThis.neverReloaded = true");
+    });
+    step(client, "none and a wrong one open nothing", |client| {
+        let before = s.tree();
+        client.choose("button", OPEN_IT);
+        client.shows("Type the password of your brain.");
+        client.fill("Password", WRONG);
+        client.press_on(&field("Password"), "Enter");
+        client.shows(NOT_ITS_PASSWORD);
+        client.has_value(&field("Password"), WRONG);
+        assert_eq!(s.tree(), before);
+        assert!(!s.installed_key(&s.store()).exists(), "no key is installed");
+    });
+    step(client, "the right one shows the page that was asked for", |client| {
+        client.fill("Password", PASSWORD);
+        client.gone(NOT_ITS_PASSWORD);
+        client.press_on(&field("Password"), "Enter");
+        client.offers("heading", SECRET);
+        client.gone(IS_OPEN);
+        never_reloaded(client);
+    });
+    step(other, "and the other window its own, by itself", |other| {
+        other.offers("heading", TODAY);
+        other.shows(SECRET);
+        never_reloaded(other);
+    });
+    step(client, "locked again, both ask for it, and what was typed is gone", |client| {
+        s.pinax(&["encrypt", "--lock"]).ok();
+        client.offers("heading", BRAIN_LOCKED);
+        client.has_value(&field("Password"), "");
+        other.offers("heading", BRAIN_LOCKED);
+    });
+
+    for typed in [PASSWORD, WRONG] {
+        is_kept_from_every_answer(client, typed);
+    }
+    let run = interrupted(client, web);
+    for typed in [PASSWORD, WRONG] {
+        assert!(!run.stdout.contains(typed) && !run.stderr.contains(typed), "it does not print it");
+        s.holds_nowhere(typed);
+    }
+}
+
+#[test]
+fn ac263c_ac263d_a_store_a_gpg_key_alone_opens_says_when_it_cannot_and_is_tried_again() {
+    let s = Sandbox::new().at(NOW);
+    let fpr = s.gpg_locked_clone();
+    let its_key = s.store().join(RECIPIENTS).join(format!("{fpr}.gpg"));
+    let kept = fs::read(&its_key).expect("the key, for the GPG key");
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+
+    step(client, "no password is asked for", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("heading", BRAIN_LOCKED);
+        client.shows("Its GPG key opens it");
+        client.offers("button", "Use your GPG key");
+        client.shows("main, main@example.invalid. Your computer may ask for its password.");
+        client.has_so_many(&field("Password"), 0);
+        client.gone(OPEN_IT);
+        reads_well(client, "a brain a GPG key opens", shape);
+    });
+    step(client, "gpg that cannot open it is said to, and nothing is changed", |client| {
+        fs::write(&its_key, "no message of gpg's").expect("a file gpg cannot open");
+        client.choose("button", "Use your GPG key");
+        client.shows("Your brain could not be opened");
+        client.shows("Nothing was changed.");
+        client.gone(NOT_ITS_PASSWORD);
+        reads_well(client, "a GPG key that did not open it", shape);
+        assert!(!s.installed_key(&s.store()).exists(), "no key is installed");
+    });
+    step(client, "tried again, it opens", |client| {
+        fs::write(&its_key, &kept).expect("the key as it was");
+        client.choose("button", "Use your GPG key");
+        client.offers("heading", TODAY);
+        client.gone("Your brain could not be opened");
+    });
+}
+
+#[test]
+fn ac263c_ac263d_a_store_with_other_ways_opens_with_a_gpg_key_that_is_here_or_its_key_file() {
+    let (s, key) = locked_with_a_key_file();
+    let fpr = s.gpg_key("main");
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    s.add_recipient_at(&s.store(), &fpr);
+    s.typing(&["encrypt", "--password"], &OWN).ok();
+    s.commit_all_past_the_gate("store: 1 file");
+    let lock = || s.pinax(&["encrypt", "--lock"]).ok();
+    lock();
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+
+    step(client, "the GPG key that is here is named, beside the password and the key file", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("heading", BRAIN_LOCKED);
+        client.has_so_many(&field("Password"), 1);
+        client.shows("The file you saved when you made this brain. It is often named pinax.key.");
+        client.shows("main, main@example.invalid. Your computer may ask for its password.");
+        reads_well(client, "a brain with other ways", shape);
+    });
+    step(client, "it opens the store", |client| {
+        client.choose("button", "Use your GPG key instead");
+        client.offers("heading", TODAY);
+        client.shows(SECRET);
+    });
+    step(client, "a file that is another key opens nothing", |client| {
+        lock();
+        client.offers("heading", BRAIN_LOCKED);
+        client.picks_a_file("button", "Use the key file instead…", &s.other_key());
+        client.shows("This file is not the key of your brain. Nothing was changed.");
+        assert!(!s.installed_key(&s.store()).exists(), "no key is installed");
+    });
+    step(client, "its own does", |client| {
+        client.picks_a_file("button", "Use the key file instead…", std::path::Path::new(&key));
+        client.offers("heading", TODAY);
+        client.shows(SECRET);
+    });
 }

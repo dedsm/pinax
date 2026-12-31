@@ -183,7 +183,7 @@ pinax clone git@github.com:ana/pinax.git ~/pinax --key-file ~/pinax.key
 rm ~/pinax.key
 ```
 
-With a password there is no file to bring. Leave out `--key-file`, and open the store after. It asks for the password:
+With a password there is no file to bring, and Pinax does all of it on its own screens: [open it there](/pinax/guides/use-a-second-machine/#in-pinax). In a terminal, leave out `--key-file`, and open the store after. It asks for the password:
 
 ```sh unrun="it asks for the password at a terminal"
 pinax clone git@github.com:ana/pinax.git ~/pinax

@@ -1,3 +1,4 @@
+use pinax_spec::closed::is_opened_elsewhere;
 use pinax_spec::lists_shown::{CREATED, NOW, area, at, every_list, goal, meet, meets, project, resource, store};
 use pinax_spec::reading::{SHAPES, breaks_no_rule};
 use pinax_spec::waiting::{Part, Reading, at as part_at, focus_where, items, script};
@@ -799,6 +800,7 @@ fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
     let origin = s.root().join("origin");
     s.crypt_store_at(&origin);
     std::fs::write(origin.join("projects/secret.md"), project("Secret project", &[])).expect("a page written");
+    is_opened_elsewhere(&origin);
     s.commit_all_at(&origin, "projects: 1 file");
     let (from, to) = (origin.to_str().expect("UTF-8").to_owned(), s.store());
     s.git_in(s.root(), &["clone", "-q", &from, to.to_str().expect("UTF-8")]).set_up();

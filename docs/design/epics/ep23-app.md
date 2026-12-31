@@ -115,7 +115,7 @@ What it changes of what landed: the page of a locked store, which named the comm
 - **Design**: start-open-address-light-wide.png, start-open-bringing-light-wide.png, start-not-fetched-light-wide.png, start-open-password-light-wide.png, start-password-wrong-light-wide.png, start-open-other-ways-light-wide.png, start-locked-here-light-wide.png, start-open-done-light-wide.png, approved 2026-12-30
 - **Size**: M: one capability, opening a store there is. Bringing it here ends in the same question a locked one starts with.
 - **Risk**: high: it unlocks a store from a page.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-30
 - **Depends on**: ST238
 - **Open decisions**: none

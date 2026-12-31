@@ -949,7 +949,7 @@ fn ac149a_ac149e_a_lock_takes_the_notes_and_what_was_not_saved_with_them() {
     });
     step(client, "a lock takes them off the screen, and nothing is asked of who closes it", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         let held =
             "document.documentElement.outerHTML + [...document.querySelectorAll('textarea')].map((at) => at.value)";
         #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
@@ -966,7 +966,7 @@ fn ac149a_ac149e_a_lock_takes_the_notes_and_what_was_not_saved_with_them() {
     step(client, "locked over the open dialog and unlocked, the box is saved as it is left", |client| {
         asks_to_close(client);
         s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
+        client.shows("Your brain is locked");
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("The rota");
         no_dialog(client);

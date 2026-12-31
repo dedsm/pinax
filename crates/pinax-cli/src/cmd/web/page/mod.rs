@@ -29,7 +29,7 @@ use pinax_web::shared::sheet::Titled;
 use self::sheet::sheet;
 use super::shared::eyes::{Shown, on_page};
 use super::shared::sheet::{Named, titled};
-use super::shared::{Served, read_unless_unlocking, shut_store};
+use super::shared::{Served, is_shut, read_unless_unlocking, shut_store};
 use crate::cmd::Context;
 
 pub fn asks(served: Served<'_>) -> Asks<'_, Screen> {
@@ -42,8 +42,7 @@ pub fn asks(served: Served<'_>) -> Asks<'_, Screen> {
 fn alone(served: Served<'_>, path: &str, shows: Shows) -> Option<AloneShown<Screen>> {
     let is_shown = |veil: &Veil<'_>| RelPath::new(path).is_ok_and(|path| veil.shows(&path));
     let drawn = served.seen(Sight::Alone(path), |cx| {
-        let is_one =
-            read_unless_unlocking(cx, |_| true, |cx| shut_store(cx).is_some() || cx.veil.is_some_and(is_shown));
+        let is_one = read_unless_unlocking(cx, |_| true, |cx| is_shut(cx) || cx.veil.is_some_and(is_shown));
         is_one.then(|| page(cx, served.eyes, path)).flatten()
     });
     drawn?.now.alone(shows)

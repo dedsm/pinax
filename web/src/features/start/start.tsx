@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { desktop } from '../../desktop'
 import type { Answers } from '../../generated'
 import { toTheDay } from '../../history'
+import { type NotBrought, OnItsWay, WhatAddress } from './address'
 import { NO_ANSWER, begins, makes, words } from './asks'
 import { Saved, SaveACopy } from './copy'
 import { Opens } from './opens'
@@ -13,7 +14,10 @@ import { Welcome } from './welcome'
 import { Where } from './where'
 import { WhatName } from './who'
 
-type Step = 'welcome' | 'programs' | 'who' | 'where' | 'opens' | 'password' | 'save' | 'saved' | 'ready'
+type Step =
+  'welcome' | 'programs' | 'address' | 'bringing' | 'who' | 'where' | 'opens' | 'password' | 'save' | 'saved' | 'ready'
+
+type Wants = 'make' | 'open'
 
 const nobody = { name: '', address: '' }
 
@@ -29,9 +33,13 @@ const isTheSame = (was: Begins, now: Begins) =>
 export function FirstStartScreen() {
   const [at, setAt] = useState<Step>('welcome')
   const [first, setFirst] = useState<Begins | null>(null)
+  const [wants, setWants] = useState<Wants>('make')
   const [isStillMissing, setStillMissing] = useState(false)
   const [who, setWho] = useState(nobody)
   const [place, setPlace] = useState('')
+  const [address, setAddress] = useState('')
+  const [keptIn, setKeptIn] = useState('')
+  const [notBrought, setNotBrought] = useState<NotBrought | null>(null)
   const [way, setWay] = useState<Way>({ is: 'password' })
   const [typing, setTyping] = useState(NOTHING_TYPED)
   const [copy, setCopy] = useState<Kept | null>(null)
@@ -49,6 +57,11 @@ export function FirstStartScreen() {
     setFailed(null)
     setAt(to)
   }
+  const isNotBrought = useCallback((why: NotBrought | null) => {
+    setNotBrought(why)
+    setFailed(null)
+    setAt('address')
+  }, [])
   const during = async (does: () => Promise<void>) => {
     if (isBusy) return
     setBusy(true)
@@ -62,14 +75,21 @@ export function FirstStartScreen() {
       setBusy(false)
     }
   }
-  const looks = () =>
+  const looks = (wants: Wants) =>
     during(async () => {
+      setWants(wants)
       const now = await begins()
       setStillMissing(first !== null && at === 'programs' && isTheSame(first, now))
       setFirst(now)
       if (place === '') setPlace(now.place)
-      if (isHere(now)) goes(now.is_named ? 'where' : 'who')
-      else goes('programs')
+      if (keptIn === '') setKeptIn(now.place)
+      if (!isHere(now)) return goes('programs')
+      if (wants === 'make') return goes(now.is_named ? 'where' : 'who')
+      if (now.bringing) {
+        setAddress(now.bringing.address)
+        setKeptIn(now.bringing.place)
+      }
+      goes(now.bringing ? 'bringing' : 'address')
     })
   const type = (typed: Partial<Typing>) => setTyping((was) => ({ ...was, ...typed }))
   const offers = () =>
@@ -86,11 +106,35 @@ export function FirstStartScreen() {
     })
   const app = desktop()
 
-  if (at === 'welcome' || first === null) return <Welcome begin={() => void looks()} failed={failed} />
+  if (at === 'welcome' || first === null)
+    return <Welcome make={() => void looks('make')} open={() => void looks('open')} failed={failed} />
   const shared = { isBusy, failed }
   switch (at) {
     case 'programs':
-      return <Programs {...shared} key={at} first={first} isStillMissing={isStillMissing} again={() => void looks()} />
+      return (
+        <Programs {...shared} key={at} first={first} isStillMissing={isStillMissing} again={() => void looks(wants)} />
+      )
+    case 'address':
+      return (
+        <WhatAddress
+          {...shared}
+          key={at}
+          address={address}
+          changeAddress={setAddress}
+          place={keptIn}
+          change={setKeptIn}
+          chooses={app?.folder ?? null}
+          during={during}
+          failure={notBrought}
+          back={() => {
+            setNotBrought(null)
+            goes('welcome')
+          }}
+          then={() => goes('bringing')}
+        />
+      )
+    case 'bringing':
+      return <OnItsWay key={at} address={address} place={keptIn} ended={isNotBrought} />
     case 'who':
       return <WhatName key={at} who={who} change={setWho} back={() => goes('welcome')} then={() => goes('where')} />
     case 'where':
