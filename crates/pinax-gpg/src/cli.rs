@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use pinax_encryption::ports::{GpgError, KeyHere, Keyring};
 use pinax_exec::run::{Command, Failure, RunOutcome};
@@ -35,7 +36,7 @@ impl Keyring for GpgCli {
     fn keys_here(&self) -> Vec<KeyHere> {
         let args = ["--batch", "--dry-run", "--with-colons", "--list-secret-keys"];
         match Command::new(self.tool.program()).args(args).run() {
-            RunOutcome::Ok(out) => keys_in(&String::from_utf8_lossy(&out.stdout)),
+            RunOutcome::Ok(out) => keys_in(&String::from_utf8_lossy(&out.stdout), now()),
             _ => Vec::new(),
         }
     }
@@ -70,28 +71,75 @@ struct Listed {
     key: KeyHere,
     is_used: bool,
     opens: bool,
+    primary: Option<Part>,
+    newest: Option<Part>,
+}
+
+#[derive(Clone, Copy)]
+struct Part {
+    made: u64,
+    is_here: bool,
+}
+
+impl Listed {
+    fn new(is_used: bool) -> Listed {
+        let key = KeyHere {
+            fingerprint: String::new(),
+            name: String::new(),
+            address: String::new(),
+            opens_what_it_locks: false,
+        };
+        Listed { key, is_used, opens: false, primary: None, newest: None }
+    }
+
+    // D-042
+    fn takes(&mut self, part: Part, is_primary: bool, now: u64) {
+        self.opens |= part.is_here;
+        if part.made > now {
+            return;
+        }
+        if is_primary {
+            self.primary = Some(part);
+        } else if self.newest.is_none_or(|newest| part.made > newest.made) {
+            self.newest = Some(part);
+        }
+    }
+
+    fn here(self) -> Option<KeyHere> {
+        let opens_what_it_locks = self.newest.or(self.primary).is_some_and(|part| part.is_here);
+        (self.is_used && self.opens).then_some(KeyHere { opens_what_it_locks, ..self.key })
+    }
+}
+
+// D-042
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
 }
 
 // D-102
-fn keys_in(listing: &str) -> Vec<KeyHere> {
+fn keys_in(listing: &str, now: u64) -> Vec<KeyHere> {
     let mut keys: Vec<Listed> = Vec::new();
     for line in listing.lines() {
         let fields: Vec<&str> = line.split(':').collect();
         let field = |at: usize| fields.get(at).copied().unwrap_or_default();
         let is_used = !CANNOT_BE_USED.contains(&field(1));
         if field(0) == "sec" {
-            let key = KeyHere { fingerprint: String::new(), name: String::new(), address: String::new() };
-            keys.push(Listed { key, is_used, opens: false });
+            keys.push(Listed::new(is_used));
         }
-        let Some(Listed { key, opens, .. }) = keys.last_mut() else { continue };
+        let Some(listed) = keys.last_mut() else { continue };
+        let key = &mut listed.key;
         match field(0) {
-            "sec" | "ssb" => *opens |= is_used && field(11).contains(ENCRYPTS) && field(14) != SECRET_PART_IS_AWAY,
+            "sec" | "ssb" if is_used && field(11).contains(ENCRYPTS) => {
+                let part =
+                    Part { made: field(5).parse().unwrap_or_default(), is_here: field(14) != SECRET_PART_IS_AWAY };
+                listed.takes(part, field(0) == "sec", now);
+            }
             "fpr" if key.fingerprint.is_empty() => key.fingerprint = field(9).to_owned(),
             "uid" if key.name.is_empty() && key.address.is_empty() => (key.name, key.address) = whose(field(9)),
             _ => {}
         }
     }
-    keys.into_iter().filter(|listed| listed.is_used && listed.opens).map(|listed| listed.key).collect()
+    keys.into_iter().filter_map(Listed::here).collect()
 }
 
 fn whose(person: &str) -> (String, String) {
@@ -117,9 +165,10 @@ mod tests {
             fingerprint: "F1".to_owned(),
             name: "Robin Vale".to_owned(),
             address: "robin@example.org".to_owned(),
+            opens_what_it_locks: true,
         };
-        assert_eq!(keys_in(listing), [robin]);
-        assert_eq!(keys_in(""), []);
+        assert_eq!(keys_in(listing, 1), [robin]);
+        assert_eq!(keys_in("", 1), []);
     }
 
     #[test]
@@ -129,10 +178,34 @@ mod tests {
                 "sec:u:255:22:AA:1:::u:::scESC:::{primary}::ed25519:::0:\nfpr:::::::::F1:\nuid:u::::1::H::Robin::::::::::0:\n\
                  ssb:u:255:22:CC:1::::::s:::+::ed25519::\nssb:u:255:18:BB:1::::::e:::{encrypts}::cv25519::\n"
             );
-            keys_in(&listing).len()
+            keys_in(&listing, 1).len()
         };
         assert_eq!([of("#", "#"), of("+", "#")], [0, 0]);
         assert_eq!([of("#", "+"), of("+", "+"), of("+", "D2760001240102000006")], [1, 1, 1]);
+    }
+
+    #[test]
+    fn a_key_opens_what_it_locks_when_its_newest_usable_part_is_here_or_with_none_its_first() {
+        let of = |primary: &str, parts: &[(&str, u32, &str)]| {
+            let parts: String = parts
+                .iter()
+                .map(|(is, made, at)| format!("ssb:{is}:255:18:B:{made}::::::e:::{at}::cv25519::\n"))
+                .collect();
+            let listing = format!("sec:u:2048:1:A:1:::u:::{primary}:::+:::23::0:\nfpr:::::::::F1:\n{parts}");
+            keys_in(&listing, 5).first().map(|key| key.opens_what_it_locks)
+        };
+        let signs = "scESC";
+        assert_eq!(of(signs, &[("u", 2, "+"), ("u", 3, "#")]), Some(false), "the newest is away");
+        assert_eq!(of(signs, &[("u", 3, "#"), ("u", 2, "+")]), Some(false), "in whichever order");
+        assert_eq!(of(signs, &[("u", 2, "#"), ("u", 3, "+")]), Some(true), "the newest is here");
+        assert_eq!(of(signs, &[("u", 2, "+"), ("u", 2, "#")]), Some(true), "of two as new, the first");
+        assert_eq!(of(signs, &[("u", 2, "#"), ("u", 2, "+")]), Some(false), "of two as new, the first");
+        assert_eq!(of(signs, &[("u", 2, "+"), ("e", 3, "#"), ("r", 4, "#")]), Some(true), "none that cannot be used");
+        assert_eq!(of(signs, &[("u", 2, "#"), ("e", 3, "+")]), None, "nothing that can be used is here");
+        assert_eq!(of(signs, &[("u", 5, "+"), ("u", 6, "#")]), Some(true), "none of a day to come");
+        assert_eq!(of(signs, &[("u", 5, "#"), ("u", 6, "+")]), Some(false), "none of a day to come");
+        assert_eq!(of("escESC", &[("u", 2, "#")]), Some(false), "the first one is for what has no other");
+        assert_eq!(of("escESC", &[("e", 2, "#")]), Some(true), "the first one, with no other to use");
     }
 
     #[test]

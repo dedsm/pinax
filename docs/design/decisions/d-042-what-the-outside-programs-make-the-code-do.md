@@ -132,6 +132,9 @@ Until D-098's move goes, a store of before may still have it.
 - Whoever held the unlock lock may have unlocked the store, so its state is read again once the lock is had.
 - `gpg --list-secret-keys` makes GnuPG's folder and its files in a home that has none. With `--dry-run` it lists the same and writes nothing, so the
   first start looks for a key that way. In its listing with colons a `:` of a name is written `\x3a`, and a `\`, `\x5c`.
+- Given a key, gpg encrypts to the newest of its subkeys that encrypt and are neither expired nor revoked, to the first listed of two made in the same second, and to the primary key only when no subkey will do (seen with 2.4.9). A part dated later than now is passed over too, and the listing
+  marks it as any other, so the adapter asks the system's clock, as gpg does. In the listing field 6 is when a part was made, and a `#` in field 15 says that its secret half is elsewhere. gpg can name the part itself: what it encrypted for the key, read back with `--status-fd` and
+  `--list-only --decrypt`, gives `ENC_TO` and its ID. That is two more runs of gpg for each key, each time the first start is shown or a store made, for what the listing that is read already says, so it is not asked.
 - A copy of the store's key is written to the disk before it is read back, and what is no regular file cannot be: it answers `EINVAL`, and what is read
   back says the rest. A file that is replaced keeps the leave it had, so it is taken from everyone else, which a stick formatted for Windows refuses, having
   none to take: that is no failure.

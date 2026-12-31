@@ -103,7 +103,7 @@ impl Asks<'_> {
 }
 
 /// What the first start opens with: the place a store is kept in unless another is chosen, the programs Pinax needs,
-/// how this system installs those that are missing (none for a system Pinax does not know), the GPG keys that are here, where a copy of a key file goes unless another place is said, whether
+/// how this system installs those that are missing (none for a system Pinax does not know), the GPG keys that could open here again what they lock, where a copy of a key file goes unless another place is said, whether
 /// this is a Mac, and the store that is on its way here, when one is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Begins {

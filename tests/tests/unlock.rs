@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use pinax_spec::typed::{ASKED, LOCKED_KEY, NOT_IT, PASSWORD};
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm, task};
+use pinax_spec::{CRYPT_HEADER, Does, First, PAGE, Part, Sandbox, Stands, fm, task};
 use serde_json::json;
 
 const Q: &str = "projects/q.md";
@@ -615,4 +615,27 @@ fn ac262e_a_password_is_never_taken_from_a_pipe_an_argument_or_a_variable() {
     s.pinax(&["encrypt", "--unlock", PASSWORD]).code(2);
     assert_eq!(s.tree(), before);
     assert_eq!(state(&s, &s.store()), "locked");
+}
+
+#[test]
+fn ac274a_a_locked_store_is_offered_the_key_it_is_locked_to_though_a_newer_part_of_it_is_elsewhere() {
+    let s = Sandbox::new();
+    let origin = origin(&s);
+    s.crypt_store_at(&origin);
+    let key = s.gpg_key_of(
+        "main",
+        First::Signs,
+        &[Part { does: Does::Encrypts, made: "20200102", stands: Stands::Usable, is_here: true }],
+    );
+    s.add_recipient_at(&origin, &key);
+    s.is_given_a_part(&key, Part { does: Does::Encrypts, made: "20200103", stands: Stands::Usable, is_here: false });
+    let from = origin.to_str().expect("UTF-8");
+    s.git_in(s.root(), &["clone", "-q", from, s.store().to_str().expect("UTF-8")]).set_up();
+    s.install_hooks();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let locked = app.get("/api/day")["locked"].clone();
+    assert_eq!(locked["opens"]["gpg"], "main, main@example.invalid", "{locked}");
+    let opened = app.post("/api/start/open", &json!("gpg"));
+    assert_eq!(state(&s, &s.store()), "unlocked", "{opened}");
 }

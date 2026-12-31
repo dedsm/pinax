@@ -4,6 +4,7 @@ use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::mpsc::channel;
 
 use serde_json::{Value, json};
 use walkdir::WalkDir;
@@ -11,7 +12,7 @@ use walkdir::WalkDir;
 use crate::site::{BASE, SITE, pages};
 use crate::waiting::{field, script};
 use crate::work_changed::is_a_program;
-use crate::{Client, SETUP, Sandbox, SetUp, on_path};
+use crate::{Client, LINE_WAIT, SETUP, Sandbox, SetUp, on_path};
 
 pub const NOW: &str = "2026-12-09T09:00:00Z";
 
@@ -156,8 +157,19 @@ pub struct Fetching(BufReader<fs::File>);
 
 impl Fetching {
     #[track_caller]
-    pub fn has_ended(mut self) {
-        self.0.read_to_end(&mut Vec::new()).set_up("the pipe the fetch holds open while it runs");
+    pub fn has_ended(self) {
+        self.last_words();
+    }
+
+    #[track_caller]
+    pub fn last_words(mut self) -> String {
+        let (gives, ended) = channel();
+        std::thread::spawn(move || {
+            let mut said = String::new();
+            let _ = gives.send(self.0.read_to_string(&mut said).map(|_| said));
+        });
+        let said = ended.recv_timeout(LINE_WAIT).expect("what holds the pipe while it runs has ended");
+        said.set_up("the pipe it holds open while it runs")
     }
 }
 
@@ -215,6 +227,41 @@ impl Online {
     pub fn answers_at_last(&self) {
         drop(self.is_asked());
         fs::write(self.folder.join("held"), "").set_up("the answer let go");
+    }
+}
+
+const LEAVES_ONE_TALKING: &str = r#"case " $* " in *" clone "*)
+    (
+        exec 3>'HELD'
+        while kill -0 $$ 2>&-; do sleep 0.02; done
+        echo 'git has ended' >&3
+        trap 'echo told to stop >&3; exit' TERM
+        while echo 'still here' >&2; do sleep 0.02; done
+    ) &
+    ;;
+esac
+exec git "$@""#;
+
+pub struct LeavesOneTalking {
+    pub program: String,
+    held: PathBuf,
+}
+
+impl LeavesOneTalking {
+    #[track_caller]
+    pub fn of(s: &Sandbox) -> LeavesOneTalking {
+        let [program, held] = ["leaving-git", "talks"].map(|name| s.root().join(name));
+        let made = Command::new(on_path("mkfifo")).arg(&held).status().set_up("mkfifo runs");
+        assert!(made.success(), "{SETUP}the pipe held by what git leaves");
+        is_a_program(&program, &LEAVES_ONE_TALKING.replace("HELD", &held.to_string_lossy()));
+        LeavesOneTalking { program: program.to_string_lossy().into_owned(), held }
+    }
+
+    #[track_caller]
+    pub fn git_has_ended(&self) -> Fetching {
+        let mut talks = BufReader::new(fs::File::open(&self.held).set_up("what git leaves"));
+        talks.read_line(&mut String::new()).set_up("that git has ended");
+        Fetching(talks)
     }
 }
 

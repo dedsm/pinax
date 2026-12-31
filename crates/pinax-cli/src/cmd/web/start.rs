@@ -7,6 +7,7 @@ use path_clean::PathClean;
 use pinax_config::resolved::{can_be_edited, name_the_store};
 use pinax_encryption::copy::{Became, Place as CopyPlace, copy_the_key};
 use pinax_encryption::fixed::KEY_COPY;
+use pinax_encryption::keys::keys_to_lock_with;
 use pinax_encryption::password::is_easy;
 use pinax_encryption::ports::{KeyHere, NotWritten};
 use pinax_encryption::unlock::{NotOpenedHere, Opener, Stopped};
@@ -213,7 +214,7 @@ fn begins(cx: &Context<'_>) -> Begins {
             .map(|(need, is_here)| Program { name: need.name.to_owned(), does: need.does.to_owned(), is_here })
             .to_vec(),
         install: installs.map(|installs| Install { line: installs.line, needs_homebrew: installs.needs_homebrew }),
-        keys: cx.keyring.keys_here().into_iter().map(shown).collect(),
+        keys: keys_to_lock_with(cx.keyring).into_iter().map(shown).collect(),
         copy: format!("~/{KEY_COPY}"),
         is_mac,
         bringing: bringing()
@@ -276,8 +277,10 @@ fn makes(cx: &Context<'_>, asked: &MakeAsked) -> Result<(PathBuf, Option<Who>), 
     let (key, password) = match &asked.opens {
         Opens::Password(password) if password.is_empty() => return Err("Type a password.".to_owned()),
         Opens::Password(password) => (Key::Password, password.as_str()),
-        Opens::Gpg(id) if cx.keyring.keys_here().iter().any(|key| key.fingerprint == *id) => (Key::Given(id), ""),
-        Opens::Gpg(_) => return Err("That GPG key is not on this computer.".to_owned()),
+        Opens::Gpg(id) if keys_to_lock_with(cx.keyring).iter().any(|key| key.fingerprint == *id) => {
+            (Key::Given(id), "")
+        }
+        Opens::Gpg(_) => return Err("That GPG key could not open your brain again on this computer.".to_owned()),
         Opens::File => (Key::None, ""),
     };
     let there = |does: &dyn Fn(&Context<'_>) -> Result<(), Refusal>| {

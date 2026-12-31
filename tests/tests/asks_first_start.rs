@@ -1,10 +1,11 @@
 use pinax_spec::closed::{an_origin_with_a_key_file, an_origin_with_a_password, locked_with_a_password};
-use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, ROBIN, is_marked_by, manifest};
+use pinax_spec::first_start::{ANTIGRAVITY, CLAUDE, LeavesOneTalking, ROBIN, is_marked_by, manifest};
 use pinax_spec::typed::PASSWORD;
-use pinax_spec::{Asking, Sandbox, Serving, reminders_files};
+use pinax_spec::{Asking, Does, First, Part, Sandbox, Serving, Stands, reminders_files};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
+use std::time::Duration;
 
 const CONNECT: &str = "/api/start/connect";
 
@@ -456,4 +457,196 @@ fn ac271e_a_name_git_has_for_the_folder_of_the_store_alone_is_one_it_has() {
     let made = web.asked_by(&s).post("/api/start/make", &json!({"place": s.store(), "opens": "file"}));
     assert!(made["made"]["place"].is_string(), "{made}");
     holds_what_was_missing(&s, &made["made"], &[], ("Ines Carvalho", "ines@example.org"));
+}
+
+struct OfParts {
+    which: &'static str,
+    first: First,
+    parts: &'static [Part],
+    is_offered: bool,
+}
+
+const fn part(made: &'static str, stands: Stands, is_here: bool) -> Part {
+    Part { does: Does::Encrypts, made, stands, is_here }
+}
+
+const fn signs(made: &'static str, is_here: bool) -> Part {
+    Part { does: Does::Signs, made, stands: Stands::Usable, is_here }
+}
+
+const KEYS: [OfParts; 13] = [
+    OfParts {
+        which: "the newest is elsewhere and an older one here",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), part("20200103", Stands::Usable, false)],
+        is_offered: false,
+    },
+    OfParts {
+        which: "the newest is elsewhere, and one newer that has expired is here",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, false), part("20200103", Stands::Expired, true)],
+        is_offered: false,
+    },
+    OfParts {
+        which: "of two made at once the first is elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, false), part("20200102", Stands::Usable, true)],
+        is_offered: false,
+    },
+    OfParts {
+        which: "the newest is here and an older one elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, false), part("20200103", Stands::Usable, true)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "of two made at once the first is here",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), part("20200102", Stands::Usable, false)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "one that has expired is newer, and elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), part("20200103", Stands::Expired, false)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "one that is revoked is newer, and elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), part("20200103", Stands::Revoked, false)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "older ones that have expired or are revoked are elsewhere",
+        first: First::Signs,
+        parts: &[
+            part("20200102", Stands::Expired, false),
+            part("20200103", Stands::Revoked, false),
+            part("20200104", Stands::Usable, true),
+        ],
+        is_offered: true,
+    },
+    OfParts {
+        which: "a newer part that signs is here, and the one that encrypts elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, false), signs("20200103", true)],
+        is_offered: false,
+    },
+    OfParts {
+        which: "a newer part that signs is elsewhere, and the one that encrypts here",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), signs("20200103", false)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "one dated in a time to come is here, and the newest of before elsewhere",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, false), part("20990103", Stands::Usable, true)],
+        is_offered: false,
+    },
+    OfParts {
+        which: "one dated in a time to come is elsewhere, and the newest of before here",
+        first: First::Signs,
+        parts: &[part("20200102", Stands::Usable, true), part("20990103", Stands::Usable, false)],
+        is_offered: true,
+    },
+    OfParts {
+        which: "its first part encrypts, and it has no other",
+        first: First::Encrypts,
+        parts: &[],
+        is_offered: true,
+    },
+];
+
+#[test]
+fn ac274a_a_gpg_key_is_offered_when_the_part_gpg_would_lock_the_store_to_is_here_and_then_opens_it_again() {
+    for OfParts { which, first, parts, is_offered } in KEYS {
+        let s = Sandbox::with_nothing_yet();
+        let key = s.gpg_key_of("robin", first, parts);
+        let web = s.serve(&[]);
+        let mut asking = web.asked_by(&s);
+        let begins = asking.get("/api/start");
+        let offered: Vec<&Value> = begins["keys"].as_array().expect("the keys").iter().map(|key| &key["id"]).collect();
+        let wanted: &[&str] = if is_offered { &[&key] } else { &[] };
+        assert_eq!(offered, wanted, "{which}: {begins}");
+        let made = asking.post("/api/start/make", &json!({"place": s.store(), "opens": {"gpg": key}}));
+        assert_eq!(made["made"].is_object(), is_offered, "{which}: {made}");
+        assert_eq!(s.store().exists(), is_offered, "{which}: nothing is made with a key that is not offered");
+        if is_offered {
+            s.pinax(&["encrypt", "--lock"]).ok();
+            let opened = asking.post("/api/start/open", &json!("gpg"));
+            let state = s.pinax(&["encrypt", "--status", "--json"]).ok().json()["state"].clone();
+            assert_eq!(state, "unlocked", "{which}: {opened}");
+        }
+    }
+}
+
+#[test]
+fn ac274a_beside_a_key_that_is_not_offered_the_other_is() {
+    let s = Sandbox::with_nothing_yet();
+    s.gpg_key_of("away", First::Signs, KEYS[0].parts);
+    let here = s.gpg_key_of("here", First::Signs, KEYS[3].parts);
+    let web = s.serve(&[]);
+    let begins = web.asked_by(&s).get("/api/start");
+    assert_eq!(begins["keys"], json!([{"id": here, "whose": "here, here@example.invalid"}]), "{begins}");
+}
+
+fn a_fetch_whose_git_leaves_one_talking() -> (Sandbox, LeavesOneTalking) {
+    let s = an_origin_with_a_password();
+    let git = LeavesOneTalking::of(&s);
+    (s, git)
+}
+
+#[track_caller]
+fn is_begun(s: &Sandbox, web: &Serving<'_>, from: &str) -> Asking {
+    let mut asking = web.asked_by(s);
+    let begun = asking.post("/api/start/bring", &json!({"address": s.root().join(from), "place": s.store()}));
+    assert!(begun["settled"].is_string(), "{begun}");
+    asking
+}
+
+const SOON_AFTER_THE_FIVE_SECONDS_IT_IS_GIVEN: Duration = Duration::from_secs(9);
+
+#[test]
+fn ac274b_a_fetch_whose_git_left_a_program_that_goes_on_writing_ends_by_itself_in_time_and_says_what_git_said() {
+    let ends = |(from, became, says): (&str, &str, &str)| {
+        let (s, git) = a_fetch_whose_git_leaves_one_talking();
+        let web = s.serve_with(&[("PINAX_GIT", &git.program)]);
+        let mut asking = is_begun(&s, &web, from);
+        let _left = git.git_has_ended();
+        let came = asking.is_answered_within(SOON_AFTER_THE_FIVE_SECONDS_IT_IS_GIVEN, "GET", "/api/start/brought");
+        let came = came.unwrap_or_else(|| panic!("{from}: nothing became of it in time: what git left still writes"));
+        let said = came.pointer(became).and_then(Value::as_str);
+        assert!(said.is_some_and(|said| said.contains(says)), "{from}: {came}");
+    };
+    std::thread::scope(|both| {
+        both.spawn(|| ends(("nowhere", "/unfetched", "does not exist")));
+        ends(("origin", "/here/place", "/"));
+    });
+}
+
+const IS_TOLD: &str = "told to stop\n";
+
+#[test]
+fn ac274b_stop_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
+    let (s, git) = a_fetch_whose_git_leaves_one_talking();
+    let web = s.serve_with(&[("PINAX_GIT", &git.program)]);
+    let mut asking = is_begun(&s, &web, "origin");
+    let left = git.git_has_ended();
+    let stopped = asking.is_answered_within(SOON_AFTER_THE_FIVE_SECONDS_IT_IS_GIVEN, "POST", "/api/start/stop");
+    assert_eq!(stopped, Some(json!("stopped")), "it is answered, though what git left still writes");
+    assert_eq!(left.last_words(), IS_TOLD, "it is not waited for alone");
+    assert!(!s.store().exists(), "nothing is left of it");
+}
+
+#[test]
+fn ac274b_the_end_of_pinax_ends_a_fetch_whose_git_left_a_program_that_goes_on_writing_and_that_program() {
+    let (s, git) = a_fetch_whose_git_leaves_one_talking();
+    let web = s.serve_with(&[("PINAX_GIT", &git.program)]);
+    is_begun(&s, &web, "origin");
+    let left = git.git_has_ended();
+    assert_eq!(web.interrupt().code, 0);
+    assert_eq!(left.last_words(), IS_TOLD, "it is not waited for alone");
+    assert!(!s.store().exists(), "nothing is left of it");
 }

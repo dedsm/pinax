@@ -6,7 +6,7 @@ use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, kill_process_group};
 use wait_timeout::ChildExt;
@@ -202,21 +202,24 @@ impl Command {
             Some(stopper) => stopper.starts(&mut c),
             None => c.spawn(),
         };
-        let mut child = match started {
-            Ok(child) => child,
+        let ran = match started {
+            Ok(child) => self.hears_out(child, &name),
             Err(e) => return RunOutcome::Unavailable(Failure::without_output(spawn_detail(&name, &e))),
         };
+        if let Some(stopper) = &self.stopper {
+            stopper.is_over();
+        }
+        ran
+    }
+
+    fn hears_out(&self, mut child: Child, name: &str) -> RunOutcome {
         let writer = self.stdin.clone().and_then(|bytes| {
             let mut pipe = child.stdin.take()?;
             Some(thread::spawn(move || drop(pipe.write_all(&bytes))))
         });
         let stdout = child.stdout.take().map(reader::<ChildStdout>);
         let stderr = child.stderr.take().map(reader::<ChildStderr>);
-        let waited = wait(&mut child, self.timeout);
-        if let Some(stopper) = &self.stopper {
-            stopper.is_over();
-        }
-        let status = match waited {
+        let status = match wait(&mut child, self.timeout) {
             Ok(Some(status)) => status,
             Ok(None) => {
                 let seconds = self.timeout.map(|t| t.as_secs_f64()).unwrap_or_default();
@@ -227,8 +230,8 @@ impl Command {
         if let Some(w) = writer {
             let _ = w.join();
         }
-        let lingers = self.stopper.as_ref().map(|stopper| stopper.grace);
-        let heard = |pipe: Option<Reading>| pipe.map(|reading| reading.collect(lingers)).unwrap_or_default();
+        let until = self.stopper.as_ref().map(|stopper| Instant::now() + stopper.grace);
+        let heard = |pipe: Option<Reading>| pipe.map(|reading| reading.heard_by(until)).unwrap_or_default();
         let stdout = heard(stdout);
         let stderr = String::from_utf8_lossy(&heard(stderr)).into_owned();
         match status.code() {
@@ -343,28 +346,49 @@ fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::pr
 const A_PIPE_HOLDS: usize = 65536;
 
 struct Reading {
-    heard: Receiver<Vec<u8>>,
+    heard: Arc<Mutex<Option<Vec<u8>>>>,
+    ends: Receiver<()>,
 }
 
 fn reader<R: Read + Send + 'static>(mut pipe: R) -> Reading {
-    let (tells, heard) = channel();
+    let (ended, ends) = channel::<()>();
+    let heard = Arc::new(Mutex::new(Some(Vec::new())));
+    let hears = Arc::clone(&heard);
     thread::spawn(move || {
+        let _ended = ended;
         let mut bytes = vec![0; A_PIPE_HOLDS];
         loop {
-            match pipe.read(&mut bytes) {
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            let read = match pipe.read(&mut bytes) {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Ok(0) | Err(_) => break,
-                Ok(read) => drop(tells.send(bytes[..read].to_vec())),
+                Ok(read) => read,
+            };
+            match &mut *hears.lock().unwrap_or_else(PoisonError::into_inner) {
+                Some(heard) => heard.extend_from_slice(&bytes[..read]),
+                None => break,
             }
         }
     });
-    Reading { heard }
+    Reading { heard, ends }
+}
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        self.is_let_go();
+    }
 }
 
 impl Reading {
-    fn collect(self, lingers: Option<Duration>) -> Vec<u8> {
-        let Some(lingers) = lingers else { return self.heard.iter().flatten().collect() };
-        std::iter::from_fn(|| self.heard.recv_timeout(lingers).ok()).flatten().collect()
+    fn is_let_go(&self) -> Vec<u8> {
+        self.heard.lock().unwrap_or_else(PoisonError::into_inner).take().unwrap_or_default()
+    }
+
+    fn heard_by(self, until: Option<Instant>) -> Vec<u8> {
+        let _ended = match until {
+            Some(until) => self.ends.recv_timeout(until.saturating_duration_since(Instant::now())).is_err(),
+            None => self.ends.recv().is_err(),
+        };
+        self.is_let_go()
     }
 }
 
@@ -481,6 +505,67 @@ mod tests {
         };
         assert_eq!((failure.exit, failure.stderr.as_str()), (Some(3), "no\n"));
         stopper.stop();
+    }
+
+    const TALKS: &str = "while echo on; do echo on >&2; done";
+
+    const HOLDS_ON: &str = "exec 9<>never; read -r _ <&9";
+
+    struct Left(io::BufReader<std::fs::File>);
+
+    impl Left {
+        fn by(dir: &Path) -> Left {
+            let mut held = io::BufReader::new(std::fs::File::open(dir.join("held")).expect("the pipe"));
+            held.read_line(&mut String::new()).expect("it is left alone");
+            Left(held)
+        }
+
+        fn has_ended(mut self, which: &str) {
+            let (gives, ended) = channel();
+            thread::spawn(move || gives.send(self.0.read_to_string(&mut String::new()).is_ok()));
+            assert_eq!(ended.recv_timeout(Duration::from_secs(20)), Ok(true), "{which}: what was left has ended");
+        }
+    }
+
+    fn leaves_one(dir: &Path, heed: &str, does: &str, ends: &str) -> Command {
+        assert!(Command::new("mkfifo").args([dir.join("held"), dir.join("never")]).run().ok().is_some(), "FIFOs");
+        let alone = "exec 3>held; while kill -0 $$ 2>&-; do sleep 0.01; done; echo over >&3";
+        sh(&format!("{heed}({alone}; {does}) & echo no >&2; {ends}")).current_dir(dir)
+    }
+
+    #[test]
+    fn a_program_that_ended_is_not_waited_for_by_what_it_left_writing_which_ends_once_nobody_hears_it() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let command =
+            leaves_one(dir.path(), "", TALKS, "exit 3").stopped_by(&Stopper::giving(Duration::from_millis(50)));
+        let runs = thread::spawn(move || command.run());
+        Left::by(dir.path()).has_ended("one nobody stopped");
+        let RunOutcome::Unavailable(failure) = runs.join().expect("it ends") else { panic!("it failed") };
+        assert_eq!((failure.exit, failure.stderr.lines().next()), (Some(3), Some("no")));
+    }
+
+    #[test]
+    fn what_a_program_past_its_timeout_left_writing_is_not_heard_any_more() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let command = leaves_one(dir.path(), "", TALKS, "exec sleep 30").timeout(Duration::from_secs(2));
+        let runs = thread::spawn(move || command.run());
+        Left::by(dir.path()).has_ended("one past its timeout");
+        assert!(matches!(runs.join().expect("it ends"), RunOutcome::TimedOut { .. }));
+    }
+
+    #[test]
+    fn what_a_program_left_that_says_nothing_is_stopped_with_it_even_when_it_pays_no_heed() {
+        for heed in ["", "trap '' TERM; "] {
+            let dir = tempfile::tempdir().expect("a temporary directory");
+            let stopper = Stopper::giving(Duration::from_millis(500));
+            let command = leaves_one(dir.path(), heed, HOLDS_ON, "exit 3").stopped_by(&stopper);
+            let runs = thread::spawn(move || command.run());
+            let left = Left::by(dir.path());
+            stopper.stop();
+            left.has_ended(&format!("{heed:?}"));
+            let RunOutcome::Unavailable(failure) = runs.join().expect("it ends") else { panic!("it failed") };
+            assert_eq!(failure.exit, Some(3), "{heed:?}");
+        }
     }
 
     #[test]
