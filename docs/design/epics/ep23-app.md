@@ -151,3 +151,88 @@ The app itself is not offered: who sees this step has it, or chose a browser.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/setup.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); Command line (composition root); Site
+
+### ST268: A page of the app says what Pinax is on this computer, syncs the store and connects what is left
+
+What needed a terminal after the first start, the sync and `pinax setup`, is done from a page that is always there.
+
+Today the day says `run pinax sync` under `About your store`, only when the manual is behind, and nothing in the app runs it. Who pressed `Not now` in ST267's step has `pinax setup` alone.
+
+- **AC268a** `test`: a gear in the bar of every page, the last at the right, opens `Pinax on this computer`, a page with an address of its own, with three boxes: the version of this Pinax, the agent's manual, and what is connected. It is there while what is private is hidden too, and names no page of the store then.
+- **AC268b** `test`: the manual's box says `Up to date`, with the version of the Pinax the store was last synced with, when `pinax health` asks for no sync. When it does, the box says why and offers `Sync…`. In a store synced by a newer Pinax it says so, and offers none.
+- **AC268c** `test`: `Sync…` opens a box that says what `pinax sync --dry-run` would change, each kind it has with its count, that the fields of a page may be put in order, and that the other computers of the same store are to have the newer Pinax first. It writes nothing. `Not now` leaves all as it was.
+- **AC268d** `test`: `Sync` there does what the command does: the same files, the same one commit, sent as the command sends it. After it the box lists what is new in Pinax since the last sync, and, where the command names files to check against the new manual, those files with the sentence to give the agent.
+- **AC268e** `test`: a sync the command refuses is refused here, with nothing changed: the box says why, with the files when it is for changes not committed, and offers to try again.
+- **AC268f** `test`: the box of what is connected says which of the agents and the reminders are, by ST267's rule. `Connect…` is there while one is left to offer, and opens ST267's step in a box, with what is left. What Home Manager wrote is said to be so, with no button.
+- **AC268g** `test`: `Nothing yet` on the last screen of the first start names the gear in place of `pinax setup`, and a line under `About your store` that asks for a sync opens the page.
+- **AC268h** `doc`: the site's guides on looking after the store and on connecting an agent say how each is done from the page, beside the command.
+
+What the pictures show of a newer Pinax is ST269's. `computer-synced-light-wide.png` and `computer-refused-light-wide.png` were drawn after the others were approved, for AC268d and AC268e, and two lines of `computer-sync-light-wide.png` were corrected to what a sync does.
+
+What it changes of what landed: ST267's request, answered only in the run of the first start (AC267f), is answered from this page too.
+
+- **Agreed**: 2026-12-31: a page behind a gear, with the sync and what `pinax setup` connects
+- **Design**: computer-fine-light-wide.png, computer-newer-light-wide.png, computer-after-light-wide.png, computer-nix-light-wide.png, computer-sync-light-wide.png, approved 2026-12-31
+- **Size**: M: one page over two commands there are.
+- **Risk**: high: a page runs the sync, which commits.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST267
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/sync.rs tests/tests/asks_first_start.rs tests/tests/asks_day.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root); Site
+
+### ST269: The app says when a newer Pinax is out
+
+Who uses the app hears of a newer Pinax, with what is new in it and how to have it.
+
+Today nothing looks for one: a person hears of it elsewhere. Those who installed Pinax with Nix are told too, and have it by a rebuild.
+
+- **AC269a** `test`: while the app runs it asks once a day which release is the newest, the first time as it starts when a day has passed since the last. What it sends holds nothing of the store or the person. `pinax web` in a browser, every other command and the reminders ask nothing by themselves.
+- **AC269b** `test`: a setting of this machine turns the daily look off, on when it is not written. The page's switch writes it (D-100), saying below what is asked of whom. Where that file cannot be written, as one that Home Manager made, the switch cannot be moved and the page says where the setting is. `Look again` asks at once, whatever the setting, in a browser too.
+- **AC269c** `test`: when the newest release is newer than this Pinax, the day has a message with its version and what its notes have as new, and the bar of every page has a button, `Pinax <version> is out`. The message is closed once for each version. The button stays until this Pinax is that version. Neither is on the screens of a first start or of a locked store.
+- **AC269d** `test`: the page has, for a newer release, its version, what is new in it, a link to its notes, and how it is had here: a rebuild for Home Manager, its own command for `nix profile`, the install line for who used that, and otherwise the site's guide. Where more is to be done after it, as `pinax setup` for the agents, the reminders and the app, it links to the part of the guide that has every step. The button and the message open it. With no newer one it says `The newest` and when it looked. Before any answer it says `Not looked yet`, with the button to look, and never that this is the newest.
+- **AC269e** `test`: a daily look that gets no answer says nothing. `Look again` says that it got none.
+- **AC269f** `doc`: a decision record says what is asked of GitHub and when, with which library, and what of the declaration changes with it. The site's guide on looking after the store says that the app tells of a newer Pinax, and how that is turned off.
+
+The pictures with `Update` and `Update to 0.8.0` are of ST270, for who installed with the install line. `computer-tells-light-wide.png` has this story's button and message in their place, and `computer-never-light-wide.png` the page before any answer: both were drawn after the others were approved.
+
+- **Agreed**: 2026-12-31: a look once a day, only while the app runs, a setting to turn it off, a message on the day and a button on every page
+- **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-fine-light-wide.png, computer-newer-light-wide.png, computer-newer-dark-wide.png, computer-nix-light-wide.png, approved 2026-12-31
+- **Size**: M: one capability, hearing of a newer Pinax. The setting and the ways to have it are parts of it, of no use alone.
+- **Risk**: medium: the first request Pinax makes by itself to a server that is not the store's.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST268
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/app.rs tests/tests/config.rs` passes, then `scripts/dev check`
+- **Contexts**: Configuration; Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); App; File system adapter; Command line (composition root); Site
+
+### ST270: The app updates Pinax with one press
+
+Who installed Pinax with the install line has the newer one from the app, with no terminal.
+
+Today they run that line again, then `pinax setup`. An update is the same line's work: the release's own install script, into the folder it installed to before, which it noted down. Nothing of an updater is written here where a maintained one does it.
+
+- **AC270a** `test`: in the app, where the install script put this Pinax and the computer can check the download's sum (`sha256sum`, which every system Pinax asks for has), the button of the bar is `Update to <version>`, and the message and the page have `Update`. Elsewhere, and in a browser, all is as ST269 has it.
+- **AC270b** `test`: `Update` puts the release where this one is. Then the new Pinax writes again what `pinax setup` had written, the agents, the reminders and the app, and adds none that was not there. It writes nothing in the store.
+- **AC270c** `test`: after it the app starts again by itself and opens the page, which says which version it is now and what was brought up to date with it.
+- **AC270d** `test`: when the release cannot be put in place, for want of an answer or because the download is not what the release says it is, this Pinax is as it was and works, and the page says why, with `Try again`.
+- **AC270e** `test`: when the release is in place and the agents, the reminders or the app could not be brought up to date, the page says that Pinax is updated and which part was not, with the words `pinax setup` has for why. `Try again` does that part alone.
+- **AC270f** `doc`: a decision record says why this updater, and what of the declaration changes with it. The site's guide on looking after the store and the text an agent follows say that the app updates Pinax.
+- **AC270g** `person`: on a Mac and on a Linux without Nix, the app of one published release updates itself to the next.
+
+The install script goes on unchecked where nothing can take a sum (D-077). The app does not: such a computer is told how the newer one is had, as ST269 has it.
+
+`computer-failed-light-wide.png` and `computer-part-light-wide.png` were drawn after the other pictures were approved, for AC270d and AC270e.
+
+- **Agreed**: 2026-12-31: `Update` on the day, in the bar and on the page
+- **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-newer-light-wide.png, computer-busy-light-wide.png, computer-after-light-wide.png, approved 2026-12-31
+- **Size**: M: one capability, updating, whose steps are of no use apart.
+- **Risk**: high: it replaces the program that is running, with one from the network.
+- **Status**: open
+- **Build**: 2026-12-31
+- **Depends on**: ST269
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/app.rs tests/tests/setup.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); App; Command line (composition root); Site

@@ -14,9 +14,15 @@ The app's first start lets a person keep their store in a folder of their choice
 
 ## Decision
 
-Pinax writes `store` in `local.toml` when, and only when, a person chooses another place than the one it says, on the first start's screens. The rest of the file stays as it is, comments included, which
+Pinax writes `store` in `local.toml` when a person chooses another place than the one it says, on the first start's screens. The rest of the file stays as it is, comments included, which
 the library that edits TOML in place gives. Configuration owns the file and the key: its port `MachineConfig`, which reads, gains that one write, and the file system adapter implements it.
 `pinax uninstall` leaves the file, and says that it holds settings, no longer that the person wrote it.
+
+## A setting a screen has a control for, decided 2026-12-31
+
+The page `Pinax on this computer` has a switch for the daily look for a newer Pinax. So Pinax writes a key of `local.toml` in one more case: when a person sets that setting on a screen, and then that key
+alone, by the same write of the same port. Where the file cannot be written, as one that Home Manager made, the screen shows the setting and says where it is changed. No command writes one unasked. A key that is written so is declared as any other, with its default, and a person may
+still write it by hand.
 
 ## Rejected
 
@@ -25,8 +31,8 @@ the library that edits TOML in place gives. Configuration owns the file and the 
 
 ## Costs
 
-A file a person writes by hand is now also written by a program, once.
+A file a person writes by hand is now also written by a program, when they choose something on a screen.
 
 ## Reversal
 
-A second key a screen has to write: then what writes settings is settled as a whole.
+A screen that has many settings: then what writes them, and whether they stand in this file, is settled as a whole.
