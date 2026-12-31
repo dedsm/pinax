@@ -13,6 +13,7 @@ use pinax_kernel::relpath::RelPath;
 use regex::Regex;
 
 use crate::frontmatter::parse;
+use crate::new::DECISIONS;
 use crate::page::Page;
 use crate::py;
 use crate::rules;
@@ -66,7 +67,7 @@ impl Code {
         named.strip_prefix('^').unwrap_or(named) == self.0
     }
 
-    fn made(of: &Milestone, taken: &BTreeSet<Code>) -> Code {
+    pub(crate) fn made(of: &Milestone, taken: &BTreeSet<Code>) -> Code {
         let date = of.dated.map(|date| date.to_string()).unwrap_or_default();
         let of = format!("pinax.milestone/1\0{date}\0{}", of.text);
         let code = |id: &str| Code(format!("m{id}"));
@@ -76,6 +77,12 @@ impl Code {
 
 pub fn uncoded(text: &str) -> Cow<'_, str> {
     if text.contains("^m") { PATTERNS.coded.replace_all(text, "$1$3") } else { Cow::Borrowed(text) }
+}
+
+pub(crate) fn coded_as(line: &str, code: &Code) -> String {
+    let bare = uncoded(line);
+    let (words, end) = bare.strip_suffix('\r').map_or((&*bare, ""), |words| (words, "\r"));
+    format!("{words} {code}{end}")
 }
 
 fn code_of(line: &str) -> Option<Code> {
@@ -90,6 +97,14 @@ pub struct Milestone {
     pub dated: Option<Date>,
     pub near: Option<String>,
     pub code: Option<Code>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub nth: usize,
+    pub text: String,
+    pub on: Option<Date>,
+    pub reached: bool,
 }
 
 impl Milestone {
@@ -118,6 +133,24 @@ pub(crate) fn sections(texts: &PageTexts) -> Vec<Range<usize>> {
         }
     }
     found
+}
+
+static DECIDED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"^##\s+{DECISIONS}\s*$")).expect("a valid pattern"));
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectionPlace {
+    At(usize),
+    Before(usize),
+    Last,
+}
+
+pub fn section_place(texts: &PageTexts) -> SectionPlace {
+    if let Some(section) = sections(texts).first() {
+        return SectionPlace::At(section.start + 1);
+    }
+    let decided = texts.lintable().split('\n').position(|line| DECIDED.is_match(line));
+    decided.map_or(SectionPlace::Last, |at| SectionPlace::Before(at + 1))
 }
 
 pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
@@ -212,9 +245,7 @@ pub fn coded<E>(texts: &PageTexts, committed: impl FnOnce() -> Result<Vec<PageTe
     for of in found.iter().filter(|of| of.code.is_none() || copies.contains(&of.line)) {
         let code = Code::made(of, &kept);
         let line = &mut lines[of.line - 1];
-        let bare = uncoded(line).into_owned();
-        let (words, end) = bare.strip_suffix('\r').map_or((bare.as_str(), ""), |words| (words, "\r"));
-        *line = Cow::Owned(format!("{words} {code}{end}"));
+        *line = Cow::Owned(coded_as(line, &code));
         kept.insert(code);
         given.push(of.line);
     }

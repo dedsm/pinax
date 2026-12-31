@@ -246,8 +246,8 @@ fn ac122a_ac122b_ac138i_what_changed_on_a_page_is_marked_where_it_stands_and_wha
             [
                 "Blocked",
                 "5 days late",
-                "Off we go 20 December",
-                "Home again 30 December",
+                "Off we go 20 December Reopen",
+                "Home again 30 December Reached",
                 "Go by sea 2 December It is near. It is calm.",
                 "The last but one",
                 "One has gone. Two went away. Three has too.",

@@ -1292,6 +1292,9 @@ sent with another page's sheet.
   list with a box in it is a line of steps: each milestone's text, then its date, the box ticked told as `Reached`, the
   one that is, or holds, the earliest unticked dated one marked as the next. With no milestone it is text as any other.
   An item that is no milestone keeps its place and its words.
+- Under `Milestones` too, on an open goal, initiative or project, and on an open area that has some, but on none of the pages that are no plan (reviews, evidence, what is kept with a meeting): each milestone that is a row has at its
+  end `Reached`, or `Reopen` once it is, and its date is a button until then, `No day` for one with none; `Add a milestone` stands last (Changing the plan, below). One set in under another is in that one's row, with nothing to press. An open goal, initiative or
+  project with no milestone says there `None yet. A milestone is something you can say was reached or not, by a day.`, under the heading it has, else in a section where `pinax milestone add` would make it.
 - Under `## Decisions`, a decision is a heading of the third level that ends in ` — YYYY-MM-DD`, and what follows it: its
   title, its date, its reason. The latest is first; one whose whole title is struck through, its date inside or not,
   stays struck and stands after the others, by date. Five show, then `Show <n> more`. Any other heading of the third
@@ -1299,7 +1302,7 @@ sent with another page's sheet.
 - Beside `Current state`, when the page has that section and a `verified`, `Checked <date>`.
 - `History`: the lines `pinax log --for P` prints, the date in words, a link to the page itself that opens one and is
   followed by `:` or `—` left out, five, then `Show <n> more`.
-- A goal has `The work under it`, after its milestones, else before its first section; an area has `Open work`, before its
+- A goal has `The work under it`, after its milestones, and when it has none before its first section, that of its milestones among them; an area has `Open work`, before its
   first section, each with the count of all the open goals, initiatives and projects anywhere under the page, the `<n> open` of the list `Areas` (below). Its rows are the open goals, initiatives and projects anywhere under the page that no
   other open goal or initiative under it holds, late first, then by due date, then by title, each as in its list (below),
   a blocked one saying `Blocked` before its line, and none that it is `Under` this page. Eight, then `Show <n> more`; then, when a row's page holds some that are counted and so are no rows, `1 more is under the work above.` or `<n> more are under the work above.`; an area then has `Show <n> finished`, the
@@ -1593,6 +1596,18 @@ what the last lines of it name:
 
 The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it. On a page with something marked it is marked beside the rest, until the page is left. When another program changed the store in the same moment, both are marked, on any screen.
 
+**A page's milestones.** What is pressed under `Milestones` makes one commit of the page alone, by the rules above, with no entry in log.md, and `updated` is today's.
+
+- `Reached` and `Reopen` do what `pinax milestone done` and `reopen` do: `<text>: reached.`, `<text>: not reached any more.`
+- `Add a milestone` opens a box, `What is reached` and `By which day`, with `Cancel` and `Add it`, and adds what `pinax milestone add` adds, in the same place: `<text>: added.` With no text it says `Say what is reached.` under that field, with no day `Say by which day.` under the
+  other, and nothing is written. The day of one that is not reached opens a box titled with its text, `By which day`, with `Cancel` and `Save`. The new day is written in its line, which keeps its code, its words and its place: `<text>: moved to <date>.`
+- The milestone is the one that reads as the screen showed it, by its text, its day and whether it is reached; of several that do, the one in the same place among the page's. In the last commit it is the one with the same code, or with no code in one of the two. One with no code yet gets one, the same in the file
+  and in the commit, which gives the page's others theirs (Milestone); a milestone nobody committed stays in the file as it is.
+- Stopped, the box stays open with what was written, and says why: `“<text>” was changed or taken away since this page was read. The page shows what it is now.`, or, when its line is not in the last commit or reads otherwise there,
+  `The line of “<text>” is not committed yet. Run pinax commit <path> first, then try again.`
+- `Undo` says `Undone: “<text>” is not reached|is reached|is due on <date>|is without a date|is taken away again`. It puts back the tick or the day, whatever else the line says by now, or takes the line out, and the heading with it when the change made it and it holds nothing else; it is refused
+  when what it put there was changed since, or something was written under the milestone it added.
+
 **A meeting.** A meeting's page, and the band of a person and of a series whose next one has no page, are written on (D-064), each change one commit by the rules above, with its `Undo`.
 
 - `Add a topic`, until the meeting is held or set aside and while its series is active, with `Add`, faded while nothing is written, adds what `pinax meet <series> --date <its date> --topic` adds, `updated` too: `Topic added for <date>`. When the
@@ -1780,6 +1795,7 @@ from anywhere, a box, a field or a session's screen too, and does it back. While
 - A link to a private page is plain text, `someone` for a person, `a private page` for any other. The title of a person's page, and its first word alone, are `someone` wherever they stand as whole words in the same capitals, in a title, a step or a text, `Someone` where they begin a sentence; the title and the
   path of another private page are `a private page`, but a title that a shown page has too or that is a heading Pinax writes, as `Notes`. A person whose page is half written, its frontmatter not to be read, is `someone` still. A first name that is a word too, as Will, hides that word where it has a capital.
 - Words in which a name was so hidden are read alone: a step has no `Step done` and no box, a topic no tick, `Notes` no box. A change of them asked for all the same is refused with `This cannot be changed now.`. What a change the gate refuses is told is `The store cannot take this as it stands. Run pinax check to read why.`, since the gate names other pages.
+- No page's milestones have anything to press, and a page with none has no such section. A change of one asked for all the same is refused as one of a page that is not there.
 - Turned on over a private screen, the app goes to the day. A private page opened by its address, and one that is missing, then both say `There is no page here` and `It may have been renamed or removed.`, with no path. A change asked for of a private page, a task or a capture is refused as one of a page that is not there.
 - `Capture` keeps what is typed and says `Captured` alone, with no `Undo` and no way to the Inbox. Notes and the words of a capture that were not kept yet are not drawn, and are back when it is turned off; what was typed in any other box is lost. An open session is hidden and goes on; none is started or shown until it is off.
 - On a meeting's page the menu has `Show only this page` too, and while it is on, over the address of a meeting, `Show this page`. The meeting is then alone in that window: no side bar, no search, no `Capture`, nothing above it, no meeting before or after it and no `Close the meeting`. Those it is with are named, there alone. `Since you last met` and `Between you` (before its day and on it) and

@@ -41,7 +41,7 @@ const ICONS: Record<ListName, ReactNode> = {
 const holds = ({ page, under }: Branch, at: string): boolean => page?.path === at || under.some((one) => holds(one, at))
 
 function isCut(row: Element) {
-  const held = row.querySelector('[data-title]')?.parentElement
+  const held = row.querySelector('[data-title]')
   return held ? held.scrollWidth > held.clientWidth : false
 }
 
@@ -98,7 +98,7 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
         onBlurCapture={quiet}
       >
         <TreeView.LeadingVisual>{one.page ? <KindIcon kind={one.page.kind} /> : <StackIcon />}</TreeView.LeadingVisual>
-        <span data-title>
+        <span data-title className={styles.Title}>
           {told?.id === one.id && path !== null ? (
             <Tooltip.Trigger as={Link} href={addressOf(path)} tabIndex={-1} className={styles.Told}>
               {one.title}

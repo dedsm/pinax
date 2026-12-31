@@ -1,23 +1,23 @@
+use std::collections::BTreeSet;
 use std::ops::Range;
-use std::sync::LazyLock;
 
 use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pulldown_cmark::{Event, Parser, Tag};
-use regex::Regex;
 
-use crate::frontmatter::serialize;
-use crate::milestones::{Code, Milestone, SECTION, coded, has_milestones, scan, scan_in, sections};
-use crate::new::{DECISIONS, Store};
+use crate::change::{PutBack, UPDATED};
+use crate::frontmatter::{parse, serialize};
+use crate::milestones::{
+    Code, Milestone, SECTION, SectionPlace, Shown, coded, coded_as, dated, has_milestones, scan, scan_in,
+    section_place, sections,
+};
+use crate::new::Store;
 use crate::page::{Page, Value, reference};
 use crate::plan::Plan;
 use crate::set::{EditError, INVALID, bad, errors, invalid, read};
 use crate::texts::PageTexts;
-
-static DECIDED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^##\s+{DECISIONS}\s*$")).expect("a valid pattern"));
 
 pub struct Texts<'a> {
     pub of: &'a dyn Fn(&str) -> PageTexts,
@@ -102,8 +102,10 @@ fn placed(text: &str, texts: &PageTexts, date: Date, line: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut now: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
     let Some(section) = sections(texts).into_iter().next() else {
-        let decided = texts.lintable().split('\n').position(|line| DECIDED.is_match(line));
-        let at = decided.unwrap_or_else(|| last_of(&lines, &(0..lines.len())));
+        let at = match section_place(texts) {
+            SectionPlace::At(line) | SectionPlace::Before(line) => line - 1,
+            SectionPlace::Last => last_of(&lines, &(0..lines.len())),
+        };
         paragraph(&mut now, at, vec![format!("## {SECTION}"), String::new(), line.to_owned()]);
         let text = now.join("\n");
         return if text.ends_with('\n') { text } else { text + "\n" };
@@ -121,14 +123,37 @@ fn placed(text: &str, texts: &PageTexts, date: Date, line: &str) -> String {
     now.join("\n")
 }
 
-fn written(text: String, path: &RelPath, page: &Page, store: &Store<'_>) -> Result<Plan, EditError> {
+fn is_valid(path: &RelPath, page: &Page, store: &Store<'_>) -> Result<(), EditError> {
     let errors = errors(path, page, store);
-    if !errors.is_empty() {
-        return Err(invalid(INVALID, &errors));
-    }
+    if errors.is_empty() { Ok(()) } else { Err(invalid(INVALID, &errors)) }
+}
+
+struct Added {
+    text: String,
+    nth: usize,
+}
+
+fn added(was: &str, on: Date, words: &str, texts_of: &dyn Fn(&str) -> PageTexts) -> Result<Added, EditError> {
+    let of_was = texts_of(was);
+    let text = placed(was, &of_was, on, &format!("- [ ] {on} — {words}"));
+    let line = text.split('\n').zip(was.split('\n')).take_while(|(now, was)| now == was).count() + 1;
+    let after = scan(&texts_of(&text));
+    let is_it = |of: &Milestone| of.line >= line && of.dated == Some(on) && of.text == words;
+    let nth = after.iter().position(is_it).filter(|_| after.len() == scan(&of_was).len() + 1);
+    let nth = nth.ok_or_else(|| bad(format!("a line with this text is not read as a milestone with it: '{words}'")))?;
+    Ok(Added { text, nth })
+}
+
+fn written(text: String, path: &RelPath, page: &Page, store: &Store<'_>) -> Result<Plan, EditError> {
+    is_valid(path, page, store)?;
     let mut plan = Plan::default();
     plan.put(store.files, path.clone(), text);
     Ok(plan)
+}
+
+fn with_line(text: &str, nth: usize, to: impl Fn(&str) -> String) -> String {
+    let line = |(at, line): (usize, &str)| if at + 1 == nth { to(line) } else { line.to_owned() };
+    text.split('\n').enumerate().map(line).collect::<Vec<_>>().join("\n")
 }
 
 pub fn add(
@@ -151,18 +176,10 @@ pub fn add(
         return Err(bad("a milestone's text is one line, and not empty"));
     }
     page.set("updated", Value::Text(today.to_string()));
-    let was = serialize(&page);
-    let of_was = (texts.of)(&was);
-    let is_it = |of: &Milestone| of.dated == Some(on) && of.text == words;
-    let before = scan(&of_was);
-    let placed = placed(&was, &of_was, on, &format!("- [ ] {on} — {words}"));
-    let now = with_codes(placed.clone(), texts)?;
-    let after = scan(&(texts.of)(&now));
-    let line = placed.split('\n').zip(was.split('\n')).take_while(|(now, was)| now == was).count() + 1;
-    let added = after.iter().find(|of| of.line >= line && is_it(of));
-    let Some(added) = added.filter(|_| after.len() == before.len() + 1) else {
-        return Err(bad(format!("a line with this text is not read as a milestone with it: '{words}'")));
-    };
+    let Added { text, nth } = added(&serialize(&page), on, words, texts.of)?;
+    let now = with_codes(text, texts)?;
+    let found = scan(&(texts.of)(&now));
+    let added = found.get(nth).ok_or_else(|| bad(format!("{path}: no milestone is read where this one was added")))?;
     let mut plan = written(now, path, &page, store)?;
     plan.say(told("added", added, path));
     Ok(plan)
@@ -201,10 +218,224 @@ pub fn tick(
         plan.say(of.code.as_ref().map(|code| to.already(code)).unwrap_or_default());
         return Ok(plan);
     }
-    let lines = text.split('\n').enumerate();
-    let ticked = lines.map(|(at, line)| if at + 1 == of.line { to.on(line) } else { line.to_owned() });
-    let ticked = ticked.collect::<Vec<_>>().join("\n");
+    let ticked = with_line(&text, of.line, |line| to.on(line));
     let mut plan = written(ticked, path, &page, store)?;
     plan.say(told(to.said(), &of, path));
     Ok(plan)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineChange {
+    Ticked(Tick),
+    Dated(Date),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Standing {
+    pub in_the_file: usize,
+    pub in_the_commit: usize,
+    pub code: Code,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Astray {
+    ChangedSince,
+    NotCommitted,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Made {
+    Ticked(Tick),
+    Dated { was: Option<Date>, now: Date },
+    Added { on: Date, text: String, block: Vec<String>, at: usize },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineReplaced {
+    code: Code,
+    made: Made,
+    updated: [Option<Value>; 2],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineChanged {
+    pub text: String,
+    pub replaced: LineReplaced,
+}
+
+fn reads_as(shown: &Shown, of: &Milestone) -> bool {
+    of.text == shown.text && of.dated == shown.on && of.ticked == shown.reached
+}
+
+fn among(shown: &Shown, held: &[Milestone], may_be: impl Fn(&Milestone) -> bool) -> Option<usize> {
+    let same = held.iter().enumerate().filter(|(_, of)| reads_as(shown, of) && may_be(of));
+    let same: Vec<usize> = same.map(|(at, _)| at).collect();
+    match same[..] {
+        [only] => Some(only),
+        _ => same.into_iter().find(|at| *at == shown.nth),
+    }
+}
+
+pub fn stands(shown: &Shown, file: &[Milestone], committed: &[Milestone]) -> Result<Standing, Astray> {
+    let in_the_file = among(shown, file, |_| true).ok_or(Astray::ChangedSince)?;
+    let of = &file[in_the_file];
+    let coded = of.code.as_ref().and_then(|code| committed.iter().position(|was| was.code.as_ref() == Some(code)));
+    let in_the_commit = match coded {
+        Some(at) => Some(at).filter(|at| reads_as(shown, &committed[*at])),
+        None => among(shown, committed, |was| was.code.is_none() || of.code.is_none()),
+    };
+    let in_the_commit = in_the_commit.ok_or(Astray::NotCommitted)?;
+    let code = of.code.as_ref().or(committed[in_the_commit].code.as_ref()).cloned();
+    let code = code.unwrap_or_else(|| Code::made(of, &codes(file, committed)));
+    Ok(Standing { in_the_file, in_the_commit, code })
+}
+
+fn codes(file: &[Milestone], committed: &[Milestone]) -> BTreeSet<Code> {
+    file.iter().chain(committed).filter_map(|of| of.code.clone()).collect()
+}
+
+pub fn code_of_a_new(on: Date, text: &str, file: &[Milestone], committed: &[Milestone]) -> Code {
+    let text = text.to_owned();
+    let of = Milestone { line: 0, ticked: false, text, dated: Some(on), near: None, code: None };
+    Code::made(&of, &codes(file, committed))
+}
+
+impl LineChange {
+    fn on(self, line: &str) -> String {
+        match self {
+            LineChange::Ticked(to) => to.on(line),
+            LineChange::Dated(to) => redated(line, Some(to)),
+        }
+    }
+
+    fn of(self, was: &Milestone) -> Milestone {
+        match self {
+            LineChange::Ticked(to) => Milestone { ticked: to == Tick::Reached, ..was.clone() },
+            LineChange::Dated(to) => Milestone { dated: Some(to), near: None, ..was.clone() },
+        }
+    }
+}
+
+fn redated(line: &str, to: Option<Date>) -> String {
+    let (mark, rest) = line.split_at(line.find(']').map_or(0, |at| at + 1));
+    let words = rest.trim_start();
+    let gap = &rest[..rest.len() - words.len()];
+    let words = dated(words).map_or(words, |(_, words)| words);
+    let on = to.map(|to| format!("{to} — ")).unwrap_or_default();
+    format!("{mark}{gap}{on}{words}")
+}
+
+fn stamped(path: &RelPath, store: &Store<'_>, today: Date) -> Result<(Page, Option<Value>), EditError> {
+    let mut page = read(store.files, path)?;
+    let was = page.get(UPDATED).cloned();
+    page.set(UPDATED, Value::Text(today.to_string()));
+    Ok((page, was))
+}
+
+fn line_changed(text: String, code: &Code, made: Made, was: Option<Value>) -> LineChanged {
+    let now = parse(&text).and_then(|page| page.get(UPDATED).cloned());
+    LineChanged { text, replaced: LineReplaced { code: code.clone(), made, updated: [was, now] } }
+}
+
+pub fn change_line(
+    (nth, code): (usize, &Code),
+    to: LineChange,
+    path: &RelPath,
+    store: &Store<'_>,
+    texts_of: &dyn Fn(&str) -> PageTexts,
+    today: Date,
+) -> Result<LineChanged, EditError> {
+    let (page, updated) = stamped(path, store, today)?;
+    let text = serialize(&page);
+    let held = scan(&texts_of(&text));
+    let of = held.get(nth).ok_or_else(|| bad(format!("{path}: its milestones are not read as they were")))?;
+    let now = with_line(&text, of.line, |line| coded_as(&to.on(line), code));
+    let want = Milestone { code: Some(code.clone()), ..to.of(of) };
+    if scan(&texts_of(&now)).get(nth) != Some(&want) {
+        return Err(bad(format!("a line with this change is not read as a milestone with it: '{}'", of.text)));
+    }
+    is_valid(path, &page, store)?;
+    let made = match to {
+        LineChange::Ticked(to) => Made::Ticked(to),
+        LineChange::Dated(now) => Made::Dated { was: of.dated, now },
+    };
+    Ok(line_changed(now, code, made, updated))
+}
+
+pub fn add_line(
+    (on, words, code): (Date, &str, &Code),
+    path: &RelPath,
+    store: &Store<'_>,
+    texts_of: &dyn Fn(&str) -> PageTexts,
+    today: Date,
+) -> Result<LineChanged, EditError> {
+    let (page, updated) = stamped(path, store, today)?;
+    let was = serialize(&page);
+    let Added { text, nth } = added(&was, on, words, texts_of)?;
+    let line = scan(&texts_of(&text)).get(nth).map_or(0, |of| of.line);
+    let now = with_line(&text, line, |line| coded_as(line, code));
+    is_valid(path, &page, store)?;
+    let (was, lines): (Vec<&str>, Vec<&str>) = (was.split('\n').collect(), now.split('\n').collect());
+    let from = was.iter().zip(&lines).take_while(|(was, now)| was == now).count();
+    let block = lines[from..from + (lines.len() - was.len())].iter().map(|line| (*line).to_owned()).collect();
+    let made = Made::Added { on, text: words.to_owned(), block, at: line - 1 - from };
+    Ok(line_changed(now, code, made, updated))
+}
+
+impl Made {
+    fn is_so(&self, of: &Milestone) -> bool {
+        match self {
+            Made::Ticked(to) => to.is_so(of),
+            Made::Dated { now, .. } => of.dated == Some(*now),
+            Made::Added { on, text, .. } => !of.ticked && of.dated == Some(*on) && of.text == *text,
+        }
+    }
+}
+
+fn taken_out(text: &str, texts: &PageTexts, of: &Milestone, (block, at): (&[String], usize)) -> Option<String> {
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let nth = of.line - 1;
+    let section = sections(texts).into_iter().find(|section| section.contains(&nth))?;
+    if end_of_item(&lines, nth, &section) != of.line {
+        return None;
+    }
+    let says = |lines: &[&str]| lines.iter().filter(|line| !line.trim().is_empty()).count();
+    let whole = nth.checked_sub(at).map(|from| from..from + block.len());
+    let whole = whole.filter(|at| {
+        let stands = lines.get(at.clone()).unwrap_or_default();
+        stands == block && (says(stands) == 1 || says(&lines[section.clone()]) == says(stands))
+    });
+    lines.drain(whole.unwrap_or(nth..of.line));
+    Some(lines.join("\n"))
+}
+
+pub fn put_line_back(
+    replaced: &LineReplaced,
+    path: &RelPath,
+    store: &Store<'_>,
+    texts_of: &dyn Fn(&str) -> PageTexts,
+) -> Result<PutBack, EditError> {
+    let LineReplaced { code, made, updated: [was, now] } = replaced;
+    let mut page = read(store.files, path)?;
+    if page.get(UPDATED) == now.as_ref() {
+        match was {
+            Some(was) => page.set(UPDATED, was.clone()),
+            None => drop(page.remove(UPDATED)),
+        }
+    }
+    let text = serialize(&page);
+    let texts = texts_of(&text);
+    let held = scan(&texts);
+    let Some(of) = held.iter().find(|of| of.code.as_ref() == Some(code) && made.is_so(of)) else {
+        return Ok(PutBack::ChangedSince);
+    };
+    let back = match made {
+        Made::Ticked(Tick::Reached) => Some(with_line(&text, of.line, |line| Tick::Reopened.on(line))),
+        Made::Ticked(Tick::Reopened) => Some(with_line(&text, of.line, |line| Tick::Reached.on(line))),
+        Made::Dated { was, .. } => Some(with_line(&text, of.line, |line| redated(line, *was))),
+        Made::Added { block, at, .. } => taken_out(&text, &texts, of, (block, *at)),
+    };
+    let Some(back) = back else { return Ok(PutBack::ChangedSince) };
+    is_valid(path, &page, store)?;
+    Ok(PutBack::Text(back))
 }

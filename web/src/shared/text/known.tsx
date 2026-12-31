@@ -9,7 +9,9 @@ import { Pieces, isMarked } from './pieces'
 
 type Of<Is extends Piece['is']> = Extract<Piece, { is: Is }>
 
-function Step({ reached, next, at, holds }: Of<'step'>) {
+function Step({ reached, next, at, milestone, holds }: Of<'step'>) {
+  const { milestones } = useContext(Within)
+  const day = milestone && milestones?.day(milestone, at?.said)
   const said = lifted(holds)
   const tone = reached === true ? styles.Reached : reached === false ? styles.Ahead : ''
   return (
@@ -19,15 +21,17 @@ function Step({ reached, next, at, holds }: Of<'step'>) {
       </Timeline.Badge>
       <Timeline.Body>
         <Marked mark={said.mark}>
-          <div className={styles.Dated}>
+          <div className={`${styles.Dated} ${milestones ? styles.Settled : ''} ${day ? styles.Open : ''}`}>
             <div className={`${styles.Said} ${tone}`}>
               <Pieces of={said.holds} />
             </div>
-            {at && (
-              <Text size="medium" className={styles.At}>
-                {at.said}
-              </Text>
-            )}
+            {day ??
+              (at && (
+                <Text size="medium" className={styles.At}>
+                  {at.said}
+                </Text>
+              ))}
+            {milestones && <div className={styles.Settles}>{milestone && milestones.settle(milestone)}</div>}
           </div>
         </Marked>
       </Timeline.Body>
@@ -36,12 +40,12 @@ function Step({ reached, next, at, holds }: Of<'step'>) {
 }
 
 export function Steps({ holds }: Of<'steps'>) {
-  const { first, named } = useContext(Within)
+  const { first, named, milestones } = useContext(Within)
   const { shown, ...more } = useCut(holds, first, isMarked)
   const keys = keysOf(shown)
   return (
     <>
-      <Timeline aria-labelledby={named} className={styles.Timeline} clipSidebar="both">
+      <Timeline aria-labelledby={named} className={styles.Timeline} clipSidebar={milestones ? undefined : 'both'}>
         {shown.map((step, at) => step.is === 'step' && <Step {...step} key={keys[at]} />)}
       </Timeline>
       <More {...more} />

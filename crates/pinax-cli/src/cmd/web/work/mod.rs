@@ -1,3 +1,5 @@
+mod milestones;
+
 use pinax_capture::log::{Message, entry};
 use pinax_commits::apart::{LogEdit, Sides};
 use pinax_kernel::refusal::RefusalCode;
@@ -37,16 +39,19 @@ fn page_of(path: &RelPath, files: &dyn StoreFiles) -> Result<Page, Halt> {
 pub fn asks(served: Served<'_>) -> Asks<'_> {
     let Served { cx, eyes, .. } = served;
     Asks {
-        change: Box::new(move |sight, path, chosen| served.behind(sight, |veil| change(cx, eyes, veil, path, chosen))),
+        change: Box::new(move |sight, path, chosen| served.behind(sight, |veil| change(cx, eyes, veil, path, &chosen))),
+        milestone: Box::new(move |sight, path, chosen| {
+            served.behind(sight, |veil| milestones::change(cx, eyes, veil, path, chosen))
+        }),
     }
 }
 
-fn change<'c>(
+fn with_the_page<'c>(
     cx: &'c Context<'_>,
-    eyes: &'c Shown,
     veil: Option<&Veil<'_>>,
     named: &str,
-    chosen: Chosen,
+    can_change: impl FnOnce(&Page, &RefIndex<'_>) -> bool,
+    make: impl FnOnce(&Context<'_>, &RelPath, &[RelPath], &Page) -> Result<(String, Undo<'c>), Halt>,
 ) -> Outcome<'c> {
     let shut = |shut: Shut| Outcome::Stopped(shut.in_a_line());
     let no_work = || Outcome::Gone(no_work(named));
@@ -66,21 +71,45 @@ fn change<'c>(
                 _ => no_work(),
             };
         };
-        if !can_change(page, &RefIndex::of(&pages)) || !chosen.is_of(page) {
+        if !can_change(page, &RefIndex::of(&pages)) {
             return no_work();
         }
-        if chosen.changes_the_step() && veil.is_some_and(|veil| !veil.keeps_the_step(&path)) {
-            return Outcome::Stopped(CANNOT_CHANGE.to_owned());
-        }
-        match changed(now, eyes, &path, &listed, page, chosen) {
-            Ok((said, made)) => {
-                Outcome::Made { said, path: Some(named.to_owned()), undo: Some(undo(cx, eyes, path, made)) }
-            }
+        match make(now, &path, &listed, page) {
+            Ok((said, undo)) => Outcome::Made { said, path: Some(named.to_owned()), undo: Some(undo) },
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said) | Halt::NotesChanged { said, .. }) => Outcome::Stopped(said),
             Err(Halt::Refused(refusal)) => Outcome::Refused(refusal),
             Err(Halt::ChangedSince | Halt::Differs(_)) => no_work(),
         }
+    })
+}
+
+fn undoing<'c>(cx: &'c Context<'_>, undone: impl Fn(&Context<'_>) -> Result<String, Halt> + 'c) -> Undo<'c> {
+    Box::new(move || {
+        let shut = |shut: Shut| Undone::Stopped(shut.in_a_line());
+        read_unless_unlocking(cx, shut, |now| match shut_store(now) {
+            Some(screen) => shut(screen),
+            None => undone_or_not(undone(now)),
+        })
+    })
+}
+
+fn change<'c>(
+    cx: &'c Context<'_>,
+    eyes: &'c Shown,
+    veil: Option<&Veil<'_>>,
+    named: &str,
+    chosen: &Chosen,
+) -> Outcome<'c> {
+    let is_of = |page: &Page, index: &RefIndex<'_>| can_change(page, index) && chosen.is_of(page);
+    with_the_page(cx, veil, named, is_of, |now, path, listed, page| {
+        if chosen.changes_the_step() && veil.is_some_and(|veil| !veil.keeps_the_step(path)) {
+            return Err(Halt::Says(CANNOT_CHANGE.to_owned()));
+        }
+        let (said, made) = changed(now, eyes, path, listed, page, chosen.clone())?;
+        let path = path.clone();
+        let undo: Undo<'c> = undoing(cx, move |now| undone(now, eyes, &path, &made));
+        Ok((said, undo))
     })
 }
 
@@ -113,18 +142,6 @@ fn changed(
     };
     let kept = write.write(entry.as_deref().map(LogEdit::Adds), edit, |own| gives(cx, eyes, &own))?;
     Ok((and_what_is_left(chosen.made(title(path, page), today), kept), Made { chosen, replaced, entry }))
-}
-
-fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, path: RelPath, made: Made) -> Undo<'c> {
-    Box::new(move || {
-        let shut = |shut: Shut| Undone::Stopped(shut.in_a_line());
-        read_unless_unlocking(cx, shut, |now| {
-            if let Some(screen) = shut_store(now) {
-                return shut(screen);
-            }
-            undone_or_not(undone(now, eyes, &path, &made))
-        })
-    })
 }
 
 fn undone(cx: &Context<'_>, eyes: &Shown, path: &RelPath, made: &Made) -> Result<String, Halt> {

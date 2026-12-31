@@ -1,9 +1,10 @@
 use pinax_kernel::relpath::RelPath;
 use pinax_links::headings::{PART, SECTION};
+use pinax_views::change::milestone::{MilestoneShown, MilestonesShown, NONE_YET};
 use pinax_views::page::{self, BECAUSE, DECISIONS, Dates, Day, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::shared::body::{Caption, Part, Piece, spaced};
+use crate::shared::body::{Caption, Laid, Part, Piece, spaced, text};
 use crate::shared::marks::{said, within};
 use crate::shared::reading::Reading;
 
@@ -13,7 +14,7 @@ pub(crate) fn words(pieces: &[Piece]) -> String {
     text
 }
 
-fn opens(piece: &Piece) -> bool {
+pub(crate) fn opens(piece: &Piece) -> bool {
     matches!(piece, Piece::Heading { level, .. } if *level <= SECTION)
 }
 
@@ -53,18 +54,36 @@ pub(crate) fn filled(sections: Vec<Vec<Piece>>) -> Vec<Vec<Piece>> {
     kept
 }
 
-pub(crate) fn known(
-    pieces: Vec<Piece>,
-    dates: Dates,
-    checked: Option<String>,
-    reached: Option<&Reached>,
-) -> Vec<Piece> {
-    let mut sections = filled(sections(pieces));
+#[derive(Default)]
+pub(crate) struct Know<'a> {
+    pub(crate) checked: Option<String>,
+    pub(crate) reached: Option<&'a Reached>,
+    pub(crate) milestones: Option<&'a MilestonesShown>,
+}
+
+pub(crate) fn known(laid: Laid, dates: Dates, of: Know<'_>) -> Vec<Piece> {
+    let Know { checked, reached, milestones } = of;
+    let mut lines = laid.ticks.into_iter();
+    let mut sections = sections(laid.pieces);
+    let milestones = match milestones {
+        Some(MilestonesShown::Held(held)) => held.as_slice(),
+        Some(MilestonesShown::NoneAt(line)) => {
+            none_yet(&mut sections, sections_before(&laid.headings, Some(*line)), laid.headings.contains(line));
+            &[]
+        }
+        Some(MilestonesShown::NoneBefore(line)) => {
+            none_yet(&mut sections, sections_before(&laid.headings, *line), false);
+            &[]
+        }
+        None => &[],
+    };
+    let mut sections = filled(sections);
     for section in &mut sections {
+        let held: Vec<usize> = lines.by_ref().take(ticks(section)).collect();
         let Some((heading, rest)) = section.split_first_mut() else { continue };
         if is_named(heading, MILESTONES) {
             let Some(reached) = reached else { continue };
-            stepped(rest, dates);
+            stepped(rest, dates, &held, milestones);
             captioned(heading, Some(captions(reached)));
         } else if is_named(heading, STATE) {
             captioned(heading, checked.clone().map(|said| Caption { said, part: None }));
@@ -78,6 +97,26 @@ pub(crate) fn known(
         next(&mut known, reached, dates);
     }
     known
+}
+
+fn ticks(pieces: &[Piece]) -> usize {
+    pieces.iter().map(|piece| usize::from(matches!(piece, Piece::Tick { .. })) + ticks(piece.inner())).sum()
+}
+
+fn none_yet(sections: &mut Vec<Vec<Piece>>, at: usize, is_there: bool) {
+    if !is_there {
+        let holds = vec![text(MILESTONES)];
+        sections.insert(at, vec![Piece::Heading { level: SECTION, part: None, caption: None, holds }]);
+    }
+    sections[at].push(Piece::Yet { text: NONE_YET.to_owned() });
+}
+
+fn sections_before(headings: &[usize], line: Option<usize>) -> usize {
+    1 + headings.iter().filter(|heading| line.is_none_or(|line| **heading < line)).count()
+}
+
+pub(crate) fn milestones_stand(pieces: &[Piece]) -> Option<usize> {
+    pieces.iter().position(|piece| through(piece).is_some_and(|head| is_named(&head, MILESTONES)))
 }
 
 fn captioned(heading: &mut Piece, said: Option<Caption>) {
@@ -102,19 +141,30 @@ fn tick_of(item: &Piece) -> Option<bool> {
     }
 }
 
-fn stepped(pieces: &mut [Piece], dates: Dates) {
+fn stepped(pieces: &mut [Piece], dates: Dates, mut lines: &[usize], milestones: &[(usize, MilestoneShown)]) {
+    let mut first_of = |piece: &Piece| {
+        let (held, rest) = lines.split_at(ticks(std::slice::from_ref(piece)));
+        lines = rest;
+        milestones.iter().find(|(line, _)| held.first() == Some(line)).map(|(_, of)| of.clone())
+    };
     for piece in pieces {
         if let Piece::List { start: None, holds } = piece
             && holds.iter().any(|item| tick_of(item).is_some())
         {
-            let steps = std::mem::take(holds).into_iter().map(|item| step(item, dates));
+            let steps = std::mem::take(holds).into_iter().map(|item| {
+                let first = first_of(&item);
+                step(item, dates, first)
+            });
             *piece = Piece::Steps { holds: steps.collect() };
+        } else {
+            first_of(piece);
         }
     }
 }
 
-fn step(item: Piece, dates: Dates) -> Piece {
+fn step(item: Piece, dates: Dates, first: Option<MilestoneShown>) -> Piece {
     let reached = tick_of(&item);
+    let milestone = first.filter(|_| reached.is_some());
     let mut holds = item.inner().to_vec();
     let mut at = None;
     if reached.is_some()
@@ -127,7 +177,7 @@ fn step(item: Piece, dates: Dates) -> Piece {
         *first = first.holding(within(rest, &mut 0, &(from..text.len())));
         at = opening.map(|(day, _)| day);
     }
-    Piece::Step { reached, next: false, at, holds }
+    Piece::Step { reached, next: false, at, milestone, holds }
 }
 
 fn awaits(piece: &Piece, reached: &Reached, dates: Dates) -> bool {
@@ -305,7 +355,9 @@ pub(crate) fn evidence_stands(pieces: &[Piece]) -> Option<usize> {
 pub(crate) fn work_stands(pieces: &[Piece], first: bool) -> usize {
     let heads: Vec<(usize, Piece)> =
         pieces.iter().enumerate().filter_map(|(at, piece)| Some((at, through(piece).filter(opens)?))).collect();
-    let steps = heads.iter().position(|(_, heading)| is_named(heading, MILESTONES)).filter(|_| !first);
+    let has_some = |at: usize| !matches!(pieces.get(at + 1).and_then(through), Some(Piece::Yet { .. }));
+    let steps = heads.iter().position(|(at, heading)| is_named(heading, MILESTONES) && has_some(*at));
+    let steps = steps.filter(|_| !first);
     heads.get(steps.map_or(0, |at| at + 1)).map_or(pieces.len(), |(at, _)| *at)
 }
 
@@ -314,14 +366,15 @@ mod tests {
     use pinax_links::resolved::Files;
 
     use super::*;
-    use crate::shared::body::{Templates, laid_out};
+    use crate::shared::body::{Templates, past_its_title};
 
     fn dates() -> Dates {
         Dates::new("2026-12-09".parse().expect("a date"))
     }
 
-    fn read(body: &str) -> Vec<Piece> {
-        laid_out(body, &Files::of(&[RelPath::new("projects/a.md").expect("a path")]), &Templates::default())
+    fn read(body: &str) -> Laid {
+        let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
+        past_its_title(body, "A", &files, &Templates::default())
     }
 
     fn told(pieces: &[Piece]) -> Vec<String> {
@@ -343,9 +396,9 @@ mod tests {
     #[test]
     fn a_section_that_holds_nothing_is_left_out_and_text_before_the_first_stays() {
         let body = "a\n\n## B\n\n## C\n\n### D\n\n# E\n\n## F\nf\n";
-        assert_eq!(told(&known(read(body), dates(), None, None)), ["a", "C", "D", "E", "F", "f"]);
-        assert_eq!(told(&known(read("# A\n\n## B\n\n# C\n\n# D\nd\n"), dates(), None, None)), ["D", "d"]);
-        assert_eq!(known(Vec::new(), dates(), None, None), []);
+        assert_eq!(told(&known(read(body), dates(), Know::default())), ["a", "C", "D", "E", "F", "f"]);
+        assert_eq!(told(&known(read("# A\n\n## B\n\n# C\n\n# D\nd\n"), dates(), Know::default())), ["D", "d"]);
+        assert_eq!(known(read(""), dates(), Know::default()), []);
     }
 
     #[test]
@@ -353,10 +406,10 @@ mod tests {
         let body = "## Milestones\n\n- [ ] 2026-12-20 — a\n- [x] 2026-12-01 — b\n  - [ ] c\n\nand\n\n- [ ] 2026-12-13 — d\n  - [ ] 2026-12-12 — e\n\n1. [ ] f\n";
         let next = Some(("2026-12-12".parse().expect("a date"), "e".to_owned()));
         let reached = Reached { done: 1, of: 5, next };
-        let known = known(read(body), dates(), None, Some(&reached));
+        let known = known(read(body), dates(), Know { reached: Some(&reached), ..Know::default() });
         assert_eq!(told(&known)[0], "Milestones (1 of 5 reached)");
         assert_eq!(told(&known).last().map(String::as_str), Some("☐f"), "a numbered list stays one");
-        let none = super::known(read("## Milestones\n\n1. [ ] a\n"), dates(), None, None);
+        let none = super::known(read("## Milestones\n\n1. [ ] a\n"), dates(), Know::default());
         assert_eq!(told(&none), ["Milestones", "☐a"]);
         let steps = known.iter().filter(|piece| matches!(piece, Piece::Steps { .. })).flat_map(Piece::inner);
         let is: Vec<(Option<bool>, bool, String)> = steps
@@ -379,7 +432,7 @@ mod tests {
     fn a_decision_is_read_from_its_heading_and_what_is_none_keeps_its_place() {
         let body = "## Decisions\n\nx\n\n### ~~a~~ — 2026-12-08\n\nr\n\n#### s\n\n### b\n\n### **c** d — 2026-12-01\n\n### ~~e — 2026-12-09~~\n\n### — 2026-12-01\n\n### f — 2026-13-01\n\n### ~~g~~ h — 2026-12-02\n";
         assert_eq!(
-            told(&known(read(body), dates(), None, None))[1..],
+            told(&known(read(body), dates(), Know::default()))[1..],
             [
                 "x",
                 "g h [2026-12-02]",
@@ -402,7 +455,7 @@ mod tests {
             ("| x |\n|-|\n| of [[a]] |\n", Some("of a")),
             ("`[[a]]`", None),
         ] {
-            assert_eq!(mention(&read(body), &path, |_| true).as_deref(), sentence, "{body:?}");
+            assert_eq!(mention(&read(body).pieces, &path, |_| true).as_deref(), sentence, "{body:?}");
         }
     }
 }

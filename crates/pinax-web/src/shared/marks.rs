@@ -171,8 +171,8 @@ impl Piece {
     fn with_mark(self, mark: Mark) -> Piece {
         match self {
             Piece::Item { holds } => Piece::Item { holds: vec![Piece::Marked { mark, holds }] },
-            Piece::Step { reached, next, at, holds } => {
-                Piece::Step { reached, next, at, holds: vec![Piece::Marked { mark, holds }] }
+            Piece::Step { reached, next, at, milestone, holds } => {
+                Piece::Step { reached, next, at, milestone, holds: vec![Piece::Marked { mark, holds }] }
             }
             Piece::Topic { ref holds, .. } => self.holding(vec![Piece::Marked { mark, holds: holds.clone() }]),
             Piece::Row { mut holds } => {
@@ -278,7 +278,9 @@ impl Block for Piece {
                 carried: None,
                 holds: Vec::new(),
             },
-            Piece::Step { .. } => Piece::Step { reached: None, next: false, at: None, holds: Vec::new() },
+            Piece::Step { .. } => {
+                Piece::Step { reached: None, next: false, at: None, milestone: None, holds: Vec::new() }
+            }
             _ => return Piece::Marked { mark: Mark::Gone { was: vec![self] }, holds: Vec::new() },
         };
         shell.with_mark(Mark::Gone { was: self.whole() })

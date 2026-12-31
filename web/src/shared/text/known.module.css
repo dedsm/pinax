@@ -9,6 +9,39 @@
   gap: var(--base-size-16);
 }
 
+.Settled {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--base-size-4) var(--base-size-8);
+}
+
+.Settled > .Said {
+  flex-basis: 24ch;
+}
+
+.Settled > .At {
+  padding-inline: var(--control-medium-paddingInline-normal);
+}
+
+.Settled [type='button'] {
+  margin-block: calc(-1 * var(--base-size-4));
+}
+
+.Open {
+  align-items: flex-start;
+}
+
+.Open > .Settles > [type='button'] {
+  margin-block: calc(-1 * var(--base-size-2));
+}
+
+.Settles {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  width: 13ch;
+}
+
 .Said {
   flex: 1;
   min-width: 0;

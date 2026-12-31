@@ -53,6 +53,19 @@ function List({ start, holds }: Extract<Piece, { is: 'list' }>) {
   )
 }
 
+function Yet({ children }: { children: string }) {
+  const { milestones } = useContext(Within)
+  return (
+    <Text
+      as="p"
+      size={milestones ? 'large' : 'medium'}
+      className={`${styles.Paragraph} ${styles.Muted} ${milestones ? styles.Leading : ''}`}
+    >
+      {children}
+    </Text>
+  )
+}
+
 function Shown(piece: Piece) {
   switch (piece.is) {
     case 'text':
@@ -191,11 +204,7 @@ function Shown(piece: Piece) {
         </To>
       )
     case 'yet':
-      return (
-        <Text as="p" size="medium" className={`${styles.Paragraph} ${styles.Muted}`}>
-          {piece.text}
-        </Text>
-      )
+      return <Yet>{piece.text}</Yet>
     case 'nowhere':
       return (
         <>

@@ -115,8 +115,8 @@ fn ac138a_ac138c_a_sheet_has_what_to_know_of_its_page_then_the_next_step_the_sum
                     "Because",
                 ],
             );
-            client.has(first_headings(2), ["How", "Why"]);
-            client.has(bar(), ["How", "Why"]);
+            client.has(first_headings(3), ["How", "Why", "Milestones"]);
+            client.has(bar(), ["How", "Why", "Milestones"]);
             never_says(client, "Slowly.", &["Nothing"]);
         },
     );
@@ -128,24 +128,25 @@ const TOP_OF: &str = "(name) => [...document.querySelectorAll('main h2')].find((
 #[test]
 fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_back_returns_where_it_was_left() {
     let s = store();
-    let route = project("Route planner", &[]);
+    let area = |title: &str| page(title, "area", "active", "2026-12-01", &[]);
+    let route = area("Route planner");
     let names = ["Why it is", "How it goes", "What is left"];
     s.write("projects/route.md", &(route + &chapters(&names)));
-    s.write("projects/one.md", &(project("One section", &[]) + "\nOpening words.\n\n## Why it is\n\nBecause.\n"));
-    s.write("projects/two.md", &(project("Two sections", &[]) + "\n## Why it is\n\nBecause.\n"));
+    s.write("projects/one.md", &(area("One section") + "\nOpening words.\n\n## Why it is\n\nBecause.\n"));
+    s.write("projects/two.md", &(area("Two sections") + "\n## Why it is\n\nBecause.\n"));
     s.write("log.md", "# Log\n\n- 2026-12-08 — began [[two]]\n");
     let long = "What was asked of the harbour master on the first morning of the winter crossing";
-    s.write("projects/long.md", &(project("Route", &[]) + &chapters(&["First", long, "Third"])));
+    s.write("projects/long.md", &(area("Route") + &chapters(&["First", long, "Third"])));
     let items: String = (1..=30).map(|n| format!("- Item {n}\n")).collect();
     let body = format!("\n## All of them\n\n{items}\n{}\nThen [[hub]].\n", chapters(&["More"]));
-    s.write("projects/left.md", &(project("Left below", &[]) + &body));
-    s.write("projects/hub.md", &(project("The hub", &[]) + "\nIts text.\n"));
+    s.write("projects/left.md", &(area("Left below") + &body));
+    s.write("projects/hub.md", &(area("The hub") + "\nIts text.\n"));
     let web = s.serve(&[]);
     let client = &mut s.client();
 
     step(client, "the day", |client| the_day(client, &web));
     step(client, "a name for each section, the first being read", |client| {
-        at(client, &web, "projects/route.md", WORKED);
+        at(client, &web, "projects/route.md", "Line 1 of it.");
         client.does("globalThis.neverReloaded = true");
         client.has(first_headings(3), names);
         client.has(bar(), names);
@@ -191,18 +192,18 @@ fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_bac
         client.has(first_headings(3), ["First", long, "Third"]);
     });
     step(client, "the history is a section of the bar", |client| {
-        at(client, &web, "projects/two.md", WORKED);
+        at(client, &web, "projects/two.md", "Because.");
         client.has(bar(), ["Why it is", HISTORY]);
         client.follow(HISTORY);
         being_read(client, HISTORY);
     });
     step(client, "one section needs no bar", |client| {
-        at(client, &web, "projects/one.md", WORKED);
+        at(client, &web, "projects/one.md", "Because.");
         let named = "[...document.querySelectorAll('main nav')].some((at) => at.textContent.includes('Why it is'))";
         client.has(named, false);
     });
     step(client, "back returns to a page where it was left, with what was opened of it", |client| {
-        at(client, &web, "projects/left.md", WORKED);
+        at(client, &web, "projects/left.md", "Item 1");
         client.click("Show 18 more");
         client.shows("Item 30");
         let left = left_by_keyboard(client, "The hub");
@@ -365,12 +366,12 @@ fn ac138d_ac138e_milestones_decisions_long_lists_and_the_history_are_drawn_a_few
         client.has(
             joined("Milestones"),
             [
-                "Two ships in one berth 20 November",
-                "Tides in the plan 12 January 2027",
-                "The bell 20 December",
+                "Two ships in one berth 20 November Reopen",
+                "Tides in the plan 12 January 2027 Reached",
+                "The bell 20 December Reached",
                 "by the way, bring rope",
-                "Without a date",
-                "2026-13-01 — No such day",
+                "Without a date No day Reached",
+                "2026-13-01 — No such day No day Reached",
             ],
         );
         let is = |next: bool, reached: bool| json!([next, reached]);

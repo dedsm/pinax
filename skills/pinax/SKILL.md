@@ -236,7 +236,7 @@ never a local workaround.
   `nix profile upgrade`, which does neither, run the two commands below, then `pinax encrypt --repoint`.
 - **Without:** the install line again, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh`,
   then `pinax setup` (the skill and the session hook, and apart from them the reminders' timer and the Pinax app. You
-  run it with the owner's answers, which you ask in the chat: `--yes` does the first two and brings an app that is there up to
+  run it with the owner's answers, which you ask in the chat: `--yes` connects the agents, starts the reminders and brings an app that is there up to
   date, `--no-reminders` beside it leaves the reminders as they are, for who wants none, and `--app` adds the app, or brings it up to date. The app can download about 125 MB) and
   `pinax hooks --install` (the store's git hooks).
 

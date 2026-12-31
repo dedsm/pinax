@@ -1,5 +1,5 @@
-import { createContext, useState } from 'react'
-import type { Mark } from '../../generated'
+import { type ReactNode, createContext, useState } from 'react'
+import type { Mark, MilestoneShown } from '../../generated'
 import { Button } from '../../ui'
 
 export interface Ticks {
@@ -7,7 +7,19 @@ export interface Ticks {
   tick: (topic: string, to: boolean) => void
 }
 
-export const Within = createContext<{ first: number; named?: string; ticks?: Ticks }>({ first: Infinity })
+export interface Milestones {
+  day: (of: MilestoneShown, said: string | undefined) => ReactNode
+  settle: (of: MilestoneShown) => ReactNode
+}
+
+interface Around {
+  first: number
+  named?: string
+  ticks?: Ticks
+  milestones?: Milestones
+}
+
+export const Within = createContext<Around>({ first: Infinity })
 
 interface Cut<T> {
   shown: T[]

@@ -572,7 +572,7 @@ fn ac184h_ac184o_a_page_s_tasks_stand_after_the_work_under_it_and_are_finished_t
             client,
             &["The work under it", "Berth data feed", "Tasks", "2", "Paint the crane", "Open for 8 days", GATE],
         );
-        client.has(bar(), ["The work under it", "Tasks"]);
+        client.has(bar(), ["The work under it", "Tasks", "Milestones"]);
         breaks_no_rule(client, "a goal with tasks", SHAPES[0]);
     });
     step(client, "one finished by keyboard leaves, and the last takes the part with it", |client| {
