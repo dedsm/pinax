@@ -142,3 +142,22 @@ The six words are of the English long list of the Electronic Frontier Foundation
 - **Done when**: `scripts/dev test tests/tests/init.rs tests/tests/clone.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/auto_unlock.rs tests/tests/encrypt_status.rs tests/tests/push_rules.rs tests/tests/health.rs` passes, then `scripts/dev check`
 - **Contexts**: Gate; Encryption; Attention (day, health, review); Store lifecycle (manual and versions); Views; File system adapter; Command line (composition root); Site
 - **Commands**: `pinax init`, `pinax clone`, `pinax encrypt`
+
+### ST266: Two pages say of a store's key what can be done, and leave none behind
+
+Who opens a store with a password without Pinax leaves its key in no file. Who has a store with no copy of its key is offered only the ways that store can take.
+
+- **AC266a** `doc`: the page "Why plain files" opens a store with a password without Pinax and leaves its key in no file that others can read or that stays after. Today it writes the key to `~/pinax.key` and says nothing more of it. The simplest way is taken that was tried with the real programs: git-crypt is said to take a key from its standard input, and then no file is written.
+- **AC266b** `doc`: the text an agent follows offers, for a store that is made already and has no copy of its key, a password or a file with the key. A GPG key is chosen when a store is made, and it says so. Today it offers that way too, with no command for it.
+
+A lock whose old folder of tasks cannot be removed, which ST261's last reviewer named, is left as it is (2026-12-31): it needs a store never moved, locked by another program, and a folder somebody locked by hand.
+
+- **Agreed**: follow-up: ST262, what its last reviewer left
+- **Design**: none: two passages
+- **Size**: XS: two passages of two pages.
+- **Risk**: low: text alone.
+- **Status**: open
+- **Depends on**: ST262
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Site
