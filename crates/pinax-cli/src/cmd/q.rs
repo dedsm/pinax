@@ -86,11 +86,10 @@ pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(0)
 }
 
-fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), Refusal> {
-    let under = args.under.as_deref().filter(|u| !u.is_empty()).map(|named| cx.page(named)).transpose()?;
+pub(super) fn every_page(cx: &Context<'_>) -> Result<(Catalog, Vec<Listed>), Refusal> {
     let catalog =
         Catalog::read(&cx.universe.files(), cx.files).map_err(|Unreadable { path, error }| unreadable(&path, error))?;
-    let pages: Vec<Listed> = catalog
+    let pages = catalog
         .pages()
         .iter()
         .filter_map(|entry| {
@@ -99,6 +98,12 @@ fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), R
             Some(Listed { path: entry.path.clone(), page, milestones: scan(&texts(body)) })
         })
         .collect();
+    Ok((catalog, pages))
+}
+
+fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), Refusal> {
+    let under = args.under.as_deref().filter(|u| !u.is_empty()).map(|named| cx.page(named)).transpose()?;
+    let (_, pages) = every_page(cx)?;
     let under = under.map(|root| {
         let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
         let root: Node = nodes

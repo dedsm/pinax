@@ -3,7 +3,7 @@ source: tests/src/contract.rs
 expression: actual
 ---
 {
-  "schema": "pinax.milestones/1",
+  "schema": "pinax.milestones/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -22,18 +22,36 @@ expression: actual
   },
   "milestones": [
     {
+      "page": {
+        "path": "projects/p.md",
+        "stem": "p",
+        "title": "P",
+        "sensitive": false
+      },
       "code": "^maaaa",
       "date": "2027-01-31",
       "text": "Report sent",
       "reached": true
     },
     {
+      "page": {
+        "path": "projects/p.md",
+        "stem": "p",
+        "title": "P",
+        "sensitive": false
+      },
       "code": "^mbbbb",
       "date": null,
       "text": "Somewhen",
       "reached": false
     },
     {
+      "page": {
+        "path": "projects/p.md",
+        "stem": "p",
+        "title": "P",
+        "sensitive": false
+      },
       "code": null,
       "date": "2027-03-01",
       "text": "Afloat",

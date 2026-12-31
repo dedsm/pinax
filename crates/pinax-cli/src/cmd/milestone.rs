@@ -6,6 +6,7 @@ use pinax_gate::ports::StagedTree as _;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_links::blanking::texts;
+use pinax_links::graph::Node;
 use pinax_meetings::sensitive::set as sensitive_set;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::milestone_edits::{Texts, Tick, add, milestones, tick};
@@ -16,10 +17,11 @@ use pinax_pages::plan::Plan;
 use pinax_pages::resolve::store_pages;
 use pinax_pages::set::EditError;
 use pinax_views::links::Named;
-use pinax_views::milestones::{MilestoneList, text};
+use pinax_views::milestones::{MilestoneList, OpenMilestones, text};
 
 use super::edit::{apply_plan, edit};
 use super::meet::head;
+use super::q::every_page;
 use super::{Context, Ran, json, unreadable};
 
 #[derive(Debug, clap::Args)]
@@ -50,7 +52,8 @@ pub enum MilestoneCommand {
     Done(MilestoneCodeArgs),
     /// Untick one that is not reached after all.
     Reopen(MilestoneCodeArgs),
-    /// A page's milestones, in the page's order, each with its code.
+    /// A page's milestones, in the page's order, each with its code; with no page, each that is not reached of every page
+    /// that is not over, by date.
     List(MilestonesArgs),
 }
 
@@ -76,9 +79,9 @@ pub struct MilestoneCodeArgs {
 
 #[derive(Debug, clap::Args)]
 pub struct MilestonesArgs {
-    /// The page: a slug, or a path from the store's root.
-    pub page: String,
-    /// The document (pinax.milestones/1).
+    /// The page: a slug, or a path from the store's root. Every page that is not over when not given.
+    pub page: Option<String>,
+    /// The document (pinax.milestones/2).
     #[arg(long)]
     pub json: bool,
 }
@@ -118,13 +121,17 @@ fn edited(
 }
 
 fn list(args: &MilestonesArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+    let named = args.page.as_deref();
     if !args.json {
-        let (_, _, milestones) = held(&args.page, cx)?;
-        write!(out, "{}", text(&milestones))?;
+        let text = match named {
+            Some(named) => text(&held(named, cx)?.2),
+            None => open(cx)?.text(),
+        };
+        write!(out, "{text}")?;
         return Ok(0);
     }
     let (made, head) = head(cx);
-    let view = if head.readable() { Some(view(&args.page, cx)?) } else { None };
+    let view = if head.readable() { Some(view(named, cx)?) } else { None };
     writeln!(out, "{}", json::dumps(&MilestoneList::document(view.as_ref(), made, head)))?;
     Ok(0)
 }
@@ -137,8 +144,18 @@ fn held(named: &str, cx: &Context<'_>) -> Result<(RelPath, Option<Page>, Vec<Mil
     Ok((path, page, milestones))
 }
 
-fn view(named: &str, cx: &Context<'_>) -> Result<MilestoneList, Refusal> {
+fn open(cx: &Context<'_>) -> Result<OpenMilestones, Refusal> {
+    let (catalog, pages) = every_page(cx)?;
+    let nodes: Vec<Node> = pages.iter().map(|listed| (listed.path.clone(), listed.page.clone())).collect();
+    let sensitive = sensitive_set(&nodes);
+    Ok(OpenMilestones::new(&pages, &catalog, &|path| sensitive.contains_key(path)))
+}
+
+fn view(named: Option<&str>, cx: &Context<'_>) -> Result<MilestoneList, Refusal> {
+    let Some(named) = named else {
+        return Ok(MilestoneList::Open(open(cx)?));
+    };
     let (path, page, milestones) = held(named, cx)?;
     let sensitive = sensitive_set(&store_pages(&cx.universe.files(), cx.files));
-    Ok(MilestoneList { of: Named::new(&path, page.as_ref(), sensitive.contains_key(&path)), milestones })
+    Ok(MilestoneList::OfAPage(Named::new(&path, page.as_ref(), sensitive.contains_key(&path)), milestones))
 }

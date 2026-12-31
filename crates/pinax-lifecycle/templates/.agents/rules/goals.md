@@ -64,6 +64,11 @@ like a `due`: it is overdue the day after its date and pushes inside the lead. A
 undated box only counts in the `milestones 2/5` figure. `pinax q --due-within N` lists what
 falls in the next N days.
 
+**Which milestones are reached, late or next?** Start with `pinax milestone list`, with no page: every
+milestone not ticked, of every page that is not over, by date, so the late ones come first, then the
+next, and those with no date last. One that is reached and not ticked is among them: the store knows
+only the tick, so ask or look before you tick it.
+
 **Milestones have commands and a code.** Use the commands instead of editing the lines:
 `pinax milestone add <page> 2027-01-31 "Report sent"` writes one in the order of the dates and
 prints its code, `pinax milestone done <page> <code>` ticks it, `pinax milestone reopen <page>

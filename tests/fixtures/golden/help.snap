@@ -316,7 +316,7 @@ Commands:
   add     Add one to a goal, an initiative, a project or an area, in the order of the dates; its code is printed
   done    Tick one that is reached
   reopen  Untick one that is not reached after all
-  list    A page's milestones, in the page's order, each with its code
+  list    A page's milestones, in the page's order, each with its code; with no page, each that is not reached of every page that is not over, by date
   help    Print this message or the help of the given subcommand(s)
 
 Options:

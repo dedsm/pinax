@@ -130,7 +130,12 @@ fn readings(command: &str) -> &'static [Reading] {
         "hook" => &[(&["pre-push", "origin", "nowhere"], 0, NO_PAGE)],
         "session-start" => &[(&["claude-code"], 0, PAGES)],
         "where" => &[(&[], 0, PAGES), (&["--json"], 0, PAGES), (&["--hook"], 0, PAGES), (&["--all"], 0, PAGES)],
-        "milestone" => &[(&["list", "p"], 0, PAGES), (&["list", "p", "--json"], 0, PAGES)],
+        "milestone" => &[
+            (&["list"], 0, PAGES),
+            (&["list", "--json"], 0, PAGES),
+            (&["list", "p"], 0, PAGES),
+            (&["list", "p", "--json"], 0, PAGES),
+        ],
         "meet" => &[
             (&["--series"], 0, PAGES),
             (&["--series", "--json"], 0, PAGES),

@@ -214,7 +214,7 @@ mod tests {
                 "pinax.health/2",
                 "pinax.links/1",
                 "pinax.meetings/1",
-                "pinax.milestones/1",
+                "pinax.milestones/2",
                 "pinax.perf/2",
                 "pinax.prep/4",
                 "pinax.reviews/2",

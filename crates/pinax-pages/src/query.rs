@@ -57,9 +57,13 @@ pub fn is_finished(page: &Page) -> bool {
     is_one_of(page, "status", &FINISHED.map(Status::name))
 }
 
+pub fn is_over(path: &RelPath, page: Option<&Page>) -> bool {
+    bucket_of(path) == Some(Bucket::Archive) || page.is_some_and(is_finished)
+}
+
 pub fn is_a_record(path: &RelPath, page: Option<&Page>) -> bool {
     let is_dated = |page: &Page| ShapeTag::Event.on(page) || ShapeTag::Digest.on(page);
-    bucket_of(path) == Some(Bucket::Archive) || page.is_some_and(|page| is_finished(page) || is_dated(page))
+    is_over(path, page) || page.is_some_and(is_dated)
 }
 
 fn has_tag(page: &Page, tag: &str) -> bool {
@@ -70,9 +74,13 @@ fn has_tag(page: &Page, tag: &str) -> bool {
     }
 }
 
-pub fn dated_milestones(listed: &Listed) -> impl Iterator<Item = (Date, &str)> {
+pub fn open_milestones(listed: &Listed) -> impl Iterator<Item = &Milestone> {
     let works = is_one_of(&listed.page, "kind", WORK_KINDS);
-    listed.milestones.iter().filter(move |m| works && !m.ticked).filter_map(|m| Some((m.dated?, m.text.as_str())))
+    listed.milestones.iter().filter(move |m| works && !m.ticked)
+}
+
+pub fn dated_milestones(listed: &Listed) -> impl Iterator<Item = (Date, &str)> {
+    open_milestones(listed).filter_map(|m| Some((m.dated?, m.text.as_str())))
 }
 
 impl Filter {

@@ -94,7 +94,7 @@ Today `pinax milestone list` takes a page. Eight agents asked that question on 2
 - **Design**: none: no screen changes
 - **Size**: S
 - **Risk**: medium: `pinax milestone list PAGE --json`, which is there today, moves to `pinax.milestones/2`; nothing is written.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST264
 - **Open decisions**: none

@@ -392,7 +392,7 @@ A page's milestones: add, reach, reopen or list them, each told by the code at t
 * `add` — Add one to a goal, an initiative, a project or an area, in the order of the dates; its code is printed
 * `done` — Tick one that is reached
 * `reopen` — Untick one that is not reached after all
-* `list` — A page's milestones, in the page's order, each with its code
+* `list` — A page's milestones, in the page's order, each with its code; with no page, each that is not reached of every page that is not over, by date
 
 
 
@@ -438,17 +438,17 @@ Untick one that is not reached after all
 
 ### `pinax milestone list`
 
-A page's milestones, in the page's order, each with its code
+A page's milestones, in the page's order, each with its code; with no page, each that is not reached of every page that is not over, by date
 
-**Usage:** `pinax milestone list [OPTIONS] <PAGE>`
+**Usage:** `pinax milestone list [OPTIONS] [PAGE]`
 
 **Arguments:**
 
-* `<PAGE>` — The page: a slug, or a path from the store's root
+* `<PAGE>` — The page: a slug, or a path from the store's root. Every page that is not over when not given
 
 **Options:**
 
-* `--json` — The document (pinax.milestones/1)
+* `--json` — The document (pinax.milestones/2)
 
 
 
