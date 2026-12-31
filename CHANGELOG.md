@@ -6,6 +6,71 @@ the part of a version that was never published (D-077).
 
 <!-- towncrier release notes start -->
 
+## 0.7.0 (2026-12-31)
+
+### New
+
+- A meeting is prepared from what moved since the last one: `pinax meet --prep` and the pages of regular meetings show the news of the work it is about and what was done between you, and a group's promises are those of that meeting.
+  Try it: `pinax meet <person> --prep`, or open the page of a regular meeting in the app.
+- `Prepare with an agent`, beside `Since you last met` on the page of a regular meeting and of the next one, opens an agent on the page and asks it to prepare the meeting.
+  Try it: in the app, open the page of a regular meeting and press **Prepare with an agent**. It is shown in https://dedsm.github.io/pinax/guides/hold-a-one-to-one/
+- Pinax can be an app in your menu, on Linux and on a Mac: a window of its own with every screen of the web app, no address to copy, and Ctrl+T, Ctrl+N and Ctrl+W for your session.
+  Get it with Nix: set `programs.pinax.app.enable = true` in Home Manager and rebuild; what an Ubuntu asks for is at https://dedsm.github.io/pinax/guides/open-pinax-as-an-app/
+  Get it without Nix: run `pinax setup` in a terminal, and answer `y` when it asks about the app; `pinax web` has the same screens in your browser.
+- A store that is not in `~/pinax` can be named once, in this computer's settings, and every command, the app and the reminders find it there. `PINAX_DIR` still names another when it is set.
+  Get it: write `store = "~/notes"`, with your folder, at the top of `~/.config/pinax/local.toml`.
+- `pinax setup` offers the Pinax app: it fetches Electron from its makers, about 125 MB, refuses one that is not what this Pinax was made with, and puts the app in your menu. Run it again after an update of Pinax, and it brings the app up to date; `pinax setup --remove` and `pinax uninstall` take it away.
+  Get it without Nix: run `pinax setup` in a terminal and answer `y` to its last question; `pinax setup --yes` does not add it.
+- Pinax says when the manual your agent reads is not the one of the Pinax you installed, in `pinax health`, in `pinax check` and in the app, and `pinax sync` then names the files where what you wrote for your agent may go against the new one. From this version on, a computer whose Pinax is older than the one that last synced the store says so, and leaves the manual as it is.
+  Try it: `pinax health`; a line about the store's manual is there only while it is not the one of your Pinax.
+- After Pinax is brought up to date, `pinax sync` tells you what is new in it, each thing once, with how to get or try it. `pinax health` and the app say when something waits to be told.
+  Try it with Nix: rebuild, then run `pinax sync`.
+  Try it without Nix: run the install line again, then `pinax sync`.
+- The first start makes your store on the screen, in the app or in your browser: where it is kept, what opens it, and a copy of its key, with nothing typed in a terminal.
+  Try it: open the Pinax app, or run `pinax web`, on a computer that has no store yet: https://dedsm.github.io/pinax/tutorials/your-first-store/.
+- `pinax setup` takes your answers beforehand: `--app` adds the Pinax app, and `--no-reminders` leaves the reminders as they are. So an agent that installs Pinax with you asks in the chat, and you open no terminal for it.
+  Get it without Nix: `pinax setup --yes --app`.
+- A store opens with a password, for who has no GPG key and would rather keep no key file: `pinax init --password` offers six words chosen at random or takes your own, and on another computer the store's address and the password are all you need. `pinax encrypt --status` says what opens a store.
+  Try it: `pinax encrypt --password`, in a terminal, gives one to the store you have, then `pinax commit .git-crypt/password.age` (https://dedsm.github.io/pinax/guides/keep-the-stores-key/).
+- You open a store you have on the screen, in the app or in your browser: Pinax brings it from where you keep it online, and a locked store opens with its password, your GPG key or its key file, with nothing typed in a terminal.
+  Try it: open the Pinax app, or run `pinax web`, and press "Open a brain you have" on a computer that has no store yet: https://dedsm.github.io/pinax/guides/use-a-second-machine/.
+- Each milestone has a code of its own at the end of its line, `^m` and four letters or digits, and commands that add, reach, reopen and list them: it stays the same milestone when its words or its date change. The next `pinax commit` of a page gives its milestones their codes, and `pinax sync` gives them to all that you have.
+  Try it: `pinax milestone add <page> 2027-01-31 "Report sent"`, then `pinax milestone list <page>`.
+- The app changes the milestones of a goal, an initiative, a project or an area: each has `Reached` at its row's end, its day can be moved, and one is added under them, each with its `Undo`.
+  Try it: open a goal in `pinax web` and press Reached, a day or Add a milestone under Milestones; https://dedsm.github.io/pinax/guides/plan-the-quarter/ shows how.
+- When you make or open a store in the app or your browser for the first time, it offers to connect your agents and to start the reminders, with nothing typed in a terminal.
+  Try it: open the Pinax app, or run `pinax web`, on a computer that has no store yet, and press Connect before the last screen. Later it is the gear at the top right of any page, or `pinax setup`: https://dedsm.github.io/pinax/guides/connect-an-agent/.
+- A gear at the top right of every page of the app says which Pinax this computer has, syncs your store with it, and connects your agents and the reminders, with nothing typed in a terminal.
+  Try it: open the Pinax app, or run `pinax web`, and press the gear: https://dedsm.github.io/pinax/guides/look-after-the-store/#after-you-install-a-newer-pinax.
+
+### Changed
+
+- `pinax meet --prep --json` is `pinax.prep/4`: it has what moved since the last meeting, and each promise says whether it is of this one.
+- `pinax init` says what opens the new store: the command that writes its key to a file for you to put away, or the GPG key you must not lose.
+- The web app has colours of its own, wood, wax and paper in light and in dark, in place of blue and grey, and an icon in the browser's tab.
+- The reminders find git where your terminal finds it, with Homebrew on a Mac too, and say so when they do not. Before, the day's reminder could be lost.
+  Get it without Nix: run `pinax setup` again, in a terminal; it says `nothing to change` when your reminders found it already.
+- A rebuild with Home Manager looks after the store that `store` in `~/.config/pinax/local.toml` names, and the one in `~/pinax` when it names none.
+- The log archives itself: once `log.md` is longer than 400 lines, the next change in the app that writes a line of it, or `pinax commit --log`, moves the older lines to a file for their year, so nobody has to run `pinax rotate-log`.
+- Your tasks are files of the store, in its folder `tasks`, and each change of one is sent as any other commit. Until you run `pinax sync` once, after bringing Pinax up to date on each of your computers, your tasks wait to be moved and cannot be read.
+  Get it: `pinax sync`.
+- A line that says a store is locked names what opens the one at hand, a GPG key, its password or its key file, where it always named a GPG key; and `pinax encrypt --lock` says when `~/pinax.key` is still there and opens the store.
+
+### Fixed
+
+- A `pinax find` that runs while the store is being locked no longer leaves words of its pages in clear on this computer, and two first searches at once both answer.
+- `pinax init` no longer takes an SSH signing key for a GPG key: it asks for `--gpg-key` or `--no-gpg` in place of failing with what gpg says of it.
+- A milestone reached since the last meeting is told, by `pinax meet --prep` and on the meeting's page, when an older one was tidied away.
+- On a meeting shown alone, `Show` pressed with the keyboard leaves you at the part it shows, and no longer at the top of the page now and then.
+- A task that came from a meeting with several people names that meeting, and says `your 1:1` of a meeting with one person alone.
+- A page that went from an idea to planned, or back, is told on the meeting's page too: `Now planned`, `Now an idea`.
+- Why a meeting's notes were not saved is said beside them, also when the page was being read again as the answer came.
+- What an agent's session printed last is on the page when it has ended: its last lines, which often say why it stopped, were lost now and then.
+- A page's history, in the app and in `pinax log --for`, also has the archived lines that link the page by its path. `What changed` may list such a page once more.
+- That a meeting's notes were not saved is said as soon as the meeting's page is gone or cannot be read, not only once you leave it.
+- After an unlock, the open page and `pinax day` could say that the tasks cannot be read. They read them as soon as the store is unlocked.
+
+
 ## 0.5.0 (2026-12-28)
 
 ### New
