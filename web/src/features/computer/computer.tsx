@@ -7,6 +7,7 @@ import { type Connections, connectedIn, isOfHomeManager, saysOf } from './connec
 import { Words } from '../../shared/text/said'
 import { ThePinax } from './newest'
 import { Asks, Good, Muted, Part } from './part'
+import { Updated } from './updated'
 
 export const TITLE = 'Pinax on this computer'
 
@@ -50,7 +51,7 @@ function Beside({ connections }: { connections: Connections }) {
   return connected !== null && <Good>{connected}</Good>
 }
 
-export const ComputerScreen = ({ version, newest, manual, connections }: ComputerWords) => (
+export const ComputerScreen = ({ version, updated, newest, manual, connections }: ComputerWords) => (
   <PageLayout containerWidth="medium">
     <PageLayout.Header>
       <Heading as="h1">{TITLE}</Heading>
@@ -60,6 +61,7 @@ export const ComputerScreen = ({ version, newest, manual, connections }: Compute
     </PageLayout.Header>
     <PageLayout.Content>
       <div className={styles.Parts}>
+        {updated !== null && <Updated {...updated} />}
         <ThePinax version={version} newest={newest} />
         <TheManual manual={manual} version={version} />
         <Part name="Connected" at={places.connected} beside={<Beside connections={connections} />}>

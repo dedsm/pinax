@@ -13,6 +13,7 @@ use pinax_views::work::NewerTold;
 use pinax_web::computer::{Had, Look, Newer, Newest, message, rest};
 use pinax_web::shared::ports::Tell;
 
+use super::updating::{is_offered, update, updating};
 use crate::cmd::{Context, in_the_home};
 
 // D-106
@@ -102,17 +103,22 @@ fn besides(release: &Release) -> Option<String> {
 }
 
 pub fn told(cx: &Context<'_>) -> Option<NewerTold> {
+    if updating().is_under_way() {
+        return None;
+    }
     let looked = cx.looks.read();
     let release = looked.newer_than(&Build::running().version)?;
     Some(NewerTold {
         version: release.version.to_string(),
         new: message(&release.new, besides(release)),
         told: looked.is_told_of(release),
+        updates: is_offered(cx),
     })
 }
 
 pub fn newest(cx: &Context<'_>) -> Newest {
     let looked = cx.looks.read();
+    let running = Build::running().version;
     let newer = |release: &Release| Newer {
         version: release.version.to_string(),
         new: release.new.clone(),
@@ -123,12 +129,14 @@ pub fn newest(cx: &Context<'_>) -> Newest {
             Installed::ByTheScript { .. } => Had::ByTheLine(install_line()),
             Installed::ByNeither => Had::ByNeither,
         },
+        update: update(cx, release),
     };
     let settings = || local_toml(cx.config_home, cx.home).map(|local| in_the_home(cx, &local)).unwrap_or_default();
     Newest {
         looked: looked.answer.as_ref().map(|answer| answer.at),
         now: cx.clock.now(),
-        newer: looked.newer_than(&Build::running().version).map(newer),
+        newer: looked.newer_than(&running).map(newer),
+        running: running.to_string(),
         daily: is_daily(cx),
         kept: can_be_edited(cx.machine).err().map(|_| settings()),
     }

@@ -41,12 +41,18 @@ const SCREENS: [(&str, &[State]); 14] = [
             ("never", computer::never_looked),
             ("newest", computer::the_newest),
             ("out", computer::a_newer_one_is_out),
+            ("update", computer::an_update_is_offered),
+            ("busy", computer::an_update_on_its_way),
+            ("failed", computer::an_update_that_failed),
+            ("after", computer::after_an_update),
+            ("part", computer::after_an_update_that_left_a_part),
         ],
     ),
     (
         "day",
         &[
             ("newer", computer::a_newer_one_is_told_on_the_day),
+            ("update", computer::an_update_is_offered_on_the_day),
             ("busy", stores::busy_day),
             ("quiet", stores::quiet_day),
             ("changed", stores::changed_day),

@@ -11,10 +11,11 @@ use pinax_spec::first_start::{
 use pinax_spec::meeting_open::{EMPTY, ONE, TODAY, meeting, saved_with};
 use pinax_spec::newest::{NEW, NEWER};
 use pinax_spec::session_beside::{self, NOW, PLANNER, SHOW, START, stored};
+use pinax_spec::updating::NEXT;
 use pinax_spec::waiting::{at, field, named, page_text, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::workload::project;
-use pinax_spec::{Client, Desk, Sandbox, bin, path_of_meeting};
+use pinax_spec::{APP, Client, Desk, RESOURCES, Sandbox, bin, path_of_meeting};
 use serde_json::{Value, json};
 
 const THE_DAY: &str = "Wednesday 9 December";
@@ -671,4 +672,34 @@ fn ac269c_the_app_tells_of_a_newer_pinax_as_a_browser_does_and_opens_its_page() 
         app.shows("the guide");
     });
     app.closes();
+}
+
+#[test]
+fn ac270b_ac270c_updated_in_the_app_it_is_the_app_that_starts_again_and_opens_the_page() {
+    let s = stored(Sandbox::new().at(NOW).with_the_next_released());
+    s.installed_pinax().run(&["setup", "--yes", "--app"]).ok();
+    let app_there = s.home().join(APP).join(RESOURCES).join("app");
+    let desk = s.desk_of(app_there.clone());
+    let mut app = desk.opens();
+    step(&mut app, "the day and the bar have Update", |app| {
+        app.offers("button", &format!("Update to {}", *NEXT));
+        app.offers("button", "Update");
+    });
+    app.choose("button", "Privacy");
+    app.pick("Hide what is private");
+    app.offers("button", "Privacy, on");
+    app.choose("button", "Update");
+    app.starts_itself_again();
+    step(&mut app, "the new one opens the page, and says what is of it", |app| {
+        app.offers("heading", &format!("Pinax {}", *NEXT));
+        app.shows(&format!("You have Pinax {} now", *NEXT));
+        app.shows(&format!("The app, Claude Code's part and the reminders are of {} too.", *NEXT));
+        app.has(text_of("location.pathname + location.hash"), "/computer");
+        app.offers("button", "Privacy, on");
+    });
+    let manifest = fs::read_to_string(app_there.join("package.json")).expect("the app's manifest");
+    assert!(manifest.contains(NEXT.as_str()), "{manifest}");
+    app.follow("Pinax");
+    app.offers("heading", THE_DAY);
+    app.closes_the_one_it_started();
 }

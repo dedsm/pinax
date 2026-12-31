@@ -681,6 +681,7 @@ Connect your agents to the store: the skill and the hook that tells a session of
 * `--yes` — Do it without asking. It does not add the Pinax app unless `--app` says so, since that downloads Electron; it brings one that is there up to date
 * `--app` — Add the Pinax app to your menu, or bring it up to date, without asking about it. It downloads Electron from its makers. The rest is asked as ever, unless `--yes` is there too
 * `--no-reminders` — Leave the reminders as they are, without asking: they are neither started nor taken away
+* `--updated-from <VERSION>` — Bring what `pinax setup` wrote up to date after Pinax was updated from this version, and add nothing. It asks nothing. The page of `pinax web` does this when it updates Pinax
 
 
 

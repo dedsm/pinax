@@ -1,18 +1,19 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { CheckCircleIcon, Heading, Text } from '../../ui'
 import styles from './computer.module.css'
 
 interface PartProps {
   name: string
   at?: string
+  heading?: Ref<HTMLHeadingElement>
   beside?: ReactNode
   children?: ReactNode
 }
 
-export const Part = ({ name, at, beside, children }: PartProps) => (
+export const Part = ({ name, at, heading, beside, children }: PartProps) => (
   <section className={styles.Part}>
     <div className={styles.Head}>
-      <Heading as="h2" variant="small" className={styles.Name} tabIndex={-1} data-changes={at}>
+      <Heading as="h2" ref={heading} variant="small" className={styles.Name} tabIndex={-1} data-changes={at}>
         {name}
       </Heading>
       {beside}

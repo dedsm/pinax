@@ -8,11 +8,9 @@ use pinax_lifecycle::ports::Electron;
 use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
-use crate::curl::Curl;
+use crate::curl::{Curl, UNLESS_IT_STALLS};
 
 const ARCHIVE: &str = "electron.zip";
-
-const UNLESS_IT_STALLS: [&str; 6] = ["--connect-timeout", "30", "--speed-limit", "1000", "--speed-time", "60"];
 
 pub struct Release {
     curl: Curl,

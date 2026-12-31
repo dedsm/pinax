@@ -159,6 +159,7 @@ mod tests {
     use pinax_config::validate::STORE_FILE;
     use pinax_electron::newest::OnGitHub;
     use pinax_electron::release::Release;
+    use pinax_electron::updates::ByTheScript;
     use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
     use pinax_fs::looks::DiskLooks;
@@ -168,7 +169,7 @@ mod tests {
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
-    use pinax_lifecycle::ports::{Looks, Newest};
+    use pinax_lifecycle::ports::{Electron, Looks, Newest, Updater};
     use pinax_lifecycle::reminders::Service;
     use pinax_pages::ports::MemoryUniverse;
     use pinax_web::sessions::{HeldSessions, NoSpace, Sessions, Spaces};
@@ -204,7 +205,9 @@ mod tests {
         let sessions: Arc<dyn Sessions> = Arc::new(HeldSessions::default());
         let spaces: Arc<dyn Spaces> = Arc::new(Err(NoSpace::NoProgram));
         let curl = Tool::find("curl", "PINAX_CURL", None, None);
-        let newest: Arc<dyn Newest> = Arc::new(OnGitHub::new(curl, None));
+        let newest: Arc<dyn Newest> = Arc::new(OnGitHub::new(curl.clone(), None));
+        let updater: Arc<dyn Updater + Send + Sync> = Arc::new(ByTheScript::new(curl.clone(), None));
+        let electron: Arc<dyn Electron + Send + Sync> = Arc::new(Release::new(curl, None));
         let looks: Arc<dyn Looks> = Arc::new(DiskLooks::new(Some(Path::new("/nowhere")), None));
         let cx = Context {
             clock: &clock,
@@ -239,9 +242,10 @@ mod tests {
             zsh_home: None,
             timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
             tools_in: &Vec::new,
-            electron: &Release::new(Tool::find("curl", "PINAX_CURL", None, None), None),
+            electron: &electron,
             system: None,
             newest: &newest,
+            updater: &updater,
             looks: &looks,
             installed: &|| pinax_lifecycle::notes::Installed::ByNeither,
             stdin_tty: false,

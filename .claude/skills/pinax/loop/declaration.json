@@ -643,6 +643,10 @@
           "defined_in": "lifecycle"
         },
         {
+          "name": "Updater",
+          "defined_in": "lifecycle"
+        },
+        {
           "name": "Looks",
           "defined_in": "lifecycle"
         }
@@ -678,6 +682,7 @@
             "crates/pinax-lifecycle/src/uninstall.rs",
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/newest.rs",
+            "crates/pinax-lifecycle/src/updates.rs",
             "crates/pinax-lifecycle/src/notes.rs",
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
@@ -900,6 +905,7 @@
             "crates/pinax-web/src/changed/mod.rs",
             "crates/pinax-web/src/computer/mod.rs",
             "crates/pinax-web/src/computer/newest.rs",
+            "crates/pinax-web/src/computer/updates.rs",
             "crates/pinax-web/src/day/mod.rs",
             "crates/pinax-web/src/find/mod.rs",
             "crates/pinax-web/src/inbox/asked.rs",
@@ -991,6 +997,7 @@
             "web/src/features/computer/message.tsx",
             "web/src/features/computer/newest.tsx",
             "web/src/features/computer/sync.tsx",
+            "web/src/features/computer/updated.tsx",
             "web/src/features/start/welcome.tsx",
             "web/src/features/start/programs.tsx",
             "web/src/features/start/make.tsx",
@@ -1312,7 +1319,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-electron/src/release.rs"
+            "crates/pinax-electron/src/release.rs",
+            "crates/pinax-electron/src/updates.rs"
           ]
         }
       ]
@@ -1413,7 +1421,8 @@
             "crates/pinax-cli/src/cmd/find.rs",
             "crates/pinax-cli/src/cmd/web/shared/writing.rs",
             "crates/pinax-cli/src/cmd/web/start.rs",
-            "crates/pinax-cli/src/cmd/web/computer.rs"
+            "crates/pinax-cli/src/cmd/web/computer.rs",
+            "crates/pinax-cli/src/cmd/web/mod.rs"
           ]
         }
       ]

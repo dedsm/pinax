@@ -276,7 +276,7 @@ Then run the line that says what they chose. The reminders look for git where th
 - the agents, the reminders and the app: `pinax setup --yes --app`
 - the agents and the app: `pinax setup --yes --app --no-reminders`
 
-With the app it can take some minutes. It refuses an Electron that is not what this Pinax was made with. When it is done, they pick `Pinax` from the menu, or on a Mac from `Applications` in their home. When you run it again on another day, as after an update,
+With the app it can take some minutes. It refuses an Electron that is not what this Pinax was made with. When it is done, they pick `Pinax` from the menu, or on a Mac from `Applications` in their home. When you run it again on another day, as after an update in a terminal,
 give it `--no-reminders` again if they wanted none: `--yes` alone starts them.
 
 When it says that it does not know `--app` or `--no-reminders`, this Pinax is older than they are, and nothing was written. When it was there before you came, offer to bring it up to date, by the line of step 3 that installs it, and run this again. When the newest one does not
@@ -317,4 +317,5 @@ Show it. It is empty in a new store. Then say, in a few lines:
 - **where its key is kept,** or what opens it, in the person's own words for that place, and that nobody can open the store on another computer without it. With a GPG key, which one it is. With a password, that it alone opens the store there, and that nobody can set it again. When the person
   went on without a copy of a key file, say that first: the store is lost with this computer until there is one;
 - whether there is a remote. When there is no remote, say again that the pages are on this computer alone, and that a copy of the key does not bring them back;
+- how a newer Pinax is had. When the line of step 3 that begins with `curl` installed it, from its page: while Pinax is open it says when there is one, and `Update` there brings it, with their agents, the reminders and the app, and starts Pinax again. With Nix, by the way they installed it, which that page says too;
 - that a new session of their agent knows the store, when it is connected, and when it is not, that `pinax setup` connects it on another day. Then that they can say to it, once it is connected: "I want to run a half marathon by June. Note that, and what comes first."

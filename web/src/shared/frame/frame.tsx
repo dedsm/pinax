@@ -11,6 +11,7 @@ import type { PageNamed, SideWords } from '../../generated'
 import {
   Button,
   Dialog,
+  DownloadIcon,
   GearIcon,
   IconButton,
   Link,
@@ -101,6 +102,7 @@ interface FrameProps {
   hasSessions: boolean
   finds: ComponentType<FindsProps>
   captures: (text: string, about: PageNamed | null) => void
+  updates: (() => void) | null
   children: ReactNode
 }
 
@@ -113,6 +115,7 @@ export function Frame({
   hasSessions,
   finds: Finds,
   captures,
+  updates,
   children,
 }: FrameProps) {
   const besideSession = useContext(BesideASession)
@@ -203,7 +206,12 @@ export function Frame({
           )}
           <div className={styles.Last}>
             {sessions}
-            {words?.newer && (
+            {words?.newer?.updates && updates && address !== COMPUTER && (
+              <Button variant="primary" leadingVisual={DownloadIcon} onClick={updates}>
+                {`Update to ${words.newer.version}`}
+              </Button>
+            )}
+            {words?.newer && !words.newer.updates && (
               <Button variant="primary" onClick={followTo(COMPUTER)}>
                 {`Pinax ${words.newer.version} is out`}
               </Button>

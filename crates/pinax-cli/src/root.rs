@@ -14,6 +14,7 @@ use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_config::resolved::{Said, said_of_the_machine};
 use pinax_electron::newest::OnGitHub;
 use pinax_electron::release::Release;
+use pinax_electron::updates::ByTheScript;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::{Tool, folders_of};
@@ -31,7 +32,7 @@ use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::app::System;
-use pinax_lifecycle::ports::{Looks, Newest};
+use pinax_lifecycle::ports::{Electron, Looks, Newest, Updater};
 use pinax_lifecycle::reminders::Service;
 use pinax_pages::ports::PageUniverse;
 use pinax_web::sessions::{On, Sessions, Spaces};
@@ -310,7 +311,8 @@ fn in_context(
     let tools_in = || folders_of(&[git_tool(env), gitcrypt_tool(env), gpg_tool(env)], env.path_var.as_deref());
     let curl = Tool::find("curl", CURL_VAR, env.curl_var.as_deref(), BAKED_CURL);
     let newest: Arc<dyn Newest> = Arc::new(OnGitHub::new(curl.clone(), env.path_var.clone()));
-    let electron = Release::new(curl, env.path_var.clone());
+    let updater: Arc<dyn Updater + Send + Sync> = Arc::new(ByTheScript::new(curl.clone(), env.path_var.clone()));
+    let electron: Arc<dyn Electron + Send + Sync> = Arc::new(Release::new(curl, env.path_var.clone()));
     let looks: Arc<dyn Looks> = Arc::new(DiskLooks::new(env.state_home.as_deref(), env.home.as_deref()));
     let known = OnceCell::new();
     let how_installed = || {
@@ -358,6 +360,7 @@ fn in_context(
         electron: &electron,
         system: System::of(std::env::consts::OS, std::env::consts::ARCH),
         newest: &newest,
+        updater: &updater,
         looks: &looks,
         installed: &|| known.get_or_init(how_installed).clone(),
         stdin_tty: env.pinentry.stdin_tty,

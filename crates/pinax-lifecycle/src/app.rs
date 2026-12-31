@@ -10,6 +10,7 @@ use crate::agents::marks;
 use crate::notes::Installed;
 use crate::ports::{Electron, PersonHome};
 use crate::setup::{Act, Part, Question, Said};
+use crate::updates::{OfSetup, Renewed, Wants, renewed};
 
 static SHIPPED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../app");
 
@@ -476,6 +477,20 @@ impl<'h> Plan<'h> {
                  password:\nsudo apparmor_parser --remove /{LEAVE} && sudo rm /{LEAVE}"
             ))
         })
+    }
+
+    pub fn renews(&self, wants: &Wants<'_>) -> Option<(Renewed, Said)> {
+        let done = match self.stand {
+            _ if !wants.takes(OfSetup::App) => return None,
+            Stand::Current => (Ok(()), "nothing to change"),
+            Stand::Older { .. } => (self.write(), "brought up to date"),
+            Stand::Free | Stand::Another(_) => return None,
+        };
+        Some(renewed(OfSetup::App, done, |what| self.of_all(what)))
+    }
+
+    pub fn there(&self) -> Option<OfSetup> {
+        matches!(self.stand, Stand::Current | Stand::Older { .. }).then_some(OfSetup::App)
     }
 
     pub fn is_offered(&self) -> bool {

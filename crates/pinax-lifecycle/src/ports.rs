@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use pinax_kernel::relpath::RelPath;
+use semver::Version;
 
 use crate::newest::{Looked, Release};
+use crate::updates::NotPut;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -221,6 +224,17 @@ pub trait Looks: Send + Sync {
     fn is_there(&self) -> bool;
 
     fn forget(&self) -> Result<(), String>;
+}
+
+// D-108
+pub trait Updater {
+    fn puts(&self, version: &Version, into: &Path, is_there: &dyn Fn() -> bool) -> Result<(), NotPut>;
+
+    fn brings_along(&self, program: &Path, from: &Version) -> Result<(), String>;
+
+    fn stops(&self);
+
+    fn gives_way(&self, program: &Path, args: &[OsString], told: &str) -> String;
 }
 
 pub trait PersonHome {

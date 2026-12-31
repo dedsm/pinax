@@ -1,6 +1,6 @@
-import { timeOfDay } from '../../clock'
+import { after, timeOfDay } from '../../clock'
 import type { Answers, MeetingPart } from '../../generated'
-import { addressHere, enter, keepStand, keyTaken, onMoving, standHere } from '../../history'
+import { addressHere, enter, keepStand, keyTaken, loadAt, onMoving, standHere } from '../../history'
 import { keepToken, keptToken } from '../../storage'
 import { DAY, addressOf, pathAt } from '../address'
 import { emptySide, hideSide, readSide } from '../frame/side'
@@ -98,8 +98,42 @@ function see(next: Partial<Seen>) {
 
 const each = (next: (visit: Visit) => Visit) => new Map([...seen.visits].map(([at, visit]) => [at, next(visit)]))
 
+let isGoingOn = false
+
+const LOOKS_EVERY = 250
+
+const LOOKS = 240
+
+const aWhile = () => new Promise<void>((then) => void after(LOOKS_EVERY, then))
+
+async function isLetIn(key: string) {
+  for (let looked = 0; looked < LOOKS; looked++) {
+    const exchanged = await exchange(key).catch(() => null)
+    if (typeof exchanged === 'string') return false
+    if (exchanged) {
+      keepToken(exchanged.token)
+      return true
+    }
+    await aWhile()
+  }
+  return false
+}
+
+// D-108
+export async function goOnAt(address: string) {
+  const { pathname, hash } = new URL(address)
+  isGoingOn = true
+  if (await isLetIn(hash.slice(1))) {
+    loadAt(pathname)
+    return true
+  }
+  isGoingOn = false
+  lose('ended')
+  return false
+}
+
 function lose(why: Lost) {
-  if (seen.lost === why) return
+  if (seen.lost === why || isGoingOn) return
   const asOf = timeOfDay()
   const isUpToDate = why === 'ended' && !seen.lost
   see({ lost: why, visits: each((visit) => (isUpToDate && !visit.stale ? { ...visit, asOf } : visit)) })
@@ -468,6 +502,7 @@ async function followFrom(from: number) {
       }
       failed = 0
     } catch {
+      if (isGoingOn) return
       failed += 1
     }
   }

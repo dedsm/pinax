@@ -32,7 +32,7 @@ If you installed Pinax without Nix, it last asks `Add the Pinax app to your menu
 A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
 move that folder away and begin again.
 
-Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away, and asks about the reminders and the app apart:
+Run it again after you install a newer Pinax in a terminal: it brings what it wrote up to date. [An update from the page of Pinax](/pinax/guides/look-after-the-store/#after-you-install-a-newer-pinax) does that itself. This takes it away, and asks about the reminders and the app apart:
 
 ```sh unrun="it asks before it takes anything away"
 pinax setup --remove

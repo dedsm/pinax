@@ -26,7 +26,7 @@ $ pinax check
 
 ## After you install a newer Pinax
 
-While Pinax is open, in the app or in your browser, it asks GitHub once a day whether there is a newer one, and sends nothing about your store. When there is one, `Today` says so with what is new in it, and every page has a button, **Pinax**, its version and **is out**, at the top. Both open **Pinax on this computer**, which says how you get it. No command but `pinax web` asks, and neither do the reminders.
+While Pinax is open, in the app or in your browser, it asks GitHub once a day whether there is a newer one, and sends nothing about your store. When there is one, `Today` says so with what is new in it, and every page has a button at the top. No command but `pinax web` asks, and neither do the reminders.
 
 To turn that off, press the gear at the top right of any page, then the switch **Look for a newer Pinax once a day, while Pinax is open**. Or write it at the top of `~/.config/pinax/local.toml`, which is where you turn it off when Home Manager makes that file:
 
@@ -34,16 +34,19 @@ To turn that off, press the gear at the top right of any page, then the switch *
 look_for_updates = false
 ```
 
-**Look again**, on that page, asks at once, whether the switch is on or off.
+**Look again**, on that page, asks at once, whether the switch is on or off. Once a newer one is out that Pinax can bring itself, **Update** stands there in its place.
 
-If you installed Pinax with the line that begins with `curl`, the same line brings the newer one, and the store finds it where
-the old one was:
+If you installed Pinax with the line that begins with `curl`, it is updated from its page, with nothing to type. Press **Update to** and the version, at the top of any page, or **Update** in the message on `Today`. **Pinax on this computer** opens and says that the newer one is on its way. Leave Pinax open. It starts again by itself, in the same window or terminal, and that page says which version you have now.
+
+It brings along what you connected: your agents, the reminders and the app, those of them that `pinax setup` had put there. Your store stays as it is. When the newer one does not arrive, you still have the one you had, and the page says why. When only the reminders, say, could not be brought along, it says that too, and **Try again** does that part alone. Close the other tabs you had open: they belong to the Pinax that ended.
+
+In a terminal, the line you installed it with brings the newer one as well, and the store finds it where the old one was. On a computer without `sha256sum`, which checks what was downloaded, the page gives you this line in place of the button:
 
 ```sh unrun="it installs programs from the network"
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
 ```
 
-If Home Manager installs it, that also points the store at the new one. If you installed it with `nix profile`, bring the newer one:
+If Home Manager or `nix profile` installed it, the button says **Pinax**, its version and **is out**, and opens the page that says how you get it. Home Manager also points the store at the new one. If you installed it with `nix profile`, bring the newer one:
 
 ```sh unrun="it installs programs from the network"
 nix --extra-experimental-features "nix-command flakes" profile upgrade --all
@@ -59,7 +62,7 @@ hooks: installed
 
 If you took the archive from the [page of releases](https://github.com/dedsm/pinax/releases), take the newer one from there, and put its `pinax` where the old one is.
 
-If you connected your agents with `pinax setup`, or in the app or your browser, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
+An update from the page ends there. After any other, if you connected your agents with `pinax setup`, or in the app or your browser, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again. So does the Pinax app, if `pinax setup` added it: this alone brings it up to date, and with it the browser it is made of, whose security fixes you want:
 
 ```sh unrun="it asks before it writes"
 pinax setup

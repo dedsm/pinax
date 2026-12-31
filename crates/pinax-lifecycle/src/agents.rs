@@ -9,6 +9,7 @@ use serde::Deserialize;
 use crate::manual;
 use crate::ports::PersonHome;
 use crate::setup::{Act, Connection, Part, Question, Said};
+use crate::updates::{OfSetup, Renewed, Wants, renewed};
 
 static SHIPPED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
@@ -229,6 +230,24 @@ impl<'h> Plan<'h> {
 
     pub fn connections(&self) -> Vec<(Agent, Connection)> {
         self.folders.iter().map(|(folder, stand)| (folder.agent, stand.connection())).collect()
+    }
+
+    pub fn renews(&self, wants: &Wants<'_>) -> Vec<(Renewed, Said)> {
+        let renews = |(folder, stand): &(Folder, Stand)| {
+            let done = match stand {
+                _ if !wants.takes(folder.agent.into()) => return None,
+                Stand::Current => (Ok(()), "nothing to change"),
+                Stand::Older => (folder.write(self.home), "brought up to date"),
+                Stand::Free | Stand::HomeManager | Stand::Another(_) => return None,
+            };
+            Some(renewed(folder.agent.into(), done, |what| self.line(folder, what)))
+        };
+        self.folders.iter().filter_map(renews).collect()
+    }
+
+    pub fn there(&self) -> impl Iterator<Item = OfSetup> {
+        let is_ours = |(_, stand): &&(Folder, Stand)| matches!(stand, Stand::Current | Stand::Older);
+        self.folders.iter().filter(is_ours).map(|(folder, _)| folder.agent.into())
     }
 
     pub fn connects(&self) -> Vec<(Agent, Connection)> {

@@ -56,6 +56,7 @@ mod tasks;
 pub mod tasks_shown;
 mod timers;
 pub mod typed;
+pub mod updating;
 pub mod waiting;
 pub mod walking;
 mod watched;

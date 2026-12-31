@@ -7,8 +7,9 @@ use pinax_spec::newest::{NEW, NEWER, REST, page_of};
 use pinax_spec::noted::news;
 use pinax_spec::reading::{SHAPES, headings, never_says, reads_well};
 use pinax_spec::store::VERSION;
+use pinax_spec::updating::NEXT;
 use pinax_spec::waiting::{Reading, named, script, the_box};
-use pinax_spec::walking::step;
+use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::{Client, Sandbox, reminders_files};
 use serde_json::{Value, json};
 
@@ -312,7 +313,7 @@ fn leads_to(link: &str) -> Reading<Value> {
 
 #[test]
 fn ac269b_ac269c_ac269d_a_newer_pinax_is_told_on_the_day_and_in_the_bar_and_its_page_says_how_it_is_had() {
-    let s = Sandbox::new().with_pinax_installed().with_curl();
+    let s = Sandbox::new().with_pinax_installed().with_curl().with_no_program_that_takes_a_sum();
     s.committed_store();
     s.newest_is(NEWER);
     let web = s.serve_by(&s.installed());
@@ -414,5 +415,147 @@ fn ac269b_ac269d_ac269e_before_any_answer_it_says_so_and_the_switch_turns_the_da
         client.shows("local.toml");
         client.has(script("document.querySelector('main button[aria-pressed]')?.ariaDisabled ?? null"), "true");
         reads_well(client, "a switch that cannot be moved", shape);
+    });
+}
+
+const STARTS_AGAIN: [&str; 2] = ["ERR_", "503"];
+
+const ENDED: &str = "This page is from an earlier run";
+
+const THE_LINE: &str = "Leave Pinax open. It starts again by itself, and shows you this page.";
+
+fn with_the_next() -> Sandbox {
+    let s = Sandbox::new().with_the_next_released();
+    s.committed_store();
+    s
+}
+
+#[test]
+fn ac270a_ac270c_ac270d_ac270h_pinax_is_updated_from_the_day_and_a_failed_try_is_tried_again() {
+    let s = with_the_next();
+    s.installed_pinax().run(&["setup", "--yes"]).ok();
+    let mut web = s.serve_by(&s.installed());
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    let other = &mut s.client();
+    let in_the_bar = format!("Update to {}", *NEXT);
+    let is_out = format!("Pinax {} is out", *NEXT);
+    let has_it = format!("You have Pinax {} now", *NEXT);
+
+    step(client, "the bar has Update to, and the message of the day Update", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("button", &in_the_bar);
+        client.offers("button", "Update");
+        client.offers("button", "What is new");
+        client.shows("New: ");
+        client.has_so_many(&named("button", &is_out), 0);
+        reads_well(client, "a day whose message has Update", shape);
+        other.open_let_in_as(client, &format!("{}/lists/projects", web.origin()));
+        other.offers("button", &in_the_bar);
+    });
+    step(client, "the page has it too, and says what an update does", |client| {
+        client.choose("button", "What is new");
+        client.offers("heading", &is_out);
+        client.offers("button", "Update");
+        client.shows(&format!(
+            "You have {VERSION}. Your brain stays as it is, and Pinax starts again when it has ended."
+        ));
+        client.gone(INSTALL_LINE);
+        client.shows(REST);
+        client.has_so_many(&named("button", &in_the_bar), 0);
+        reads_well(client, "a newer one that Update brings", shape);
+    });
+    step(client, "without an answer it says why, and that this one works as before", |client| {
+        s.curl().is_offline();
+        client.choose("button", "Update");
+        client.shows("Pinax was not updated");
+        client.shows(&format!("GitHub gave no answer. You still have {VERSION}, and it works as before."));
+        client.offers("button", "Try again");
+        client.has_so_many(&named("button", "Update"), 0);
+        reads_well(client, "an update that failed", shape);
+        s.curl().is_online_again();
+    });
+    step_that_complains(
+        client,
+        "tried again from the message of the day, the page is shown by the new one",
+        &STARTS_AGAIN,
+        |client| {
+            client.goto(&format!("{}/", web.origin()));
+            client.choose("button", "Update");
+            web.goes_on_as_the_next();
+            client.shows(&has_it);
+            client.is_at(&format!("{}/computer", web.origin()));
+            client.has(script("location.hash"), "");
+            client.shows(&format!("Claude Code's part and the reminders are of {} too.", *NEXT));
+            let boxes = [&has_it, &format!("Pinax {}", *NEXT), "Your agent's manual", "Connected"];
+            client.has(headings(), boxes.map(str::to_owned));
+            client.has_so_many(&named("button", &in_the_bar), 0);
+            reads_well(client, "after an update", shape);
+        },
+    );
+    step(client, "loaded again it is still let in, and goes on as any page", |client| {
+        client.reload();
+        client.shows(&has_it);
+        client.choose("link", "Pinax");
+        client.offers("button", "Capture");
+    });
+    step_that_complains(
+        other,
+        "the other tab was not told where the new one is, and is let in no more",
+        &["ERR_", "503", "403"],
+        |other| {
+            let told =
+                other.traffic().into_iter().find(|heard| heard.body.contains("/computer#")).map(|heard| heard.url);
+            assert!(told.is_none(), "{told:?}");
+            other.reload();
+            other.shows(ENDED);
+            other.has_so_many(&named("button", "Capture"), 0);
+        },
+    );
+}
+
+#[test]
+fn ac270a_ac270c_ac270e_the_button_of_the_bar_updates_and_what_was_left_behind_is_tried_again_alone() {
+    let s = with_the_next();
+    s.installed_pinax().run(&["setup", "--yes"]).ok();
+    s.timers().is_silent();
+    let mut web = s.serve_by(&s.installed());
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+    let has_it = format!("You have Pinax {} now", *NEXT);
+
+    step(client, "on any page the button opens this one, which says that it is on its way", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.offers("button", &format!("Update to {}", *NEXT));
+        client.goto(&format!("{}/lists/projects", web.origin()));
+        client.hold_answers("/api/computer/update");
+        client.choose("button", &format!("Update to {}", *NEXT));
+        client.offers("heading", &format!("Pinax {} is on its way", *NEXT));
+        client.shows(THE_LINE);
+        client.has_so_many(&named("button", "Update"), 0);
+        client.follow("Pinax");
+        client.offers("button", "Capture");
+        client.has_so_many(&named("button", &format!("Update to {}", *NEXT)), 0);
+        client.gone(&format!("Pinax {} is out", *NEXT));
+        client.choose("link", "Pinax on this computer");
+        client.shows(THE_LINE);
+        client.gone(DAILY);
+        reads_well(client, "an update on its way", shape);
+    });
+    step_that_complains(client, "what was left behind is said, with why", &STARTS_AGAIN, |client| {
+        client.let_answers_come();
+        web.goes_on_as_the_next();
+        client.shows(&format!("{has_it}, but the reminders are still of {VERSION}"));
+        client.shows(&format!("Claude Code's part is of {}.", *NEXT));
+        client.shows("Claude Code, and reminders");
+        client.offers("button", "Try again");
+        reads_well(client, "an update that left something behind", shape);
+    });
+    step_that_complains(client, "tried again it is brought along", &STARTS_AGAIN, |client| {
+        s.timers().is_well();
+        client.choose("button", "Try again");
+        client.shows(&format!("Claude Code's part and the reminders are of {} too.", *NEXT));
+        client.has_so_many(&named("button", "Try again"), 0);
+        client.gone("still of");
     });
 }

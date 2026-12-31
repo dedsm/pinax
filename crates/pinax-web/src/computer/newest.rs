@@ -3,6 +3,8 @@ use pinax_views::words::{capital, day, listed_in_words};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::updates::{Update, UpdateWords};
+
 const GUIDE: &str = "https://dedsm.github.io/pinax/guides/look-after-the-store/#after-you-install-a-newer-pinax";
 
 const OF_A_PROFILE: &str = "nix --extra-experimental-features \"nix-command flakes\" profile upgrade --all";
@@ -12,6 +14,7 @@ const TOLD: usize = 3;
 pub struct Newest {
     pub looked: Option<LocalDateTime>,
     pub now: LocalDateTime,
+    pub running: String,
     pub newer: Option<Newer>,
     pub daily: bool,
     pub kept: Option<String>,
@@ -23,6 +26,7 @@ pub struct Newer {
     pub rest: Option<String>,
     pub page: String,
     pub had: Had,
+    pub update: Option<Update>,
 }
 
 pub enum Had {
@@ -41,8 +45,8 @@ pub struct NewestWords {
     pub kept: Option<String>,
 }
 
-/// A newer Pinax: what is `new` in it, how much besides, the page of its `notes`, whom this one was installed `by`, the
-/// `ways` to have it, and where the `guide` is of what is left to do.
+/// A newer Pinax: what is `new` in it, how much besides, the page of its `notes`, whom this one was installed `by`, and how
+/// it is had: the `update` this page does, or the `ways` to have it and where the `guide` is of what is left to do.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewerWords {
     pub version: String,
@@ -50,8 +54,9 @@ pub struct NewerWords {
     pub rest: Option<String>,
     pub notes: String,
     pub by: Option<String>,
+    pub update: Option<UpdateWords>,
     pub ways: Vec<WayWords>,
-    pub guide: GuideWords,
+    pub guide: Option<GuideWords>,
 }
 
 /// One way to have the newer Pinax, and the command to `run` for it.
@@ -111,7 +116,7 @@ pub fn message(new: &[String], rest: Option<String>) -> Option<String> {
     let (first, others) = new.split_at(new.len().min(TOLD));
     let more = (!others.is_empty()).then(|| format!("And {} more.", in_words(others.len())));
     let said: Vec<String> = first.iter().cloned().chain(more).collect();
-    if said.is_empty() { rest } else { Some(said.join(" ")) }
+    if said.is_empty() { rest } else { Some(format!("New: {}", said.join(" "))) }
 }
 
 fn looked(at: LocalDateTime, now: LocalDateTime) -> String {
@@ -139,9 +144,13 @@ impl Had {
     }
 }
 
-impl From<Newer> for NewerWords {
-    fn from(newer: Newer) -> NewerWords {
-        let Newer { version, new, rest, page, had } = newer;
+impl Newer {
+    fn words(self, running: &str) -> NewerWords {
+        let Newer { version, new, rest, page, had, update } = self;
+        if let Some(update) = update {
+            let update = Some(update.words((running, &version)));
+            return NewerWords { version, new, rest, notes: page, by: None, update, ways: Vec::new(), guide: None };
+        }
         let by = matches!(had, Had::WithNix).then(|| "Installed by Nix".to_owned());
         let ways = had.ways();
         let said = if ways.is_empty() {
@@ -151,7 +160,7 @@ impl From<Newer> for NewerWords {
              Every step is in"
         };
         let guide = GuideWords { said: said.to_owned(), to: GUIDE.to_owned() };
-        NewerWords { version, new, rest, notes: page, by, ways, guide }
+        NewerWords { version, new, rest, notes: page, by, update: None, ways, guide: Some(guide) }
     }
 }
 
@@ -159,7 +168,7 @@ impl From<Newest> for NewestWords {
     fn from(newest: Newest) -> NewestWords {
         NewestWords {
             looked: newest.looked.map(|at| looked(at, newest.now)),
-            newer: newest.newer.map(NewerWords::from),
+            newer: newest.newer.map(|newer| newer.words(&newest.running)),
             daily: newest.daily,
             kept: newest.kept,
         }
@@ -174,24 +183,27 @@ mod tests {
     fn the_day_tells_the_first_new_things_and_how_many_more_or_the_rest_when_nothing_is_new() {
         let new = ["A.", "B.", "C.", "D.", "E."].map(str::to_owned);
         let rest = || Some("Two mended faults.".to_owned());
-        for (count, said) in [(0, "Two mended faults."), (1, "A."), (3, "A. B. C."), (4, "A. B. C. And one more.")] {
+        for (count, said) in
+            [(0, "Two mended faults."), (1, "New: A."), (3, "New: A. B. C."), (4, "New: A. B. C. And one more.")]
+        {
             assert_eq!(message(&new[..count], rest()).as_deref(), Some(said), "{count}");
         }
-        assert_eq!(message(&new, rest()).as_deref(), Some("A. B. C. And two more."));
+        assert_eq!(message(&new, rest()).as_deref(), Some("New: A. B. C. And two more."));
         assert_eq!(message(&[], None), None);
     }
 
     #[test]
     fn with_nix_both_ways_are_told_and_by_neither_the_guide_alone() {
         let told = |had| {
-            let newer = Newer { version: "0.8.0".to_owned(), new: Vec::new(), rest: None, page: String::new(), had };
-            NewerWords::from(newer)
+            let (version, page) = ("0.8.0".to_owned(), String::new());
+            Newer { version, new: Vec::new(), rest: None, page, had, update: None }.words("0.7.0")
         };
         let with_nix = told(Had::WithNix);
         let runs: Vec<_> = with_nix.ways.iter().map(|way| way.run.as_deref()).collect();
         assert_eq!(runs, [None, Some(OF_A_PROFILE)]);
         assert!(with_nix.ways[0].said.contains("rebuild") && with_nix.by.is_some());
         let by_neither = told(Had::ByNeither);
-        assert_eq!((by_neither.ways, by_neither.by, by_neither.guide.to.as_str()), (Vec::new(), None, GUIDE));
+        assert_eq!((by_neither.ways, by_neither.by), (Vec::new(), None));
+        assert_eq!(by_neither.guide.map(|guide| guide.to).as_deref(), Some(GUIDE));
     }
 }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::agents::{marks, shipped};
 use crate::ports::{PersonHome, Timer};
 use crate::setup::{Act, Connection, Part, Question, Said};
+use crate::updates::{OfSetup, Renewed, Wants, renewed};
 
 pub const LEFT_AS_THEY_ARE: &str = "reminders: left as they are: `--no-reminders`";
 
@@ -174,7 +175,7 @@ enum Stand {
     Free,
     Current,
     Stopped,
-    Older,
+    Older { is_running: bool },
     Another(Vec<(RelPath, Left)>),
     Silent(String),
 }
@@ -227,7 +228,7 @@ fn stand(service: Service, act: Act, files: &[(RelPath, Vec<u8>)], home: &dyn Pe
             match (is_as_written, is_running) {
                 (true, true) => Stand::Current,
                 (true, false) => Stand::Stopped,
-                (false, _) => Stand::Older,
+                (false, is_running) => Stand::Older { is_running },
             }
         }
     }
@@ -267,7 +268,7 @@ impl<'h> Plan<'h> {
                 format!("would be written, and the timer started: {every}"),
                 format!("written, and the timer started: {every}"),
             )),
-            (Act::Write, Stand::Older) => Some((
+            (Act::Write, Stand::Older { .. }) => Some((
                 format!(
                     "not as this Pinax writes it, would be brought up to date, and the timer started again: {every}"
                 ),
@@ -277,7 +278,7 @@ impl<'h> Plan<'h> {
                 format!("the timer does not run, and would be started: {every}"),
                 format!("the timer started: {every}"),
             )),
-            (Act::Remove, Stand::Current | Stand::Stopped | Stand::Older) => Some((
+            (Act::Remove, Stand::Current | Stand::Stopped | Stand::Older { .. }) => Some((
                 "would be taken away, and the timer stopped".to_owned(),
                 "taken away, and the timer stopped".to_owned(),
             )),
@@ -304,8 +305,42 @@ impl<'h> Plan<'h> {
         }
     }
 
+    pub fn renews(&self, wants: &Wants<'_>) -> Option<(Renewed, Said)> {
+        let done = match &self.stand {
+            _ if !wants.takes(OfSetup::Reminders) => return None,
+            Stand::Current => (Ok(()), "nothing to change"),
+            Stand::Older { is_running: true } => (self.write(), "brought up to date, and the timer started again"),
+            Stand::Older { is_running: false } => (self.write_files(), "brought up to date"),
+            Stand::Stopped if wants.is_again() => (self.start(), "the timer started"),
+            Stand::Silent(why) if self.is_there() => (Err(why.clone()), ""),
+            Stand::Free | Stand::Stopped | Stand::Another(_) | Stand::Silent(_) => return None,
+        };
+        Some(renewed(OfSetup::Reminders, done, |what| self.of_all(what)))
+    }
+
+    pub fn there(&self) -> Option<OfSetup> {
+        let is_there = match self.stand {
+            Stand::Current | Stand::Older { .. } => true,
+            Stand::Silent(_) => self.is_there(),
+            Stand::Free | Stand::Stopped | Stand::Another(_) => false,
+        };
+        is_there.then_some(OfSetup::Reminders)
+    }
+
+    fn is_there(&self) -> bool {
+        self.files.iter().any(|(path, _)| self.home.holds(path))
+    }
+
+    fn write_files(&self) -> Result<(), String> {
+        self.files.iter().try_for_each(|(path, bytes)| self.home.write(path, bytes))
+    }
+
     fn write(&self) -> Result<(), String> {
-        self.files.iter().try_for_each(|(path, bytes)| self.home.write(path, bytes))?;
+        self.write_files()?;
+        self.start()
+    }
+
+    fn start(&self) -> Result<(), String> {
         self.timer.start().map_err(|why| format!("the timer did not start ({why})"))
     }
 
@@ -466,7 +501,7 @@ mod tests {
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Free);
             plan(Act::Write, PINAX).carry_out();
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Current);
-            assert_eq!(plan(Act::Write, "/opt/newer/pinax").stand, Stand::Older);
+            assert_eq!(plan(Act::Write, "/opt/newer/pinax").stand, Stand::Older { is_running: true });
             timer.0.set(false);
             assert_eq!(plan(Act::Write, PINAX).stand, Stand::Stopped);
 

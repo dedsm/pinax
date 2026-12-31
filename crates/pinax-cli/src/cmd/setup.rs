@@ -1,14 +1,19 @@
 use std::io::{self, BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use pinax_exec::tool::Tool;
 use pinax_fs::home::DiskHome;
 use pinax_fs::machine::{config_folder, data_folder};
-use pinax_lifecycle::ports::{PersonHome, Timer};
+use pinax_lifecycle::ports::{Electron, PersonHome, Timer};
 use pinax_lifecycle::reminders::{self, Service};
 use pinax_lifecycle::setup::{Act, NOTHING_THERE, Part, Question, Said, is_yes};
+use pinax_lifecycle::updates::{OfSetup, Renewed, Updated, Wants, notes};
+use pinax_lifecycle::version::Build;
 use pinax_lifecycle::{agents, app};
 use pinax_timer::launchd::Launchd;
 use pinax_timer::systemd::Systemd;
+use semver::Version;
 
 use super::hooks::program;
 use super::{Context, Ran, Stop, in_the_home};
@@ -29,6 +34,10 @@ pub struct SetupArgs {
     /// Leave the reminders as they are, without asking: they are neither started nor taken away.
     #[arg(long, conflicts_with = "remove")]
     pub no_reminders: bool,
+    /// Bring what `pinax setup` wrote up to date after Pinax was updated from this version, and add nothing. It asks
+    /// nothing. The page of `pinax web` does this when it updates Pinax.
+    #[arg(long, value_name = "VERSION", conflicts_with_all = ["remove", "yes", "app", "no_reminders"])]
+    pub updated_from: Option<Version>,
 }
 
 impl SetupArgs {
@@ -44,18 +53,23 @@ impl SetupArgs {
 }
 
 pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
-    let root =
-        cx.home.ok_or_else(|| Stop::Failed("no home directory, so no place for an agent's folder".to_owned()))?;
+    if let Some(from) = &args.updated_from {
+        return after_an_update(from, cx, out, err);
+    }
+    let root = root(cx)?;
     let home = DiskHome::new(root);
     let act = if args.remove { Act::Remove } else { Act::Write };
     let pinax = program(cx)?;
-    let timer = timer(cx, &home, pinax);
+    let timer = timer(cx.timers, &home, pinax);
     let agents = agents::Plan::new(act, &home, pinax);
     let reminders = reminders::Plan::new(act, cx.timers.0, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed(cx));
     let of_the_app = AppHomes::new(cx, root);
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
     let is_nix_s = app::is_nix_s_to_add(&(cx.installed)(), &parts);
-    let app = of_the_app.as_ref().map(|homes| homes.plan(act, cx, pinax)).filter(|_| args.remove || !is_nix_s);
+    let app = of_the_app
+        .as_ref()
+        .map(|homes| homes.plan(act, cx.electron.as_ref(), pinax))
+        .filter(|_| args.remove || !is_nix_s);
     if args.no_reminders {
         parts.pop();
     }
@@ -103,6 +117,71 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(u8::from(!is_whole))
 }
 
+fn root<'a>(cx: &Context<'a>) -> Result<&'a Path, Stop> {
+    cx.home.ok_or_else(|| Stop::Failed("no home directory, so no place for an agent's folder".to_owned()))
+}
+
+// D-108
+fn after_an_update(from: &Version, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let (parts, said): (Vec<_>, Vec<_>) = Renews::of(cx)?.renews(&Wants::All).into_iter().unzip();
+    if said.is_empty() {
+        writeln!(out, "{NOTHING_THERE}")?;
+    }
+    let noted = notes(cx.looks.as_ref(), &Updated::new(from.clone(), Build::running().version, parts));
+    let is_whole = say(&said, out, err)?;
+    noted.map_err(Stop::Failed)?;
+    Ok(u8::from(!is_whole))
+}
+
+pub(super) struct Renews {
+    home: DiskHome,
+    pinax: String,
+    timers: (Service, Tool),
+    tools_in: Vec<PathBuf>,
+    timed: String,
+    app: Option<AppHomes>,
+    electron: Arc<dyn Electron + Send + Sync>,
+}
+
+impl Renews {
+    pub(super) fn of(cx: &Context<'_>) -> Result<Renews, Stop> {
+        let root = root(cx)?;
+        let (service, tool) = cx.timers;
+        Ok(Renews {
+            home: DiskHome::new(root),
+            pinax: program(cx)?.to_owned(),
+            timers: (service, tool.clone()),
+            tools_in: (cx.tools_in)(),
+            timed: timed(cx),
+            app: AppHomes::new(cx, root),
+            electron: Arc::clone(cx.electron),
+        })
+    }
+
+    fn asks<T>(&self, asks: impl FnOnce(&agents::Plan<'_>, &reminders::Plan<'_>, Option<&app::Plan<'_>>) -> T) -> T {
+        let Renews { home, pinax, timers: (service, tool), tools_in, timed, app, electron } = self;
+        let act = Act::Write;
+        let timer = timer((*service, tool), home, pinax);
+        let agents = agents::Plan::new(act, home, pinax);
+        let reminders = reminders::Plan::new(act, *service, home, timer.as_ref(), pinax, tools_in, timed);
+        let app = app.as_ref().map(|app| app.plan(act, electron.as_ref(), pinax));
+        asks(&agents, &reminders, app.as_ref())
+    }
+
+    pub(super) fn there(&self) -> Vec<OfSetup> {
+        self.asks(|agents, reminders, app| {
+            agents.there().chain(reminders.there()).chain(app.and_then(app::Plan::there)).collect()
+        })
+    }
+
+    pub(super) fn renews(&self, wants: &Wants<'_>) -> Vec<(Renewed, Said)> {
+        self.asks(|agents, reminders, app| {
+            let agents = agents.renews(wants).into_iter();
+            agents.chain(reminders.renews(wants)).chain(app.and_then(|app| app.renews(wants))).collect()
+        })
+    }
+}
+
 pub(super) struct AppHomes {
     system: app::System,
     programs: DiskHome,
@@ -123,14 +202,13 @@ impl AppHomes {
         })
     }
 
-    pub(super) fn plan<'h>(&'h self, act: Act, cx: &Context<'h>, pinax: &str) -> app::Plan<'h> {
+    pub(super) fn plan<'h>(&'h self, act: Act, electron: &'h dyn Electron, pinax: &str) -> app::Plan<'h> {
         let places = app::Places { programs: &self.programs, settings: &self.settings, machine: &self.machine };
-        app::Plan::new(act, self.system, places, cx.electron, pinax)
+        app::Plan::new(act, self.system, places, electron, pinax)
     }
 }
 
-pub(super) fn timer(cx: &Context<'_>, home: &DiskHome, pinax: &str) -> Box<dyn Timer> {
-    let (service, tool) = cx.timers;
+pub(super) fn timer((service, tool): (Service, &Tool), home: &DiskHome, pinax: &str) -> Box<dyn Timer> {
     match service {
         Service::Systemd => Box::new(Systemd::new(tool.clone(), reminders::name())),
         Service::Launchd => {

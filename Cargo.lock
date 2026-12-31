@@ -2770,6 +2770,7 @@ dependencies = [
  "pinax-workspaces",
  "regex",
  "rpassword",
+ "semver",
  "serde",
  "serde_json",
  "shellexpand",
@@ -2818,6 +2819,7 @@ version = "0.7.0"
 dependencies = [
  "pinax-exec",
  "pinax-lifecycle",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",

@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use crate::browser::runs_what_is_pinned;
 use crate::hc::script;
 use crate::web::lines_of;
-use crate::{Client, LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin, checkout, copy_tree};
+use crate::{Client, LINE_WAIT, Run, SETUP, Sandbox, SetUp, WINDOW, bin, checkout, copy_tree};
 
 const ELECTRON: &str = "PINAX_ELECTRON";
 
@@ -42,6 +42,8 @@ app.on('browser-window-created', () => {
 ";
 
 const A_CAMERA_AND_A_MICROPHONE: &str = "--use-fake-device-for-media-stream";
+
+const NAMED_IN: &str = "DevToolsActivePort";
 
 const A_BROWSER: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$HOME/opened\"\n";
 
@@ -339,6 +341,32 @@ impl App<'_> {
     pub fn has_a_window_again(&mut self) {
         self.desk.is_there();
         self.client = Client::of_the_app(self.desk.sandbox, &self.at);
+    }
+
+    fn where_it_listens(&self) -> PathBuf {
+        self.desk.sandbox.home().join(WINDOW).join(NAMED_IN)
+    }
+
+    #[track_caller]
+    fn waits_until(&self, holds: &str) {
+        let waits = format!("timeout 60 sh -c 'until [ {holds} \"$AT\" ]; do sleep 0.05; done'");
+        self.desk.sandbox.shell(&waits, &[("AT", &self.where_it_listens().display().to_string())]).set_up();
+    }
+
+    #[track_caller]
+    pub fn starts_itself_again(&mut self) {
+        self.ends();
+        self.waits_until("-s");
+        let said = fs::read_to_string(self.where_it_listens()).set_up("where the app listens");
+        let (port, path) = said.trim().split_once('\n').set_up("a port and a path");
+        self.at = format!("ws://127.0.0.1:{port}{path}");
+        self.has_a_window_again();
+    }
+
+    #[track_caller]
+    pub fn closes_the_one_it_started(self) {
+        self.desk.presses("ctrl+w");
+        self.waits_until("! -e");
     }
 
     #[track_caller]

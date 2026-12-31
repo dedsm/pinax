@@ -3,6 +3,7 @@ use std::fs;
 use pinax_spec::computer::HALL;
 use pinax_spec::first_start::{CLAUDE, is_marked_by, manifest};
 use pinax_spec::newest::NEWER;
+use pinax_spec::updating::NEXT;
 use pinax_spec::{Client, Sandbox, Serving, reminders_files};
 
 use crate::Draw;
@@ -128,7 +129,7 @@ pub fn the_newest(draw: Draw<'_>) {
 }
 
 pub fn a_newer_one_is_out(draw: Draw<'_>) {
-    let s = Sandbox::new().with_pinax_installed().with_curl();
+    let s = Sandbox::new().with_pinax_installed().with_curl().with_no_program_that_takes_a_sum();
     s.committed_store();
     s.newest_is(NEWER);
     let web = s.serve_by(&s.installed());
@@ -141,6 +142,70 @@ pub fn a_newer_one_is_told_on_the_day(draw: Draw<'_>) {
     let s = with_a_store();
     s.newest_is(NEWER);
     let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.offers("button", "What is new");
+    draw(&mut client);
+}
+
+fn with_the_next() -> Sandbox {
+    let s = Sandbox::new().with_the_next_released();
+    s.committed_store();
+    s.installed_pinax().run(&["setup", "--yes"]).ok();
+    s
+}
+
+pub fn an_update_is_offered(draw: Draw<'_>) {
+    let s = with_the_next();
+    let web = s.serve_by(&s.installed());
+    let mut client = on_the_page(&s, &web);
+    client.offers("button", "Update");
+    draw(&mut client);
+}
+
+pub fn an_update_on_its_way(draw: Draw<'_>) {
+    let s = with_the_next();
+    let web = s.serve_by(&s.installed());
+    let mut client = on_the_page(&s, &web);
+    client.hold_answers("/api/computer/update");
+    client.choose("button", "Update");
+    client.shows("Leave Pinax open.");
+    draw(&mut client);
+}
+
+pub fn an_update_that_failed(draw: Draw<'_>) {
+    let s = with_the_next();
+    let web = s.serve_by(&s.installed());
+    let mut client = on_the_page(&s, &web);
+    client.offers("button", "Update");
+    s.curl().is_offline();
+    client.choose("button", "Update");
+    client.shows("Pinax was not updated");
+    draw(&mut client);
+}
+
+fn updated(s: &Sandbox, draw: Draw<'_>) {
+    let mut web = s.serve_by(&s.installed());
+    let mut client = on_the_page(s, &web);
+    client.choose("button", "Update");
+    web.goes_on_as_the_next();
+    client.shows(&format!("You have Pinax {} now", *NEXT));
+    draw(&mut client);
+}
+
+pub fn after_an_update(draw: Draw<'_>) {
+    updated(&with_the_next(), draw);
+}
+
+pub fn after_an_update_that_left_a_part(draw: Draw<'_>) {
+    let s = with_the_next();
+    s.timers().is_silent();
+    updated(&s, draw);
+}
+
+pub fn an_update_is_offered_on_the_day(draw: Draw<'_>) {
+    let s = with_the_next();
+    let web = s.serve_by(&s.installed());
     let mut client = s.client();
     client.open(web.address());
     client.offers("button", "What is new");

@@ -255,6 +255,18 @@ impl Command {
     }
 }
 
+impl Command {
+    // D-108
+    pub fn becomes(&self, told: &[u8]) -> String {
+        let name = Path::new(&self.program).display().to_string();
+        let piped = io::pipe().and_then(|(hears, mut says)| says.write_all(told).map(|()| hears));
+        match piped {
+            Ok(hears) => spawn_detail(&name, &self.prepared().stdin(hears).exec()),
+            Err(why) => format!("{name}: {why}"),
+        }
+    }
+}
+
 pub type Says = ChildStdin;
 
 pub struct Heard {

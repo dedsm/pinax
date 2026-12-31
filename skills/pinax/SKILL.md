@@ -234,7 +234,8 @@ never a local workaround.
 
 - **With Nix:** the owner's rebuild (Home Manager), which also refreshes the hooks and what connects the agents. After
   `nix profile upgrade`, which does neither, run the two commands below, then `pinax encrypt --repoint`.
-- **Without:** the install line again, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh`,
+- **Without:** by the owner, with one press: `Update` on `Pinax on this computer`, the page behind the gear of `pinax web` and of the app. It brings along
+  the agents, the reminders and the app, those that `pinax setup` had written, and starts again by itself. Where the page has no `Update` (a computer without `sha256sum`), or to do it in a terminal: the install line again, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh`,
   then `pinax setup` (the skill and the session hook, and apart from them the reminders' timer and the Pinax app. You
   run it with the owner's answers, which you ask in the chat: `--yes` connects the agents, starts the reminders and brings an app that is there up to
   date, `--no-reminders` beside it leaves the reminders as they are, for who wants none, and `--app` adds the app, or brings it up to date. The app can download about 125 MB) and

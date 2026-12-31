@@ -40,12 +40,12 @@ pub fn run(args: &UninstallArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mu
     let zsh = cx.zsh_home.filter(|zsh| store_key(zsh) != store_key(root)).map(DiskHome::new);
     let zsh = zsh.as_ref().map(|zsh| zsh as &dyn PersonHome);
     let installer = uninstall::Plan::new(Places { root, home: &home, config: &config, zsh, program: &folder });
-    let timer = timer(cx, &home, pinax);
+    let timer = timer(cx.timers, &home, pinax);
     let agents = agents::Plan::new(Act::Remove, &home, pinax);
     let reminders =
         reminders::Plan::new(Act::Remove, cx.timers.0, &home, timer.as_ref(), pinax, &(cx.tools_in)(), &timed(cx));
     let of_the_app = AppHomes::new(cx, root);
-    let app = of_the_app.as_ref().map(|homes| homes.plan(Act::Remove, cx, pinax));
+    let app = of_the_app.as_ref().map(|homes| homes.plan(Act::Remove, cx.electron.as_ref(), pinax));
     let mut parts: Vec<&dyn Part> = vec![&agents, &reminders];
     parts.extend(app.as_ref().map(|app| app as &dyn Part));
     for part in &parts {

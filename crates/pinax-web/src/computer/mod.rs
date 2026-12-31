@@ -1,4 +1,5 @@
 mod newest;
+mod updates;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_views::words::listed_in_words;
@@ -12,6 +13,9 @@ use crate::shared::following::{Drawn, Follows};
 use crate::start::Connections;
 
 pub use self::newest::{DailyAsked, DailyTold, Had, LookTold, Newer, Newest, NewestWords, ToldAsked, message, rest};
+pub use self::updates::{
+    Brought, Fails, NextTold, PutTold, RetryTold, Update, UpdateWords, Updated, UpdatedWords, Which,
+};
 
 pub struct Asks<'a, S> {
     pub computer: Box<dyn Fn() -> S + 'a>,
@@ -20,9 +24,18 @@ pub struct Asks<'a, S> {
     pub looks: Box<dyn Fn() -> Look + 'a>,
     pub looks_daily: Box<dyn Fn(bool) -> Result<(), String> + 'a>,
     pub closes: Box<dyn Fn(&str) + 'a>,
+    pub updates: Box<dyn Fn() -> Option<Put> + 'a>,
+    pub is_put: Box<dyn Fn() -> Option<Put> + 'a>,
+    pub is_in_place: Box<dyn Fn() -> bool + 'a>,
+    pub gives_way: Box<dyn Fn(String) + 'a>,
+    pub retries: Box<dyn Fn() -> Option<Retry> + 'a>,
 }
 
 pub type Look = Box<dyn FnOnce() -> bool + Send>;
+
+pub type Put = Box<dyn FnOnce() -> Option<PutTold> + Send>;
+
+pub type Retry = Box<dyn FnOnce() -> RetryTold + Send>;
 
 pub enum Stops {
     Uncommitted(Vec<RelPath>),
@@ -57,13 +70,54 @@ shareable! {
     SyncTold => true,
     LookTold => true,
     DailyTold => true,
+    PutTold => true,
+    NextTold => true,
+    RetryTold => true,
 }
 
 pub(crate) fn is_a_place(path: &str) -> bool {
     path == "/computer"
 }
 
+fn later<T: Serialize + Shareable + 'static>(does: Box<dyn FnOnce() -> T + Send>, is_hidden: bool) -> Reply {
+    Reply::Later(Box::new(move || Reply::Answer(Answer::json(&does(), is_hidden))))
+}
+
+fn once_put(puts: Put, is_hidden: bool) -> Reply {
+    Reply::Later(Box::new(move || {
+        Reply::Answer(puts().map_or_else(Answer::nothing_yet, |told| Answer::json(&told, is_hidden)))
+    }))
+}
+
 impl<S> Asks<'_, S> {
+    fn offers_of_an_update<'a>(&self, request: &Request) -> Option<Offer<'_, 'a>> {
+        Some(match (request.path.as_str(), request.method.as_str()) {
+            ("/api/computer/update", "POST") => {
+                Offer::takes(|run, _| Ok(once_put((self.updates)().ok_or(Status::NotFound)?, run.curtain.is_drawn())))
+                    .with_no_body()
+            }
+            ("/api/computer/update", "GET") => {
+                Offer::reads(|run, _| Ok(once_put((self.is_put)().ok_or(Status::NotFound)?, run.curtain.is_drawn())))
+            }
+            // D-108
+            ("/api/computer/restart", "POST") => Offer::takes(|run, _| {
+                if !(self.is_in_place)() {
+                    return Err(Status::NotFound);
+                }
+                let next = run.door.of_the_next(run.secrets).map_err(|_| Status::NotFound)?;
+                (self.gives_way)(next.key);
+                Ok(run.says(&NextTold { address: next.address }))
+            })
+            .with_no_body(),
+            ("/api/computer/retry", "POST") => Offer::takes(|run, _| {
+                let retries = (self.retries)().ok_or(Status::NotFound)?;
+                Ok(later(retries, run.curtain.is_drawn()))
+            })
+            .with_no_body(),
+            _ => return None,
+        })
+    }
+
     pub(crate) fn offers<'a>(&self, request: &Request) -> Option<Offer<'_, 'a>>
     where
         S: Follows,
@@ -83,10 +137,8 @@ impl<S> Asks<'_, S> {
                 Ok(run.says(&PlanTold::of(plan, run.curtain.is_drawn())))
             }),
             ("/api/computer/newest", "POST") => Offer::takes(|run, _| {
-                let (look, is_hidden) = ((self.looks)(), run.curtain.is_drawn());
-                Ok(Reply::Later(Box::new(move || {
-                    Reply::Answer(Answer::json(&LookTold { answered: look() }, is_hidden))
-                })))
+                let look = (self.looks)();
+                Ok(later(Box::new(|| LookTold { answered: look() }), run.curtain.is_drawn()))
             })
             .with_no_body(),
             ("/api/computer/daily", "POST") => Offer::takes(|run, asked| {
@@ -98,16 +150,17 @@ impl<S> Asks<'_, S> {
                 (self.closes)(&version);
                 Ok(Reply::Answer(Answer::nothing_yet()))
             }),
-            _ => return None,
+            _ => return self.offers_of_an_update(request),
         })
     }
 }
 
-/// What Pinax is on this computer: its version, what is known of the newest one, how the manual of the store stands beside
-/// it, and what is connected.
+/// What Pinax is on this computer: its version, what the update that brought it did, what is known of the newest one, how
+/// the manual of the store stands beside it, and what is connected.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ComputerWords {
     pub version: String,
+    pub updated: Option<UpdatedWords>,
     pub newest: NewestWords,
     pub manual: Manual,
     pub connections: Connections,

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::notes::without_the_ways;
 use crate::ports::Looks;
+use crate::updates::Updated;
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
@@ -32,6 +33,7 @@ pub struct Looked {
     pub asked: Option<LocalDateTime>,
     pub answer: Option<Answer>,
     pub told: Option<Version>,
+    pub updated: Option<Updated>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -105,8 +107,12 @@ impl Release {
     }
 
     pub fn page(&self) -> String {
-        format!("{REPOSITORY}/releases/tag/v{}", self.version)
+        released(&format!("tag/v{}", self.version))
     }
+}
+
+pub(crate) fn released(what: &str) -> String {
+    format!("{REPOSITORY}/releases/{what}")
 }
 
 pub fn address() -> String {
@@ -114,7 +120,8 @@ pub fn address() -> String {
 }
 
 pub fn install_line() -> String {
-    format!("curl --proto '=https' --tlsv1.2 -LsSf {REPOSITORY}/releases/latest/download/pinax-cli-installer.sh | sh")
+    let script = released("latest/download/pinax-cli-installer.sh");
+    format!("curl --proto '=https' --tlsv1.2 -LsSf {script} | sh")
 }
 
 fn seconds_between(from: LocalDateTime, to: LocalDateTime) -> i64 {

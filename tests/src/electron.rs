@@ -47,6 +47,13 @@ case $from in
         if [ ! -e "$at/newest" ]; then echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22; fi
         if [ "$to" ]; then cat "$at/newest" > "$to"; else cat "$at/newest"; fi
         exit ;;
+    https://github.com/dedsm/pinax/releases/download/*)
+        if [ ! -e "$at/releases/${from#*/download/}" ]; then
+            echo 'curl: (22) The requested URL returned error: 404' >&2
+            exit 22
+        fi
+        if [ "$to" ]; then cat "$at/releases/${from#*/download/}" > "$to"; else cat "$at/releases/${from#*/download/}"; fi
+        exit ;;
 esac
 serves=$(cat "$at/serves")
 case $from in
@@ -130,6 +137,10 @@ impl Curl {
         asked.lines().map(str::to_owned).collect()
     }
 
+    pub(crate) fn serves_its_releases_from(&self) -> PathBuf {
+        self.at.join("releases")
+    }
+
     #[track_caller]
     pub fn is_offline(&self) {
         fs::write(self.at.join("offline"), "").set_up("a computer with no network");
@@ -143,6 +154,17 @@ impl Curl {
     #[track_caller]
     pub fn is_online_again(&self) {
         fs::remove_file(self.at.join("offline")).set_up("the network again");
+    }
+
+    #[track_caller]
+    pub fn has_no_electron(&self) {
+        fs::rename(self.at.join("serves"), self.at.join("served")).set_up("makers with no such release");
+        fs::write(self.at.join("serves"), "nothing").set_up("makers with no such release");
+    }
+
+    #[track_caller]
+    pub fn has_electron_again(&self) {
+        fs::rename(self.at.join("served"), self.at.join("serves")).set_up("the makers' release again");
     }
 
     #[track_caller]

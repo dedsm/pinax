@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-108 (what is hidden stays hidden in the run that goes on after an update)
 date: 2026-12-26
 ---
 

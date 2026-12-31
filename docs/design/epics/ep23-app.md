@@ -233,7 +233,7 @@ The install script goes on unchecked where nothing can take a sum (D-077). The u
 - **Design**: computer-told-light-wide.png, computer-later-light-wide.png, computer-newer-light-wide.png, computer-busy-light-wide.png, computer-after-light-wide.png, approved 2026-12-31
 - **Size**: M: one capability, updating, whose steps are of no use apart.
 - **Risk**: high: it replaces the program that is running, with one from the network, and hands a page's access to the store over to the next run.
-- **Status**: open
+- **Status**: done
 - **Build**: 2026-12-31
 - **Depends on**: ST269
 - **Open decisions**: none

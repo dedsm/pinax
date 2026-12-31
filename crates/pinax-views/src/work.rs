@@ -217,12 +217,14 @@ impl PageKind {
     }
 }
 
-/// A newer Pinax than this one: what is `new` in it, and whether its message was closed, `told`.
+/// A newer Pinax than this one: what is `new` in it, whether its message was closed, `told`, and whether the page
+/// `updates` this one to it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewerTold {
     pub version: String,
     pub new: Option<String>,
     pub told: bool,
+    pub updates: bool,
 }
 
 /// The side bar: today, the lists with their counts, then the open work as a tree, and the `newer` Pinax the bar

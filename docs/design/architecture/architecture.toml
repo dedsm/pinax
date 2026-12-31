@@ -423,7 +423,7 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**", "skills/**"]
-surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "newest", "notes", "needs", "first_start", "bringing", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
+surface = ["agents", "reminders", "app", "setup", "uninstall", "version", "skew", "stamp", "manual", "newest", "updates", "notes", "needs", "first_start", "bringing", "init", "clone", "sync_plan", "sync_apply", "tasks_move", "ports"]
 owns = [
   "store format version (24), the .pinax-version stamp, skew and stamp-drop rules",
   "which Pinax synced a store (.pinax-synced), which of two Pinaxes is the newer, and whether the store's manual is behind (D-091)",
@@ -434,6 +434,7 @@ owns = [
   "what `pinax setup` puts in a home of the Pinax app, on Linux and on a Mac, and where; the mark of who wrote it, which Electron it is made of, and when it is brought up to date or taken away; what says whether a system lets it start its sandbox, and the command that gives it leave (D-089, D-094)",
   "what the install script leaves in a home, and what `pinax uninstall` takes away of it (D-080); how the Pinax that runs was installed (D-106)",
   "which release of Pinax is the newest that was seen, what its notes say is new, when it is asked for again, and whose message was closed (D-106)",
+  "how a newer Pinax takes the place of one the install script put there: where its script is asked for, when it counts as in place, why it was not, what is as it was then, and which part of what `pinax setup` wrote was brought up to date with it (D-108)",
   "the move of the tasks from the branch they were on, of a store of 23 or of one never stamped, that branch's name, and when what is left of the branch goes (D-098)",
   "the first start's making of a store: which place is fit, the order of its steps and what a failure takes away (D-102); the same of a store brought there from where it is kept online: that one is on its way at a time, what became of it, and what a stop or a failure takes away (D-103)",
   "whose name and address the commits of a store made or brought at the first start carry where git has none, and that it is told once (D-107)",
@@ -443,7 +444,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
   { part = "hook-protocol", paths = ["skills/agents.json", "skills/reminders.json", "crates/pinax-lifecycle/src/reminders.rs", "skills/claude-code/**", "skills/antigravity/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/newest.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
+  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/reminders.rs", "crates/pinax-lifecycle/src/app.rs", "crates/pinax-lifecycle/src/setup.rs", "crates/pinax-lifecycle/src/uninstall.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/newest.rs", "crates/pinax-lifecycle/src/updates.rs", "crates/pinax-lifecycle/src/notes.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs", "crates/pinax-lifecycle/src/bringing.rs", "crates/pinax-lifecycle/src/needs.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs", "crates/pinax-lifecycle/src/tasks_move.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
@@ -461,7 +462,7 @@ reads = [
   { context = "tasks", surface = ["ports"] },
 ]
 uses = []
-ports = ["RepoSetup", "Fetch", "SyncRepo", "TasksBranch", "PersonHome", "Timer", "Electron", "Newest", "Looks"]
+ports = ["RepoSetup", "Fetch", "SyncRepo", "TasksBranch", "PersonHome", "Timer", "Electron", "Newest", "Updater", "Looks"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -638,15 +639,15 @@ owns = [
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",
   "what changed since a browser last heard, by name alone, and what differs between two readings of a screen, block by block and sentence by sentence",
-  "who may ask: the key that works once, the token that ends with the run, the Host, the Origin and, of a request that is no GET, the site it comes from",
+  "who may ask: the key that works once, the token that ends with the run, the Host, the Origin and, of a request that is no GET, the site it comes from; the key the run that ends for an update makes for the next one, told once to the page that asked (D-108)",
   "the changes this run made that can still be undone, each by an unguessable id, once (D-055)",
   "which request is which view, and the headers of every answer, the content policy among them",
   "a body read as markdown, into pieces that are text and never markup",
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
-  "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
+  "whether what is private is hidden, for every window at once and until the run ends, but for a run that ends for an update, whose next one begins with it hidden (D-108); that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
   "the first start: what is asked and answered while there is no store, that the words and a password are in no answer but that of who asked for the words, and that a copy of the key is written only in the run that made the store (D-102); that a store is brought here only while there is none (D-103); that the agents and the reminders are connected only while the store is there and open (D-104, D-105)",
-  "what is said of Pinax on this computer, and of a sync asked for there: what of it names a page, which is left out while what is private is hidden (D-105)",
+  "what is said of Pinax on this computer, of its update and of a sync asked for there: what of it names a page, which is left out while what is private is hidden (D-105)",
   "what a locked store's page says opens it, and that what a person gives to open it is taken only while it is locked and is in no answer (D-103)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
@@ -655,6 +656,7 @@ published = [
                               "crates/pinax-web/src/changed/mod.rs",
                               "crates/pinax-web/src/computer/mod.rs",
                               "crates/pinax-web/src/computer/newest.rs",
+                              "crates/pinax-web/src/computer/updates.rs",
                               "crates/pinax-web/src/day/mod.rs",
                               "crates/pinax-web/src/find/mod.rs",
                               "crates/pinax-web/src/inbox/asked.rs",
@@ -746,6 +748,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/computer/message.tsx",
                                                     "web/src/features/computer/newest.tsx",
                                                     "web/src/features/computer/sync.tsx",
+                                                    "web/src/features/computer/updated.tsx",
                                                     "web/src/features/start/welcome.tsx",
                                                     "web/src/features/start/programs.tsx",
                                                     "web/src/features/start/make.tsx",
@@ -779,7 +782,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
 reads = [{ context = "web", surface = ["app"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address, with its history (web/src/history.ts)", "the browser's clock (web/src/clock.ts)",
-        "the system's own windows for a folder and a file, in the Pinax app alone (web/src/desktop.ts, D-102)",
+        "the system's own windows for a folder and a file, and the app's own start again, in the Pinax app alone (web/src/desktop.ts, D-102, D-108)",
         "the browser's own window for a file, whose bytes the page is given (web/src/file.ts, D-103)"]
 
 [[context]]
@@ -793,6 +796,7 @@ owns = [
   "asking the person's shell for a terminal's variables, starting `pinax web` with them, showing what it serves, and interrupting it when the window is closed",
   "what the window says while Pinax starts, when it did not or has stopped",
   "the two windows of the system the page of `pinax web` may ask for, a folder and where a file is saved, what the windows are called, and that it is given the path a person chose and nothing else (D-102)",
+  "its own start again when the page of `pinax web` asks for it after an update, and that it opens that page then (D-108)",
   "which addresses the window shows, which it hands to the person's browser, and what a page of it may ask of the computer",
   "the window's keys, its size and its place, and that nothing else of it stays on the disk (D-092)",
   "its name, its entry in the menu and its icon, and the Electron it is made of, its makers' release with the sum of each archive (app/setup/, D-094)",
@@ -817,7 +821,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "date"] }, { conte
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
          { context = "lifecycle", surface = ["newest", "ports"] },
          { context = "exec", surface = ["stamp"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, and `look_for_updates`, when they press its switch, D-100; the newest Pinax that was seen, D-106)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067, but in the folder the tasks go to, where a sync and a lock look for every file there is, ignored or not, D-098; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080, and its receipt, put back as it was when an update could not be put in place, D-108; the app, its entry in the menu or its place in the home's Applications, and its folder in the person's settings, and, read alone, the two files of the system that say whether it may start a sandbox, D-094; `store` in the person's local.toml, the file replaced whole where a link of it leads, when they choose another place on the first start, and `look_for_updates`, when they press its switch, D-100; the newest Pinax that was seen, D-106, and what an update brought up to date, D-108)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -913,7 +917,7 @@ published = [
   { part = "output", paths = ["crates/pinax-exec/src/tool.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store"] }]
-uses = ["processes (and the group of one that can be stopped, ended with all it started: D-103)", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017; how a file stands: which it is, its size and its times, D-082)"]
+uses = ["processes (and the group of one that can be stopped, ended with all it started: D-103; and the one that takes the place of the Pinax that runs, under its number and at its terminal: D-108)", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017; how a file stands: which it is, its size and its times, D-082)"]
 
 [[context]]
 id = "webserver"
@@ -974,11 +978,11 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-electron"
 paths = ["crates/pinax-electron/**"]
-surface = ["newest", "release"]
-implements = ["lifecycle::Electron", "lifecycle::Newest"]
-published = [{ part = "output", paths = ["crates/pinax-electron/src/release.rs"] }]
-reads = [{ context = "lifecycle", surface = ["newest", "ports"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["Electron's makers' release, through curl (D-089, D-094)", "GitHub's list of Pinax's own releases, through curl (D-106)", "processes", "file system (the folder it is told to unpack into)"]
+surface = ["newest", "release", "updates"]
+implements = ["lifecycle::Electron", "lifecycle::Newest", "lifecycle::Updater"]
+published = [{ part = "output", paths = ["crates/pinax-electron/src/release.rs", "crates/pinax-electron/src/updates.rs"] }]
+reads = [{ context = "lifecycle", surface = ["newest", "uninstall", "updates", "ports"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["Electron's makers' release, through curl (D-089, D-094)", "GitHub's list of Pinax's own releases, through curl (D-106)", "the install script of a release of Pinax's, through curl, run by `sh`, and the Pinax it put in place (D-108)", "processes", "file system (the folder it is told to unpack into; the program an update replaces, kept beside it until the newer one starts, D-108)"]
 
 [[context]]
 id = "sqlite"
@@ -1024,10 +1028,10 @@ published = [
                               "crates/pinax-cli/src/cmd/config_page.rs", "crates/pinax-cli/src/cmd/uninstall.rs",
                               "crates/pinax-cli/src/cmd/find.rs",
                               "crates/pinax-cli/src/cmd/web/shared/writing.rs", "crates/pinax-cli/src/cmd/web/start.rs",
-                              "crates/pinax-cli/src/cmd/web/computer.rs"] },
+                              "crates/pinax-cli/src/cmd/web/computer.rs", "crates/pinax-cli/src/cmd/web/mod.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, or a password be asked for at, D-099, and setup's and uninstall's questions, with their answers; what an agent gives its hook, D-078; the key of a `pinax web` that goes on after an update, D-108)", "the terminal itself (a password asked for, and the six words offered: D-099)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]
@@ -1215,6 +1219,10 @@ adapters = ["timer (systemd or launchd)"]
 name = "Newest"
 defined_in = "lifecycle"
 adapters = ["electron (curl)"]
+[[port]]
+name = "Updater"
+defined_in = "lifecycle"
+adapters = ["electron (curl, and the release's install script)"]
 [[port]]
 name = "Looks"
 defined_in = "lifecycle"

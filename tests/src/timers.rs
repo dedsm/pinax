@@ -29,7 +29,8 @@ stop() { rm -f "$at/active" "$at/loaded"; }
 case $verb in
     daemon-reload) [ ! -e "$at/loaded" ] || load ;;
     enable) is_there; : > "$at/enabled"; [ -z "$now" ] || start ;;
-    start | restart) is_there; start ;;
+    start) is_there; start ;;
+    restart) is_there; rm -f "$at/active"; start ;;
     disable) is_there; rm -f "$at/enabled"; [ -z "$now" ] || stop ;;
     stop) stop ;;
     is-active) [ -e "$at/active" ] ;;

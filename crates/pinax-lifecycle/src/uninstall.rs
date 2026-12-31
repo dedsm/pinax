@@ -17,7 +17,10 @@ pub const PROGRAM: RelPath = RelPath::from_static("pinax");
 
 const NOTES: RelPath = RelPath::from_static("pinax-cli");
 
-const RECEIPT: RelPath = RelPath::from_static("pinax-cli/pinax-cli-receipt.json");
+// D-108
+pub const KEPT_BESIDE: RelPath = RelPath::from_static(".pinax-before");
+
+pub(crate) const RECEIPT: RelPath = RelPath::from_static("pinax-cli/pinax-cli-receipt.json");
 
 const ENV: RelPath = RelPath::from_static("pinax-cli/env.sh");
 
@@ -62,13 +65,14 @@ pub fn settings_stay(local: &Path) -> String {
 }
 
 #[derive(Deserialize)]
-struct Receipt {
-    install_prefix: PathBuf,
+pub(crate) struct Receipt {
+    pub(crate) install_prefix: PathBuf,
+    #[serde(default)]
+    pub(crate) version: String,
 }
 
-fn installed_in(config: &dyn PersonHome) -> Option<PathBuf> {
-    let receipt = config.read(&RECEIPT).ok()??;
-    Some(serde_json::from_slice::<Receipt>(&receipt).ok()?.install_prefix)
+pub(crate) fn receipt(config: &dyn PersonHome) -> Option<Receipt> {
+    serde_json::from_slice(&config.read(&RECEIPT).ok()??).ok()
 }
 
 // D-106
@@ -76,7 +80,10 @@ pub fn installed(is_with_nix: bool, config: Option<&dyn PersonHome>, runs: &dyn 
     if is_with_nix {
         return Installed::WithNix;
     }
-    let folder = config.and_then(installed_in).filter(|folder| runs(&folder.join(PROGRAM.as_str())));
+    let folder = config
+        .and_then(receipt)
+        .map(|receipt| receipt.install_prefix)
+        .filter(|folder| runs(&folder.join(PROGRAM.as_str())));
     folder.map_or(Installed::ByNeither, |folder| Installed::ByTheScript { folder })
 }
 
@@ -155,7 +162,9 @@ impl<'h> Plan<'h> {
         let notes = Taken::Folder(vec![ENV, ENV_OF_FISH, RECEIPT]);
         let notes = Step { what: "installer", home: config, path: NOTES, taken: notes, leaves_empty: &[] };
         let program = Step { what: "program", home: program, path: PROGRAM, taken: Taken::File, leaves_empty: &[] };
-        let steps = shells.chain([notes, program]).collect();
+        let beside =
+            program.home.holds(&KEPT_BESIDE).then_some(Step { path: KEPT_BESIDE, taken: Taken::File, ..program });
+        let steps = shells.chain([notes]).chain(beside).chain([program]).collect();
         Plan { steps, config, receipt: config.read(&RECEIPT).ok().flatten() }
     }
 
