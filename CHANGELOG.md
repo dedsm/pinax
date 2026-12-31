@@ -6,6 +6,25 @@ the part of a version that was never published (D-077).
 
 <!-- towncrier release notes start -->
 
+## 0.8.0 (2026-12-31)
+
+### New
+
+- An open Pinax, in the app or in your browser, looks once a day whether a newer one is out, and tells you what is new in it and how to get it.
+  Try it: press the gear at the top right of any page. The first box says whether you have the newest one, and has the switch that turns the daily look off; that setting is at https://dedsm.github.io/pinax/reference/settings/.
+- Pinax is updated with one press, in the app or in your browser, when you installed it with the install line: it brings your agents, the reminders and the app along, and starts again by itself.
+  Try it: when a newer one is out, press the button that updates it, at the top of any page: https://dedsm.github.io/pinax/guides/look-after-the-store/#after-you-install-a-newer-pinax.
+
+### Changed
+
+- A new brain is made in three screens, and nobody is asked for a name.
+  Try it: open the Pinax app, or run `pinax web`, on a computer that has no store yet: https://dedsm.github.io/pinax/tutorials/your-first-store/.
+
+### Fixed
+
+- A locked store that does not open on the screen says why: your GPG key is named only when it was the key, and an unlock that stops half way says what stopped it while what is private is hidden too.
+
+
 ## 0.7.0 (2026-12-31)
 
 ### New
