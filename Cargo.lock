@@ -165,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "archcheck"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cargo_metadata",
  "globset",
@@ -2676,7 +2676,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pinax-activity"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-kernel",
  "pinax-links",
@@ -2688,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-age"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "age",
  "pinax-encryption",
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-attention"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "jiff",
  "pinax-activity",
@@ -2720,7 +2720,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-capture"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "jiff",
  "pinax-kernel",
@@ -2737,7 +2737,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "brush-parser",
  "clap",
@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-clock"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "jiff",
  "pinax-kernel",
@@ -2793,7 +2793,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-commits"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "data-encoding",
  "pinax-capture",
@@ -2809,7 +2809,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-config"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-kernel",
  "regex",
@@ -2820,7 +2820,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-electron"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-exec",
  "pinax-lifecycle",
@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-encryption"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-kernel",
  "sha1_smol",
@@ -2843,7 +2843,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-exec"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-kernel",
  "rustix",
@@ -2853,7 +2853,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-fs"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ignore",
  "notify",
@@ -2871,7 +2871,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-gate"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-config",
  "pinax-encryption",
@@ -2882,7 +2882,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-git"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "nix",
  "pinax-activity",
@@ -2901,7 +2901,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-gitcrypt"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-encryption",
  "pinax-exec",
@@ -2910,7 +2910,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-gpg"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-encryption",
  "pinax-exec",
@@ -2918,7 +2918,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-hc"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-exec",
  "pinax-web",
@@ -2929,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-kernel"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "data-encoding",
  "jiff",
@@ -2941,7 +2941,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-lifecycle"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "include_dir",
  "pinax-capture",
@@ -2964,7 +2964,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-links"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-config",
  "pinax-kernel",
@@ -2976,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-meetings"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-attention",
  "pinax-config",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-notifier"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "notify-rust",
  "pinax-attention",
@@ -3000,7 +3000,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-pages"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "deunicode",
  "pinax-config",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-search"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-kernel",
  "pinax-links",
@@ -3028,7 +3028,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-spec"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "bstr",
  "http-body-util",
@@ -3053,7 +3053,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-sqlite"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-encryption",
  "pinax-kernel",
@@ -3065,7 +3065,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-tasks"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "jiff",
  "pinax-config",
@@ -3082,7 +3082,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-timer"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-exec",
  "pinax-lifecycle",
@@ -3092,7 +3092,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-views"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "percent-encoding",
  "pinax-attention",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-web"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "data-encoding",
  "form_urlencoded",
@@ -3135,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-web-server"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "getrandom 0.4.4",
@@ -3147,7 +3147,7 @@ dependencies = [
 
 [[package]]
 name = "pinax-workspaces"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pinax-config",
  "pinax-kernel",
@@ -5336,7 +5336,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "jiff",

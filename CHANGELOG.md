@@ -6,6 +6,31 @@ the part of a version that was never published (D-077).
 
 <!-- towncrier release notes start -->
 
+## 0.9.0 (2026-12-31)
+
+### New
+
+- `pinax find` looks in the history and in what was kept as it came too (`log.md`, `log-archive/`, `raw/`), and lists those files under `Sources`.
+  Try it: `pinax find <words>`: https://dedsm.github.io/pinax/guides/find-and-change-pages-from-the-command-line/#find.
+- `pinax milestone list` with no page lists every milestone that is not reached, of all the work that is not over, by date.
+  Try it: `pinax milestone list`.
+- Agents can write down what goes wrong with Pinax while they work, in your store and nowhere else, and `pinax report` lists it.
+  Get it: `pinax report --on`: https://dedsm.github.io/pinax/guides/look-after-the-store/#know-what-gets-in-your-agents-way.
+- The reports your agents write about Pinax are told on the day and read on a page of their own, where you copy them, put them away and turn them on or off.
+  Try it: press the gear at the top right of any page, then Reports about Pinax: https://dedsm.github.io/pinax/guides/look-after-the-store/#know-what-gets-in-your-agents-way.
+
+### Changed
+
+- `pinax find` is shorter: each page is one line with its path and one excerpt, ten of `Current` and five of `Records` at most, and `--json` is `pinax.find/2`.
+  Try it: `pinax find <words>`, and `--limit 20` for more of each: https://dedsm.github.io/pinax/guides/find-and-change-pages-from-the-command-line/#find.
+- `pinax milestone list <page> --json` is `pinax.milestones/2`: each milestone names its own page.
+  Try it: `pinax milestone list --json`.
+
+### Fixed
+
+- At the first start a GPG key is offered only when this computer could open the brain with it again, and `Stop` ends the fetch of a brain whatever git left running.
+
+
 ## 0.8.0 (2026-12-31)
 
 ### New
