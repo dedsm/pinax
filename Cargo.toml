@@ -114,7 +114,7 @@ strum = { version = "0.27", features = ["derive"] }
 # rotate-log's commit line quoted for one.
 shlex = "2"
 # kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).
-similar = "2"
+similar = "3"
 # pinax-search: the small words of a sentence, which a search passes over. NLTK's list in place of the default one, `iso`,
 # whose English holds words a page is sought by ("home", "problem", "work").
 stop-words = { version = "0.10", default-features = false, features = ["nltk"] }
