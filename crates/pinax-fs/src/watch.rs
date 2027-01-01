@@ -27,13 +27,14 @@ impl StoreChanges for DiskChanges {
     fn follow(&mut self, changed: Tell) -> Result<(), String> {
         let why = |e: notify::Error| e.to_string();
         let (touched, touches) = channel();
-        let tell = move |event| {
+        let tell = move |event: notify::Result<Event>| {
             if may_change(&event) {
-                let _ = touched.send(());
+                let _ = touched.send(event.map(drop));
             }
         };
         let mut watcher = RecommendedWatcher::new(tell, Config::default().with_follow_symlinks(false)).map_err(why)?;
         watcher.watch(&self.root, RecursiveMode::Recursive).map_err(why)?;
+        touches.try_iter().collect::<notify::Result<()>>().map_err(why)?;
         self.watcher = Some(watcher);
         std::thread::spawn(move || tell_settled(&touches, &changed));
         Ok(())
@@ -45,7 +46,7 @@ fn may_change(event: &notify::Result<Event>) -> bool {
 }
 
 // D-043
-fn tell_settled(touches: &Receiver<()>, changed: &Tell) {
+fn tell_settled(touches: &Receiver<notify::Result<()>>, changed: &Tell) {
     while touches.recv().is_ok() {
         let first = Instant::now();
         while first.elapsed() < LONGEST && touches.recv_timeout(SETTLED).is_ok() {}

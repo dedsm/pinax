@@ -153,6 +153,7 @@ const MOVES_WITH_SOMETHING_ELSE: [(&str, &[With]); 2] = [
         "npm",
         &[
             ("@primer/primitives", "`web/src/ui/colours.css`"),
+            ("eslint", "`eslint-plugin-import`"),
             ("playwright-core", "the flake's browser"),
             ("typescript", "`typescript-eslint`"),
         ],
@@ -194,7 +195,7 @@ fn ac278f_what_moves_only_with_something_else_is_in_none_of_them_and_the_decisio
             let breaking = json!({"dependency-name": name, "update-types": ["version-update:semver-minor"]});
             let major = json!({"dependency-name": name, "update-types": ["version-update:semver-major"]});
             let asked = match name {
-                "typescript" => major,
+                "eslint" | "typescript" => major,
                 _ if BREAKS_IN_ITS_SECOND_NUMBER.contains(&name) => breaking,
                 _ => whole,
             };

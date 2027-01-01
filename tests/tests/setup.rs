@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use pinax_spec::workload::{clean_store, project};
 use pinax_spec::{APP, Curl, ENTRY, PROGRAM, RESOURCES, Sandbox, WINDOW, WORKSPACES, bin, checkout, reminders_files};
 use serde_json::{Value, json};
+use walkdir::os::unix::PermissionsExt as _;
 
 const NOW: &str = "2026-12-07T10:05:00Z";
 

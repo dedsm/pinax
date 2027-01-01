@@ -4,12 +4,12 @@ use std::ops::Range;
 use similar::DiffOp;
 
 pub fn ratio_of<T: Hash + Eq + Ord>(a: &[T], b: &[T]) -> f32 {
-    let ops = similar::capture_diff_slices(similar::Algorithm::Myers, a, b);
-    similar::get_diff_ratio(&ops, a.len(), b.len())
+    let ops = similar::capture_diff_slices(similar::Algorithm::RawMyers, a, b);
+    similar::diff_ratio(&ops, a.len(), b.len())
 }
 
 pub fn changes<T: Hash + Eq + Ord>(a: &[T], b: &[T]) -> Vec<(Range<usize>, Range<usize>)> {
-    similar::capture_diff_slices(similar::Algorithm::Myers, a, b)
+    similar::capture_diff_slices(similar::Algorithm::RawMyers, a, b)
         .into_iter()
         .filter_map(|op| match op {
             DiffOp::Equal { .. } => None,
