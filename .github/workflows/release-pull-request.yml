@@ -27,7 +27,7 @@ jobs:
     # one its default token opens. D-077 says how the App is made and its key stored.
     environment: release
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: key
         env:
           CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
@@ -66,11 +66,11 @@ jobs:
           manifest-file: .github/release-please-manifest.json
           skip-github-pull-request: ${{ steps.notes.outputs.none }}
       # The branch as release-please has just made it again from main, the notes in it.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.release.outputs.pr
         with:
           ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         if: steps.release.outputs.pr
         with:
           extra_nix_config: |
