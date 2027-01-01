@@ -83,3 +83,28 @@ Brain tests to cover: test_fast_config (layers, defaults, local), test_slow_conf
     - `crates/pinax-cli/src/cmd/config.rs`
     - `tests/tests/config.rs`
 
+### ST284: Nineteen settings nobody needs are gone
+
+Who looks at the settings of Pinax finds those that change something for them.
+
+Of the fifty settings nineteen have outlived their reason, or never had one a person meets. `tasks.enabled`, `tasks.owed_tag` and `tasks.waiting_tag` are of the time when tasks were kept by another program, which a computer might lack and whose tags were the person's own. `web.labels` was there to put a session in a space of herdr's, which Pinax does by itself. `activity.budget_seconds` and `hooks.warm` are how Pinax works inside. `contexts.meetings` hides commands that are in nobody's way. And of each of the three limits, `kinds`, `statuses`, `attentions` and `owner` say anew what the limit's name says already; how many it allows stays.
+
+- **AC284a** `test`: the nineteen are no settings any more: `pinax config`, its `--json`, `--defaults` and `--page`, the scaffold of a new store and the manual do not have them, and Pinax does in every store what each one's usual value did: tasks are read, `owed` and `waiting` are the tags, the meeting and review commands are on, each limit counts what it counts by default, the dates of activity take two seconds at most, and a commit of Pinax's warms them in the background.
+- **AC284b** `test`: a store or a computer that still sets one is as one that sets a name cleared before: it is ignored with one warning each, the other settings of the file hold, and no command or commit is refused for it. For `pinax.toml` the warning names `pinax sync`, and for `local.toml` that it is to be deleted.
+- **AC284c** `test`: `pinax sync` takes those of `pinax.toml` out, in its commit, every other byte kept, and a table that this leaves empty goes too. For those of `local.toml` it says what to delete by hand, as it does for a name cleared before.
+- **AC284d** `test`: where the store had another tag than `owed` or `waiting`, the same sync puts the usual one in its place on every task that has it, open or finished, in the same commit, and changes nothing else of a task. `--dry-run` says how many. Until that sync the warning says that tasks with the old tag count as neither. One that had been set to nothing is taken out, and no task is changed.
+- **AC284e** `test`: a second sync has nothing to do, and a store that set none of them is changed in its manual alone.
+- **AC284f** `doc`: a decision record has the nineteen, why each goes, and that they went with no release in which they only warned. The records that speak of one say that it is gone (D-043, D-054, D-057, D-067, D-071), and so do the glossary, the declaration and the guides, which no longer have them.
+
+What it gives up: a store that had a limit count other pages than the usual ones, as those of one owner alone, has them counted as everyone does, and its count may change.
+
+- **Agreed**: 2027-01-01: these nineteen go at once, with no release that only warns, since every computer that uses Pinax has the newest version
+- **Design**: none: no screen changes
+- **Size**: M: one cut through the contexts that read a setting, each a small one; in parts, the same files and the same page of the manual would be written several times.
+- **Risk**: medium: a sync changes the tags of tasks where a store had its own, and a default that is missed would change what a store shows.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/config.rs tests/tests/config_check.rs tests/tests/config_page.rs tests/tests/sync.rs tests/tests/task.rs tests/tests/day.rs tests/tests/day_state.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/hook_post_commit.rs tests/tests/asks_session.rs tests/tests/neutral.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Configuration; Tasks; Store lifecycle (manual and versions); Meetings and reviews; Views; Web; hc adapter; Command line (composition root); Site
+- **Commands**: `pinax config`, `pinax sync`, `pinax task`, `pinax day`, `pinax meet`

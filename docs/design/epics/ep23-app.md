@@ -307,12 +307,128 @@ Three things that the closing read of ST270 noted. The terminal closed during an
 - **AC280c** `test`: when they were left and are then connected from that part, the message no longer says that they were left, and its `Try again` is there only for what else was left.
 - **AC280d** `doc`: D-108 no longer has that cost, and it and the glossary name the closed terminal among what ends `pinax web` and an update.
 
-- **Agreed**: 2026-12-31: closing the terminal during an update stops it cleanly, and the page says one thing of the reminders
+A gap in a test rides along. The test of an update in the app failed twice in CI, where the app should have started again, with nothing to tell why: when it fails it is to say whether the app was there again, and what the app and its Pinax had said by then.
+
+- **Agreed**: 2026-12-31: closing the terminal during an update stops it cleanly, and the page says one thing of the reminders; and follow-up: what the test of ST270's update does not tell when it fails
 - **Design**: none: each state and its words are there already
 - **Size**: S: three small repairs of one thing, an update that ends badly and what is said of it.
 - **Risk**: high: it changes how the install of a new Pinax is ended.
 - **Status**: open
 - **Depends on**: ST270
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/updates.rs tests/tests/asks_computer.rs tests/tests/app.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Web; Web server adapter; Command line (composition root)
+
+### ST281: Reminders come every day, and tell what is new
+
+Who turns the reminders on hears of a thing the day before, on its day and when it is late, once each, and sees at once that they work.
+
+Today a reminder comes on Mondays alone, and says all there is each time. The setting that has it say only what changed compares how many things there are, so one that goes as another comes is not noticed. And nothing is said of a date before it has passed, since `due.lead_days` is 0. On 2027-01-01 someone who had just turned them on could not tell whether they worked, and was told by `pinax setup` that a timer which ran was out of date: the folders of its `PATH` stood in another order.
+
+- **AC281a** `test`: in a store that sets nothing of it, the reminders are every day at 10:00 (`notify.days` has all seven), say only what is new (`notify.repeat` is `change`), and something with a date is due soon from the day before (`due.lead_days` is 1), in the day and wherever else that setting is read. What a store or a computer has set stays as it is, and `always` says all there is each time, as today.
+- **AC281b** `test`: under `change` what is new is told by the thing and not by how many there are: a page, a milestone, a task or a meeting that a signal is raised for, and for one with a date each of three turns, that it comes within its days ahead, that its day is there, and that it is late. Each is told once. One that is settled and raised again is told again. One overdue page that goes as another comes is news. Something that only went is none.
+- **AC281c** `test`: the message has a line for each signal with something new, which counts the new things alone, in the words of today and, for something with a date, `<n> due soon`, `<n> due today` or `<n> overdue`. A signal that is of no one thing, as a gate that is not installed, is told when it comes and not again while it lasts. As today, no line names a page or a person, and nothing that tells which page it was is in the file where Pinax notes what was told. What an older Pinax noted there counts as nothing: what is due then is told once.
+- **AC281d** `test`: when the reminders are turned on, on the last screen, behind the gear or by `pinax setup`, one notification comes at once, which says that they are on and when they come. It takes no reminder's turn. When the desktop shows none, that is said there, with why, and the reminders are on all the same.
+- **AC281e** `test`: the box says when they come and of what, in the words of the picture where the settings are the usual ones, and else by the days, the time, how many days ahead and whether all is said each time, as they are in force. `Change` opens the days and the time there. What is chosen is kept once the box is done with, in the file that the value in force came from, and in the store when it is the usual one; then it is in a commit of Pinax's. At least one day stays chosen. With the box not ticked nothing of it is written.
+- **AC281f** `test`: `pinax setup` has nothing to change of a timer that runs this Pinax at its times, when the `PATH` written in it still finds git, git-crypt and gpg, those of them that the terminal finds, whatever the order of its folders. When it misses one that the terminal finds, it is brought up to date, as today.
+- **AC281g** `doc`: a decision record has why they are daily and told by the thing, and that the defaults change for stores that set nothing. D-095 has what of a timer is compared. The glossary, the manual, the guides and the text an agent follows say when the reminders come and of what, and no more than that.
+
+The pictures have the box for talking to Claude too, which ST283 brings. Until then it is not there.
+
+- **Agreed**: 2027-01-01: every day at 10:00, only what is new, by the thing: the day before, on the day, and when it is late; one notification at once when they are turned on
+- **Design**: start-talk-light-wide.png, start-talk-dark-wide.png, start-talk-light-narrow.png, start-remind-when-light-wide.png, approved 2027-01-01
+- **Size**: M: one capability, reminders that can be trusted; what is told, when, and that they work are of use only together.
+- **Risk**: medium: what every store hears by itself changes, and the file that keeps what was told has another meaning.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/notify.rs tests/tests/health.rs tests/tests/day.rs tests/tests/config.rs tests/tests/setup.rs tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/asks_computer.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Configuration; Store lifecycle (manual and versions); Web; Web app (the browser's side); File system adapter; Notifier adapter; Timer adapter; Command line (composition root); Site
+- **Commands**: `pinax notify`, `pinax health`, `pinax setup`
+
+### ST282: The first install keeps the password safe, offers the app first, and leaves nothing behind when it goes
+
+Who installs Pinax with an agent is told by the screen where to keep the password, can have the app before the brain is made, and can take it all off again.
+
+On 2027-01-01 Pinax was installed on a Mac by an agent, and then updated. The password manager that was there was named in passing, in a chat covered by the window that opened, and not where the password is chosen. The app was offered when the brain had been made in a browser already, and adding it also connects the agents. And two things stay when Pinax is taken off.
+
+- **AC282a** `test`: the screen where a password is chosen says where to save it: in the password managers found on this computer, each by its name, as `Pinax brain`; on a Mac where no other is found, in its Passwords app, in another or on paper kept somewhere else; and where none is found, in one, with two named as examples, or on such paper. It says that Pinax only saw that they are installed. It is the same with six words, where the words say `the six words`, and with a typed password, and in the app and in a browser. With a GPG key or a key file chosen nothing is said of it.
+- **AC282b** `test`: the main button there is `I saved it, make my brain` while a password is what opens the brain, and `Make my brain` otherwise. Nothing else is asked.
+- **AC282c** `test`: a password manager is found by its program among the applications of this computer, or by its command. At least 1Password, Bitwarden, KeePassXC, Proton Pass, Dashlane, LastPass, Enpass and Keeper are known. Nothing of one is started, opened or read, and none is asked for anything.
+- **AC282d** `test`: `pinax setup --no-agents` is the no to the agents given beforehand, as `--no-reminders` is to the reminders: no agent's folder is asked about, written, brought up to date or taken away, and stdout says so. So `pinax setup --yes --app --no-agents --no-reminders` adds the app and nothing else, and `pinax setup` of another day still offers the agents. With `--remove` or `--updated-from` it is a usage error.
+- **AC282e** `test`: the app that is added so, on a computer with no store, opens on the first start, and its last screen offers the agents and the reminders.
+- **AC282f** `test`: `pinax uninstall` takes away the folder of Pinax's settings when it is empty; with a `local.toml` in it, it stays, as today. On a Mac it takes away what the system keeps of the app's window, `~/Library/Preferences/io.github.dedsm.pinax.plist`, and so does `pinax setup --remove`, whether or not the app is there still. Each is among the lines said before it asks.
+- **AC282g** `check`: the trial of a release, which the tests run too, leaves both there before it takes Pinax off, and fails when either is left.
+- **AC282h** `doc`: the text an agent follows, and both install guides, offer the app before the brain is made, with what it is and its size. On a yes the app is added alone and opened, and the brain is made in it; on a no, or where there is no app, the same screens are in the browser. On an Ubuntu that needs leave for it, that comes before it is opened. The agents and the reminders are then the last screen's alone, and the text says nothing more of them for who followed it.
+- **AC282i** `doc`: the text has the agent say, before the window opens, that a password is chosen there and is to be saved. Whether it was is asked by the screen's button alone; only where no window can open does the agent ask it, as today. What the text had on finding and naming password managers goes, since the screen does it. It gains two things that the agent had no text for on that day: how to look, from a clean environment, whether a new terminal finds `pinax`, and to add the line when it does not; and how a version that is asked for by its number is installed, by the address of its release.
+- **AC282j** `person`: an agent given the text on a computer without Pinax offers the app first, and the brain is made in it.
+
+- **Agreed**: 2027-01-01: the screen names the password managers and the agent's text gets shorter; the app is offered before the brain is made, and can be added alone; nothing of Pinax stays when it is taken off; and the text has how to tell whether a new terminal finds `pinax`, and how a chosen version is installed
+- **Design**: start-save-found-light-wide.png, start-save-found-dark-wide.png, start-save-found-light-narrow.png, start-save-several-light-wide.png, start-save-mac-light-wide.png, start-save-none-light-wide.png, start-save-own-light-wide.png, approved 2027-01-01
+- **Size**: M: one path, from nothing to a brain and back to nothing; each part is small, and the guides and the agent's text are written once for them all.
+- **Risk**: medium: it takes away two things more from a home, and changes the screen where a password is chosen, but not how it is made or kept.
+- **Status**: open
+- **Depends on**: ST281
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/app.rs tests/tests/asks_site.rs tests/tests/site_guides.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); File system adapter; Electron adapter; Command line (composition root); Build and verification; Site
+- **Commands**: `pinax setup`, `pinax uninstall`
+
+### ST283: Talking to Claude inside Pinax is set up by Pinax
+
+Who wants to talk to Claude beside a page ticks a box, and signs in.
+
+A session needs two programs: `hc`, which keeps it running, and Claude Code. Without `hc` the app says that agent sessions are off, and to put it on the `PATH`, which helps nobody who does not use a terminal. Nothing in the install speaks of either. The Claude app has a Claude Code of its own, which Pinax cannot run.
+
+- **AC283a** `test`: the last screen of the first start has a third box, `Talk to Claude inside Pinax`, ticked, while `hc` or Claude Code is missing. It says what it installs, who makes it and how large it is: `hc` alone where Claude Code is there, both where it is not, and then also that a Claude plan or an account that pays by use is needed. `Go to your day` installs what is missing, and says which one it is at. With nothing missing the box is not there.
+- **AC283b** `test`: each is installed by its maker's own script, unchanged, fetched by https alone when the person has pressed: `https://releases.herdr.dev/core/install.sh` and `https://claude.ai/install.sh`. They go in the person's home and ask for no password. What is there already is not installed again. Pinax brings none of them along, updates none, and does not look for newer ones.
+- **AC283c** `test`: once they are there a session starts, with Pinax not started again, in the app and in a browser alike, and so it does in every later run, also where nothing of a shell's settings had their folder before.
+- **AC283d** `test`: when Claude Code was installed by that press, the next screen is `Sign in to Claude`. `Sign in` opens the day with a session beside it, where Claude Code itself asks; `Do this later` opens the day. Pinax reads, keeps and passes on nothing of the account. Where Claude Code was there before, that screen does not come.
+- **AC283e** `test`: when one cannot be installed, the brain and what else was ticked are as they should be, the screen stays and says which one and why, with `Try again`, which takes up what is missing, and `Go on without it`. Nothing half installed is taken for the program.
+- **AC283f** `test`: where the app says today that agent sessions are off since `hc` is not on this computer, and where Claude Code is not, it is `Talk to Claude here` with `Set it up…`, which says what comes and installs it, as the box does, and after it the button that starts a session is there. `Connect…` behind the gear has the same box.
+- **AC283g** `test`: an `hc` of another generation is not replaced: the note says that a newer Pinax may know it, with `Look for a newer Pinax`. An `hc` that is named by `PINAX_HC` and is not there, one that does not answer and one that refuses are told as today.
+- **AC283h** `test`: with a Pinax that Nix installed nothing is installed: the note names the two packages to add, `herdr-core` and `claude-code`, and there is no box.
+- **AC283i** `test`: where `web.agent` names another program than `claude`, that one stands in the place of Claude in these words, Claude Code is never installed, and the box is there for `hc` alone.
+- **AC283j** `test`: `pinax setup` asks for it after the app, with the same words, and `--sessions` is the yes to it given beforehand. `--yes` alone does not install it, and says in a line how it is had, as it does of the app. `pinax setup --remove` and `pinax uninstall` leave both programs and say that they stay, since other things may use them.
+- **AC283k** `test`: what installs them is refused, as what connects the agents is, to whoever does not have the run's own page, and takes no address, path or command from it.
+- **AC283l** `doc`: a decision record has why the makers' scripts are run rather than either program packed, that they are trusted as their makers are, with no sum of Pinax's, and that Claude Code stays as its maker gives it, each person signing in with an account of their own. D-043 has that `hc` can be installed by Pinax. The declaration has both addresses with the context that fetches them. The guides and the text an agent follows say what the box does, and that text has the agent ask about it only where no screen did.
+- **AC283m** `person`: on a Mac without either program, the box installs both, and the first session asks to sign in and then answers.
+
+The pictures have the reminders and the last screen as ST281 leaves them.
+
+- **Agreed**: 2027-01-01: Pinax installs `hc` and, where it is missing, Claude Code, by one box that is ticked at first, with the size said there, and then offers to sign in; the box is behind the gear too, and `pinax setup` has the same question for who uses a terminal
+- **Design**: start-talk-light-wide.png, start-talk-dark-wide.png, start-talk-light-narrow.png, start-talk-busy-light-wide.png, start-talk-failed-light-wide.png, start-talk-missing-light-wide.png, start-talk-missing-busy-light-wide.png, start-talk-missing-failed-light-wide.png, start-talk-sign-in-light-wide.png, talk-notes-light-wide.png, talk-set-up-light-wide.png, approved 2027-01-01
+- **Size**: M: one capability, a session where there was none; two programs are fetched, in one way, since one is of no use without the other.
+- **Risk**: high: it fetches two programs of other makers and runs their install scripts as the person.
+- **Status**: open
+- **Depends on**: ST282
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_first_start.rs tests/tests/web_first_start.rs tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/asks_session.rs tests/tests/web_session.rs tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/app.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Web; Web app (the browser's side); App; process toolkit; hc adapter; Electron adapter; Command line (composition root); Site
+- **Commands**: `pinax setup`, `pinax uninstall`
+
+### ST285: Every setting is on a page behind the gear
+
+Who wants Pinax to behave otherwise changes it on a page, with no file to find.
+
+Today the settings are lines of two files. The page behind the gear has what is installed here, and the switches of two settings.
+
+- **AC285a** `test`: the gear opens `Settings`, with two tabs: `Settings`, and `This computer`, which is the page `Pinax on this computer` as it is today, at the address it has. What links to that page still opens it. The two settings that have a switch already keep it where it is, and have no second one: the look for a newer Pinax on that tab, and the reports on their own page. `Advanced` shows whether each is on, with a link to its switch.
+- **AC285b** `test`: every setting Pinax has is there: first `Reminders`, `Ahead of time`, `Gone quiet` and `How much at once`, as in the pictures, and every other under `Advanced`, shut at first, with how many there are. Each has what it does, its value in force and the way to change it that its kind asks for: a switch, a number, days, a time, a date, a choice or a list. Under `Advanced` each has its name in the file too. The page has every setting that `pinax config` lists, none more, with the same usual values and limits, and the three that stand at the top of `local.toml`.
+- **AC285c** `test`: a change is kept at once and told with `Undo`, as every change of the app is. One of the store is a commit of that file alone. One of this computer is written in `local.toml`, which is in no store. Every other byte of the file, comments among them, stays. What has another value than the usual one has a button that goes back to it, which takes the line out.
+- **AC285d** `test`: a value that is not allowed is refused where it was typed, with what is allowed, in the words of `pinax config --check`, and nothing is written. So is one that does not go with another setting.
+- **AC285e** `test`: a setting that is this computer's alone says so. Of a setting that a computer may have otherwise than the store, the page shows the value in force, and a change goes in the file that value came from, or in the store's when it is the usual one: so reminders that `local.toml` turned off are turned on there. `On this computer` under `Reminders` keeps all of that box here alone, whether they are on, the days, the time and what they say, and turned off it takes them out of `local.toml` again. Where a variable overrides a setting for this run, the page says which, and that the change holds once it is gone. Where the store is kept is shown, and is not changed there.
+- **AC285f** `test`: a file that cannot be read or holds a mistake is named, with the line that is wrong; its settings are shown as they are in force and cannot be changed there until it is put right. Those of the other file can.
+- **AC285g** `test`: a change shows on every open page that follows from it, and one made in the file shows on this page, as any change of the store does. While what is private is hidden the page is there, and holds nothing of a page.
+- **AC285h** `test`: in both shapes the page fits and reads, and the keyboard reaches every setting.
+- **AC285i** `doc`: a decision record has that the app writes any setting, in which file, and how the rest of it stays; the declaration has it with Configuration. The guides that have a person edit a settings file show the page first, and the web app's guide has the page.
+
+- **Agreed**: 2027-01-01: everything that can be set is on the settings page, the usual ones first and the rest under `Advanced`
+- **Design**: settings-light-wide.png, settings-dark-wide.png, settings-light-narrow.png, settings-changed-light-wide.png, settings-advanced-light-wide.png, approved 2027-01-01
+- **Size**: M: one page and the one way it writes; a page that showed some of the settings would send a person back to the file.
+- **Risk**: medium: it writes the two files every command reads first.
+- **Status**: open
+- **Depends on**: ST281, ST284
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/asks_computer.rs tests/tests/web_computer.rs tests/tests/config.rs tests/tests/config_check.rs tests/tests/asks_site.rs tests/tests/site_guides.rs` passes, then `scripts/dev check`
+- **Contexts**: Configuration; Web; Web app (the browser's side); File system adapter; Web server adapter; Command line (composition root); Site
