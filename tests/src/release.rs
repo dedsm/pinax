@@ -209,7 +209,7 @@ impl Sandbox {
     #[track_caller]
     pub fn files_of_home(&self) -> BTreeMap<String, (u32, Vec<u8>)> {
         let home = self.home();
-        let named = |file: walkdir::Result<walkdir::DirEntry>| {
+        let named = |file: Result<walkdir::DirEntry, walkdir::Error>| {
             let file = there(file.map_err(std::io::Error::from), "a file")?;
             let name = file.path().strip_prefix(&home).set_up("a path of the home").to_string_lossy().into_owned();
             let mode = there(file.path().symlink_metadata(), "a file's mode")?.permissions().mode();

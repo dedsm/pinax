@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
+use data_encoding::HEXLOWER;
 use pinax_exec::tool::Tool;
 use pinax_lifecycle::ports::Electron;
 use sha2::{Digest, Sha256};
@@ -29,9 +30,7 @@ impl Release {
 }
 
 fn sum(file: &Path) -> io::Result<String> {
-    let mut hasher = Sha256::new();
-    io::copy(&mut File::open(file)?, &mut hasher)?;
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(HEXLOWER.encode(&Sha256::digest(fs::read(file)?)))
 }
 
 fn unpacked(archive: &Path, into: &Path) -> Result<(), String> {
@@ -105,7 +104,7 @@ mod tests {
         let makers = Makers::hand(&bytes);
         let into = makers.at.path().join("new/part");
         fs::create_dir_all(into.join("of-a-run-cut-short")).expect("a leftover");
-        let sum = format!("{:x}", Sha256::digest(&bytes));
+        let sum = HEXLOWER.encode(&Sha256::digest(&bytes));
         makers.release().fetch("https://example.invalid/electron.zip", &sum, &into).expect("fetched");
         let mode = fs::metadata(into.join("Electron.app/run")).expect("a program").permissions().mode();
         assert_eq!(mode & 0o777, 0o755);
