@@ -1,5 +1,5 @@
-# What Pinax is built with, proposed anew each week by Dependabot (D-109): one pull request for each of the four with all its updates in it, and
-# one more for each new major version of a crate or a package. A person merges them, never a workflow or the build loop.
+# What Pinax is built with, proposed anew each week by Dependabot (D-109): one pull request for each of the four with all its updates in it, but
+# for the crates and the packages two: what breaks nothing, and what may. A person merges them, never a workflow or the build loop.
 # What moves only together with something else is left out of them: D-109 lists each with what it moves with, and a new pair is
 # added there and here.
 version: 2
@@ -21,15 +21,15 @@ updates:
     directories: ["/"]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
-    # Past the five that are the default, so that major versions that wait for a person hold no other update back.
-    open-pull-requests-limit: 20
     commit-message: { prefix: build, include: scope }
     groups:
       crates: { patterns: ["*"], update-types: [minor, patch] }
+      # Below 1.0 it is the second number that breaks, and Dependabot counts it so for a crate.
+      crates-that-may-break: { patterns: ["*"], update-types: [major] }
     ignore:
       - dependency-name: jiff
       - dependency-name: playwright-rs
-      # Below 1.0 the second number is the one that breaks, and Dependabot calls that a minor version.
+      # Below 1.0 this leaves out each change of the second number, and 1.0 itself.
       - { dependency-name: age, update-types: ["version-update:semver-minor"] }
       - { dependency-name: axum, update-types: ["version-update:semver-minor"] }
       - { dependency-name: getrandom, update-types: ["version-update:semver-minor"] }
@@ -40,13 +40,14 @@ updates:
     directories: ["/web", "/site"]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 20
     commit-message: { prefix: build, include: scope }
     groups:
       packages: { patterns: ["*"], update-types: [minor, patch] }
+      packages-that-may-break: { patterns: ["*"], update-types: [major] }
     ignore:
       - dependency-name: "@primer/primitives"
       - dependency-name: playwright-core
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
 
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/*"]

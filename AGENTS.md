@@ -420,8 +420,8 @@ sum fetched beside the file.
 
 ### The updates of each week
 
-Dependabot opens a pull request a week for each of the flake's inputs, the crates, the npm packages and the actions, and one more for each new
-major version of a crate or a package (`.github/dependabot.yml`, D-109). They wait for a person's word: no session, build or workflow merges, mends or
+Dependabot opens a pull request a week for each of the flake's inputs, the crates, the npm packages and the actions, and one more each for the crates and the
+packages with all their new versions that may break something, a crate's second number below 1.0 among them (`.github/dependabot.yml`, D-109). They wait for a person's word: no session, build or workflow merges, mends or
 closes one that no person asked for by its number, even when it passes every check. One that is behind `main` is brought up to it by the comment `@dependabot rebase`.
 
 A red one is mended when a person asks for it, by a commit on its own branch, `build(deps): <what>`, after which Dependabot leaves that branch alone

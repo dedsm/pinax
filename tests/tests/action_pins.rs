@@ -96,11 +96,11 @@ const SAID_OF_EACH: [&str; 6] =
     ["commit-message", "cooldown", "directories", "groups", "package-ecosystem", "schedule"];
 
 #[test]
-fn ac278a_each_week_the_updates_of_the_four_are_asked_for_in_one_after_seven_days() {
+fn ac278a_each_week_the_updates_of_the_four_are_asked_for_together_after_seven_days() {
     let ecosystems: BTreeSet<String> =
         asked_for().iter().map(|update| update["package-ecosystem"].as_str().expect("its name").to_owned()).collect();
     assert_eq!(ecosystems, ["cargo", "github-actions", "nix", "npm"].map(str::to_owned).into());
-    for (ecosystem, folders, but_a_major) in [
+    for (ecosystem, folders, breaking_apart) in [
         ("nix", vec!["/"], false),
         ("cargo", vec!["/"], true),
         ("npm", vec!["/site", "/web"], true),
@@ -109,22 +109,17 @@ fn ac278a_each_week_the_updates_of_the_four_are_asked_for_in_one_after_seven_day
         let asked = asked_of(ecosystem);
         let says: BTreeSet<&str> = asked.as_object().expect("its settings").keys().map(String::as_str).collect();
         let more: BTreeSet<&str> = says.difference(&SAID_OF_EACH.into()).copied().collect();
-        assert!(
-            more.is_subset(&["exclude-paths", "ignore", "open-pull-requests-limit"].into()),
-            "{ecosystem}: nothing else narrows it: {more:?}"
-        );
-        let most = asked.get("open-pull-requests-limit").map(|most| most.as_u64().expect("a number"));
-        assert_eq!(most, but_a_major.then_some(20), "{ecosystem}: major versions that wait hold no other back");
+        assert!(more.is_subset(&["exclude-paths", "ignore"].into()), "{ecosystem}: nothing else narrows it: {more:?}");
         assert_eq!(asked["schedule"], json!({"interval": "weekly"}), "{ecosystem}");
         assert_eq!(asked["cooldown"], json!({"default-days": 7}), "{ecosystem}: seven days, with nothing let off");
         assert_eq!(words(&asked["directories"]), folders.into_iter().collect(), "{ecosystem}");
         let groups = asked["groups"].as_object().unwrap_or_else(|| panic!("{ecosystem}: a group"));
-        let group = groups.values().next().expect("a group");
-        let says = group.as_object().expect("its settings").keys();
-        assert!(says.clone().all(|key| ["patterns", "update-types"].contains(&key.as_str())), "{ecosystem}: {group}");
-        assert_eq!((groups.len(), &group["patterns"]), (1, &json!(["*"])), "{ecosystem}: all in one");
-        let sizes = if but_a_major { ["minor", "patch"].into() } else { BTreeSet::new() };
-        assert_eq!(words(&group["update-types"]), sizes, "{ecosystem}: a new major version is on its own, or is not");
+        let groups: Vec<&Value> = groups.values().collect();
+        let all = json!({"patterns": ["*"]});
+        let of = |sizes: Value| json!({"patterns": ["*"], "update-types": sizes});
+        let (small, breaking) = (of(json!(["minor", "patch"])), of(json!(["major"])));
+        let wanted = if breaking_apart { vec![&small, &breaking] } else { vec![&all] };
+        assert_eq!(groups, wanted, "{ecosystem}: all in one, or what may break in another");
     }
 }
 
@@ -154,7 +149,14 @@ const MOVES_WITH_SOMETHING_ELSE: [(&str, &[With]); 2] = [
             ("rusqlite", BANS),
         ],
     ),
-    ("npm", &[("@primer/primitives", "`web/src/ui/colours.css`"), ("playwright-core", "the flake's browser")]),
+    (
+        "npm",
+        &[
+            ("@primer/primitives", "`web/src/ui/colours.css`"),
+            ("playwright-core", "the flake's browser"),
+            ("typescript", "`typescript-eslint`"),
+        ],
+    ),
 ];
 
 const WRITTEN_FROM_THE_RELEASE_S_SETTINGS: [With; 2] = [
@@ -190,7 +192,13 @@ fn ac278f_what_moves_only_with_something_else_is_in_none_of_them_and_the_decisio
             let name = one["dependency-name"].as_str().expect("its name");
             let whole = json!({"dependency-name": name});
             let breaking = json!({"dependency-name": name, "update-types": ["version-update:semver-minor"]});
-            assert_eq!(*one, if BREAKS_IN_ITS_SECOND_NUMBER.contains(&name) { breaking } else { whole });
+            let major = json!({"dependency-name": name, "update-types": ["version-update:semver-major"]});
+            let asked = match name {
+                "typescript" => major,
+                _ if BREAKS_IN_ITS_SECOND_NUMBER.contains(&name) => breaking,
+                _ => whole,
+            };
+            assert_eq!(*one, asked);
             name.to_owned()
         };
         let left_out: BTreeSet<String> = left_out.map(named).collect();
