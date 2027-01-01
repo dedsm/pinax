@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::site::proposals;
+use pinax_spec::site::{holding_back, proposals};
 use pinax_spec::{Run, Sandbox, checkout};
 use serde_json::{Value, json};
 
@@ -212,6 +212,40 @@ fn ac278f_what_moves_only_with_something_else_is_in_none_of_them_and_the_decisio
         words(&asked_of("github-actions")["exclude-paths"]).into_iter().map(str::to_owned).collect();
     assert_eq!(kept, written, "a workflow written from the release's settings is left as it is");
     WRITTEN_FROM_THE_RELEASE_S_SETTINGS.iter().for_each(is_listed);
+}
+
+#[test]
+fn a_new_major_version_is_left_out_only_while_a_package_in_the_lock_file_does_not_take_it() {
+    let asked = asked_of("npm");
+    let left_out = asked["ignore"].as_array().into_iter().flatten();
+    let majors = left_out.filter(|one| words(&one["update-types"]).contains("version-update:semver-major"));
+    for name in majors.map(|one| one["dependency-name"].as_str().expect("its name")) {
+        assert!(
+            !holding_back(name, &checkout().join("web/package-lock.json")).is_empty(),
+            "nothing holds {name}'s next major version back any more: take it out of .github/dependabot.yml, of \
+             D-109's table and of this file's, and Dependabot proposes it"
+        );
+    }
+}
+
+#[test]
+fn what_takes_the_next_major_version_of_a_package_does_not_hold_it_back() {
+    let s = Sandbox::new();
+    let held = |takes: &str| {
+        let lock = json!({"packages": {
+            "node_modules/one": {"version": "9.39.5"},
+            "node_modules/any": {"version": "1.0.0", "peerDependencies": {"one": "*"}},
+            "node_modules/two/node_modules/three": {"version": "1.0.0", "peerDependencies": {"one": takes}},
+        }});
+        s.write("lock.json", &lock.to_string());
+        holding_back("one", &s.store().join("lock.json"))
+    };
+    for takes in ["^8 || ^9", "9.39.5", ">=4.8.4 <9.50.0"] {
+        assert_eq!(held(takes), ["three"], "{takes}");
+    }
+    for takes in ["^9 || ^10", ">=9", "^10.2.0", "*"] {
+        assert!(held(takes).is_empty(), "{takes}");
+    }
 }
 
 #[test]

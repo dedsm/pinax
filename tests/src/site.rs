@@ -166,6 +166,24 @@ pub fn yaml_read(file: &str) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).set_up("what a file holds")
 }
 
+const HELD: &str = "
+    const [packages, lock, name] = process.argv.slice(1)
+    const semver = require('node:module').createRequire(packages)('semver')
+    const locked = JSON.parse(require('node:fs').readFileSync(lock, 'utf8')).packages
+    const next = '>=' + (semver.major(locked['node_modules/' + name].version) + 1)
+    const takes = Object.entries(locked).map(([at, one]) => [at, one.peerDependencies?.[name]])
+    const holds = takes.filter(([, range]) => range && !semver.intersects(range, next))
+    console.log(JSON.stringify(holds.map(([at]) => at.split('node_modules/').pop())))";
+
+#[track_caller]
+pub fn holding_back(name: &str, lock: &Path) -> Vec<String> {
+    let packages = checkout().join("web/package.json");
+    let mut node = Command::new("node");
+    let out = node.args(["-e", HELD]).arg(packages).arg(lock).arg(name).output().set_up("node");
+    assert!(out.status.success(), "{SETUP}{name} is not looked up: {}", String::from_utf8_lossy(&out.stderr));
+    serde_json::from_slice(&out.stdout).set_up("what holds a package back")
+}
+
 #[track_caller]
 pub fn proposals() -> serde_json::Value {
     let settings = ".github/dependabot.yml";
