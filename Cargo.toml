@@ -45,7 +45,7 @@ include_dir = "0.7"
 # `crate::tz::db()` and changes both together.
 jiff = { version = "=0.2.46", default-features = false, features = ["std"] }
 # The tests crate (D-003): every contract document a test reads validated against the schema derived from its type.
-jsonschema = { version = "0.66", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 # pinax-web-server: the content type of each file of the web app, by its extension.
 mime_guess = "2"
 # pinax-fs: the store watched for changes.
