@@ -35,6 +35,8 @@ The flake's inputs, the crates, the npm packages and the actions were each broug
 | `.github/workflows/release-rehearsal.yml` | `dist-workspace.toml` too, through `release.yml`: `scripts/dev conform rehearsal --write` |
 | a newer release of nixpkgs or of Home Manager (`nixos-27.05`, `release-27.05`) | each other, and all that a new release changes. Dependabot would propose each as soon as its branch is there, with no wait |
 
+ESLint and TypeScript are left out for as long as a package in the web app's lock file does not take their next major version. A test reads that there, and fails in the pull request in which the last of them does, saying to take the exception out (2027-01-01).
+
 The last row is the builder's choice, found in Dependabot's source on 2026-12-31: it reads `nixos-26.11` as a release and goes to a newer one with no regard for the days to wait (`versioned_branch_finder.rb`). So are `jiff`, which the manifest already pinned for that reason, and the five crates below 1.0 that the same list names. Their third number moves with the rest, and 1.0 is left out as their second number is. A new major version of any other crate on that list comes with those that may break something, and the list is held against it then. The two workflows are left out by their path and not by the names of their actions, so that the other workflows, which use some of the same, are still brought up to date.
 
 The flake was brought up to date once with this, without the seven days, as asked for on 2026-12-31: nixpkgs and crane of 2026-12-30, Home Manager of 2026-12-29. Nothing that follows it had moved: Electron stayed 45.8.2, the browser's driver 1.65.2, and node, hc, shfmt and bash as they were. So their sums stand as they stood, and no note tells of it.
